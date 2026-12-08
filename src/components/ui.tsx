@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import { body, C, head } from '../theme';
+
+/** Boja naglaska (zlatna s nijansom odabranog vina). */
+export const AccentCtx = createContext<string>(C.gold);
 
 type TP = TextProps & { size?: number; color?: string; w?: 400 | 500 | 600 | 700; center?: boolean; style?: StyleProp<TextStyle> };
 
@@ -15,11 +18,13 @@ export function T({ size = 14, color = C.text, w = 400, center, style, ...rest }
 }
 
 /** Mala oznaka velikim slovima. */
-export function Label({ children, color = C.gold, style }: { children: React.ReactNode; color?: string; style?: StyleProp<TextStyle> }) {
-  return <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color }, style]}>{children}</Text>;
+export function Label({ children, color, style }: { children: React.ReactNode; color?: string; style?: StyleProp<TextStyle> }) {
+  const accent = useContext(AccentCtx);
+  return <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: color ?? accent }, style]}>{children}</Text>;
 }
 
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
+  const accent = useContext(AccentCtx);
   return (
     <Pressable
       onPress={onPress}
@@ -32,12 +37,12 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: on ? C.gold : dashed ? C.dim : C.chipLine,
-        backgroundColor: on ? C.gold : 'transparent',
+        borderColor: on ? accent : dashed ? C.dim : C.chipLine,
+        backgroundColor: on ? accent : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
-        ...(on ? { shadowColor: C.gold, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(on ? { shadowColor: accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
       <Text style={[body(on ? 700 : 500), { fontSize: small ? 12 : 14, color: on ? C.goldInk : C.text2 }]}>{label}</Text>
@@ -47,6 +52,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
 
 export function Btn({ label, onPress, kind = 'primary', style, disabled }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   const primary = kind === 'primary';
+  const accent = useContext(AccentCtx);
   return (
     <Pressable
       onPress={onPress}
@@ -54,7 +60,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled }: { lab
       accessibilityRole="button"
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary ? C.gold : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
+        backgroundColor: primary ? accent : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1
       }, style]}
     >

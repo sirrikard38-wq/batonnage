@@ -3,8 +3,10 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon } from '../../components/parts';
+import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
-import { body, C } from '../../theme';
+import { useApp } from '../../store';
+import { accentFor, body, C } from '../../theme';
 
 const LABELS: Record<string, Key> = { index: 'tabReview', pronadji: 'tabFind', trazi: 'tabSearch', podrum: 'tabCellar' };
 
@@ -17,11 +19,15 @@ type BarProps = {
 function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const insets = useSafeAreaInsets();
   const { t } = useT();
+  const draft = useApp((s) => s.draft);
+  // na kartici Recenzija naglasak dobije nijansu boje vina koje se ocjenjuje
+  const reviewing = state.routes[state.index]?.name === 'index' && !!draft.wineId;
+  const accent = reviewing ? accentFor(wineColour(draft.type, (draft.values.boja || [])[0])) : C.gold;
   return (
     <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
       {state.routes.map((r, i) => {
         const on = state.index === i;
-        const col = on ? C.gold : C.dim;
+        const col = on ? accent : C.dim;
         return (
           <Pressable
             key={r.key}

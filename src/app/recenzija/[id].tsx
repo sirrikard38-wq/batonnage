@@ -41,6 +41,7 @@ export default function EditReview() {
         onChange={(p) => setDraft({ ...draft, ...p })}
         mode="edit"
         width={width}
+        keepPhoto={review.photo}
         onSave={() => {
           const r = saveReview(review.id, draft);
           if (r.ok) {

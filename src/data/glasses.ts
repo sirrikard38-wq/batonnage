@@ -1,5 +1,6 @@
 // Čaše: crteži u koordinatama 120 × 200 (SVG viewBox).
 import type { L, WineType } from './form';
+import PROFILES from './glass-profiles.json';
 
 export type GlassShape = {
   id: string;
@@ -12,6 +13,8 @@ export type GlassShape = {
   yTop: number;
   yBot: number;
   bubbles?: boolean;
+  /** Polovica unutarnje širine u 41 točki, od dna (yBot) prema vrhu (yTop). */
+  prof?: number[];
 };
 
 export const GLASSES: GlassShape[] = [
@@ -27,7 +30,44 @@ export const GLASSES: GlassShape[] = [
   { id: 'desertna', name: { hr: 'Desertna', en: 'Dessert glass' }, outline: 'M46 50 C42 68 38 84 42 98 C46 108 52 112 60 112 C68 112 74 108 78 98 C82 84 78 68 74 50', inner: 'M48 52 C44.5 69 41 84 44.8 97 C48 106 53 109.5 60 109.5 C67 109.5 72 106 75.2 97 C79 84 75.5 69 72 52 Z', stem: 'M60 112 V174 M44 179 C50 176 70 176 76 179', yTop: 62, yBot: 109.5, hi: 'M50 62 C48 74 48 86 51 96' }
 ];
 
+GLASSES.forEach((g) => {
+  g.prof = (PROFILES as Record<string, number[]>)[g.id];
+});
+
 export const GLASS_BY_ID: Record<string, GlassShape> = Object.fromEntries(GLASSES.map((g) => [g.id, g]));
+
+/**
+ * Visina tekućine (0–1 od dna do najviše razine) za zadani udio volumena (0–1).
+ * Čaša je zamišljena kao rotacijsko tijelo: volumen sloja raste s kvadratom polumjera.
+ */
+export function heightForVolume(g: GlassShape, f: number): number {
+  const p = g.prof;
+  if (!p || p.length < 2) return f;
+  const v = Math.max(0, Math.min(1, f));
+  const cum: number[] = [0];
+  for (let i = 1; i < p.length; i++) {
+    const r = (p[i - 1] + p[i]) / 2;
+    cum.push(cum[i - 1] + r * r);
+  }
+  const total = cum[cum.length - 1] || 1;
+  const target = v * total;
+  for (let i = 1; i < cum.length; i++) {
+    if (cum[i] >= target) {
+      const part = (target - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+      return (i - 1 + part) / (p.length - 1);
+    }
+  }
+  return 1;
+}
+
+/** Polovica unutarnje širine čaše na visini h (0 = dno, 1 = vrh tekućine). */
+export function halfWidthAt(g: GlassShape, h: number): number {
+  const p = g.prof;
+  if (!p) return 10;
+  const x = Math.max(0, Math.min(1, h)) * (p.length - 1);
+  const i = Math.floor(x);
+  return i >= p.length - 1 ? p[p.length - 1] : p[i] + (p[i + 1] - p[i]) * (x - i);
+}
 
 /** Čaša koja se pokazuje kad korisnik još nije odabrao svoju. */
 export function defaultGlass(type?: WineType): GlassShape {

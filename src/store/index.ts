@@ -4,6 +4,7 @@ import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
 import { DEMO_REVIEWS, DEMO_WINES } from '../data/seed';
 import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
+import { deleteAllPhotos, deletePhoto } from './photos';
 
 /** Spremište koje nikad ne ruši aplikaciju (npr. preglednik bez localStorage). */
 const safeStorage: StateStorage = {
@@ -19,7 +20,7 @@ const safeStorage: StateStorage = {
 };
 
 export const emptyDraft = (pub = true): Draft => ({
-  wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', level: 2, glass: null, values: {}, notes: '', public: pub
+  wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
 });
 
 export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: ('year' | 'alcohol' | 'price' | 'wine')[] };
@@ -38,7 +39,7 @@ export function validateDraft(d: Draft): SaveResult | null {
 export function draftFromReview(r: Review, type: WineType): Draft {
   return {
     wineId: r.wineId, type, year: String(r.year), alcohol: String(r.alcohol).replace('.', ','), price: r.price, level: r.level,
-    glass: r.glass || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public
+    glass: r.glass || null, photo: r.photo || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public
   };
 }
 
@@ -46,7 +47,7 @@ function toReview(d: Draft, base?: Review): Review {
   const now = Date.now();
   return {
     id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
-    alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, level: d.level, glass: d.glass || undefined,
+    alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
     values: d.values, notes: d.notes.trim(), public: d.public, createdAt: base?.createdAt || now, updatedAt: now
   };
 }
@@ -84,6 +85,21 @@ type AppState = {
 
 const initialSearch: SearchState = { q: '', active: ['svjezina', 'seceri', 'arome'], vals: { svjezina: ['izrazena', 'visoka'], seceri: ['suho'] }, modes: {}, tpl: null };
 
+/** Grupe aroma Primarne/Sekundarne/Tercijarne su ukinute – maknemo ih iz spremljenih podataka. */
+const OLD_GROUPS = ['primarne', 'sekundarne', 'tercijarne'];
+function migrateGroups(state: unknown): unknown {
+  const s = state as Partial<AppState> | undefined;
+  if (!s) return state;
+  const clean = (v?: Record<string, string[]>) => (v && v.grupe ? { ...v, grupe: v.grupe.filter((x) => !OLD_GROUPS.includes(x)) } : v);
+  return {
+    ...s,
+    myReviews: (s.myReviews || []).map((r) => ({ ...r, values: clean(r.values) || {} })),
+    draft: s.draft ? { ...s.draft, values: clean(s.draft.values) || {} } : s.draft,
+    search: s.search ? { ...s.search, vals: clean(s.search.vals) || {} } : s.search,
+    myTemplates: (s.myTemplates || []).map((t) => ({ ...t, vals: clean(t.vals) || {} }))
+  };
+}
+
 export const useApp = create<AppState>()(
   persist(
     (set, get) => ({
@@ -108,7 +124,11 @@ export const useApp = create<AppState>()(
         set({ draft: { ...fresh, wineId, type: wine?.type || 'bijelo' } });
       },
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
-      resetDraft: () => set({ draft: { ...emptyDraft(get().defaultPublic), level: get().draft.level } }),
+      resetDraft: () => {
+        const ph = get().draft.photo;
+        if (ph && !get().myReviews.some((r) => r.photo === ph)) deletePhoto(ph);
+        set({ draft: { ...emptyDraft(get().defaultPublic), level: get().draft.level } });
+      },
       saveDraft: () => {
         const d = get().draft;
         const bad = validateDraft(d);
@@ -122,10 +142,14 @@ export const useApp = create<AppState>()(
         if (bad) return bad;
         const base = get().myReviews.find((r) => r.id === id);
         const r = toReview(d, base);
+        if (base?.photo && base.photo !== r.photo) deletePhoto(base.photo);
         set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
-      deleteReview: (id) => set({ myReviews: get().myReviews.filter((r) => r.id !== id) }),
+      deleteReview: (id) => {
+        deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
+        set({ myReviews: get().myReviews.filter((r) => r.id !== id) });
+      },
       setSearch: (patch) => set({ search: { ...get().search, ...patch } }),
       saveTemplate: () => {
         const s = get().search;
@@ -134,10 +158,15 @@ export const useApp = create<AppState>()(
         set({ myTemplates: [...get().myTemplates, tpl], search: { ...s, tpl: tpl.id } });
       },
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: get().search.tpl === id ? null : get().search.tpl } }),
-      resetAll: () => set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [] })
+      resetAll: () => {
+        deleteAllPhotos();
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [] });
+      }
     }),
     {
       name: 'batonnage-v1',
+      version: 1,
+      migrate: (state, from) => (from < 1 ? migrateGroups(state) : state) as AppState,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates })
     }

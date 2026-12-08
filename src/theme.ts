@@ -38,3 +38,17 @@ export function body(w: W = 400): TextStyle {
 }
 
 export const MAX_W = 480;
+
+/** Obitelj fonta naslova za SVG tekst. */
+export const HEAD_FAMILY = Platform.OS === 'web' ? WEB_HEAD : 'DMSerifDisplay_400Regular';
+
+/** Miješanje dviju boja (t = udio druge boje). */
+export function mix(a: string, b: string, t: number): string {
+  const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  const A = h(a);
+  const B = h(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/** Naglasak (sve što svijetli) s 20 % nijanse boje vina. */
+export const accentFor = (wineColour: string) => mix(C.gold, wineColour, 0.2);

@@ -3,13 +3,13 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniGlass } from '../../components/Glass';
-import { LogoMark } from '../../components/parts';
+import { LogoMark, PhotoThumb } from '../../components/parts';
 import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
 import { ITEM_BY_KEY, optionLabel } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { allWines, useApp } from '../../store';
-import { C } from '../../theme';
+import { accentFor, C } from '../../theme';
 
 export default function CellarTab() {
   const { t, lang } = useT();
@@ -47,15 +47,17 @@ export default function CellarTab() {
         const w = wines.find((x) => x.id === r.wineId);
         if (!w) return null;
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
+        const col = wineColour(w.type, (r.values.boja || [])[0]);
         return (
           <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
             <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-              <MiniGlass shape={g} colour={wineColour(w.type, (r.values.boja || [])[0])} level={0.75} width={26} height={44} ink={C.glassInk} />
+              <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
             </View>
+            {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
               <H size={19}>{w.name} {r.year}</H>
               <T size={12} color={C.muted}>{w.producer} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')} · {r.public ? t('public') : t('private')}</T>
-              {summary(r.values) ? <T size={12} color={C.gold} numberOfLines={1}>{summary(r.values)}</T> : null}
+              {summary(r.values) ? <T size={12} color={accentFor(col)} numberOfLines={1}>{summary(r.values)}</T> : null}
             </View>
           </Pressable>
         );

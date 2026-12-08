@@ -4,15 +4,15 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
-import { Pager } from '../../components/parts';
+import { Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
-import { Btn, Chip, H, Row, T } from '../../components/ui';
+import { AccentCtx, Btn, Chip, H, Row, T } from '../../components/ui';
 import { CATEGORIES, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
 import { allReviews, allWines, useApp } from '../../store';
-import { C, MAX_W } from '../../theme';
+import { accentFor, C, MAX_W } from '../../theme';
 
 export default function WinePage() {
   const { t, lang } = useT();
@@ -47,12 +47,14 @@ export default function WinePage() {
   const mine = myReviews.filter((r) => r.wineId === wine.id);
   const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
   const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
+  const colour = wineColour(wine.type, sum.boja || undefined);
+  const accent = accentFor(colour);
 
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
     const nf = its.filter((i) => active.includes(i.key)).length;
     return (
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 14, alignItems: 'center' }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 16, alignItems: 'center' }}>
         <View style={{ alignItems: 'center', gap: 2 }}>
           <H size={28}>{tr(CATEGORIES[c], lang)}</H>
           <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''} · {t('swipe')}</T>
@@ -68,6 +70,7 @@ export default function WinePage() {
             lang={lang}
             noData={t('noData')}
             filterTag={t('filter')}
+            colour={colour}
           />
         ))}
       </View>
@@ -75,13 +78,14 @@ export default function WinePage() {
   };
 
   return (
+    <AccentCtx.Provider value={accent}>
     <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
             <T size={18}>←</T>
           </Pressable>
-          {saved ? <T size={13} color={C.gold} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
+          {saved ? <T size={13} color={accent} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
         </Row>
         <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}{wine.demo ? ' · ' + t('demo') : ''}</T>
@@ -104,8 +108,10 @@ export default function WinePage() {
         dots={dots}
         onPick={setCat}
         glass={glass}
-        colour={wineColour(wine.type, sum.boja || undefined)}
-        level={sel.length ? 0.86 : 0}
+        colour={colour}
+        level={sel.length ? 0.86 : 0.1}
+        accent={accent}
+        sparkling={wine.type === 'pjenusavo'}
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
@@ -117,15 +123,16 @@ export default function WinePage() {
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
-            <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={C.text2} />
+            {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={C.text2} />}
             <View style={{ flex: 1 }}>
               <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>
               {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
             </View>
-            <T size={12} color={C.gold} w={600}>{t('edit')}</T>
+            <T size={12} color={accent} w={600}>{t('edit')}</T>
           </Pressable>
         ))}
       </View>
     </ScrollView>
+    </AccentCtx.Provider>
   );
 }

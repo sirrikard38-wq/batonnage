@@ -24,7 +24,10 @@ const S = {
     settings: 'Postavke', language: 'Jezik', defaultPrivacy: 'Nove recenzije su', resetAll: 'Obriši sve moje podatke', resetConfirm: 'Sigurno? Dodirni ponovno za brisanje.',
     demoNote: 'Vina s oznakom „primjer” i recenzije drugih ljudi izmišljeni su primjeri, da se vidi kako rade medijan i tražilica.',
     saved: 'Recenzija je spremljena.', edit: 'Uredi recenziju', wineNotFound: 'Vino nije pronađeno.',
-    typeAll: 'Vrsta vina', priceLabel: 'Cijena', glassLabel: 'Čaša'
+    typeAll: 'Vrsta vina', priceLabel: 'Cijena', glassLabel: 'Čaša',
+    labelPhoto: 'Etiketa', scanLabel: 'Slikaj etiketu', retake: 'Slikaj ponovno', fromGallery: 'Iz galerije', removePhoto: 'Ukloni sliku',
+    photoNotSaved: 'Slika je dodana, ali je ovaj preglednik ne može trajno spremiti.', photoFailed: 'Slika se nije mogla učitati. Pokušaj ponovno.', photoPermission: 'Aplikacija nema dopuštenje za kameru.',
+    groupsAll: 'Odaberi grupe aroma iznad da suziš popis.', groupsOn: 'Samo arome iz odabranih grupa.'
   },
   en: {
     tabReview: 'Review', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
@@ -48,7 +51,10 @@ const S = {
     settings: 'Settings', language: 'Language', defaultPrivacy: 'New reviews are', resetAll: 'Delete all my data', resetConfirm: 'Sure? Tap again to delete.',
     demoNote: 'Wines marked “sample” and other people’s reviews are made-up examples so you can see how the median and search work.',
     saved: 'Review saved.', edit: 'Edit review', wineNotFound: 'Wine not found.',
-    typeAll: 'Wine type', priceLabel: 'Price', glassLabel: 'Glass'
+    typeAll: 'Wine type', priceLabel: 'Price', glassLabel: 'Glass',
+    labelPhoto: 'Label', scanLabel: 'Photograph the label', retake: 'Retake', fromGallery: 'From gallery', removePhoto: 'Remove photo',
+    photoNotSaved: 'The photo was added, but this browser cannot store it permanently.', photoFailed: 'The photo could not be loaded. Please try again.', photoPermission: 'The app has no camera permission.',
+    groupsAll: 'Pick aroma groups above to narrow the list.', groupsOn: 'Only aromas from the selected groups.'
   }
 };
 

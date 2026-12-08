@@ -20,6 +20,8 @@ export type Review = {
   price: string;
   level: Level;
   glass?: string;
+  /** ID fotografije etikete (slika je spremljena odvojeno). */
+  photo?: string;
   values: Record<string, string[]>;
   notes: string;
   public: boolean;
@@ -36,6 +38,7 @@ export type Draft = {
   price: string;
   level: Level;
   glass: string | null;
+  photo?: string | null;
   values: Record<string, string[]>;
   notes: string;
   public: boolean;

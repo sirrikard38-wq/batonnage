@@ -32,7 +32,14 @@
           "asyncRoutes": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Bâtonnage koristi kameru da slikaš etiketu vina uz svoju recenziju.",
+          "photosPermission": "Bâtonnage koristi galeriju da odabereš sliku etikete za svoju recenziju."
+        }
+      ]
     ],
     "scheme": "batonnage",
     "backgroundColor": "#140B14",

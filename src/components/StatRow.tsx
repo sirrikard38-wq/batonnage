@@ -1,44 +1,63 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Pressable, View } from 'react-native';
 import { Item, Lang, tr } from '../data/form';
+import { WINE_COLOURS } from '../data/glasses';
 import { valueLabel } from '../logic/criteria';
 import type { ItemStat } from '../logic/stats';
 import { C } from '../theme';
-import { H, Row, T } from './ui';
+import { AccentCtx, H, Row, T } from './ui';
+import { GrapeBar, Vine, VineSlot } from './Vine';
 
-/** Jedna stavka na stranici vina: medijan svih recenzija i raspodjela odgovora. */
-export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, filterTag }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; filterTag: string }) {
+const unitFor = (lang: Lang) => (n: number) => {
+  if (lang === 'en') return n === 1 ? 'review' : 'reviews';
+  const a = n % 10;
+  const b = n % 100;
+  return a >= 2 && a <= 4 && !(b >= 12 && b <= 14) ? 'recenzije' : 'recenzija';
+};
+
+/** Grozdovi za lozu: ljestvica pokazuje sve stupnjeve, ostalo samo dane odgovore. */
+function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
+  if (!stat.n) return [];
+  const own = (id: string) => (item.key === 'boja' ? WINE_COLOURS[id] : undefined);
+  if (stat.isMulti) {
+    return stat.shares.slice(0, 5).map((s, i) => ({ id: s.id, label: valueLabel(item.key, s.id, lang), n: stat.counts.find((c) => c.id === s.id)?.n ?? 0, pct: s.pct, on: i === 0, colour: own(s.id) }));
+  }
+  let list = item.ordinal ? stat.counts : stat.counts.filter((c) => c.n > 0);
+  if (list.length > 6) {
+    const keep = [...list].sort((a, b) => b.n - a.n).slice(0, 6).map((c) => c.id);
+    list = list.filter((c) => keep.includes(c.id));
+  }
+  return list.map((c) => ({ id: c.id, label: valueLabel(item.key, c.id, lang), n: c.n, pct: Math.round((c.n / stat.n) * 100), on: c.id === stat.top, colour: own(c.id) }));
+}
+
+/** Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora. */
+export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, filterTag, colour }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; filterTag: string; colour: string }) {
+  const accent = useContext(AccentCtx);
   const n = stat.n;
-  const median = stat.isMulti ? stat.shares.slice(0, 2).map((s) => valueLabel(item.key, s.id, lang)).join(', ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
+  const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
-    <View style={{ borderBottomWidth: 1, borderColor: C.line, paddingBottom: 10, width: '100%' }}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+    <View style={{ width: '100%', paddingBottom: 6 }}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 4, paddingTop: 4 }}>
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
           {filtered ? (
-            <View style={{ borderWidth: 1, borderColor: C.gold, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
-              <T size={10} color={C.gold} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
+            <View style={{ borderWidth: 1, borderColor: accent, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
+              <T size={10} color={accent} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
             </View>
           ) : null}
         </Row>
-        <T size={15} w={700} color={filtered ? C.gold : C.text}>{n ? median : noData}</T>
-        {n && !stat.isMulti ? (
-          <View style={{ flexDirection: 'row', width: '72%', height: 6, gap: 3 }}>
-            {stat.counts.filter((c) => c.n > 0).map((c) => (
-              <View key={c.id} style={{ flexGrow: c.n, flexBasis: 0, borderRadius: 3, backgroundColor: c.id === stat.top ? C.gold : C.line2 }} />
-            ))}
-          </View>
-        ) : null}
-        {n && stat.isMulti ? <T size={12} color={C.muted} center>{stat.shares.slice(0, 3).map((s) => `${valueLabel(item.key, s.id, lang)} ${s.pct} %`).join(' · ')}</T> : null}
+        <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? accent : C.text} center>{n ? median : noData}</T>
       </Pressable>
+      <Vine slots={slotsFor(item, stat, lang)} colour={colour} accent={accent} total={n} unit={unitFor(lang)} />
       {open && n ? (
-        <View style={{ gap: 6, paddingTop: 6 }}>
-          {(stat.isMulti ? stat.shares.map((s) => ({ id: s.id, pct: s.pct, label: s.pct + ' %', on: stat.shares.indexOf(s) < 3 })) : stat.counts.map((c) => ({ id: c.id, pct: Math.round((c.n / n) * 100), label: `${c.n} · ${Math.round((c.n / n) * 100)} %`, on: c.id === stat.top }))).map((x) => (
+        <View style={{ gap: 6, paddingTop: 8 }}>
+          {(stat.isMulti
+            ? stat.shares.map((s, i) => ({ id: s.id, pct: s.pct, label: s.pct + ' %', on: i < 3 }))
+            : stat.counts.map((c) => ({ id: c.id, pct: Math.round((c.n / n) * 100), label: `${c.n} · ${Math.round((c.n / n) * 100)} %`, on: c.id === stat.top }))
+          ).map((x) => (
             <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <T size={12} color={x.on ? C.text : C.muted} style={{ width: 120 }}>{valueLabel(item.key, x.id, lang)}</T>
-              <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.line }}>
-                <View style={{ width: `${x.pct}%`, height: 6, borderRadius: 3, backgroundColor: x.on ? C.gold : '#6E5468' }} />
-              </View>
+              <GrapeBar pct={x.pct} colour={(item.key === 'boja' && WINE_COLOURS[x.id]) || colour} on={x.on} accent={accent} />
               <T size={12} color={C.muted} style={{ width: 64, textAlign: 'right' }}>{x.label}</T>
             </View>
           ))}

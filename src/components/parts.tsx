@@ -1,21 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
+import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
+import { AccentCtx } from './ui';
 
-/** Traka s čašama – korisnik bira čašu iz koje pije. */
-export function GlassPicker({ value, onPick, lang, title, placeholder }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string }) {
+/** Traka s čašama – korisnik bira čašu iz koje pije (centrirano, sve čaše stanu u širinu). */
+export function GlassPicker({ value, onPick, lang, title, placeholder, width }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string; width: number }) {
+  const accent = useContext(AccentCtx);
   const sel = GLASSES.find((g) => g.id === value);
+  const gap = 5;
+  const bw = Math.max(28, Math.min(44, Math.floor((width - 24 - gap * (GLASSES.length - 1)) / GLASSES.length)));
+  const bh = Math.round(bw * 1.22);
   return (
-    <View style={{ paddingTop: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 20, paddingBottom: 6 }}>
-        <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: C.gold }]}>{title}</Text>
+    <View style={{ paddingTop: 8, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingBottom: 6, paddingHorizontal: 20 }}>
+        <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: accent }]}>{title}</Text>
         <Text style={[body(600), { fontSize: 12, color: sel ? C.text2 : C.muted }]}>{sel ? sel.name[lang] : placeholder}</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 4 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ alignSelf: 'stretch' }} contentContainerStyle={{ gap, paddingHorizontal: 12, paddingBottom: 4, flexGrow: 1, justifyContent: 'center' }}>
         {GLASSES.map((g) => {
           const on = g.id === value;
           return (
@@ -25,14 +31,35 @@ export function GlassPicker({ value, onPick, lang, title, placeholder }: { value
               accessibilityRole="button"
               accessibilityLabel={g.name[lang]}
               accessibilityState={{ selected: on }}
-              style={{ width: 44, height: 52, borderRadius: 12, borderWidth: 1, borderColor: on ? C.gold : C.line2, backgroundColor: on ? C.line : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: bw, height: bh, borderRadius: 10, borderWidth: 1, borderColor: on ? accent : C.line2, backgroundColor: on ? C.line : 'transparent', alignItems: 'center', justifyContent: 'center' }}
             >
-              <MiniGlass shape={g} width={24} height={40} ink={on ? C.gold : C.muted} />
+              <MiniGlass shape={g} width={Math.round(bw * 0.56)} height={Math.round(bh * 0.76)} ink={on ? accent : C.muted} />
             </Pressable>
           );
         })}
       </ScrollView>
     </View>
+  );
+}
+
+/** Ikona skeniranja (okvir) s etiketom boce. */
+export function ScanIcon({ size = 26, color = C.text }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 8 V4.5 Q3 3 4.5 3 H8 M16 3 H19.5 Q21 3 21 4.5 V8 M21 16 V19.5 Q21 21 19.5 21 H16 M8 21 H4.5 Q3 21 3 19.5 V16" stroke={color} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+      <Path d="M8.5 7.5 H15.5 V16.5 H8.5 Z" stroke={color} strokeWidth={1.3} fill="none" strokeLinejoin="round" />
+      <Path d="M10.3 10.5 H13.7 M10.3 13 H13.7" stroke={color} strokeWidth={1.1} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Sličica fotografije etikete. */
+export function PhotoThumb({ id, width, height, radius = 8 }: { id?: string | null; width: number; height: number; radius?: number }) {
+  const uri = usePhoto(id);
+  return uri ? (
+    <Image source={{ uri }} style={{ width, height, borderRadius: radius, backgroundColor: C.panel2 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+  ) : (
+    <View style={{ width, height, borderRadius: radius, backgroundColor: C.panel2 }} />
   );
 }
 
