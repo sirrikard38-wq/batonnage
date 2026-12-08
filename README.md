@@ -7,7 +7,7 @@ Aplikacija je napravljena u **Expo (React Native)** – jedan kod za iPhone, And
 ## Što radi u ovoj verziji (prototip 1)
 
 - **Recenzija** – odabir vina ili upis novog (naziv, proizvođač, sorta, podrijetlo, vrsta), zatim berba, alkohol i raspon cijene. Na vrhu se bira čaša (10 oblika) koja se prikazuje u kotaču i puni razmjerno broju ispunjenih stavki. Razine Početnik / Amater / Profesionalac. Kategorije se listaju prstom lijevo-desno ili dodirom na kotač.
-- **Pronađi** – traženje vina po nazivu, sorti ili proizvođaču (skeniranje etikete stiže u sljedećoj verziji).
+- **Pronađi** – traženje vina po nazivu, sorti ili proizvođaču.
 - **Traži** – kriteriji iz cijelog obrasca te vrsta, cijena i čaša; predlošci (gotovi i vlastiti). Vino mora imati sve kriterije, a unutar kriterija vrijedi bilo koji odabrani odgovor (za višestruke odgovore može i „sve odabrane”).
 - **Stranica vina** – isti kotač, sve stavke s medijanom i raspodjelom odgovora, filtrirane stavke označene, berbe, medijan cijene, najčešća čaša.
 - **Podrum** – moje recenzije (uređivanje i brisanje), jezik, zadana privatnost.
@@ -43,8 +43,16 @@ Provjere: `npx tsc --noEmit` i `npx expo lint`.
 - `src/components/` – kotač, čaša, obrazac recenzije, popisi
 - `scripts/make-icons.js` – ikone iz loga; `scripts/inline-web.mjs` – web u jednoj datoteci
 
-## Sljedeći koraci
+## Web aplikacija na GitHub Pages
 
-1. **Supabase** (EU poslužitelj): prijava mailom, zajednička baza vina i recenzija, sinkronizacija između uređaja, javne i privatne recenzije.
-2. **Skeniranje etikete**: kamera i čitanje teksta na uređaju, traženje vina po pročitanom nazivu, novo vino ako ga nema.
-3. Gradnja za trgovine preko EAS (Apple Developer i Google Play računi).
+Svaki push na granu `main` automatski izgradi i objavi web aplikaciju (`.github/workflows/pages.yml`) na
+**https://sirrikard38-wq.github.io/batonnage/**. Jednom treba uključiti: GitHub → Settings → Pages → Source: **GitHub Actions**.
+
+Na mobitelu: otvori adresu, pa **Dodaj na početni zaslon** (iPhone: Safari → Dijeli → Dodaj na početni zaslon; Android: Chrome → izbornik → Instaliraj aplikaciju / Dodaj na početni zaslon). Aplikacija se tada otvara kao prava aplikacija, s ikonom.
+
+Lokalno isto: `EXPO_BASE_URL=/batonnage npx expo export --platform web && EXPO_BASE_URL=/batonnage node scripts/pages.mjs`.
+
+## Kasnije
+
+- Zajednička baza (medijan svih korisnika), prijava mailom i sinkronizacija između uređaja.
+- Skeniranje etikete.

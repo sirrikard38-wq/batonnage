@@ -112,7 +112,7 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {name === 'index' ? <><Path d="M8 3h8l-1 7a3 3 0 0 1-6 0z" {...p} /><Path d="M12 13v6M8 21h8" {...p} /></> : null}
-      {name === 'pronadji' ? <Path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" {...p} /> : null}
+      {name === 'pronadji' ? <><Path d="M10 2.5h4M10.5 2.5v4L8 10v10.5h8V10l-2.5-3.5v-4" {...p} /><Path d="M8 14h8" {...p} /></> : null}
       {name === 'trazi' ? <><Circle cx={11} cy={11} r={7} {...p} /><Path d="M20 20l-3.5-3.5" {...p} /></> : null}
       {name === 'podrum' ? <><Path d="M6 4 C3 9 3 15 6 20 H18 C21 15 21 9 18 4 Z" {...p} /><Path d="M4.6 9 H19.4 M4.6 15 H19.4" {...p} /></> : null}
     </Svg>

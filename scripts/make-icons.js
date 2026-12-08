@@ -30,14 +30,19 @@ function svg(size, { bg, ink, accent, scale, round }) {
     </g></svg>`;
 }
 
-const out = (f) => path.join(__dirname, '..', 'assets', f);
+const out = (f) => path.join(__dirname, '..', f.includes('/') ? f : path.join('assets', f));
 const jobs = [
   ['icon.png', 1024, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.62 }],
   ['android-icon-foreground.png', 512, { ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.42 }],
   ['android-icon-background.png', 512, { bg: '#8A2442', ink: '#8A2442', accent: '#8A2442', scale: 0.0001 }],
   ['android-icon-monochrome.png', 432, { ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.42 }],
   ['splash-icon.png', 1024, { ink: '#F5EDE6', accent: '#F0C27B', scale: 0.4 }],
-  ['favicon.png', 48, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.72, round: true }]
+  ['favicon.png', 48, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.72, round: true }],
+  // web aplikacija (dodavanje na početni zaslon)
+  ['public/icons/icon-192.png', 192, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.62 }],
+  ['public/icons/icon-512.png', 512, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.62 }],
+  ['public/icons/icon-512-maskable.png', 512, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.5 }],
+  ['public/icons/apple-touch-icon.png', 180, { bg: '#8A2442', ink: '#FFFFFF', accent: '#FFFFFF', scale: 0.62 }]
 ];
 
 (async () => {

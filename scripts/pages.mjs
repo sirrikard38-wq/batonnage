@@ -1,0 +1,31 @@
+// Priprema dist/ (rezultat `expo export --platform web`) za GitHub Pages:
+// naslov, jezik, ikone i manifest za dodavanje na početni zaslon, 404.html za izravne adrese.
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+
+const base = (process.env.EXPO_BASE_URL || '').replace(/\/$/, '');
+let html = readFileSync('dist/index.html', 'utf8');
+
+const head = [
+  '<meta name="description" content="Bâtonnage – vinski dnevnik i degustacijske recenzije.">',
+  '<meta name="theme-color" content="#140B14">',
+  '<meta name="apple-mobile-web-app-capable" content="yes">',
+  '<meta name="mobile-web-app-capable" content="yes">',
+  '<meta name="apple-mobile-web-app-title" content="Bâtonnage">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black">',
+  `<link rel="manifest" href="${base}/manifest.webmanifest">`,
+  `<link rel="apple-touch-icon" href="${base}/icons/apple-touch-icon.png">`,
+  `<link rel="icon" type="image/png" href="${base}/icons/icon-192.png">`,
+  '<link rel="preconnect" href="https://fonts.googleapis.com">',
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700&display=swap">'
+].join('\n    ');
+
+html = html
+  .replace('<html lang="en">', '<html lang="hr">')
+  .replace(/<link rel="icon"[^>]*>/, '')
+  .replace('</title>', '</title>\n    ' + head)
+  .replace('html,\n      body {\n        height: 100%;\n      }', 'html,\n      body {\n        height: 100%;\n        background: #0D070D;\n      }');
+
+writeFileSync('dist/index.html', html);
+copyFileSync('dist/index.html', 'dist/404.html');
+writeFileSync('dist/.nojekyll', '');
+console.log('dist spreman za GitHub Pages' + (base ? ' (putanja ' + base + ')' : ''));
