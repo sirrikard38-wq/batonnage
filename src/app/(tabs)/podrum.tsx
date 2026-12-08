@@ -1,0 +1,81 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MiniGlass } from '../../components/Glass';
+import { LogoMark } from '../../components/parts';
+import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
+import { ITEM_BY_KEY, optionLabel } from '../../data/form';
+import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
+import { useT } from '../../i18n';
+import { allWines, useApp } from '../../store';
+import { C } from '../../theme';
+
+export default function CellarTab() {
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const myReviews = useApp((s) => s.myReviews);
+  const myWines = useApp((s) => s.myWines);
+  const setLang = useApp((s) => s.setLang);
+  const defaultPublic = useApp((s) => s.defaultPublic);
+  const setDefaultPublic = useApp((s) => s.setDefaultPublic);
+  const resetAll = useApp((s) => s.resetAll);
+  const [confirm, setConfirm] = useState(false);
+  const wines = allWines(myWines);
+  const list = [...myReviews].sort((a, b) => b.updatedAt - a.updatedAt);
+
+  const summary = (values: Record<string, string[]>) =>
+    ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <Row gap={12}>
+        <LogoMark size={34} />
+        <H size={30}>bâtonnage</H>
+      </Row>
+      <Row gap={10} style={{ justifyContent: 'space-between' }}>
+        <H size={24}>{t('cellarTitle')}</H>
+        <T size={13} color={C.muted}>{list.length} {list.length === 1 ? t('reviewsOne') : t('reviews')}</T>
+      </Row>
+      {!list.length ? (
+        <View style={{ gap: 12, padding: 16, borderRadius: 16, backgroundColor: C.panel }}>
+          <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
+          <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
+        </View>
+      ) : null}
+      {list.map((r) => {
+        const w = wines.find((x) => x.id === r.wineId);
+        if (!w) return null;
+        const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
+        return (
+          <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
+            <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+              <MiniGlass shape={g} colour={wineColour(w.type, (r.values.boja || [])[0])} level={0.75} width={26} height={44} ink={C.glassInk} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <H size={19}>{w.name} {r.year}</H>
+              <T size={12} color={C.muted}>{w.producer} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')} · {r.public ? t('public') : t('private')}</T>
+              {summary(r.values) ? <T size={12} color={C.gold} numberOfLines={1}>{summary(r.values)}</T> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+
+      <View style={{ gap: 12, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
+        <Label color={C.muted}>{t('settings').toUpperCase()}</Label>
+        <Row gap={8} wrap>
+          <T size={13} style={{ width: 130 }}>{t('language')}</T>
+          <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
+          <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
+        </Row>
+        <Row gap={8} wrap>
+          <T size={13} style={{ width: 130 }}>{t('defaultPrivacy')}</T>
+          <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
+          <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
+        </Row>
+        <T size={12} color={C.muted}>{t('demoNote')}</T>
+        <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
+      </View>
+    </ScrollView>
+  );
+}

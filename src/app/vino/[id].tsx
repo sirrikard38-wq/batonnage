@@ -1,0 +1,131 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Dial } from '../../components/Dial';
+import { MiniGlass } from '../../components/Glass';
+import { Pager } from '../../components/parts';
+import { StatRow } from '../../components/StatRow';
+import { Btn, Chip, H, Row, T } from '../../components/ui';
+import { CATEGORIES, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
+import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
+import { useT } from '../../i18n';
+import { itemStat, wineSummary } from '../../logic/stats';
+import { allReviews, allWines, useApp } from '../../store';
+import { C, MAX_W } from '../../theme';
+
+export default function WinePage() {
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, MAX_W);
+  const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
+  const myWines = useApp((s) => s.myWines);
+  const myReviews = useApp((s) => s.myReviews);
+  const active = useApp((s) => s.search.active);
+  const startReview = useApp((s) => s.startReview);
+  const wine = allWines(myWines).find((w) => w.id === id);
+  const revs = useMemo(() => allReviews(myReviews).filter((r) => r.wineId === id), [myReviews, id]);
+  const [year, setYear] = useState<number | null>(null);
+  const items = wine ? visibleItems(wine.type, 3) : [];
+  const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
+  const [cat, setCat] = useState<number>(firstCat);
+  const [open, setOpen] = useState<string | null>(null);
+
+  if (!wine) {
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
+        <T>{t('wineNotFound')}</T>
+        <Btn label={t('back')} onPress={() => router.replace('/')} />
+      </View>
+    );
+  }
+  const sel = year ? revs.filter((r) => r.year === year) : revs;
+  const sum = wineSummary(sel);
+  const allSum = wineSummary(revs);
+  const glass = (sum.glass && GLASS_BY_ID[sum.glass]) || defaultGlass(wine.type);
+  const price = PRICES.find((p) => p.id === sum.price);
+  const mine = myReviews.filter((r) => r.wineId === wine.id);
+  const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
+  const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
+
+  const page = (c: number) => {
+    const its = items.filter((i) => i.cat === c);
+    const nf = its.filter((i) => active.includes(i.key)).length;
+    return (
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 14, alignItems: 'center' }}>
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+          <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''} · {t('swipe')}</T>
+        </View>
+        {its.map((item) => (
+          <StatRow
+            key={item.key}
+            item={item}
+            stat={itemStat(item, sel, wine.type)}
+            filtered={active.includes(item.key)}
+            open={open === item.key}
+            onToggle={() => setOpen(open === item.key ? null : item.key)}
+            lang={lang}
+            noData={t('noData')}
+            filterTag={t('filter')}
+          />
+        ))}
+      </View>
+    );
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
+        <Row gap={10}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+            <T size={18}>←</T>
+          </Pressable>
+          {saved ? <T size={13} color={C.gold} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
+        </Row>
+        <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
+        <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}{wine.demo ? ' · ' + t('demo') : ''}</T>
+        <Row wrap gap={6} style={{ paddingTop: 4 }}>
+          <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />
+          {allSum.years.map((y) => <Chip key={y} small label={`${y} · ${revs.filter((r) => r.year === y).length}`} on={year === y} onPress={() => setYear(y)} />)}
+        </Row>
+        <T size={12} color={C.muted}>
+          {sum.n} {sum.n === 1 ? t('reviewsOne') : t('reviews')}
+          {price ? ` · ${t('medianPrice')} ${price[lang]}` : ''}
+          {sum.alcohol ? ` · ${String(sum.alcohol).replace('.', ',')} % vol.` : ''}
+          {sum.glass ? ` · ${t('glassShort')}: ${GLASS_BY_ID[sum.glass]?.name[lang] ?? ''}` : ''}
+        </T>
+      </View>
+
+      <Dial
+        labels={CATEGORIES.map((c) => tr(c, lang))}
+        active={cat}
+        progress={[0, 1, 2, 3].map((i) => (i === cat ? 1 : 0))}
+        dots={dots}
+        onPick={setCat}
+        glass={glass}
+        colour={wineColour(wine.type, sum.boja || undefined)}
+        level={sel.length ? 0.86 : 0}
+      />
+
+      <View style={{ borderTopWidth: 1, borderColor: C.line }}>
+        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} />
+      </View>
+
+      <View style={{ paddingHorizontal: 20, gap: 14 }}>
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); router.navigate('/'); }} />
+        {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
+        {mine.map((r) => (
+          <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+            <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={C.text2} />
+            <View style={{ flex: 1 }}>
+              <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>
+              {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
+            </View>
+            <T size={12} color={C.gold} w={600}>{t('edit')}</T>
+          </Pressable>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}

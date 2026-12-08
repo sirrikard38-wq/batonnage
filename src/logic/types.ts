@@ -1,0 +1,63 @@
+import type { Level, WineType } from '../data/form';
+
+export type Wine = {
+  id: string;
+  name: string;
+  producer: string;
+  sort: string;
+  region: string;
+  type: WineType;
+  demo?: boolean;
+  createdAt: number;
+};
+
+export type Review = {
+  id: string;
+  wineId: string;
+  mine: boolean;
+  year: number;
+  alcohol: number;
+  price: string;
+  level: Level;
+  glass?: string;
+  values: Record<string, string[]>;
+  notes: string;
+  public: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** Recenzija u izradi (polja su tekst dok ih korisnik upisuje). */
+export type Draft = {
+  wineId: string | null;
+  type: WineType;
+  year: string;
+  alcohol: string;
+  price: string;
+  level: Level;
+  glass: string | null;
+  values: Record<string, string[]>;
+  notes: string;
+  public: boolean;
+};
+
+export type SearchMode = 'any' | 'all';
+
+export type Template = {
+  id: string;
+  name: string;
+  builtin?: boolean;
+  active: string[];
+  vals: Record<string, string[]>;
+  modes: Record<string, SearchMode>;
+};
+
+export type SearchState = {
+  q: string;
+  active: string[];
+  vals: Record<string, string[]>;
+  modes: Record<string, SearchMode>;
+  tpl: string | null;
+};
+
+export const uid = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

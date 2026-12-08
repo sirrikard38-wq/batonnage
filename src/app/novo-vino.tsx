@@ -1,0 +1,58 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Btn, Chip, H, Label, Row, T } from '../components/ui';
+import { WINE_TYPES, WineType } from '../data/form';
+import { useT } from '../i18n';
+import { useApp } from '../store';
+import { body, C } from '../theme';
+
+export default function NewWine() {
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ name?: string }>();
+  const addWine = useApp((s) => s.addWine);
+  const startReview = useApp((s) => s.startReview);
+  const [f, setF] = useState({ name: params.name || '', producer: '', sort: '', region: '' });
+  const [type, setType] = useState<WineType>('bijelo');
+  const [err, setErr] = useState<string[]>([]);
+
+  const fields: [keyof typeof f, string][] = [['name', t('wineName')], ['producer', t('producer')], ['sort', t('sort')], ['region', t('region')]];
+  const submit = () => {
+    const miss = fields.filter(([k]) => !f[k].trim()).map(([, l]) => l);
+    setErr(miss);
+    if (miss.length) return;
+    const id = addWine({ name: f.name.trim(), producer: f.producer.trim(), sort: f.sort.trim(), region: f.region.trim(), type });
+    startReview(id);
+    router.dismissTo('/');
+  };
+
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 40, gap: 18 }}>
+      <Label>{t('newWine').toUpperCase()}</Label>
+      <H size={32}>{t('newWine')}</H>
+      {fields.map(([k, label]) => (
+        <View key={k} style={{ gap: 6 }}>
+          <T size={12} color={C.muted} w={600}>{label}</T>
+          <TextInput
+            value={f[k]}
+            onChangeText={(v) => setF({ ...f, [k]: v })}
+            accessibilityLabel={label}
+            placeholderTextColor={C.dim}
+            style={[body(500), { height: 46, borderRadius: 12, borderWidth: 1, borderColor: err.includes(label) ? C.danger : C.chipLine, paddingHorizontal: 14, color: C.text, fontSize: 16, backgroundColor: C.panel }]}
+          />
+        </View>
+      ))}
+      <View style={{ gap: 8 }}>
+        <T size={12} color={C.muted} w={600}>{t('wineType')}</T>
+        <Row wrap gap={8}>
+          {WINE_TYPES.map((w) => <Chip key={w.id} label={w[lang]} on={type === w.id} onPress={() => setType(w.id as WineType)} />)}
+        </Row>
+      </View>
+      {err.length ? <T size={13} color={C.danger}>{t('needField', { f: err.join(', ') })}</T> : null}
+      <Btn label={t('continue')} onPress={submit} />
+      <Btn label={t('cancel')} kind="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+    </ScrollView>
+  );
+}

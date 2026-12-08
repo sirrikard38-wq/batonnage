@@ -1,0 +1,155 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
+import type { Lang, Level, WineType } from '../data/form';
+import { DEMO_REVIEWS, DEMO_WINES } from '../data/seed';
+import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
+
+/** Spremište koje nikad ne ruši aplikaciju (npr. preglednik bez localStorage). */
+const safeStorage: StateStorage = {
+  getItem: async (k) => {
+    try { return await AsyncStorage.getItem(k); } catch { return null; }
+  },
+  setItem: async (k, v) => {
+    try { await AsyncStorage.setItem(k, v); } catch { /* bez trajnog spremanja */ }
+  },
+  removeItem: async (k) => {
+    try { await AsyncStorage.removeItem(k); } catch { /* ništa */ }
+  }
+};
+
+export const emptyDraft = (pub = true): Draft => ({
+  wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', level: 2, glass: null, values: {}, notes: '', public: pub
+});
+
+export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: ('year' | 'alcohol' | 'price' | 'wine')[] };
+
+export function validateDraft(d: Draft): SaveResult | null {
+  const missing: ('year' | 'alcohol' | 'price' | 'wine')[] = [];
+  if (!d.wineId) missing.push('wine');
+  const y = parseInt(d.year, 10);
+  if (!(y >= 1900 && y <= 2100)) missing.push('year');
+  const a = parseFloat(d.alcohol.replace(',', '.'));
+  if (!(a >= 3 && a <= 25)) missing.push('alcohol');
+  if (!d.price) missing.push('price');
+  return missing.length ? { ok: false, missing } : null;
+}
+
+export function draftFromReview(r: Review, type: WineType): Draft {
+  return {
+    wineId: r.wineId, type, year: String(r.year), alcohol: String(r.alcohol).replace('.', ','), price: r.price, level: r.level,
+    glass: r.glass || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public
+  };
+}
+
+function toReview(d: Draft, base?: Review): Review {
+  const now = Date.now();
+  return {
+    id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
+    alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, level: d.level, glass: d.glass || undefined,
+    values: d.values, notes: d.notes.trim(), public: d.public, createdAt: base?.createdAt || now, updatedAt: now
+  };
+}
+
+export const BUILTIN_TEMPLATES: Template[] = [
+  { id: 'tpl-ljeto', name: 'Svježe ljetno bijelo|Fresh summer white', builtin: true, active: ['vrsta', 'svjezina', 'seceri'], vals: { vrsta: ['bijelo'], svjezina: ['izrazena', 'visoka'], seceri: ['suho'] }, modes: {} },
+  { id: 'tpl-lezanje', name: 'Za odležavanje|For ageing', builtin: true, active: ['struktura', 'sazr'], vals: { struktura: ['puno', 'robusna'], sazr: ['nekoliko', 'dugo'] }, modes: {} },
+  { id: 'tpl-riba', name: 'Uz ribu|With fish', builtin: true, active: ['uskl'], vals: { uskl: ['riba'] }, modes: {} },
+  { id: 'tpl-20', name: 'Do 20 €|Under €20', builtin: true, active: ['cijena'], vals: { cijena: ['p0', 'p1'] }, modes: {} },
+  { id: 'tpl-desert', name: 'Slatko uz desert|Sweet with dessert', builtin: true, active: ['seceri'], vals: { seceri: ['poluslatko', 'slatko'] }, modes: {} }
+];
+
+type AppState = {
+  lang: Lang;
+  defaultPublic: boolean;
+  myWines: Wine[];
+  myReviews: Review[];
+  draft: Draft;
+  search: SearchState;
+  myTemplates: Template[];
+  setLang: (l: Lang) => void;
+  setDefaultPublic: (p: boolean) => void;
+  addWine: (w: Omit<Wine, 'id' | 'createdAt'>) => string;
+  startReview: (wineId: string) => void;
+  setDraft: (patch: Partial<Draft>) => void;
+  resetDraft: () => void;
+  saveDraft: () => SaveResult;
+  saveReview: (id: string, d: Draft) => SaveResult;
+  deleteReview: (id: string) => void;
+  setSearch: (patch: Partial<SearchState>) => void;
+  saveTemplate: () => void;
+  deleteTemplate: (id: string) => void;
+  resetAll: () => void;
+};
+
+const initialSearch: SearchState = { q: '', active: ['svjezina', 'seceri', 'arome'], vals: { svjezina: ['izrazena', 'visoka'], seceri: ['suho'] }, modes: {}, tpl: null };
+
+export const useApp = create<AppState>()(
+  persist(
+    (set, get) => ({
+      lang: 'hr',
+      defaultPublic: true,
+      myWines: [],
+      myReviews: [],
+      draft: emptyDraft(),
+      search: initialSearch,
+      myTemplates: [],
+      setLang: (lang) => set({ lang }),
+      setDefaultPublic: (defaultPublic) => set({ defaultPublic }),
+      addWine: (w) => {
+        const id = uid();
+        set({ myWines: [...get().myWines, { ...w, id, createdAt: Date.now() }] });
+        return id;
+      },
+      startReview: (wineId) => {
+        const wine = allWines(get().myWines).find((w) => w.id === wineId);
+        const d = get().draft;
+        const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level };
+        set({ draft: { ...fresh, wineId, type: wine?.type || 'bijelo' } });
+      },
+      setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
+      resetDraft: () => set({ draft: { ...emptyDraft(get().defaultPublic), level: get().draft.level } }),
+      saveDraft: () => {
+        const d = get().draft;
+        const bad = validateDraft(d);
+        if (bad) return bad;
+        const r = toReview(d);
+        set({ myReviews: [r, ...get().myReviews], draft: { ...emptyDraft(get().defaultPublic), level: d.level } });
+        return { ok: true, id: r.id, wineId: r.wineId };
+      },
+      saveReview: (id, d) => {
+        const bad = validateDraft(d);
+        if (bad) return bad;
+        const base = get().myReviews.find((r) => r.id === id);
+        const r = toReview(d, base);
+        set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)) });
+        return { ok: true, id: r.id, wineId: r.wineId };
+      },
+      deleteReview: (id) => set({ myReviews: get().myReviews.filter((r) => r.id !== id) }),
+      setSearch: (patch) => set({ search: { ...get().search, ...patch } }),
+      saveTemplate: () => {
+        const s = get().search;
+        const n = get().myTemplates.length + 1;
+        const tpl: Template = { id: uid(), name: '#' + n, active: [...s.active], vals: JSON.parse(JSON.stringify(s.vals)), modes: { ...s.modes } };
+        set({ myTemplates: [...get().myTemplates, tpl], search: { ...s, tpl: tpl.id } });
+      },
+      deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: get().search.tpl === id ? null : get().search.tpl } }),
+      resetAll: () => set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [] })
+    }),
+    {
+      name: 'batonnage-v1',
+      storage: createJSONStorage(() => safeStorage),
+      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates })
+    }
+  )
+);
+
+export function allWines(mine: Wine[]): Wine[] {
+  return [...mine, ...DEMO_WINES];
+}
+
+export function allReviews(mine: Review[]): Review[] {
+  return [...mine, ...DEMO_REVIEWS];
+}
+
+export type { Level };

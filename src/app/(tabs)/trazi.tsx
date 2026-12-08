@@ -1,0 +1,144 @@
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Chip, H, Label, Row, T } from '../../components/ui';
+import { norm } from '../../components/WineList';
+import { CATEGORIES, PRICES } from '../../data/form';
+import { resultsLabel, useT } from '../../i18n';
+import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
+import { matches, wineProfile } from '../../logic/stats';
+import type { Template } from '../../logic/types';
+import { allReviews, allWines, BUILTIN_TEMPLATES, useApp } from '../../store';
+import { body, C } from '../../theme';
+
+export default function SearchTab() {
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const s = useApp((x) => x.search);
+  const setSearch = useApp((x) => x.setSearch);
+  const myTemplates = useApp((x) => x.myTemplates);
+  const saveTemplate = useApp((x) => x.saveTemplate);
+  const deleteTemplate = useApp((x) => x.deleteTemplate);
+  const myWines = useApp((x) => x.myWines);
+  const myReviews = useApp((x) => x.myReviews);
+  const [picker, setPicker] = useState(false);
+
+  const profiles = useMemo(() => {
+    const reviews = allReviews(myReviews);
+    return allWines(myWines).map((w) => {
+      const rs = reviews.filter((r) => r.wineId === w.id);
+      return { w, n: rs.length, p: wineProfile(w, rs) };
+    });
+  }, [myWines, myReviews]);
+
+  const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
+  const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
+  const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null });
+  const nq = norm(s.q.trim());
+  const results = profiles.filter((x) => (!nq || norm(`${x.w.name} ${x.w.sort} ${x.w.producer} ${x.w.region}`).includes(nq)) && matches(x.p, s.active, s.vals, s.modes));
+
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <H size={34}>{t('searchTitle')}</H>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
+        <T size={16} color={C.muted}>⌕</T>
+        <TextInput value={s.q} onChangeText={(q) => setSearch({ q })} placeholder={t('searchWine')} placeholderTextColor={C.dim} accessibilityLabel={t('searchWine')} style={[body(500), { flex: 1, color: C.text, fontSize: 16, padding: 0 }]} />
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {[...BUILTIN_TEMPLATES, ...myTemplates].map((tp) => (
+            <Chip key={tp.id} small label={tplName(tp)} on={s.tpl === tp.id} onPress={() => setSearch({ tpl: tp.id, active: [...tp.active], vals: JSON.parse(JSON.stringify(tp.vals)), modes: { ...tp.modes } })} />
+          ))}
+          <Chip small dashed label={t('saveTemplate')} onPress={saveTemplate} />
+        </ScrollView>
+        {s.tpl && !s.tpl.startsWith('tpl-') ? (
+          <Pressable onPress={() => deleteTemplate(s.tpl as string)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
+            <T size={12} color={C.danger} w={600}>× {tplName(myTemplates.find((x) => x.id === s.tpl) || { id: '', name: '#?', active: [], vals: {}, modes: {} })}</T>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <T size={12} color={C.muted}>{t('searchInfo')}</T>
+
+      {s.active.map((k) => {
+        const c = CRIT_BY_KEY[k];
+        if (!c) return null;
+        const chosen = s.vals[k] || [];
+        const mode = s.modes[k] || 'any';
+        return (
+          <View key={k} style={{ paddingTop: 12, borderTopWidth: 1, borderColor: C.line, gap: 10 }}>
+            <Row gap={8}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <H size={22}>{c.label[lang]}</H>
+                <T size={11} color={C.muted} w={600} style={{ letterSpacing: 1 }}>{groupName(c.group).toUpperCase()}</T>
+              </View>
+              <Pressable
+                onPress={() => {
+                  const vals = { ...s.vals };
+                  delete vals[k];
+                  setSearch({ active: s.active.filter((x) => x !== k), vals, tpl: null });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={'×  ' + c.label[lang]}
+                style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <T size={16}>×</T>
+              </Pressable>
+            </Row>
+            {c.multi ? (
+              <Row gap={6} wrap>
+                <T size={12} color={C.muted}>{t('mustHave')}</T>
+                <Chip small label={t('anyOf')} on={mode === 'any'} onPress={() => setSearch({ modes: { ...s.modes, [k]: 'any' } })} />
+                <Chip small label={t('allOf')} on={mode === 'all'} onPress={() => setSearch({ modes: { ...s.modes, [k]: 'all' } })} />
+              </Row>
+            ) : null}
+            <Row wrap gap={6}>
+              {c.options.map((op) => {
+                const on = chosen.includes(op.id);
+                return <Chip key={op.id} small label={op[lang]} on={on} onPress={() => setVals(k, on ? chosen.filter((x) => x !== op.id) : [...chosen, op.id])} />;
+              })}
+            </Row>
+          </View>
+        );
+      })}
+
+      <Chip dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
+      {picker ? (
+        <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: C.panel }}>
+          {[-1, 0, 1, 2, 3].map((g) => {
+            const list = CRITERIA.filter((c) => c.group === g && !s.active.includes(c.key));
+            if (!list.length) return null;
+            return (
+              <View key={g} style={{ gap: 6 }}>
+                <Label color={C.muted}>{groupName(g).toUpperCase()}</Label>
+                <Row wrap gap={6}>
+                  {list.map((c) => <Chip key={c.key} small label={'+ ' + c.label[lang]} onPress={() => { setSearch({ active: [...s.active, c.key], tpl: null }); setPicker(false); }} />)}
+                </Row>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <H size={26} style={{ marginTop: 6 }}>{resultsLabel(lang, results.length)}</H>
+      {results.map(({ w, n, p }) => {
+        const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
+        const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
+        return (
+          <Pressable key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, gap: 4 })}>
+            <Row gap={8} wrap>
+              <H size={21}>{w.name}</H>
+              {w.demo ? <T size={10} color={C.gold} w={700} style={{ letterSpacing: 1 }}>{t('demo').toUpperCase()}</T> : null}
+            </Row>
+            <T size={12} color={C.muted}>{w.producer} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
+            {line ? <T size={12} color={C.gold}>{line}</T> : null}
+          </Pressable>
+        );
+      })}
+      {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
+    </ScrollView>
+  );
+}

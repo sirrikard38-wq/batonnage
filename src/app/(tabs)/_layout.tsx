@@ -1,0 +1,54 @@
+import { Tabs } from 'expo-router/js-tabs';
+import React from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TabIcon } from '../../components/parts';
+import { Key, useT } from '../../i18n';
+import { body, C } from '../../theme';
+
+const LABELS: Record<string, Key> = { index: 'tabReview', pronadji: 'tabFind', trazi: 'tabSearch', podrum: 'tabCellar' };
+
+type BarProps = {
+  state: { index: number; routes: { key: string; name: string }[] };
+  emitter: { emit: (e: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean } };
+  navigateToTab: (routeKey: string) => void;
+};
+
+function TabBar({ state, emitter, navigateToTab }: BarProps) {
+  const insets = useSafeAreaInsets();
+  const { t } = useT();
+  return (
+    <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
+      {state.routes.map((r, i) => {
+        const on = state.index === i;
+        const col = on ? C.gold : C.dim;
+        return (
+          <Pressable
+            key={r.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+              if (!on && !e.defaultPrevented) navigateToTab(r.key);
+            }}
+            style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+          >
+            <TabIcon name={r.name} color={col} />
+            <Text style={[body(700), { fontSize: 11, letterSpacing: 0.8, color: col }]}>{t(LABELS[r.name] || 'tabReview').toUpperCase()}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }} tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="pronadji" />
+      <Tabs.Screen name="trazi" />
+      <Tabs.Screen name="podrum" />
+    </Tabs>
+  );
+}
