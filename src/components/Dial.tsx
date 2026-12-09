@@ -1,6 +1,6 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop, Text as SvgText, TextPath } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import type { GlassShape } from '../data/glasses';
 import { C, HEAD_FAMILY, MAX_W } from '../theme';
 import { Glass } from './Glass';
@@ -22,6 +22,8 @@ type Props = {
   active: number;
   /** Ispunjenost svake kategorije 0–1 (svijetli dio luka). */
   progress: number[];
+  /** Broj stavki po kategoriji – luk se dijeli na toliko dijelova. */
+  counts?: number[];
   dots?: boolean[];
   onPick: (i: number) => void;
   glass: GlassShape;
@@ -39,8 +41,56 @@ const R_OUT = 118;
 const wedge = (cx: number, cy: number, r0: number, r1: number, a0: number, a1: number) =>
   `M${pt(cx, cy, r0, a0)} A${r0} ${r0} 0 0 1 ${pt(cx, cy, r0, a1)} L${pt(cx, cy, r1, a1)} A${r1} ${r1} 0 0 0 ${pt(cx, cy, r1, a0)} Z`;
 
+/** Dio luka kao kobasica: u sredini pun, prema spoju se lagano suzi (blagi zavoj prema unutra). */
+function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capStart: boolean, capEnd: boolean): string {
+  const W = 10;
+  const steps = 10;
+  const w = (t: number) => W * (0.8 + 0.2 * Math.sin(Math.PI * t));
+  const outer: string[] = [];
+  const inner: string[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = k / steps;
+    const a = b0 + (b1 - b0) * t;
+    outer.push(pt(cx, cy, r + w(t) / 2, a));
+    inner.unshift(pt(cx, cy, r - w(t) / 2, a));
+  }
+  const e = (w(0) / 2).toFixed(2);
+  // na krajevima kategorije zaobljeno, između dijelova ravni spoj
+  const endCap = capEnd ? ` A${e} ${e} 0 0 1 ${inner[0]}` : ` L${inner[0]}`;
+  const startCap = capStart ? ` A${e} ${e} 0 0 1 ${outer[0]}` : ' Z';
+  return 'M' + outer.join(' L') + endCap + ' L' + inner.join(' L') + (capStart ? startCap + ' Z' : startCap);
+}
+
+/** Kut koji se glatko pomakne do novog (najkraćim putem). */
+function useAngle(target: number): number {
+  const [a, setA] = useState(target);
+  const cur = useRef(a);
+  useEffect(() => {
+    cur.current = a;
+  });
+  useEffect(() => {
+    const from = cur.current;
+    let d = ((target - from) % 360 + 540) % 360 - 180;
+    if (Math.abs(d) < 0.01) return;
+    const to = from + d;
+    let raf = 0;
+    let start = 0;
+    const step = (now: number) => {
+      if (!start) start = now;
+      const t = Math.min(1, (now - start) / 380);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      setA(from + (to - from) * e);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    d = 0;
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return a;
+}
+
 /** Kotač: četiri kategorije oko čaše na bijeloj podlozi; odabrana svijetli kao kriška. */
-export function Dial({ labels, active, progress, dots, onPick, glass, colour, level, sparkling }: Props) {
+export function Dial({ labels, active, progress, counts, dots, onPick, glass, colour, level, sparkling }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   // natpisi su uz kotač (najslabija nijansa), odabrano je u boji odabranih elemenata
   const pal = usePalAt(0);
@@ -57,8 +107,10 @@ export function Dial({ labels, active, progress, dots, onPick, glass, colour, le
     { top: DIAL_H - 40, left: CX - 60, width: 120, height: 40 },
     { top: CY - 40, left: 0, width: CX - 70, height: 80 }
   ];
-  const [s0, s1] = SPANS[active] || SPANS[0];
-  const rays = Array.from({ length: 7 }, (_, k) => s0 - 4 + ((s1 - s0 + 8) * (k + 0.5)) / 7);
+  // svjetlo odabrane kategorije glatko klizi do nove (najkraćim putem oko kruga)
+  const mid = useAngle(active * 90);
+  const s0 = mid - 40;
+  const s1 = mid + 40;
   const labelFill = (i: number) => (active === i ? pal.selText : pal.wine ? pal.text : C.muted);
   return (
     <View style={{ height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
@@ -70,8 +122,8 @@ export function Dial({ labels, active, progress, dots, onPick, glass, colour, le
               <Stop offset="1" stopColor={colour} stopOpacity={0} />
             </RadialGradient>
             <RadialGradient id={'slice' + uid} cx={CX} cy={CY} r={R_OUT} gradientUnits="userSpaceOnUse">
-              <Stop offset="0.6" stopColor={pal.sel} stopOpacity={0.75} />
-              <Stop offset="0.84" stopColor={pal.sel} stopOpacity={0.32} />
+              <Stop offset="0.6" stopColor={pal.sel} stopOpacity={0.23} />
+              <Stop offset="0.84" stopColor={pal.sel} stopOpacity={0.1} />
               <Stop offset="1" stopColor={pal.sel} stopOpacity={0} />
             </RadialGradient>
             {paths.map((d, i) => <Path key={i} id={`lp${i}${uid}`} d={d} />)}
@@ -79,18 +131,17 @@ export function Dial({ labels, active, progress, dots, onPick, glass, colour, le
           <Circle cx={CX} cy={CY} r={116} fill={`url(#glow${uid})`} />
           {/* odabrana kategorija zasvijetli kao kriška sa zrakama iz kruga */}
           <Path d={wedge(CX, CY, 66, R_OUT, s0 - 8, s1 + 8)} fill={`url(#slice${uid})`} />
-          {rays.map((a, k) => {
-            const [x1, y1] = pt(CX, CY, 86, a).split(' ').map(Number);
-            const [x2, y2] = pt(CX, CY, R_OUT - 2, a).split(' ').map(Number);
-            return <Line key={'r' + k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={`url(#slice${uid})`} strokeWidth={1.4} strokeLinecap="round" />;
-          })}
           <Circle cx={CX} cy={CY} r={74} fill="#FFFFFF" />
-          {SPANS.map(([a0, a1], i) => (
-            <Path key={'b' + i} d={arcCW(CX, CY, 80, a0, a1)} fill="none" stroke={active === i ? '#5A3A50' : '#2E1D2A'} strokeWidth={9} strokeLinecap="round" />
-          ))}
           {SPANS.map(([a0, a1], i) => {
-            const f = Math.max(0, Math.min(1, progress[i] || 0));
-            return f > 0 ? <Path key={'p' + i} d={arcCW(CX, CY, 80, a0, a0 + Math.max(4, (a1 - a0) * f))} fill="none" stroke={pal.sel} strokeWidth={9} strokeLinecap="round" /> : null;
+            // luk je podijeljen na onoliko dijelova koliko kategorija ima stavki; ispunjeni svijetle
+            const n = Math.max(1, (counts && counts[i]) || 1);
+            const lit = Math.round(Math.max(0, Math.min(1, progress[i] || 0)) * n);
+            const base = active === i ? '#5A3A50' : '#2E1D2A';
+            return Array.from({ length: n }, (_, k) => {
+              const b0 = a0 + ((a1 - a0) * k) / n;
+              const b1 = a0 + ((a1 - a0) * (k + 1)) / n;
+              return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1)} fill={k < lit ? pal.sel : base} />;
+            });
           })}
           {[45, 135, 225, 315].map((a) => {
             const [x, y] = pt(CX, CY, 95, a).split(' ').map(Number);

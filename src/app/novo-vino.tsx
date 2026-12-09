@@ -27,7 +27,7 @@ export default function NewWine() {
     const id = addWine({ name: f.name.trim(), producer: f.producer.trim(), sort: f.sort.trim(), region: f.region.trim(), type });
     // vino dodano iz Skeniraj: slika etikete ide u njegovu prvu recenziju
     startReview(id, params.scan && scanPhoto ? scanPhoto : undefined);
-    router.dismissTo('/');
+    router.dismissTo({ pathname: '/', params: { w: id } });
   };
 
   return (

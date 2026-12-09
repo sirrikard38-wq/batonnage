@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Draft, Wine } from '../logic/types';
+import { validateDraft } from '../store';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
@@ -31,7 +32,8 @@ type Props = {
   wine: Wine;
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
-  onSave: () => string[] | null; // vraća popis polja koja nedostaju
+  /** Spremi s odabranom vidljivošću; vraća popis polja koja nedostaju. */
+  onSave: (pub: boolean) => string[] | null;
   onChangeWine?: () => void;
   onDelete?: () => void;
   mode: 'new' | 'edit';
@@ -114,8 +116,27 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setAdding(null);
     setText('');
   };
+  // Spremi: prvo provjera obaveznih polja, pa prozor „Javno ili Privatno”
+  const [ask, setAsk] = useState(false);
+  // brojke uz razine: koliko stavki ima svaka razina (pojave se na dodir, ~3 s, pa nestanu)
+  const [countsFade] = useState(() => new Animated.Value(0));
+  const flashCounts = () => {
+    countsFade.stopAnimation();
+    Animated.sequence([
+      Animated.timing(countsFade, { toValue: 1, duration: 350, useNativeDriver: false }),
+      Animated.delay(3000),
+      Animated.timing(countsFade, { toValue: 0, duration: 600, useNativeDriver: false })
+    ]).start();
+  };
   const save = () => {
-    const miss = onSave();
+    const bad = validateDraft(draft);
+    const miss = bad && !bad.ok ? bad.missing.filter((m) => m !== 'wine') : [];
+    setMissing(miss);
+    if (!miss.length) setAsk(true);
+  };
+  const finish = (pub: boolean) => {
+    setAsk(false);
+    const miss = onSave(pub);
     setMissing(miss || []);
   };
   const missLabels = missing.map((m) => (m === 'year' ? t('year') : m === 'alcohol' ? t('alcohol') : m === 'price' ? t('price') : t('wineName')));
@@ -240,11 +261,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             </Tone>
           );
         })}
-        {its.length === 0 ? (
-          <View style={{ backgroundColor: C.panel2, borderRadius: 12, padding: 14 }}>
-            <T size={14} color={C.muted} center>{t('beginnerEmpty')}</T>
-          </View>
-        ) : null}
         {c === 3 ? (
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
@@ -305,9 +321,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         </View>
         <View style={{ gap: 8, alignItems: 'flex-end' }}>
           <Btn label={t('save')} onPress={save} style={{ minHeight: 40, paddingHorizontal: 16 }} />
-          <Pressable onPress={() => onChange({ public: !draft.public })} accessibilityRole="switch" accessibilityState={{ checked: draft.public }} style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, justifyContent: 'center' }}>
-            <Text style={[body(600), { fontSize: 12, color: pHead.muted }]}>{draft.public ? t('public') : t('private')}</Text>
-          </Pressable>
         </View>
       </View>
 
@@ -401,10 +414,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         {LEVELS.map((lv, i) => {
           const on = draft.level === i + 1;
           return (
-            <Pressable key={i} onPress={() => onChange({ level: (i + 1) as 1 | 2 | 3 })} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={i} onPress={() => { onChange({ level: (i + 1) as 1 | 2 | 3 }); flashCounts(); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
               <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pLevels.sel : 'transparent' }}>
                 <Text style={[body(600), { fontSize: 14, color: on ? pLevels.selText : pLevels.muted }]}>{tr(lv, lang)}</Text>
               </View>
+              <Animated.View style={{ opacity: countsFade, minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? pLevels.sel : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
+              </Animated.View>
             </Pressable>
           );
         })}
@@ -418,6 +434,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         labels={CATEGORIES.map((c) => tr(c, lang))}
         active={cat}
         progress={perCat.map((p) => (p.n ? p.done / p.n : 0))}
+        counts={perCat.map((p) => p.n)}
         onPick={setCat}
         glass={shape}
         colour={colour}
@@ -428,6 +445,22 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
         <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} />
       </View>
+
+      <Modal visible={ask} transparent animationType="fade" onRequestClose={() => setAsk(false)}>
+        <Tone wine={colour} d={1}>
+          <Pressable onPress={() => setAsk(false)} accessibilityLabel={t('cancel')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.74)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: C.line2, padding: 22, gap: 16 }}>
+              <H size={24} center>{t('savePrompt')}</H>
+              <Row gap={10}>
+                <Btn label={t('public')} onPress={() => finish(true)} style={{ flex: 1 }} />
+                <Btn label={t('private')} onPress={() => finish(false)} style={{ flex: 1 }} />
+              </Row>
+              <T size={12} color={C.muted} center>{t('privacyHint')}</T>
+              <Btn label={t('cancel')} kind="ghost" onPress={() => setAsk(false)} />
+            </Pressable>
+          </Pressable>
+        </Tone>
+      </Modal>
     </Tone>
   );
 }

@@ -103,29 +103,68 @@ export function LogoMark({ size = 40, ink = C.text, accent = C.gold }: { size?: 
   );
 }
 
-/** Vodoravno listanje stranica (kategorija) prstom; visina prati aktivnu stranicu. */
+/**
+ * Vodoravno listanje kategorija prstom, u krug (nakon Zaključnog opet Vidno, kao na kotaču).
+ * Na krajevima su kopije prve i zadnje stranice; kad se stane na kopiju, tiho se skoči na pravu.
+ * Dodir na kotač prelazi ravno na odabranu kategoriju (bez treptanja kroz one između).
+ */
 export function Pager({ width, index, onIndex, pages }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[] }) {
+  const n = pages.length;
   const ref = useRef<ScrollViewInstance>(null);
   const [heights, setHeights] = useState<number[]>([]);
   const shown = useRef(index);
-  useEffect(() => {
-    if (shown.current !== index) {
-      shown.current = index;
-      ref.current?.scrollTo({ x: index * width, animated: true });
+  const busy = useRef(false);
+  const lastX = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const go = (slot: number, animated: boolean) => ref.current?.scrollTo({ x: slot * width, animated });
+
+  const settle = () => {
+    busy.current = false;
+    const slot = Math.round(lastX.current / width);
+    const real = (((slot - 1) % n) + n) % n;
+    if (slot === 0 || slot === n + 1) go(real + 1, false);
+    if (real !== shown.current) {
+      shown.current = real;
+      onIndex(real);
     }
-  }, [index, width]);
+  };
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  // promjena izvana (dodir na kotač): najkraćim putem, jedan glatki korak
   useEffect(() => {
-    if (width > 0) ref.current?.scrollTo({ x: shown.current * width, animated: false });
+    if (!width || shown.current === index) return;
+    const from = shown.current;
+    let d = (((index - from) % n) + n) % n;
+    if (d > n / 2) d -= n;
+    shown.current = index;
+    busy.current = true;
+    const dir = d > 0 ? 1 : -1;
+    // ako je cilj dalje od susjedne, tiho stani uz njega pa klizni jedan korak
+    if (Math.abs(d) > 1) go(index + 1 - dir, false);
+    else go(from + 1, false);
+    const slot = Math.abs(d) > 1 ? index + 1 : from + 1 + dir; // može biti kopija na kraju
+    requestAnimationFrame(() => go(slot, true));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      lastX.current = slot * width;
+      settle();
+    }, 650);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, width, n]);
+  useEffect(() => {
+    if (width > 0) go(shown.current + 1, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width]);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!width) return;
-    const i = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (i >= 0 && i < pages.length && i !== shown.current) {
-      shown.current = i;
-      onIndex(i);
-    }
+    lastX.current = e.nativeEvent.contentOffset.x;
+    if (busy.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(settle, 140);
   };
   if (!width) return null;
+  const slots = [n - 1, ...pages.map((_, i) => i), 0];
   return (
     <ScrollView
       ref={ref}
@@ -137,16 +176,20 @@ export function Pager({ width, index, onIndex, pages }: { width: number; index: 
       style={{ width, height: heights[index] || undefined }}
       contentContainerStyle={{ alignItems: 'flex-start' }}
     >
-      {pages.map((p, i) => (
+      {slots.map((pi, k) => (
         <View
-          key={i}
+          key={k}
           style={{ width }}
-          onLayout={(e) => {
-            const h = Math.ceil(e.nativeEvent.layout.height);
-            setHeights((hs) => (hs[i] === h ? hs : Object.assign([...hs], { [i]: h })));
-          }}
+          onLayout={
+            k === 0 || k === n + 1
+              ? undefined
+              : (e) => {
+                  const h = Math.ceil(e.nativeEvent.layout.height);
+                  setHeights((hs) => (hs[pi] === h ? hs : Object.assign([...hs], { [pi]: h })));
+                }
+          }
         >
-          {p}
+          {pages[pi]}
         </View>
       ))}
     </ScrollView>

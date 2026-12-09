@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T } from '../../components/ui';
@@ -20,16 +20,45 @@ export default function ReviewTab() {
   const myWines = useApp((s) => s.myWines);
   const myReviews = useApp((s) => s.myReviews);
   const [q, setQ] = useState('');
+  // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
+  const reviewOpen = useApp((s) => s.reviewOpen);
+  const setReviewOpen = useApp((s) => s.setReviewOpen);
   const wines = allWines(myWines);
-  const wine = wines.find((w) => w.id === draft.wineId);
+  const wine = reviewOpen ? wines.find((x) => x.id === draft.wineId) : undefined;
+  const pending = !wine ? wines.find((x) => x.id === draft.wineId) : undefined;
+  const open = (id: string) => startReview(id);
+
+  // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
+  const wid = wine?.id;
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web' || !wid) return;
+      const marked = () => !!(window.history.state && (window.history.state as { __bat?: string }).__bat);
+      if (!marked()) window.history.pushState({ ...(window.history.state || {}), __bat: wid }, '', window.location.href);
+      const here = window.location.pathname;
+      const onPop = () => {
+        // natrag s našeg koraka (ista kartica, bez oznake) zatvara vino; natrag na drugu karticu ga ostavlja
+        if (window.location.pathname === here && !marked()) setReviewOpen(false);
+      };
+      window.addEventListener('popstate', onPop);
+      return () => window.removeEventListener('popstate', onPop);
+    }, [wid, setReviewOpen])
+  );
 
   if (!wine) {
     return (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <Label>{t('newReview').toUpperCase()}</Label>
         <H size={32}>{t('chooseWine')}</H>
+        {pending ? (
+          <Pressable onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
+            <Label>{t('continueReview').toUpperCase()}</Label>
+            <H size={22}>{pending.name}</H>
+            <T size={12} color={C.muted}>{pending.sort} · {pending.producer}</T>
+          </Pressable>
+        ) : null}
         <Btn label={t('addWine')} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
-        <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(w) => startReview(w.id)} />
+        <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         <T size={12} color={C.muted}>{t('demoNote')}</T>
       </ScrollView>
@@ -45,8 +74,9 @@ export default function ReviewTab() {
         onChange={setDraft}
         mode="new"
         width={width}
-        onChangeWine={() => setDraft({ wineId: null })}
-        onSave={() => {
+        onChangeWine={() => setReviewOpen(false)}
+        onSave={(pub) => {
+          setDraft({ public: pub });
           const r = saveDraft();
           if (r.ok) {
             router.push({ pathname: '/vino/[id]', params: { id: r.wineId, saved: '1' } });

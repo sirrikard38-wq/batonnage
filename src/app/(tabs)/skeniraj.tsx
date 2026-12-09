@@ -42,7 +42,7 @@ export default function ScanTab() {
     if (scanPhoto) {
       startReview(w.id, scanPhoto);
       setMsg(null);
-      router.navigate('/');
+      router.navigate({ pathname: '/', params: { w: w.id } });
     } else {
       router.push({ pathname: '/vino/[id]', params: { id: w.id } });
     }

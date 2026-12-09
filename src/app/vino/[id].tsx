@@ -116,6 +116,7 @@ export default function WinePage() {
         labels={CATEGORIES.map((c) => tr(c, lang))}
         active={cat}
         progress={[0, 1, 2, 3].map((i) => (i === cat ? 1 : 0))}
+        counts={[0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length)}
         dots={dots}
         onPick={setCat}
         glass={glass}
@@ -129,7 +130,7 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); router.navigate('/'); }} />
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); router.navigate({ pathname: '/', params: { w: wine.id } }); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>

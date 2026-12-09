@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
+import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES } from '../data/seed';
 import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
@@ -71,6 +72,9 @@ type AppState = {
   /** Slika etikete iz Skeniraj koja čeka da se odabere vino. */
   scanPhoto: string | null;
   setScanPhoto: (id: string | null) => void;
+  /** Je li vino otvoreno na kartici Recenzija (ne pamti se – aplikacija kreće od popisa vina). */
+  reviewOpen: boolean;
+  setReviewOpen: (v: boolean) => void;
   setLang: (l: Lang) => void;
   setDefaultPublic: (p: boolean) => void;
   addWine: (w: Omit<Wine, 'id' | 'createdAt'>) => string;
@@ -129,6 +133,8 @@ export const useApp = create<AppState>()(
       search: initialSearch,
       myTemplates: [],
       scanPhoto: null,
+      reviewOpen: false,
+      setReviewOpen: (reviewOpen) => set({ reviewOpen }),
       setScanPhoto: (id) => {
         const old = get().scanPhoto;
         if (old && old !== id && !photoInUse(old, get())) deletePhoto(old);
@@ -144,14 +150,15 @@ export const useApp = create<AppState>()(
       startReview: (wineId, photo) => {
         const wine = allWines(get().myWines).find((w) => w.id === wineId);
         const d = get().draft;
-        const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level };
+        // nova recenzija: čaša predodređena za vrstu vina odmah je odabrana
+        const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level, glass: defaultGlass(wine?.type).id };
         const next: Draft = { ...fresh, wineId, type: wine?.type || 'bijelo' };
         if (photo) {
           // slika iz Skeniraj ide u recenziju; stara neiskorištena slika nacrta se briše
           if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
           next.photo = photo;
         }
-        set({ draft: next, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        set({ draft: next, reviewOpen: true, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
       resetDraft: () => {
@@ -164,7 +171,7 @@ export const useApp = create<AppState>()(
         const bad = validateDraft(d);
         if (bad) return bad;
         const r = toReview(d);
-        set({ myReviews: [r, ...get().myReviews], draft: { ...emptyDraft(get().defaultPublic), level: d.level } });
+        set({ myReviews: [r, ...get().myReviews], draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
       saveReview: (id, d) => {

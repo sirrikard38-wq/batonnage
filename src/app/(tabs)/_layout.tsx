@@ -12,7 +12,7 @@ import { body, C, paletteFor } from '../../theme';
 const LABELS: Record<string, Key> = { index: 'tabReview', skeniraj: 'tabScan', trazi: 'tabSearch', podrum: 'tabCellar' };
 
 type BarProps = {
-  state: { index: number; routes: { key: string; name: string }[] };
+  state: { index: number; routes: { key: string; name: string; params?: { w?: string } }[] };
   emitter: { emit: (e: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean } };
   navigateToTab: (routeKey: string) => void;
 };
@@ -22,7 +22,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const { t } = useT();
   const draft = useApp((s) => s.draft);
   // na kartici Recenzija naglasak dobije nijansu boje vina koje se ocjenjuje
-  const reviewing = state.routes[state.index]?.name === 'index' && !!draft.wineId;
+  const cur = state.routes[state.index];
+  const reviewOpen = useApp((s) => s.reviewOpen);
+  const reviewing = cur?.name === 'index' && !!draft.wineId && reviewOpen;
   // aktivna kartica je odabrani element: uz vino koje se ocjenjuje u njegovoj boji
   const accent = useColourFade(paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText);
   return (

@@ -42,8 +42,8 @@ export default function EditReview() {
         mode="edit"
         width={width}
         keepPhoto={review.photo}
-        onSave={() => {
-          const r = saveReview(review.id, draft);
+        onSave={(pub) => {
+          const r = saveReview(review.id, { ...draft, public: pub });
           if (r.ok) {
             back();
             return null;
