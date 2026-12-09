@@ -172,18 +172,6 @@ export const ITEMS: Item[] = [
     ]
   },
   {
-    key: 'jakostM', cat: 1, level: 1, ordinal: true,
-    label: { hr: 'Jakost mirisa', en: 'Aroma intensity' },
-    def: { hr: 'Snaga mirisa koju osjetiš kad približiš nos čaši.', en: 'How strong the aroma is when you bring your nose to the glass.' },
-    options: [o('neizrazen', 'Neizražen', 'Faint'), o('slabo', 'Slabo izražen', 'Light'), o('prilicno', 'Prilično izražen', 'Moderate'), o('izrazen', 'Izražen', 'Pronounced'), o('vrlo', 'Vrlo izražen', 'Very pronounced')]
-  },
-  {
-    key: 'kakvocaM', cat: 1, level: 2, ordinal: true,
-    label: { hr: 'Kakvoća mirisa', en: 'Aroma quality' },
-    def: { hr: 'Čistoća, ugodnost, profinjenost i tipičnost mirisa, bez nepoželjnih nota.', en: 'How clean, pleasant, refined and typical the aroma is, with no faults.' },
-    options: [o('osrednja', 'Osrednja', 'Average'), o('prilicno_fina', 'Prilično fina', 'Fairly fine'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
-  },
-  {
     key: 'arome', cat: 1, level: 1, multi: true, custom: true,
     label: { hr: 'Prepoznavanje aroma', en: 'Aromas' },
     def: { hr: 'Konkretni mirisi koje prepoznaješ u vinu. Ako si odabrao grupe aroma, ovdje su samo arome iz tih grupa.', en: 'The specific aromas you recognise. If you picked aroma groups, only aromas from those groups are shown.' },
@@ -203,6 +191,18 @@ export const ITEMS: Item[] = [
       o('koza', 'Koža', 'Leather', ['zivotinjske']), o('divljac', 'Divljač', 'Game', ['zivotinjske']),
       o('kava', 'Kava', 'Coffee', ['przene']), o('kakao', 'Kakao', 'Cocoa', ['przene']), o('cokolada', 'Čokolada', 'Chocolate', ['przene']), o('karamel', 'Karamel', 'Caramel', ['przene'])
     ]
+  },
+  {
+    key: 'jakostM', cat: 1, level: 1, ordinal: true,
+    label: { hr: 'Jakost mirisa', en: 'Aroma intensity' },
+    def: { hr: 'Snaga mirisa koju osjetiš kad približiš nos čaši.', en: 'How strong the aroma is when you bring your nose to the glass.' },
+    options: [o('neizrazen', 'Neizražen', 'Faint'), o('slabo', 'Slabo izražen', 'Light'), o('prilicno', 'Prilično izražen', 'Moderate'), o('izrazen', 'Izražen', 'Pronounced'), o('vrlo', 'Vrlo izražen', 'Very pronounced')]
+  },
+  {
+    key: 'kakvocaM', cat: 1, level: 2, ordinal: true,
+    label: { hr: 'Kakvoća mirisa', en: 'Aroma quality' },
+    def: { hr: 'Čistoća, ugodnost, profinjenost i tipičnost mirisa, bez nepoželjnih nota.', en: 'How clean, pleasant, refined and typical the aroma is, with no faults.' },
+    options: [o('osrednja', 'Osrednja', 'Average'), o('prilicno_fina', 'Prilično fina', 'Fairly fine'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
   },
   {
     key: 'kompleksnost', cat: 1, level: 2, ordinal: true,
