@@ -125,14 +125,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   useEffect(() => () => {
     if (countsTimer.current) clearTimeout(countsTimer.current);
   }, []);
-  // svaki dodir: brojke se pojave i ostanu potpuno vidljive punih 2,5 s, pa glatko nestanu
+  // svaki dodir: brojke se pojave i ostanu potpuno vidljive 2 s, pa glatko nestanu
   const flashCounts = () => {
     if (countsTimer.current) clearTimeout(countsTimer.current);
     countsFade.stopAnimation();
     Animated.timing(countsFade, { toValue: 1, duration: 250, useNativeDriver: false }).start();
     countsTimer.current = setTimeout(() => {
       Animated.timing(countsFade, { toValue: 0, duration: 500, useNativeDriver: false }).start();
-    }, 250 + 2500);
+    }, 250 + 2000);
   };
   const save = () => {
     const bad = validateDraft(draft);

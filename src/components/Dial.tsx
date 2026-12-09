@@ -64,22 +64,23 @@ function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capS
   return 'M' + outer.join(' L') + endCap + ' L' + inner.join(' L') + (capStart ? startCap + ' Z' : startCap);
 }
 
-/** Kut koji se glatko pomakne do novog (najkraćim putem). */
-function useAngle(target: number, override: number | null): number {
+/** Kut koji se glatko pomakne do novog (najkraćim putem); dok se povlači prstom, postavlja se izravno. */
+function useAngle(target: number) {
   const [a, setA] = useState(target);
   const cur = useRef(a);
+  const dragging = useRef(false);
   useEffect(() => {
-    // nakon povlačenja prijelaz kreće odande gdje je svjetlo stalo
-    cur.current = override ?? a;
+    cur.current = a;
   });
   useEffect(() => {
     const from = cur.current;
-    let d = ((target - from) % 360 + 540) % 360 - 180;
+    const d = ((((target - from) % 360) + 540) % 360) - 180;
     if (Math.abs(d) < 0.01) return;
     const to = from + d;
     let raf = 0;
     let start = 0;
     const step = (now: number) => {
+      if (dragging.current) return; // prst je preuzeo svjetlo
       if (!start) start = now;
       const t = Math.min(1, (now - start) / 380);
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -87,10 +88,9 @@ function useAngle(target: number, override: number | null): number {
       if (t < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    d = 0;
     return () => cancelAnimationFrame(raf);
   }, [target]);
-  return override ?? a;
+  return { a, setA, dragging };
 }
 
 /** Kotač: četiri kategorije oko čaše na bijeloj podlozi; odabrana svijetli kao kriška. */
@@ -112,9 +112,18 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
     { top: CY - 40, left: 0, width: CX - 70, height: 80 }
   ];
   // svjetlo odabrane kategorije glatko klizi do nove (najkraćim putem oko kruga)
-  const [drag, setDrag] = useState<number | null>(null);
-  useEffect(() => (pos ? pos.sub(setDrag) : undefined), [pos]);
-  const mid = useAngle(active * 90, drag === null ? null : drag * 90);
+  const { a: mid, setA, dragging } = useAngle(active * 90);
+  // dok se kategorije povlače prstom, svjetlo je točno na istom mjestu; kad se pusti, ostaje tamo
+  useEffect(
+    () =>
+      pos
+        ? pos.sub((p) => {
+            dragging.current = p !== null;
+            if (p !== null) setA(p * 90);
+          })
+        : undefined,
+    [pos, setA, dragging]
+  );
   const s0 = mid - 40;
   const s1 = mid + 40;
   const labelFill = (i: number) => (active === i ? pal.selText : pal.wine ? pal.text : C.muted);
