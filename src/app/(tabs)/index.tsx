@@ -74,7 +74,6 @@ export default function ReviewTab() {
         onChange={setDraft}
         mode="new"
         width={width}
-        onChangeWine={() => setReviewOpen(false)}
         onSave={(pub) => {
           setDraft({ public: pub });
           const r = saveDraft();

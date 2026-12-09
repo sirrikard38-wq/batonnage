@@ -103,11 +103,11 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
   const sel = mix(WHITE, wine, 0.75);
   const pal: Palette = {
     wine: true,
-    // slova: osnovno miješanje (60–70 % boje vina), pa 15 % i još 20 % bjelje
-    text: readable(mix(mix(mix(WHITE, wine, 0.6 + 0.1 * dd), WHITE, 0.15), WHITE, 0.2)),
-    muted: readable(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2)),
+    // slova: osnovno miješanje (60–70 % boje vina), pa 15 %, 20 % i još 10 % bjelje
+    text: readable(mix(mix(mix(mix(WHITE, wine, 0.6 + 0.1 * dd), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
+    muted: readable(mix(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
     sel,
-    selText: readable(mix(mix(sel, WHITE, 0.15), WHITE, 0.2)),
+    selText: readable(mix(mix(mix(sel, WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
     ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE
   };
   if (palCache.size > 600) palCache.clear(); // među-boje animacije ne smiju puniti memoriju
