@@ -20,7 +20,7 @@ const safeStorage: StateStorage = {
 };
 
 export const emptyDraft = (pub = true): Draft => ({
-  wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
+  wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', priceExact: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
 });
 
 export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: ('year' | 'alcohol' | 'price' | 'wine')[] };
@@ -38,7 +38,7 @@ export function validateDraft(d: Draft): SaveResult | null {
 
 export function draftFromReview(r: Review, type: WineType): Draft {
   return {
-    wineId: r.wineId, type, year: String(r.year), alcohol: String(r.alcohol).replace('.', ','), price: r.price, level: r.level,
+    wineId: r.wineId, type, year: String(r.year), alcohol: String(r.alcohol).replace('.', ','), price: r.price, priceExact: r.priceExact ? String(r.priceExact).replace('.', ',') : '', level: r.level,
     glass: r.glass || null, photo: r.photo || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public
   };
 }
@@ -47,7 +47,7 @@ function toReview(d: Draft, base?: Review): Review {
   const now = Date.now();
   return {
     id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
-    alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
+    alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, priceExact: d.priceExact ? parseFloat(d.priceExact.replace(',', '.')) : undefined, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
     values: d.values, notes: d.notes.trim(), public: d.public, createdAt: base?.createdAt || now, updatedAt: now
   };
 }

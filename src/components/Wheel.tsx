@@ -12,7 +12,7 @@ const PAD = ((VISIBLE - 1) / 2) * WHEEL_ITEM_H;
 const snapWeb = (Platform.OS === 'web' ? { scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' } : {}) as unknown as ViewStyle;
 const snapItem = (Platform.OS === 'web' ? { scrollSnapAlign: 'center' } : {}) as unknown as ViewStyle;
 
-export type WheelItem = { value: string; label: string };
+export type WheelItem = { value: string; label: string; small?: boolean };
 
 type Props = {
   items: WheelItem[];
@@ -104,7 +104,7 @@ export function Wheel({ items, index, start, onPick, width, label, color, fontSi
             >
               <Animated.Text
                 numberOfLines={1}
-                style={[body(700), { fontSize, color, opacity, transform: [{ perspective: 260 }, { rotateX }, { scale }] }]}
+                style={[body(700), { fontSize: it.small ? Math.round(fontSize * 0.72) : fontSize, color, opacity, transform: [{ perspective: 260 }, { rotateX }, { scale }] }]}
               >
                 {it.label}
               </Animated.Text>

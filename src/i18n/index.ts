@@ -29,7 +29,8 @@ const S = {
     photoNotSaved: 'Slika je dodana, ali je ovaj preglednik ne može trajno spremiti.', photoFailed: 'Slika se nije mogla učitati. Pokušaj ponovno.', photoPermission: 'Aplikacija nema dopuštenje za kameru.',
     groupsAll: 'Odaberi grupe aroma iznad da suziš popis.', groupsOn: 'Samo arome iz odabranih grupa.',
     tabScan: 'Skeniraj', scanTitle: 'Skeniraj etiketu', scanHint: 'Slikaj etiketu pa odaberi vino s popisa ili samo upiši naziv i otvori vino.',
-    whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu recenziju.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić ili dodirni vrijednost u sredini za odabir.'
+    whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu recenziju.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić ili dodirni vrijednost u sredini za odabir.',
+    ownEntry: 'Unesi sam', ok: 'U redu', badYear: 'Upiši godinu od 1900. do {max}.', badAlcohol: 'Upiši alkohol od 3 do 25 %.', badPrice: 'Upiši cijenu u eurima.'
   },
   en: {
     tabReview: 'Review', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
@@ -58,7 +59,8 @@ const S = {
     photoNotSaved: 'The photo was added, but this browser cannot store it permanently.', photoFailed: 'The photo could not be loaded. Please try again.', photoPermission: 'The app has no camera permission.',
     groupsAll: 'Pick aroma groups above to narrow the list.', groupsOn: 'Only aromas from the selected groups.',
     tabScan: 'Scan', scanTitle: 'Scan a label', scanHint: 'Photograph the label, then pick the wine from the list – or just type a name and open the wine.',
-    whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new review.', noTemplate: 'No template', wheelHint: 'Spin the wheel or tap the value in the middle.'
+    whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new review.', noTemplate: 'No template', wheelHint: 'Spin the wheel or tap the value in the middle.',
+    ownEntry: 'Type it', ok: 'OK', badYear: 'Enter a year from 1900 to {max}.', badAlcohol: 'Enter alcohol from 3 to 25 %.', badPrice: 'Enter the price in euros.'
   }
 };
 

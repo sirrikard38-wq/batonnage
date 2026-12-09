@@ -11,13 +11,20 @@ import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
 
-// berba od ove godine (najranije 2026.) unatrag do 1920.; alkohol u koracima od 0,5 % kao na etiketi
+// kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 3–15 % u koracima od 0,5 % (kao na etiketi),
+// cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
 const MAX_YEAR = Math.max(2026, new Date().getFullYear());
-const YEARS: WheelItem[] = Array.from({ length: MAX_YEAR - 1920 + 1 }, (_, k) => ({ value: String(MAX_YEAR - k), label: String(MAX_YEAR - k) }));
-const ALCOHOLS: WheelItem[] = Array.from({ length: 45 }, (_, k) => {
+const OWN = '__own';
+const YEARS: WheelItem[] = Array.from({ length: MAX_YEAR - 2000 + 1 }, (_, k) => ({ value: String(MAX_YEAR - k), label: String(MAX_YEAR - k) }));
+const ALCOHOLS: WheelItem[] = Array.from({ length: 25 }, (_, k) => {
   const v = (3 + k * 0.5).toFixed(1).replace('.', ',');
   return { value: v, label: v };
 });
+const WHEEL_PRICES = PRICES.slice(0, 5);
+const num = (s: string) => parseFloat(s.replace(',', '.'));
+const fmtNum = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+/** Raspon cijene za upisani iznos (za medijan i tražilicu). */
+const priceRange = (eur: number) => (eur <= 10 ? 'p0' : eur <= 20 ? 'p1' : eur <= 35 ? 'p2' : eur <= 60 ? 'p3' : eur <= 100 ? 'p4' : 'p5');
 
 type Props = {
   wine: Wine;
@@ -43,6 +50,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [confirmDel, setConfirmDel] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [openWheel, setOpenWheel] = useState<string | null>(null);
+  const [customFor, setCustomFor] = useState<string | null>(null);
+  const [customText, setCustomText] = useState('');
+  const [customErr, setCustomErr] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
@@ -108,15 +118,67 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
   const missLabels = missing.map((m) => (m === 'year' ? t('year') : m === 'alcohol' ? t('alcohol') : m === 'price' ? t('price') : t('wineName')));
   // kotačići za berbu, alkohol i cijenu (vrijednost se računa tek kad se kotač zavrti ili dodirne)
-  const yearIdx = YEARS.findIndex((y) => y.value === draft.year);
-  const alcNum = parseFloat(draft.alcohol.replace(',', '.'));
-  const alcIdx = alcNum >= 3 && alcNum <= 25 ? Math.round((alcNum - 3) / 0.5) : -1;
-  const priceIdx = PRICES.findIndex((p) => p.id === draft.price);
-  const priceItems: WheelItem[] = PRICES.map((p) => ({ value: p.id, label: p[lang] }));
+  const own: WheelItem = { value: OWN, label: t('ownEntry'), small: true };
+  const yearItems = [...YEARS, own];
+  const alcItems = [...ALCOHOLS, own];
+  const priceItems: WheelItem[] = [...WHEEL_PRICES.map((p) => ({ value: p.id, label: p[lang] })), own];
+  const yIn = YEARS.findIndex((y) => y.value === draft.year);
+  const yOwn = yIn < 0 && /^\d{4}$/.test(draft.year);
+  const aNum = num(draft.alcohol);
+  const aIn = aNum >= 3 && aNum <= 15 && Number.isInteger(aNum * 2) ? Math.round((aNum - 3) * 2) : -1;
+  const aOwn = aIn < 0 && aNum >= 3 && aNum <= 25;
+  const pIn = draft.priceExact ? -1 : WHEEL_PRICES.findIndex((p) => p.id === draft.price);
+  const pOwn = !!draft.priceExact || draft.price === 'p5';
+  const closeWheel = () => {
+    setOpenWheel(null);
+    setCustomFor(null);
+    setCustomErr(null);
+  };
+  const startCustom = (key: string, current: string) => {
+    setCustomFor(key);
+    setCustomText(current);
+    setCustomErr(null);
+  };
   const wheels = [
-    { key: 'year', title: t('year'), items: YEARS, index: yearIdx, start: 0, width: 84, shown: yearIdx >= 0 ? YEARS[yearIdx].label : '', pick: (i: number) => onChange({ year: YEARS[i].value }) },
-    { key: 'alcohol', title: t('alcohol') + ' %', items: ALCOHOLS, index: alcIdx, start: 19, width: 84, shown: alcIdx >= 0 ? ALCOHOLS[alcIdx].label + ' %' : '', pick: (i: number) => onChange({ alcohol: ALCOHOLS[i].value }) },
-    { key: 'price', title: t('price'), items: priceItems, index: priceIdx, start: 1, width: 116, shown: priceIdx >= 0 ? priceItems[priceIdx].label : '', pick: (i: number) => onChange({ price: PRICES[i].id }) }
+    {
+      key: 'year', title: t('year'), items: yearItems, start: 0, width: 84,
+      index: yIn >= 0 ? yIn : yOwn ? YEARS.length : -1,
+      shown: yIn >= 0 || yOwn ? draft.year : '',
+      ph: '1995', kb: 'number-pad' as const,
+      pick: (i: number) => (i === YEARS.length ? startCustom('year', yOwn ? draft.year : '') : (onChange({ year: YEARS[i].value }), setCustomFor(null))),
+      commit: (v: string) => {
+        const y = parseInt(v, 10);
+        if (!(y >= 1900 && y <= MAX_YEAR)) return t('badYear', { max: MAX_YEAR });
+        onChange({ year: String(y) });
+        return null;
+      }
+    },
+    {
+      key: 'alcohol', title: t('alcohol') + ' %', items: alcItems, start: 19, width: 84,
+      index: aIn >= 0 ? aIn : aOwn ? ALCOHOLS.length : -1,
+      shown: aIn >= 0 ? ALCOHOLS[aIn].label + ' %' : aOwn ? fmtNum(aNum) + ' %' : '',
+      ph: '16,5', kb: 'decimal-pad' as const,
+      pick: (i: number) => (i === ALCOHOLS.length ? startCustom('alcohol', aOwn ? fmtNum(aNum) : '') : (onChange({ alcohol: ALCOHOLS[i].value }), setCustomFor(null))),
+      commit: (v: string) => {
+        const n = num(v);
+        if (!(n >= 3 && n <= 25)) return t('badAlcohol');
+        onChange({ alcohol: fmtNum(n) });
+        return null;
+      }
+    },
+    {
+      key: 'price', title: t('price'), items: priceItems, start: 1, width: 116,
+      index: pIn >= 0 ? pIn : pOwn ? WHEEL_PRICES.length : -1,
+      shown: pIn >= 0 ? priceItems[pIn].label : draft.priceExact ? draft.priceExact + ' €' : draft.price === 'p5' ? PRICES[5][lang] : '',
+      ph: '150', kb: 'decimal-pad' as const,
+      pick: (i: number) => (i === WHEEL_PRICES.length ? startCustom('price', draft.priceExact || '') : (onChange({ price: WHEEL_PRICES[i].id, priceExact: '' }), setCustomFor(null))),
+      commit: (v: string) => {
+        const n = num(v);
+        if (!(n > 0 && n < 100000)) return t('badPrice');
+        onChange({ price: priceRange(n), priceExact: fmtNum(n) });
+        return null;
+      }
+    }
   ];
   const openW = wheels.find((w) => w.key === openWheel);
 
@@ -270,7 +332,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               <View key={w.key} style={{ alignItems: 'center', gap: 6, width: w.width }}>
                 {/* kategorija s vrijednošću; kotačić se otvori ispod nje tek na dodir */}
                 <Pressable
-                  onPress={() => setOpenWheel(open ? null : w.key)}
+                  onPress={() => {
+                    if (open) return closeWheel();
+                    setOpenWheel(w.key);
+                    if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
+                    else setCustomFor(null);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
                   accessibilityState={{ expanded: open }}
@@ -290,7 +357,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       start={w.start}
                       onPick={(i, tapped) => {
                         w.pick(i);
-                        if (tapped) setOpenWheel(null);
+                        // dodir na vrijednost zatvara kotačić (osim „Unesi sam”, gdje se otvara upis)
+                        if (tapped && i !== w.items.length - 1) closeWheel();
                       }}
                       width={w.width}
                       label={w.title}
@@ -299,11 +367,29 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     />
                   </View>
                 ) : null}
+                {open && customFor === w.key ? (
+                  // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
+                  <View style={{ alignItems: 'center', gap: 6, marginTop: 8 - 2 * WHEEL_ITEM_H }}>
+                    <TextInput
+                      value={customText}
+                      onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
+                      autoFocus
+                      keyboardType={w.kb}
+                      returnKeyType="done"
+                      placeholder={w.ph}
+                      placeholderTextColor={C.dim}
+                      accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
+                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else closeWheel(); }}
+                      style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: C.panel, padding: 0 }]}
+                    />
+                    <Chip small on label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else closeWheel(); }} />
+                  </View>
+                ) : null}
               </View>
             );
           })}
         </View>
-        {openW && openW.index < 0 ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
+        {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW && openW.index < 0 && !customFor ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
       </View>
       {missing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
       </Tone>

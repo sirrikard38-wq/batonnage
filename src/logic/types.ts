@@ -18,6 +18,8 @@ export type Review = {
   year: number;
   alcohol: number;
   price: string;
+  /** Točan iznos u € kad je cijena upisana ručno (price je tada njen raspon). */
+  priceExact?: number;
   level: Level;
   glass?: string;
   /** ID fotografije etikete (slika je spremljena odvojeno). */
@@ -36,6 +38,7 @@ export type Draft = {
   year: string;
   alcohol: string;
   price: string;
+  priceExact?: string;
   level: Level;
   glass: string | null;
   photo?: string | null;
