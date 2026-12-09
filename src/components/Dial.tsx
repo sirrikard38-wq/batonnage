@@ -66,6 +66,8 @@ function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capS
 /** Kut koji se glatko pomakne do novog (najkraćim putem); dok se povlači prstom, postavlja se izravno. */
 function useAngle(target: number) {
   const [a, setA] = useState(target);
+  // nakon povlačenja prijelaz se ponovno pokreće prema cilju (ako je prst stao negdje između)
+  const [rel, setRel] = useState(0);
   const cur = useRef(a);
   const dragging = useRef(false);
   useEffect(() => {
@@ -79,7 +81,7 @@ function useAngle(target: number) {
     let raf = 0;
     let start = 0;
     const step = (now: number) => {
-      if (dragging.current) return; // prst je preuzeo svjetlo
+      if (dragging.current) return; // prst je preuzeo svjetlo; kad ga pusti, prijelaz kreće ispočetka
       if (!start) start = now;
       const t = Math.min(1, (now - start) / 380);
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -88,8 +90,8 @@ function useAngle(target: number) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return { a, setA, dragging };
+  }, [target, rel]);
+  return { a, setA, dragging, release: () => setRel((r) => r + 1) };
 }
 
 /** Sporo vrijeme (u sekundama) za lagano kretanje ispunjenih dijelova; staje kad ništa nije ispunjeno. */
@@ -131,7 +133,8 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
     { top: CY - 40, left: 0, width: CX - 70, height: 80 }
   ];
   // svjetlo odabrane kategorije glatko klizi do nove (najkraćim putem oko kruga)
-  const { a: mid, setA, dragging } = useAngle(active * 90);
+  const { a: mid, setA, dragging, release } = useAngle(active * 90);
+  const [isDrag, setIsDrag] = useState(false);
   const anyLit = progress.some((p) => (p || 0) > 0);
   const tick = useTick(anyLit);
   // dok se kategorije povlače prstom, svjetlo je točno na istom mjestu; kad se pusti, ostaje tamo
@@ -140,14 +143,19 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
       pos
         ? pos.sub((p) => {
             dragging.current = p !== null;
+            setIsDrag(p !== null);
             if (p !== null) setA(p * 90);
+            else release();
           })
         : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pos, setA, dragging]
   );
   const s0 = mid - 40;
   const s1 = mid + 40;
-  const labelFill = (i: number) => (active === i ? pal.selText : pal.wine ? pal.text : C.muted);
+  // istaknuti natpis: pri dodiru odmah, a dok se povlači prstom čim svjetlo prijeđe pola puta do nove kategorije
+  const shownActive = isDrag ? ((Math.round(mid / 90) % 4) + 4) % 4 : active;
+  const labelFill = (i: number) => (shownActive === i ? pal.selText : pal.wine ? pal.text : C.muted);
   return (
     <View style={{ height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: W, height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
@@ -189,14 +197,14 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
             return <Circle key={a} cx={x} cy={y} r={1.6} fill={C.dim} />;
           })}
           {[0, 2].map((i, k) => (
-            <SvgText key={i} fill={labelFill(i)} fontSize={active === i ? 14 : 12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
+            <SvgText key={i} fill={labelFill(i)} fontSize={shownActive === i ? 14 : 12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
               <TextPath href={`#lp${k}${uid}`} startOffset="50%">
                 {text(i)}
               </TextPath>
             </SvgText>
           ))}
-          <SvgText x={CX + 94} y={CY + 4} fill={labelFill(1)} fontSize={sideSize(1) + (active === 1 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="start">{text(1)}</SvgText>
-          <SvgText x={CX - 94} y={CY + 4} fill={labelFill(3)} fontSize={sideSize(3) + (active === 3 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="end">{text(3)}</SvgText>
+          <SvgText x={CX + 94} y={CY + 4} fill={labelFill(1)} fontSize={sideSize(1) + (shownActive === 1 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="start">{text(1)}</SvgText>
+          <SvgText x={CX - 94} y={CY + 4} fill={labelFill(3)} fontSize={sideSize(3) + (shownActive === 3 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="end">{text(3)}</SvgText>
         </Svg>
         <View style={{ position: 'absolute' }} pointerEvents="none">
           <Glass shape={glass} colour={colour} level={level} width={90} height={150} sparkling={sparkling} />
@@ -204,7 +212,12 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
         {hit.map((r, i) => (
           <Pressable
             key={i}
-            onPress={() => onPick(i)}
+            onPress={() => {
+              // dodir ima prednost pred povlačenjem koje se još smiruje
+              dragging.current = false;
+              setIsDrag(false);
+              onPick(i);
+            }}
             accessibilityRole="button"
             accessibilityLabel={labels[i]}
             accessibilityState={{ selected: active === i }}

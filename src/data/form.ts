@@ -7,7 +7,7 @@ export type L = { hr: string; en: string };
 export type WineType = 'bijelo' | 'rose' | 'crno' | 'pjenusavo' | 'desertno';
 export type Level = 1 | 2 | 3;
 
-export type Option = { id: string; groups?: string[] } & L;
+export type Option = { id: string; groups?: string[]; sub?: string } & L;
 
 export type Item = {
   key: string;
@@ -27,6 +27,8 @@ export type Item = {
 };
 
 const o = (id: string, hr: string, en: string, groups?: string[]): Option => (groups ? { id, hr, en, groups } : { id, hr, en });
+/** Aroma u podskupini (grupa aroma slijedi iz podskupine). */
+const ar = (sub: string, id: string, hr: string, en: string): Option => ({ id, hr, en, sub, groups: [SUB_GROUP[sub]] });
 
 export const CATEGORIES: L[] = [
   { hr: 'Vidno', en: 'Sight' },
@@ -80,24 +82,25 @@ const COLOURS: Record<'white' | 'rose' | 'red', Option[]> = {
   ]
 };
 
+// refleksije po knjizi (terminologija ASPI)
 const REFLEX: Record<'white' | 'rose' | 'red', Option[]> = {
   white: [
-    o('zelenkaste', 'Zelenkaste', 'Greenish'),
-    o('sivozelene', 'Sivozelene', 'Grey-green'),
-    o('slamnate', 'Slamnate', 'Straw'),
-    o('zlatne', 'Zlatne', 'Golden'),
-    o('zelenozlatne', 'Zelenozlatne', 'Green-gold')
+    o('zelene', 'Zelena ili sivozelena', 'Green or grey-green'),
+    o('svjetloslamnate', 'Svjetloslamnata', 'Pale straw'),
+    o('staro_zlato', 'Boja starog zlata / jantarna', 'Old gold / amber'),
+    o('topaz', 'Topaz / zeleno-zlatna', 'Topaz / green-gold')
   ],
   rose: [
-    o('bakrene', 'Bakrene', 'Copper'),
-    o('blago_ruzicaste', 'Blago ružičaste', 'Soft pink'),
-    o('zivahno_ruzicaste', 'Živahno ružičaste', 'Vivid pink')
+    o('blagoruzicaste', 'Blagoružičasta', 'Soft pink'),
+    o('bakrene', 'Bakrena', 'Copper'),
+    o('zivahnoruzicaste', 'Živahnoružičasta', 'Vivid pink'),
+    o('ljubicastoruzicaste', 'Ljubičastoružičasta', 'Purple-pink')
   ],
   red: [
-    o('ljubicaste', 'Ljubičaste', 'Purple'),
-    o('plavoljubicaste', 'Plavoljubičaste', 'Blue-purple'),
-    o('granatne', 'Granatne', 'Garnet'),
-    o('ciglaste', 'Ciglaste', 'Brick')
+    o('plavoljubicaste', 'Plavoljubičasta', 'Blue-purple'),
+    o('ljubicaste', 'Ljubičasta', 'Purple'),
+    o('granatne', 'Granatna / narančasta', 'Garnet / orange'),
+    o('ciglaste', 'Ciglasta', 'Brick')
   ]
 };
 
@@ -108,12 +111,34 @@ const family = (t: WineType): 'white' | 'rose' | 'red' => (t === 'rose' ? 'rose'
 export const ALL_COLOURS: Option[] = [...COLOURS.white, ...COLOURS.rose, ...COLOURS.red];
 export const ALL_REFLEX: Option[] = [...REFLEX.white, ...REFLEX.rose, ...REFLEX.red];
 
+const SUGAR_STILL: Option[] = [o('suho', 'Suho', 'Dry'), o('polusuho', 'Polusuho', 'Off-dry'), o('poluslatko', 'Poluslatko', 'Medium sweet'), o('slatko', 'Slatko', 'Sweet')];
+// pjenušci po doziranju šećera
+const SUGAR_SPARKLING: Option[] = [
+  o('pas_dose', 'Pas dosé (nulta doza)', 'Pas dosé (zero dosage)'), o('extra_brut', 'Extra brut', 'Extra brut'), o('brut', 'Brut', 'Brut'),
+  o('extra_dry', 'Extra dry', 'Extra dry'), o('sec', 'Sec (dry)', 'Sec (dry)'), o('demi_sec', 'Demi sec', 'Demi sec'), o('slatko', 'Slatko', 'Sweet')
+];
+
 const ALCOHOL_LEVEL: Option[] = [
   o('slabo', 'Slabo izražen', 'Low'),
   o('umjereno', 'Umjereno izražen', 'Moderate'),
   o('izrazen', 'Izražen', 'Pronounced'),
   o('previse', 'Previše izražen', 'Excessive')
 ];
+
+// HSK grupe aroma i podskupine u prepoznavanju aroma
+export const AROMA_SUBS: (L & { id: string })[] = [
+  { id: 'agrumi', hr: 'Agrumi', en: 'Citrus' }, { id: 'svjeze_voce', hr: 'Svježe voće', en: 'Fresh fruit' }, { id: 'egzoticno', hr: 'Egzotično voće', en: 'Tropical fruit' },
+  { id: 'bobicasto', hr: 'Bobičasto, crveno i crno šumsko voće', en: 'Berries, red and black fruit' }, { id: 'suseno', hr: 'Sušeno i prosušeno voće', en: 'Dried fruit and nuts' },
+  { id: 'dzem', hr: 'Džem', en: 'Jam' }, { id: 'cvijece', hr: 'Cvijeće', en: 'Flowers' }, { id: 'travnato', hr: 'Travnato i biljno', en: 'Grassy and vegetal' },
+  { id: 'bilje', hr: 'Aromatično bilje', en: 'Aromatic herbs' }, { id: 'aromaticna', hr: 'Aromatična', en: 'Resinous' }, { id: 'mirodije', hr: 'Mirodije', en: 'Spices' },
+  { id: 'minerali', hr: 'Minerali', en: 'Minerals' }, { id: 'przene', hr: 'Pržene namirnice', en: 'Roasted' }, { id: 'empireumatske', hr: 'Empireumatske arome', en: 'Empyreumatic' },
+  { id: 'zivotinjske', hr: 'Arome životinjskog podrijetla', en: 'Animal' }, { id: 'razne', hr: 'Razne arome', en: 'Other' }, { id: 'eterske', hr: 'Eterske arome', en: 'Ethereal' }
+];
+const SUB_GROUP: Record<string, string> = {
+  agrumi: 'vocne', svjeze_voce: 'vocne', egzoticno: 'vocne', bobicasto: 'vocne', suseno: 'vocne', dzem: 'vocne',
+  cvijece: 'cvjetne', travnato: 'biljne', bilje: 'biljne', aromaticna: 'biljne', mirodije: 'zacinske', minerali: 'minerali',
+  przene: 'empireumatske', empireumatske: 'empireumatske', zivotinjske: 'zivotinjske', razne: 'ostale', eterske: 'ostale'
+};
 
 export const ITEMS: Item[] = [
   // ---------- VIDNO ----------
@@ -142,9 +167,9 @@ export const ITEMS: Item[] = [
     options: (t) => (t === 'pjenusavo' ? [...REFLEX.white, ...REFLEX.rose, ...REFLEX.red] : REFLEX[family(t)])
   },
   {
-    key: 'fluidnost', cat: 0, level: 3, ordinal: true,
+    key: 'fluidnost', cat: 0, level: 3, ordinal: true, onlyFor: ['bijelo', 'rose', 'crno', 'desertno'],
     label: { hr: 'Fluidnost / gustoća', en: 'Viscosity' },
-    def: { hr: 'Kako vino teče niz stijenke čaše nakon vrtnje. Utječu alkohol, šećeri i ekstrakt.', en: 'How the wine flows down the glass after swirling – shaped by alcohol, sugar and extract.' },
+    def: { hr: 'Kako vino teče niz stijenke čaše nakon vrtnje. Utječu alkohol, šećeri i ekstrakt. Kod pjenušaca se ne ocjenjuje jer se pjenušac ne vrti.', en: 'How the wine flows down the glass after swirling – shaped by alcohol, sugar and extract. Not judged for sparkling wine, which is not swirled.' },
     options: [o('tanko', 'Tanko', 'Thin'), o('slabe_gustoce', 'Slabe gustoće', 'Light'), o('prilicno_gusto', 'Prilično gusto', 'Fairly dense'), o('gusto', 'Gusto', 'Dense'), o('rastezljivo', 'Rastezljivo', 'Viscous')]
   },
   {
@@ -154,42 +179,83 @@ export const ITEMS: Item[] = [
     options: [o('brze_tanke', 'Brze i tanke', 'Fast and thin'), o('spore_guste', 'Spore i guste', 'Slow and thick'), o('brojne', 'Brojne', 'Many'), o('rijetke', 'Rijetke', 'Few'), o('izrazene', 'Izražene i dugotrajne', 'Pronounced and lasting')]
   },
   {
-    key: 'pjena', cat: 0, level: 3, onlyFor: ['pjenusavo'], ordinal: true,
-    label: { hr: 'Pjenušavost', en: 'Mousse' },
-    def: { hr: 'Stvaranje pjene te broj, veličina i trajnost mjehurića.', en: 'How the foam forms and how many, how fine and how lasting the bubbles are.' },
-    options: [o('nema', 'Nije prisutna', 'None'), o('kratkotrajna', 'Kratkotrajna', 'Short-lived'), o('ovratnik', 'U obliku ovratnika', 'Forms a collar'), o('obilna', 'Obilna', 'Abundant')]
+    key: 'pjena', cat: 0, level: 2, onlyFor: ['pjenusavo'], ordinal: true,
+    label: { hr: 'Pjena', en: 'Mousse' },
+    def: { hr: 'Kako se stvara pjena kad se pjenušac natoči.', en: 'How the foam forms when the sparkling wine is poured.' },
+    options: [o('nema', 'Nije prisutna', 'None'), o('kratkotrajna', 'Kratkotrajna', 'Short-lived'), o('ovratnik', 'Oblika ovratnika', 'Forms a collar'), o('obilna', 'Obilna', 'Abundant')]
+  },
+  {
+    key: 'mj_velicina', cat: 0, level: 3, onlyFor: ['pjenusavo'], ordinal: true,
+    label: { hr: 'Veličina mjehurića', en: 'Bubble size' },
+    def: { hr: 'Perlanje: što su mjehurići sitniji i ujednačeniji, to je pjenušac obično pažljivije rađen.', en: 'The perlage: finer, more even bubbles usually mean a more carefully made wine.' },
+    options: [o('poveliki', 'Poveliki', 'Large'), o('prilicno_sitni', 'Prilično sitni', 'Fairly fine'), o('vrlo_sitni', 'Vrlo sitni', 'Very fine'), o('najsitniji', 'Najsitniji', 'Finest')]
+  },
+  {
+    key: 'mj_broj', cat: 0, level: 3, onlyFor: ['pjenusavo'], ordinal: true,
+    label: { hr: 'Broj mjehurića', en: 'Number of bubbles' },
+    def: { hr: 'Koliko se mjehurića diže kroz vino.', en: 'How many bubbles rise through the wine.' },
+    options: [o('malobrojni', 'Malobrojni', 'Few'), o('prilicno_brojni', 'Prilično brojni', 'Fairly many'), o('brojni', 'Brojni', 'Many'), o('vrlo_brojni', 'Vrlo brojni', 'Very many')]
+  },
+  {
+    key: 'mj_trajnost', cat: 0, level: 3, onlyFor: ['pjenusavo'], ordinal: true,
+    label: { hr: 'Trajnost mjehurića', en: 'Bubble persistence' },
+    def: { hr: 'Koliko dugo se mjehurići dižu u nizu („mali lančani vodoskok”).', en: 'How long the bubbles keep rising in fine chains.' },
+    options: [o('iscezavajuca', 'Iščezavajuća', 'Fading'), o('prilicno_trajna', 'Prilično trajna', 'Fairly lasting'), o('trajna', 'Trajna', 'Lasting'), o('vrlo_trajna', 'Vrlo trajna', 'Very lasting')]
   },
   // ---------- MIRISNO ----------
   // Prvo grupe aroma – one sužavaju popis u "Prepoznavanju aroma".
   {
     key: 'grupe', cat: 1, level: 1, multi: true, custom: true,
     label: { hr: 'Grupe aroma', en: 'Aroma groups' },
-    def: { hr: 'Arome grupirane prema karakteru (voćne, cvjetne, biljne…). Odabrane grupe sužavaju popis aroma u prepoznavanju aroma.', en: 'Aromas grouped by character (fruity, floral, herbal…). The groups you pick narrow the list in Aromas.' },
+    def: { hr: 'Kojim skupinama pripadaju mirisi koje osjećaš. Odabrane grupe sužavaju popis u prepoznavanju aroma.', en: 'Which families the smells belong to. The groups you pick narrow the list in Aromas.' },
     options: [
-      o('vocne', 'Voćne', 'Fruity'), o('cvjetne', 'Cvjetne', 'Floral'), o('biljne', 'Biljne', 'Herbal'), o('zacinske', 'Začinske', 'Spicy'),
-      o('mlijecne', 'Mliječne', 'Dairy'), o('pekarske', 'Pekarske', 'Bakery'), o('drvenaste', 'Drvenaste', 'Woody'), o('zemljane', 'Zemljane', 'Earthy'),
-      o('zivotinjske', 'Životinjske', 'Animal'), o('przene', 'Pržene', 'Roasted')
+      o('vocne', 'Voće', 'Fruit'), o('cvjetne', 'Cvijeće', 'Flowers'), o('biljne', 'Travnate arome', 'Grassy / herbal'), o('zacinske', 'Mirodije / začini', 'Spices'),
+      o('minerali', 'Minerali', 'Minerals'), o('empireumatske', 'Empireumatske arome', 'Empyreumatic (roasted, smoky)'), o('zivotinjske', 'Arome životinjskog podrijetla', 'Animal'),
+      o('ostale', 'Razne i eterske arome', 'Other and ethereal')
     ]
   },
   {
     key: 'arome', cat: 1, level: 1, multi: true, custom: true,
     label: { hr: 'Prepoznavanje aroma', en: 'Aromas' },
-    def: { hr: 'Konkretni mirisi koje prepoznaješ u vinu. Ako si odabrao grupe aroma, ovdje su samo arome iz tih grupa.', en: 'The specific aromas you recognise. If you picked aroma groups, only aromas from those groups are shown.' },
+    def: { hr: 'Konkretni mirisi koje prepoznaješ, složeni po podskupinama. Ako si odabrao grupe aroma, ovdje su samo arome iz tih grupa.', en: 'The specific smells you recognise, sorted into families. If you picked aroma groups, only those families are shown.' },
     options: [
-      o('limun', 'Limun', 'Lemon', ['vocne']), o('limeta', 'Limeta', 'Lime', ['vocne']), o('grejp', 'Grejp', 'Grapefruit', ['vocne']), o('mandarina', 'Mandarina', 'Tangerine', ['vocne']),
-      o('zelena_jabuka', 'Zelena jabuka', 'Green apple', ['vocne']), o('kruska', 'Kruška', 'Pear', ['vocne']), o('breskva', 'Breskva', 'Peach', ['vocne']), o('marelica', 'Marelica', 'Apricot', ['vocne']),
-      o('sljiva', 'Šljiva', 'Plum', ['vocne']), o('ananas', 'Ananas', 'Pineapple', ['vocne']), o('mango', 'Mango', 'Mango', ['vocne']), o('marakuja', 'Marakuja', 'Passion fruit', ['vocne']),
-      o('jagoda', 'Jagoda', 'Strawberry', ['vocne']), o('malina', 'Malina', 'Raspberry', ['vocne']), o('tresnja', 'Trešnja', 'Cherry', ['vocne']), o('kupina', 'Kupina', 'Blackberry', ['vocne']),
-      o('borovnica', 'Borovnica', 'Blueberry', ['vocne']), o('ribiz', 'Crni ribiz', 'Blackcurrant', ['vocne']), o('suho_voce', 'Suho voće', 'Dried fruit', ['vocne']),
-      o('bagrem', 'Bagrem', 'Acacia', ['cvjetne']), o('ruza', 'Ruža', 'Rose', ['cvjetne']), o('ljubicica', 'Ljubičica', 'Violet', ['cvjetne']), o('bazga', 'Cvijet bazge', 'Elderflower', ['cvjetne']), o('med', 'Med', 'Honey', ['cvjetne']),
-      o('trava', 'Trava', 'Grass', ['biljne']), o('kopriva', 'Kopriva', 'Nettle', ['biljne']), o('paprika', 'Paprika', 'Bell pepper', ['biljne']), o('medit_bilje', 'Mediteransko bilje', 'Mediterranean herbs', ['biljne']),
-      o('papar', 'Papar', 'Pepper', ['zacinske']), o('cimet', 'Cimet', 'Cinnamon', ['zacinske']), o('klincic', 'Klinčić', 'Clove', ['zacinske']), o('muskatni', 'Muškatni oraščić', 'Nutmeg', ['zacinske']),
-      o('maslac', 'Maslac', 'Butter', ['mlijecne']), o('jogurt', 'Jogurt', 'Yoghurt', ['mlijecne']), o('vrhnje', 'Vrhnje', 'Cream', ['mlijecne']),
-      o('kvasac', 'Kvasac', 'Yeast', ['pekarske']), o('kruh', 'Kruh', 'Bread', ['pekarske']), o('brioche', 'Brioche', 'Brioche', ['pekarske']),
-      o('vanilija', 'Vanilija', 'Vanilla', ['drvenaste']), o('cedar', 'Cedar', 'Cedar', ['drvenaste']), o('tost', 'Tost', 'Toast', ['drvenaste', 'przene']), o('dim', 'Dim', 'Smoke', ['drvenaste']),
-      o('gljive', 'Gljive', 'Mushroom', ['zemljane']), o('duhan', 'Duhan', 'Tobacco', ['zemljane']),
-      o('koza', 'Koža', 'Leather', ['zivotinjske']), o('divljac', 'Divljač', 'Game', ['zivotinjske']),
-      o('kava', 'Kava', 'Coffee', ['przene']), o('kakao', 'Kakao', 'Cocoa', ['przene']), o('cokolada', 'Čokolada', 'Chocolate', ['przene']), o('karamel', 'Karamel', 'Caramel', ['przene'])
+      ar('agrumi', 'naranca', 'Naranča', 'Orange'), ar('agrumi', 'bergamot', 'Bergamot', 'Bergamot'), ar('agrumi', 'limeta', 'Limeta', 'Lime'), ar('agrumi', 'limun', 'Limun', 'Lemon'),
+      ar('agrumi', 'mandarina', 'Mandarina', 'Tangerine'), ar('agrumi', 'grejp', 'Grejp', 'Grapefruit'), ar('agrumi', 'ruzicasti_grejp', 'Ružičasti grejp', 'Pink grapefruit'),
+      ar('svjeze_voce', 'zelena_jabuka', 'Jabuka', 'Apple'), ar('svjeze_voce', 'kruska', 'Kruška', 'Pear'), ar('svjeze_voce', 'dunja', 'Dunja', 'Quince'), ar('svjeze_voce', 'breskva', 'Breskva', 'Peach'),
+      ar('svjeze_voce', 'marelica', 'Marelica', 'Apricot'), ar('svjeze_voce', 'tresnja', 'Trešnja', 'Cherry'), ar('svjeze_voce', 'maraska', 'Maraska', 'Sour cherry'), ar('svjeze_voce', 'sljiva', 'Šljiva', 'Plum'),
+      ar('egzoticno', 'ananas', 'Ananas', 'Pineapple'), ar('egzoticno', 'banana', 'Banana', 'Banana'), ar('egzoticno', 'marakuja', 'Marakuja', 'Passion fruit'), ar('egzoticno', 'lici', 'Liči', 'Lychee'),
+      ar('egzoticno', 'mango', 'Mango', 'Mango'), ar('egzoticno', 'papaja', 'Papaja', 'Papaya'),
+      ar('bobicasto', 'jagoda', 'Jagoda', 'Strawberry'), ar('bobicasto', 'sumska_jagoda', 'Šumska jagoda', 'Wild strawberry'), ar('bobicasto', 'malina', 'Malina', 'Raspberry'), ar('bobicasto', 'kupina', 'Kupina', 'Blackberry'),
+      ar('bobicasto', 'borovnica', 'Borovnica', 'Blueberry'), ar('bobicasto', 'ribiz', 'Ribiz', 'Currant'), ar('bobicasto', 'ogrozd', 'Ogrozd', 'Gooseberry'),
+      ar('suseno', 'suho_voce', 'Suho voće', 'Dried fruit'), ar('suseno', 'suha_smokva', 'Suha smokva', 'Dried fig'), ar('suseno', 'suha_sljiva', 'Suha šljiva', 'Prune'), ar('suseno', 'grozdice', 'Grožđice', 'Raisins'),
+      ar('suseno', 'datulja', 'Datulja', 'Date'), ar('suseno', 'badem', 'Badem', 'Almond'), ar('suseno', 'orah', 'Orah', 'Walnut'), ar('suseno', 'ljesnjak', 'Lješnjak', 'Hazelnut'),
+      ar('suseno', 'kikiriki', 'Kikiriki', 'Peanut'), ar('suseno', 'kesten', 'Kesten', 'Chestnut'), ar('suseno', 'rogac', 'Rogač', 'Carob'), ar('suseno', 'kokos', 'Kokos', 'Coconut'),
+      ar('dzem', 'dzem_sljiva', 'Džem od šljiva', 'Plum jam'), ar('dzem', 'dzem_marelica', 'Džem od marelica', 'Apricot jam'), ar('dzem', 'dzem_tresnja', 'Džem od trešanja', 'Cherry jam'),
+      ar('dzem', 'dzem_jabuka', 'Džem od jabuka', 'Apple jam'), ar('dzem', 'kuhano_voce', 'Kuhano voće', 'Cooked fruit'),
+      ar('cvijece', 'bagrem', 'Akacija (bagrem)', 'Acacia'), ar('cvijece', 'glog', 'Glog', 'Hawthorn'), ar('cvijece', 'iris', 'Iris', 'Iris'), ar('cvijece', 'djurdjica', 'Đurđica', 'Lily of the valley'),
+      ar('cvijece', 'cvijet_breskve', 'Cvjetovi breskve', 'Peach blossom'), ar('cvijece', 'cvijet_badema', 'Cvjetovi badema', 'Almond blossom'), ar('cvijece', 'brnistra', 'Brnistra', 'Broom'),
+      ar('cvijece', 'ruza', 'Ruža', 'Rose'), ar('cvijece', 'bazga', 'Bazga', 'Elderflower'), ar('cvijece', 'lipa', 'Lipa', 'Linden'), ar('cvijece', 'ljubicica', 'Ljubičica', 'Violet'),
+      ar('travnato', 'trava', 'Trava', 'Grass'), ar('travnato', 'sijeno', 'Sijeno', 'Hay'), ar('travnato', 'paprat', 'Paprat', 'Fern'), ar('travnato', 'morske_alge', 'Morske alge', 'Seaweed'),
+      ar('travnato', 'list_rajcice', 'List rajčice', 'Tomato leaf'), ar('travnato', 'kopriva', 'Kopriva', 'Nettle'), ar('travnato', 'nezrelo_voce', 'Nezrelo voće', 'Unripe fruit'), ar('travnato', 'gljive', 'Gljive', 'Mushroom'),
+      ar('travnato', 'tartuf', 'Tartuf', 'Truffle'), ar('travnato', 'mahovina', 'Mahovina', 'Moss'), ar('travnato', 'ljuska_oraha', 'Zelena ljuska oraha', 'Green walnut husk'), ar('travnato', 'paprika', 'Paprika', 'Bell pepper'),
+      ar('travnato', 'siblje', 'Šiblje', 'Brushwood'), ar('travnato', 'povrce', 'Povrće', 'Vegetables'), ar('travnato', 'kvasac', 'Kvasac', 'Yeast'),
+      ar('bilje', 'medit_bilje', 'Mediteransko bilje', 'Mediterranean herbs'), ar('bilje', 'lovor', 'Lovor', 'Bay leaf'), ar('bilje', 'kopar', 'Kopar', 'Dill'), ar('bilje', 'bosiljak', 'Bosiljak', 'Basil'),
+      ar('bilje', 'koromac', 'Komorač', 'Fennel'), ar('bilje', 'list_caja', 'List čaja', 'Tea leaf'), ar('bilje', 'mazuran', 'Mažuran', 'Marjoram'), ar('bilje', 'metvica', 'Metvica', 'Mint'),
+      ar('bilje', 'origano', 'Origano', 'Oregano'), ar('bilje', 'timijan', 'Timijan', 'Thyme'), ar('bilje', 'persin', 'Peršin', 'Parsley'), ar('bilje', 'ruzmarin', 'Ružmarin', 'Rosemary'), ar('bilje', 'kadulja', 'Kadulja', 'Sage'),
+      ar('aromaticna', 'smreka', 'Smreka', 'Juniper'), ar('aromaticna', 'sladic', 'Sladić', 'Liquorice'), ar('aromaticna', 'bor', 'Bor', 'Pine'), ar('aromaticna', 'cedar', 'Cedar', 'Cedar'),
+      ar('mirodije', 'anis', 'Anis', 'Anise'), ar('mirodije', 'zvjezdasti_anis', 'Zvjezdasti anis', 'Star anise'), ar('mirodije', 'cimet', 'Cimet', 'Cinnamon'), ar('mirodije', 'klincic', 'Klinčići', 'Clove'),
+      ar('mirodije', 'muskatni', 'Muškatni oraščić', 'Nutmeg'), ar('mirodije', 'papar', 'Crni papar', 'Black pepper'), ar('mirodije', 'bijeli_papar', 'Bijeli papar', 'White pepper'), ar('mirodije', 'zeleni_papar', 'Zeleni papar', 'Green pepper'),
+      ar('mirodije', 'ruzicasti_papar', 'Ružičasti papar', 'Pink pepper'), ar('mirodije', 'vanilija', 'Vanilija', 'Vanilla'), ar('mirodije', 'safran', 'Šafran', 'Saffron'), ar('mirodije', 'djumbir', 'Đumbir', 'Ginger'),
+      ar('minerali', 'kremen', 'Kremen (silicij)', 'Flint'), ar('minerali', 'stijena', 'Stijena', 'Stone'), ar('minerali', 'granit', 'Granit', 'Granite'), ar('minerali', 'zeljezo', 'Željezo', 'Iron'),
+      ar('minerali', 'kalcij', 'Kalcij', 'Calcium'), ar('minerali', 'magnezij', 'Magnezij', 'Magnesium'), ar('minerali', 'bakar', 'Bakar', 'Copper'),
+      ar('przene', 'kakao', 'Kakao', 'Cocoa'), ar('przene', 'kava', 'Kava', 'Coffee'), ar('przene', 'kaucuk', 'Kaučuk', 'Rubber'), ar('przene', 'karamel', 'Karamela', 'Caramel'),
+      ar('przene', 'przeni_bademi', 'Prženi bademi', 'Roasted almonds'), ar('przene', 'przeni_jecam', 'Prženi, dimljeni ječam', 'Roasted, smoked barley'), ar('przene', 'tost', 'Tostirani kruh', 'Toast'),
+      ar('empireumatske', 'dim', 'Dimljeno', 'Smoke'), ar('empireumatske', 'dimljena_kava', 'Dimljena kava', 'Smoky coffee'), ar('empireumatske', 'cokolada', 'Čokolada za kuhanje', 'Dark chocolate'),
+      ar('empireumatske', 'kruh', 'Korica kruha', 'Bread crust'), ar('empireumatske', 'brioche', 'Brioche', 'Brioche'), ar('empireumatske', 'przeni_ljesnjaci', 'Prženi lješnjaci', 'Roasted hazelnuts'), ar('empireumatske', 'duhan', 'Duhan', 'Tobacco'),
+      ar('zivotinjske', 'maslac', 'Svježi maslac', 'Fresh butter'), ar('zivotinjske', 'jogurt', 'Jogurt', 'Yoghurt'), ar('zivotinjske', 'vrhnje', 'Vrhnje', 'Cream'), ar('zivotinjske', 'divljac', 'Divljač', 'Game'),
+      ar('zivotinjske', 'koza', 'Koža', 'Leather'), ar('zivotinjske', 'krzno', 'Krzno', 'Fur'),
+      ar('razne', 'sir', 'Sir', 'Cheese'), ar('razne', 'med', 'Med', 'Honey'), ar('razne', 'petrolej', 'Petrolej', 'Petrol'),
+      ar('eterske', 'engleske_karamele', 'Engleske karamele', 'Pear drops'), ar('eterske', 'vosak', 'Vosak', 'Wax'), ar('eterske', 'sapun', 'Sapun', 'Soap'), ar('eterske', 'lak', 'Lak', 'Varnish')
     ]
   },
   {
@@ -202,20 +268,44 @@ export const ITEMS: Item[] = [
     key: 'kakvocaM', cat: 1, level: 2, ordinal: true,
     label: { hr: 'Kakvoća mirisa', en: 'Aroma quality' },
     def: { hr: 'Čistoća, ugodnost, profinjenost i tipičnost mirisa, bez nepoželjnih nota.', en: 'How clean, pleasant, refined and typical the aroma is, with no faults.' },
-    options: [o('osrednja', 'Osrednja', 'Average'), o('prilicno_fina', 'Prilično fina', 'Fairly fine'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
+    options: [o('osrednja', 'Osrednja', 'Average'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
   },
   {
     key: 'kompleksnost', cat: 1, level: 2, ordinal: true,
     label: { hr: 'Kompleksnost', en: 'Complexity' },
     def: { hr: 'Širina i raznolikost aromatskog profila i njegov razvoj u čaši.', en: 'How broad and varied the aromas are and how they develop in the glass.' },
-    options: [o('jednostavno', 'Jednostavno', 'Simple'), o('kompleksno', 'Kompleksno', 'Complex'), o('vrlo_kompleksno', 'Vrlo kompleksno', 'Very complex')]
+    options: [o('jednostavno', 'Jednostavno', 'Simple'), o('prilicno_kompleksno', 'Prilično kompleksno', 'Fairly complex'), o('kompleksno', 'Kompleksno', 'Complex'), o('vrlo_kompleksno', 'Vrlo kompleksno', 'Very complex')]
+  },
+  {
+    key: 'mane', cat: 1, level: 2, multi: true, custom: true,
+    label: { hr: 'Mane vina', en: 'Faults' },
+    def: { hr: 'Neželjeni mirisi koji upućuju na grešku u vinu. Najpoznatiji je miris po čepu (TCA) – vino koje miriše na mokri karton ili podrum.', en: 'Unwanted smells that point to a fault. The best known is cork taint (TCA) – a smell of wet cardboard or a damp cellar.' },
+    options: [
+      o('bez_mana', 'Bez mana', 'No faults'), o('cep', 'Pluto (čep)', 'Cork (TCA)'), o('ocat', 'Ocat', 'Vinegar'), o('sumpor', 'Sumpor', 'Sulphur'), o('trula_jaja', 'Trula jaja', 'Rotten eggs'),
+      o('konj', 'Konj (štala)', 'Horse (stable)'), o('plijesan', 'Plijesan', 'Mould'), o('mokro_drvo', 'Mokro drvo', 'Wet wood'), o('mokro', 'Mokro (vlažan podrum)', 'Damp'),
+      o('zemljano', 'Zemljano', 'Earthy'), o('prezrela_jabuka', 'Prezrela jabuka', 'Overripe apple'), o('ljepilo', 'Ljepilo', 'Glue'), o('medicinska', 'Medicinska lužina', 'Medicinal'),
+      o('katran', 'Katran', 'Tar'), o('plastika', 'Plastika', 'Plastic'), o('cvjetaca', 'Cvjetača', 'Cauliflower'), o('pero', 'Pero', 'Feathers'), o('vosak_mana', 'Vosak', 'Wax'),
+      o('biljno_jako', 'Intenzivna biljna aroma', 'Intense vegetal')
+    ]
+  },
+  {
+    key: 'bouquet', cat: 1, level: 3, multi: true,
+    label: { hr: 'Bouquet', en: 'Bouquet' },
+    def: { hr: 'Podrijetlo mirisa: primarni dolaze iz grožđa, sekundarni nastaju vrenjem, a tercijarni odležavanjem i starenjem.', en: 'Where the smells come from: primary from the grape, secondary from fermentation, tertiary from ageing.' },
+    options: [o('primarne', 'Primarne', 'Primary'), o('sekundarne', 'Sekundarne', 'Secondary'), o('tercijarne', 'Tercijarne', 'Tertiary')]
+  },
+  {
+    key: 'drvo', cat: 1, level: 3, ordinal: true,
+    label: { hr: 'Odležavanje u drvu', en: 'Oak' },
+    def: { hr: 'Koliko se osjeti bačva (barrique). Jače paljenje bačve daje dimljene i zapaljene note, slabije kokos i vaniliju.', en: 'How much oak (barrique) shows. A heavier toast gives smoky, burnt notes; a lighter one coconut and vanilla.' },
+    options: [o('bez', 'Bez drva', 'No oak'), o('slabo', 'Slabo paljenje', 'Light toast'), o('srednje', 'Srednje paljenje', 'Medium toast'), o('jako', 'Jako paljenje', 'Heavy toast')]
   },
   // ---------- OKUSNO ----------
   {
     key: 'seceri', cat: 2, level: 1, ordinal: true,
     label: { hr: 'Šećeri', en: 'Sweetness' },
-    def: { hr: 'Količina preostalog šećera i osjećaj slatkoće na nepcu.', en: 'Residual sugar and how sweet the wine feels.' },
-    options: [o('suho', 'Suho', 'Dry'), o('polusuho', 'Polusuho', 'Off-dry'), o('poluslatko', 'Poluslatko', 'Medium sweet'), o('slatko', 'Slatko', 'Sweet')]
+    def: { hr: 'Količina neprevrelog šećera. Mirna vina: suho do 4 g/l, polusuho 4–12, poluslatko 12–50, slatko više od 50 g/l. Pjenušci: pas dosé < 3, extra brut < 6, brut < 12, extra dry 12–17, sec 17–32, demi sec 33–50, slatko > 50 g/l.', en: 'Residual sugar. Still: dry up to 4 g/l, off-dry 4–12, medium sweet 12–50, sweet over 50. Sparkling: pas dosé < 3, extra brut < 6, brut < 12, extra dry 12–17, sec 17–32, demi sec 33–50, sweet > 50 g/l.' },
+    options: (t) => (t === 'pjenusavo' ? SUGAR_SPARKLING : SUGAR_STILL)
   },
   {
     key: 'svjezina', cat: 2, level: 1, ordinal: true,
@@ -275,9 +365,15 @@ export const ITEMS: Item[] = [
     key: 'kakvocaO', cat: 2, level: 3, ordinal: true,
     label: { hr: 'Kakvoća okusa', en: 'Flavour quality' },
     def: { hr: 'Kvaliteta ukupnog okusno-mirisnog dojma.', en: 'The quality of the overall flavour impression.' },
-    options: [o('jednostavna', 'Jednostavna', 'Simple'), o('osrednja', 'Osrednja', 'Average'), o('prilicno_fina', 'Prilično fina', 'Fairly fine'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
+    options: [o('osrednja', 'Osrednja', 'Average'), o('fina', 'Fina', 'Fine'), o('izvrsna', 'Izvrsna', 'Excellent')]
   },
   // ---------- ZAKLJUČNO ----------
+  {
+    key: 'omjer', cat: 3, level: 1, ordinal: true,
+    label: { hr: 'Omjer cijene i kvalitete', en: 'Value for money' },
+    def: { hr: 'Isplati li se vino za cijenu koju si platio.', en: 'Is the wine worth what you paid for it.' },
+    options: [o('neprihvatljiv', 'Neprihvatljiv', 'Poor'), o('prihvatljiv', 'Prihvatljiv', 'Acceptable'), o('uravnotezen', 'Uravnotežen', 'Fair'), o('izvrstan', 'Izvrstan', 'Excellent')]
+  },
   {
     key: 'uskl', cat: 3, level: 2, multi: true, custom: true,
     label: { hr: 'Usklađivanje', en: 'Food pairing' },
@@ -313,6 +409,18 @@ export const ITEMS: Item[] = [
     label: { hr: 'Temperatura posluživanja', en: 'Serving temperature' },
     def: { hr: 'Preporučena temperatura vina u čaši.', en: 'The recommended temperature in the glass.' },
     options: [o('t6', '6–8 °C', '6–8 °C'), o('t8', '8–10 °C', '8–10 °C'), o('t10', '10–12 °C', '10–12 °C'), o('t12', '12–14 °C', '12–14 °C'), o('t15', '15–18 °C', '15–18 °C')]
+  },
+  {
+    key: 'uskl_struktura', cat: 3, level: 3, ordinal: true,
+    label: { hr: 'Usklađivanje: struktura', en: 'Pairing: structure' },
+    def: { hr: 'Koliko je vino strukturirano za sljubljivanje s hranom – jača jela traže strukturiranije vino.', en: 'How structured the wine is for pairing – richer dishes need a more structured wine.' },
+    options: [o('slabo', 'Slabo strukturirano', 'Lightly structured'), o('prilicno', 'Prilično strukturirano', 'Fairly structured'), o('strukturirano', 'Strukturirano', 'Structured')]
+  },
+  {
+    key: 'uskl_aroma', cat: 3, level: 3, ordinal: true,
+    label: { hr: 'Usklađivanje: aromatičnost', en: 'Pairing: aromatic intensity' },
+    def: { hr: 'Koliko su arome vina izražene uz hranu – aromatičnija jela traže aromatičnije vino.', en: 'How aromatic the wine is alongside food – more aromatic dishes need a more aromatic wine.' },
+    options: [o('slabo', 'Slabo izražena', 'Low'), o('prilicno', 'Prilično izražena', 'Fairly pronounced'), o('izrazena', 'Izražena', 'Pronounced')]
   }
 ];
 
@@ -321,8 +429,11 @@ export const ITEM_BY_KEY: Record<string, Item> = Object.fromEntries(ITEMS.map((i
 /** Ponuđeni odgovori stavke za određenu vrstu vina (ili svi, ako vrsta nije poznata). */
 export function optionsFor(item: Item, type?: WineType): Option[] {
   if (typeof item.options === 'function') {
-    if (!type) return item.key === 'boja' ? ALL_COLOURS : ALL_REFLEX;
-    return item.options(type);
+    if (type) return item.options(type);
+    // bez vrste (tražilica): sve moguće ponude, bez ponavljanja
+    const fn = item.options;
+    const seen = new Set<string>();
+    return (['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'] as WineType[]).flatMap((t) => fn(t)).filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
   }
   return item.options;
 }
@@ -346,7 +457,6 @@ export function tr(l: L, lang: Lang): string {
 
 export function optionLabel(item: Item | undefined, id: string, lang: Lang): string {
   if (!item) return id;
-  const all = typeof item.options === 'function' ? [...ALL_COLOURS, ...ALL_REFLEX] : item.options;
-  const hit = all.find((x) => x.id === id);
+  const hit = optionsFor(item).find((x) => x.id === id);
   return hit ? hit[lang] : id; // vlastiti odgovor korisnika sprema se kao tekst
 }

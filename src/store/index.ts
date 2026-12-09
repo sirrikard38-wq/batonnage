@@ -117,6 +117,33 @@ function migrateSearch(state: unknown): unknown {
   return same ? { ...s, search: { ...initialSearch, q: s.search.q || '' } } : state;
 }
 
+/** Obrazac usklađen s HSK karticom i knjigom: stari ID-jevi odgovora prevode se u nove. */
+const RENAMED: Record<string, Record<string, string>> = {
+  grupe: { mlijecne: 'zivotinjske', pekarske: 'empireumatske', drvenaste: 'zacinske', zemljane: 'biljne', przene: 'empireumatske' },
+  kakvocaM: { prilicno_fina: 'fina' },
+  kakvocaO: { jednostavna: 'osrednja', prilicno_fina: 'fina' },
+  refleksije: { zelenkaste: 'zelene', sivozelene: 'zelene', slamnate: 'svjetloslamnate', zlatne: 'staro_zlato', zelenozlatne: 'topaz', blago_ruzicaste: 'blagoruzicaste', zivahno_ruzicaste: 'zivahnoruzicaste' }
+};
+function renameVals(v?: Record<string, string[]>): Record<string, string[]> | undefined {
+  if (!v) return v;
+  const out: Record<string, string[]> = { ...v };
+  Object.keys(RENAMED).forEach((k) => {
+    if (out[k]) out[k] = Array.from(new Set(out[k].map((x) => RENAMED[k][x] || x)));
+  });
+  return out;
+}
+function migrateIds(state: unknown): unknown {
+  const s = state as Partial<AppState> | undefined;
+  if (!s) return state;
+  return {
+    ...s,
+    myReviews: (s.myReviews || []).map((r) => ({ ...r, values: renameVals(r.values) || {} })),
+    draft: s.draft ? { ...s.draft, values: renameVals(s.draft.values) || {} } : s.draft,
+    search: s.search ? { ...s.search, vals: renameVals(s.search.vals) || {} } : s.search,
+    myTemplates: (s.myTemplates || []).map((t) => ({ ...t, vals: renameVals(t.vals) || {} }))
+  };
+}
+
 /** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
 function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft }): boolean {
   return s.draft.photo === id || s.myReviews.some((r) => r.photo === id);
@@ -202,11 +229,12 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'batonnage-v1',
-      version: 2,
+      version: 3,
       migrate: (state, from) => {
         let s = state;
         if (from < 1) s = migrateGroups(s);
         if (from < 2) s = migrateSearch(s);
+        if (from < 3) s = migrateIds(s);
         return s as AppState;
       },
       storage: createJSONStorage(() => safeStorage),

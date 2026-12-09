@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
+import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Draft, Wine } from '../logic/types';
@@ -244,8 +244,19 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
                 </View>
               ) : null}
+              {item.key === 'arome'
+                ? // arome složene po podskupinama (agrumi, svježe voće, cvijeće…)
+                  AROMA_SUBS.filter((sg) => opts.some((op) => op.sub === sg.id)).map((sg) => (
+                    <View key={sg.id} style={{ alignItems: 'center', gap: 6, width: '100%' }}>
+                      <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.4, color: pi.muted, marginTop: 4 }]}>{tr(sg, lang).toUpperCase()}</Text>
+                      <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                        {opts.filter((op) => op.sub === sg.id).map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
+                      </Row>
+                    </View>
+                  ))
+                : null}
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                {opts.map((op) => <Chip key={op.id} label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
+                {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
                 {customs.map((cv) => <Chip key={cv} label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
                 {item.custom && adding !== item.key ? <Chip label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
               </Row>
