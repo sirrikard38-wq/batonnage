@@ -5,10 +5,19 @@ import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Draft, Wine } from '../logic/types';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
-import { accentFor, body, C } from '../theme';
+import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
+import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, Pager, PhotoThumb, ScanIcon } from './parts';
-import { AccentCtx, Btn, Chip, H, Label, Row, T } from './ui';
+import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
+
+// berba od ove godine (najranije 2026.) unatrag do 1920.; alkohol u koracima od 0,5 % kao na etiketi
+const MAX_YEAR = Math.max(2026, new Date().getFullYear());
+const YEARS: WheelItem[] = Array.from({ length: MAX_YEAR - 1920 + 1 }, (_, k) => ({ value: String(MAX_YEAR - k), label: String(MAX_YEAR - k) }));
+const ALCOHOLS: WheelItem[] = Array.from({ length: 45 }, (_, k) => {
+  const v = (3 + k * 0.5).toFixed(1).replace('.', ',');
+  return { value: v, label: v };
+});
 
 type Props = {
   wine: Wine;
@@ -30,7 +39,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [info, setInfo] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [priceOpen, setPriceOpen] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -49,7 +57,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const done = items.filter((i) => filled(i.key)).length + (draft.glass ? 1 : 0);
   const colour = wineColour(type, (draft.values.boja || [])[0]);
   const shape = (draft.glass && GLASS_BY_ID[draft.glass]) || defaultGlass(type);
-  const accent = accentFor(colour);
+  // boje uz ovo vino: slova jača što su dalje od kotača (d), odabrano jednake boje
+  const P = (d: number) => paletteFor(colour, d);
+  const pHead = P(1);
+  const pFields = P(0.8);
+  const pLevels = P(0.6);
+  const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
   // čaša na početku ima 10 % volumena, ostatak raste s ispunjenim stavkama
   const fill = 0.1 + 0.9 * (total ? done / total : 0);
 
@@ -93,31 +106,45 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setMissing(miss || []);
   };
   const missLabels = missing.map((m) => (m === 'year' ? t('year') : m === 'alcohol' ? t('alcohol') : m === 'price' ? t('price') : t('wineName')));
-  const priceLabel = PRICES.find((p) => p.id === draft.price);
+  // kotačići za berbu, alkohol i cijenu (vrijednost se računa tek kad se kotač zavrti ili dodirne)
+  const yearIdx = YEARS.findIndex((y) => y.value === draft.year);
+  const alcNum = parseFloat(draft.alcohol.replace(',', '.'));
+  const alcIdx = alcNum >= 3 && alcNum <= 25 ? Math.round((alcNum - 3) / 0.5) : -1;
+  const priceIdx = PRICES.findIndex((p) => p.id === draft.price);
+  const priceItems: WheelItem[] = PRICES.map((p) => ({ value: p.id, label: p[lang] }));
+  const wheels = [
+    { key: 'year', title: t('year'), items: YEARS, index: yearIdx, start: 0, width: 78, pick: (i: number) => onChange({ year: YEARS[i].value }) },
+    { key: 'alcohol', title: t('alcohol') + ' %', items: ALCOHOLS, index: alcIdx, start: 19, width: 72, pick: (i: number) => onChange({ alcohol: ALCOHOLS[i].value }) },
+    { key: 'price', title: t('price'), items: priceItems, index: priceIdx, start: 1, width: 112, pick: (i: number) => onChange({ price: PRICES[i].id }) }
+  ];
 
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
     return (
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 22, alignItems: 'center' }}>
-        <View style={{ alignItems: 'center', gap: 2 }}>
-          <H size={28}>{tr(CATEGORIES[c], lang)}</H>
-          <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })} · {t('swipe')}</T>
-        </View>
-        {its.map((item) => {
+        <Tone d={0.2}>
+          <View style={{ alignItems: 'center', gap: 2 }}>
+            <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+            <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })} · {t('swipe')}</T>
+          </View>
+        </Tone>
+        {its.map((item, idx) => {
+          const pi = P(itemD(idx));
           const chosen = draft.values[item.key] || [];
           const groups = (draft.values.grupe || []).filter((g) => !g.startsWith('x:'));
           const opts = item.key === 'arome' ? aromasForGroups(groups, chosen) : optionsFor(item, type);
           const customs = chosen.filter((x) => x.startsWith('x:'));
           return (
-            <View key={item.key} style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+            <Tone key={item.key} d={itemD(idx)}>
+            <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
                 <H size={21}>{tr(item.label, lang)}</H>
                 <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: C.dim, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[body(600), { fontSize: 11, color: C.muted }]}>?</Text>
+                  <Text style={[body(600), { fontSize: 11, color: pi.muted }]}>?</Text>
                 </View>
               </Pressable>
               <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{item.multi ? t('moreAnswers') : t('oneAnswer')}</T>
-              {item.key === 'arome' ? <T size={12} color={groups.length ? accent : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
+              {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
               {info === item.key ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
@@ -137,12 +164,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     placeholderTextColor={C.dim}
                     autoFocus
                     onSubmitEditing={() => addCustom(item)}
-                    style={[body(500), { flex: 1, height: 42, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, paddingHorizontal: 14, color: C.text, fontSize: 16, backgroundColor: C.panel }]}
+                    style={[body(500), { flex: 1, height: 42, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: C.panel }]}
                   />
                   <Btn label={t('add')} onPress={() => addCustom(item)} style={{ minHeight: 42 }} />
                 </Row>
               ) : null}
             </View>
+            </Tone>
           );
         })}
         {its.length === 0 ? (
@@ -151,6 +179,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           </View>
         ) : null}
         {c === 3 ? (
+          <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
             <H size={21}>{t('notes')}</H>
             <TextInput
@@ -159,34 +188,20 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               placeholder={t('notesPh')}
               placeholderTextColor={C.dim}
               multiline
-              style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: C.chipLine, padding: 12, color: C.text, fontSize: 16, backgroundColor: C.panel, textAlignVertical: 'top' }]}
+              style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: C.chipLine, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: C.panel, textAlignVertical: 'top' }]}
             />
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {missing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
           </View>
+          </Tone>
         ) : null}
       </View>
     );
   };
 
-  const field = (value: string, set: (v: string) => void, w: number, label: string, a11y: string, suffix?: string, bad?: boolean) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <TextInput
-        value={value}
-        onChangeText={set}
-        placeholder={label}
-        placeholderTextColor={C.dim}
-        keyboardType="decimal-pad"
-        accessibilityLabel={a11y}
-        style={[body(700), { width: w, height: 34, borderBottomWidth: 1, borderColor: bad ? C.danger : accent, color: accent, fontSize: 15, textAlign: 'center', padding: 0 }]}
-      />
-      {suffix ? <T size={13} color={C.muted}>{suffix}</T> : null}
-    </View>
-  );
-
   return (
-    <AccentCtx.Provider value={accent}>
+    <Tone wine={colour} d={1}>
       <View style={{ paddingHorizontal: 20, paddingTop: 14, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
@@ -194,7 +209,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <T size={13} color={C.muted}>{wine.sort} · {wine.producer}</T>
           {onChangeWine ? (
             <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
-              <T size={12} color={accent} w={600}>{t('changeWine')}</T>
+              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
             </Pressable>
           ) : null}
         </View>
@@ -204,31 +219,32 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             accessibilityRole="button"
             accessibilityLabel={draft.photo ? t('labelPhoto') : t('scanLabel')}
             accessibilityState={{ expanded: photoOpen, busy }}
-            style={({ pressed }) => ({ width: 52, height: 64, borderRadius: 12, borderWidth: 1, borderColor: draft.photo ? accent : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden' })}
+            style={({ pressed }) => ({ width: 52, height: 64, borderRadius: 12, borderWidth: 1, borderColor: draft.photo ? pHead.sel : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden' })}
           >
             {draft.photo ? (
               <PhotoThumb id={draft.photo} width={50} height={62} radius={11} />
             ) : (
               <>
-                <ScanIcon size={26} color={accent} />
-                <Text style={[body(700), { fontSize: 8.5, letterSpacing: 1.1, color: C.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
+                <ScanIcon size={26} color={pHead.text} />
+                <Text style={[body(700), { fontSize: 8.5, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
               </>
             )}
           </Pressable>
           {!draft.photo ? (
             <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={{ minHeight: 24, justifyContent: 'center' }}>
-              <Text style={[body(600), { fontSize: 10, color: C.muted, textDecorationLine: 'underline' }]}>{t('fromGallery').toLowerCase()}</Text>
+              <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('fromGallery').toLowerCase()}</Text>
             </Pressable>
           ) : null}
         </View>
         <View style={{ gap: 8, alignItems: 'flex-end' }}>
           <Btn label={t('save')} onPress={save} style={{ minHeight: 40, paddingHorizontal: 16 }} />
           <Pressable onPress={() => onChange({ public: !draft.public })} accessibilityRole="switch" accessibilityState={{ checked: draft.public }} style={{ minHeight: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, justifyContent: 'center' }}>
-            <Text style={[body(600), { fontSize: 12, color: C.muted }]}>{draft.public ? t('public') : t('private')}</Text>
+            <Text style={[body(600), { fontSize: 12, color: pHead.muted }]}>{draft.public ? t('public') : t('private')}</Text>
           </Pressable>
         </View>
       </View>
 
+      <Tone d={0.9}>
       {photoOpen && draft.photo ? (
         <View style={{ marginHorizontal: 20, marginTop: 10, padding: 10, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, alignItems: 'center', gap: 10 }}>
           {photoUri ? <Image source={{ uri: photoUri }} style={{ width: '100%', height: 260, borderRadius: 10 }} resizeMode="contain" accessibilityLabel={t('labelPhoto')} /> : null}
@@ -240,34 +256,45 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         </View>
       ) : null}
       {photoMsg ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
+      </Tone>
 
-      <Row wrap gap={14} style={{ paddingHorizontal: 20, paddingTop: 10 }}>
-        <Row gap={6}><T size={12} color={C.muted}>{t('year')}</T>{field(draft.year, (year) => onChange({ year: year.replace(/[^0-9]/g, '').slice(0, 4) }), 56, '2024', t('year'), undefined, missing.includes('year'))}</Row>
-        <Row gap={6}><T size={12} color={C.muted}>{t('alcohol')}</T>{field(draft.alcohol, (alcohol) => onChange({ alcohol: alcohol.replace(/[^0-9.,]/g, '').slice(0, 4) }), 46, '12,5', t('alcohol'), '%', missing.includes('alcohol'))}</Row>
-        <Pressable onPress={() => setPriceOpen(!priceOpen)} accessibilityRole="button" accessibilityState={{ expanded: priceOpen }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 }}>
-          <T size={12} color={C.muted}>{t('price')}</T>
-          <Text style={[body(700), { fontSize: 15, color: missing.includes('price') ? C.danger : accent, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: accent }]}>{priceLabel ? priceLabel[lang] : t('choosePrice')} ▾</Text>
-        </Pressable>
-      </Row>
-      {priceOpen ? (
-        <Row wrap gap={6} style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          {PRICES.map((p) => <Chip key={p.id} small label={p[lang]} on={draft.price === p.id} onPress={() => { onChange({ price: draft.price === p.id ? '' : p.id }); setPriceOpen(false); }} />)}
-        </Row>
-      ) : null}
+      <Tone d={0.8}>
+      <View style={{ alignItems: 'center', paddingTop: 12, gap: 4 }}>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          {wheels.map((w) => {
+            const bad = missing.includes(w.key);
+            return (
+              <View key={w.key} style={{ alignItems: 'center', gap: 4 }}>
+                <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.6, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted }]}>{w.title.toUpperCase()}</Text>
+                <View>
+                  <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: bad ? C.danger : w.index >= 0 ? pFields.sel : C.line2 }} />
+                  <Wheel items={w.items} index={w.index} start={w.start} onPick={w.pick} width={w.width} label={w.title} color={pFields.text} fontSize={w.key === 'price' ? 15 : 18} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        {wheels.some((w) => w.index < 0) ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
+      </View>
       {missing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
+      </Tone>
 
-      <Row gap={18} center style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+      <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 14 }}>
         {LEVELS.map((lv, i) => {
           const on = draft.level === i + 1;
           return (
-            <Pressable key={i} onPress={() => onChange({ level: (i + 1) as 1 | 2 | 3 })} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 36, justifyContent: 'center', borderBottomWidth: 2, borderColor: on ? accent : 'transparent' }}>
-              <Text style={[body(600), { fontSize: 13, color: on ? C.text : C.muted }]}>{tr(lv, lang)}</Text>
+            <Pressable key={i} onPress={() => onChange({ level: (i + 1) as 1 | 2 | 3 })} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pLevels.sel : 'transparent' }}>
+                <Text style={[body(600), { fontSize: 14, color: on ? pLevels.selText : pLevels.muted }]}>{tr(lv, lang)}</Text>
+              </View>
             </Pressable>
           );
         })}
-      </Row>
+      </View>
 
-      <GlassPicker value={draft.glass} onPick={(glass) => onChange({ glass })} lang={lang} title={t('glass').toUpperCase()} placeholder={t('chooseGlass')} width={width} />
+      <Tone d={0.35}>
+        <GlassPicker value={draft.glass} onPick={(glass) => onChange({ glass })} lang={lang} title={t('glass').toUpperCase()} placeholder={t('chooseGlass')} width={width} />
+      </Tone>
 
       <Dial
         labels={CATEGORIES.map((c) => tr(c, lang))}
@@ -277,13 +304,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         glass={shape}
         colour={colour}
         level={fill}
-        accent={accent}
         sparkling={type === 'pjenusavo'}
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
         <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} />
       </View>
-    </AccentCtx.Provider>
+    </Tone>
   );
 }

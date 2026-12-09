@@ -6,11 +6,11 @@ Aplikacija je napravljena u **Expo (React Native)** – jedan kod za iPhone, And
 
 ## Što radi u ovoj verziji (prototip 1)
 
-- **Recenzija** – odabir vina ili upis novog (naziv, proizvođač, sorta, podrijetlo, vrsta), zatim berba, alkohol i raspon cijene. Na vrhu se bira čaša (10 oblika) koja se prikazuje u kotaču: kreće od 10 % volumena, a ostatak se puni razmjerno broju ispunjenih stavki (pjenušava vina imaju mjehuriće). Razine Početnik / Amater / Profesionalac. Kategorije se listaju prstom lijevo-desno ili dodirom na kotač. Kod Mirisnog se prvo biraju grupe aroma, a prepoznavanje aroma tada nudi samo arome iz tih grupa.
-- **Etiketa** – ikona za skeniranje slika etiketu (ili je odabere iz galerije); slika se sprema uz recenziju (bez prepoznavanja teksta).
-- **Boja vina** – sve što svijetli dobije oko 20 % nijanse boje vina koje se ocjenjuje.
-- **Pronađi** – traženje vina po nazivu, sorti ili proizvođaču.
-- **Traži** – kriteriji iz cijelog obrasca te vrsta, cijena i čaša; predlošci (gotovi i vlastiti). Vino mora imati sve kriterije, a unutar kriterija vrijedi bilo koji odabrani odgovor (za višestruke odgovore može i „sve odabrane”).
+- **Recenzija** – odabir vina ili upis novog (naziv, proizvođač, sorta, podrijetlo, vrsta), zatim berba, alkohol i raspon cijene na kotačićima kao na budilici (berba od 2026. do 1920., alkohol u koracima od 0,5 %, cijena po rasponima; vrijednost vrijedi tek kad se kotačić zavrti ili dodirne). Na vrhu se bira čaša (10 oblika) koja se prikazuje u kotaču: kreće od 10 % volumena, a ostatak se puni razmjerno broju ispunjenih stavki (pjenušava vina imaju mjehuriće). Razine Početnik / Amater / Profesionalac. Kategorije se listaju prstom lijevo-desno ili dodirom na kotač. Kod Mirisnog se prvo biraju grupe aroma, a prepoznavanje aroma tada nudi samo arome iz tih grupa.
+- **Etiketa** – ikona za skeniranje u recenziji slika etiketu (ili je odabere iz galerije); slika se sprema uz recenziju (bez prepoznavanja teksta).
+- **Skeniraj** – slikaj etiketu pa odaberi vino s popisa (ili dodaj novo): otvori se nova recenzija s tom slikom. Bez slike popis služi za traženje vina po nazivu i otvara stranicu vina.
+- **Boja vina** – uz otvoreno vino sva slova dobiju 60–70 % boje vina (jače što su dalje od kotača s čašom), a sve odabrano (odgovori, gumbi, lukovi, aktivna kategorija i kartica) jednu, malo jaču boju (75 %). Bez vina sve je zlatno.
+- **Traži** – naziv i kriteriji iz cijelog obrasca te vrsta, cijena i čaša; predlošci (gotovi i vlastiti). Kreće bez predloška („Bez predloška” briše kriterije), a zadnji odabir se pamti. Vino mora imati sve kriterije, a unutar kriterija vrijedi bilo koji odabrani odgovor (za višestruke odgovore može i „sve odabrane”).
 - **Stranica vina** – isti kotač, sve stavke s medijanom; raspodjela odgovora prikazana je kao polegnuta vinova loza na kojoj grozdovi rastu prema udjelu odgovora (dodir na grozd pokaže odgovor i broj recenzija). Filtrirane stavke označene, berbe, medijan cijene, najčešća čaša.
 - **Podrum** – moje recenzije (uređivanje i brisanje), jezik, zadana privatnost.
 - Podaci se spremaju na uređaj (slike etiketa u pregledniku u IndexedDB). **Vina s oznakom „primjer” i recenzije drugih ljudi su izmišljeni demo podaci** (`src/data/seed.ts`).

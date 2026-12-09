@@ -9,7 +9,7 @@ import { ITEM_BY_KEY, optionLabel } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { allWines, useApp } from '../../store';
-import { accentFor, C } from '../../theme';
+import { C, paletteFor } from '../../theme';
 
 export default function CellarTab() {
   const { t, lang } = useT();
@@ -57,7 +57,7 @@ export default function CellarTab() {
             <View style={{ flex: 1, gap: 2 }}>
               <H size={19}>{w.name} {r.year}</H>
               <T size={12} color={C.muted}>{w.producer} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')} · {r.public ? t('public') : t('private')}</T>
-              {summary(r.values) ? <T size={12} color={accentFor(col)} numberOfLines={1}>{summary(r.values)}</T> : null}
+              {summary(r.values) ? <T size={12} color={paletteFor(col, 1).text} numberOfLines={1}>{summary(r.values)}</T> : null}
             </View>
           </Pressable>
         );

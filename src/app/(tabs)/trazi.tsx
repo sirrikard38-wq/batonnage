@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Chip, H, Label, Row, T } from '../../components/ui';
+import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
 import { norm } from '../../components/WineList';
 import { CATEGORIES, PRICES } from '../../data/form';
 import { resultsLabel, useT } from '../../i18n';
@@ -49,6 +49,7 @@ export default function SearchTab() {
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip small label={t('noTemplate')} on={s.tpl === null} onPress={() => setSearch({ tpl: null, active: [], vals: {}, modes: {} })} />
           {[...BUILTIN_TEMPLATES, ...myTemplates].map((tp) => (
             <Chip key={tp.id} small label={tplName(tp)} on={s.tpl === tp.id} onPress={() => setSearch({ tpl: tp.id, active: [...tp.active], vals: JSON.parse(JSON.stringify(tp.vals)), modes: { ...tp.modes } })} />
           ))}
@@ -139,6 +140,10 @@ export default function SearchTab() {
         );
       })}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
+      <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
+        <T size={13} color={C.muted}>{t('notFound')}</T>
+        <Btn label={t('addWine')} kind="ghost" onPress={() => router.push({ pathname: '/novo-vino', params: { name: s.q } })} />
+      </View>
     </ScrollView>
   );
 }

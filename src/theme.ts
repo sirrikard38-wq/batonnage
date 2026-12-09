@@ -50,5 +50,65 @@ export function mix(a: string, b: string, t: number): string {
   return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-/** Naglasak (sve što svijetli) s 20 % nijanse boje vina. */
-export const accentFor = (wineColour: string) => mix(C.gold, wineColour, 0.2);
+const WHITE = '#FFFFFF';
+
+function chan(c: number) {
+  const x = c / 255;
+  return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+}
+/** Relativna svjetlina boje (WCAG). */
+export function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b);
+}
+/** Omjer kontrasta dviju boja (WCAG). */
+export function contrast(a: string, b: string): number {
+  const A = luminance(a);
+  const B = luminance(b);
+  return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05);
+}
+/** Posvijetli boju prema bijeloj tek toliko da tekst na pozadini ostane čitljiv. */
+export function readable(c: string, bg = C.bg, min = 4.5): string {
+  let out = c;
+  for (let t = 0.05; contrast(out, bg) < min && t <= 1.001; t += 0.05) out = mix(c, WHITE, t);
+  return out;
+}
+
+/** Boje sučelja: zlatne izvan vina, a uz otvoreno vino u boji tog vina. */
+export type Palette = {
+  wine: boolean;
+  /** Slova (bijela i u boji): 60–70 % boje vina, jače što su dalje od kotača s čašom. */
+  text: string;
+  /** Sporedni (sivi) tekst. */
+  muted: string;
+  /** Sve odabrano – ispuna, lukovi, aktivna kategorija i kartica: jedna boja, malo jača od slova. */
+  sel: string;
+  /** Ista boja kao sel, kad je napisana kao tekst. */
+  selText: string;
+  /** Slova na ispuni sel. */
+  ink: string;
+};
+
+export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk };
+
+const palCache = new Map<string, Palette>();
+
+/** Paleta za vino (boja iz WINE_COLOURS) na udaljenosti d (0 = uz kotač, 1 = najdalje). */
+export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
+  if (!wine) return GOLD_PALETTE;
+  const dd = Math.max(0, Math.min(1, d));
+  const key = wine + ':' + dd.toFixed(2);
+  const hit = palCache.get(key);
+  if (hit) return hit;
+  const sel = mix(WHITE, wine, 0.75);
+  const pal: Palette = {
+    wine: true,
+    text: readable(mix(WHITE, wine, 0.6 + 0.1 * dd)),
+    muted: readable(mix(C.muted, wine, 0.3)),
+    sel,
+    selText: readable(sel),
+    ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE
+  };
+  palCache.set(key, pal);
+  return pal;
+}

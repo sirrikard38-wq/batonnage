@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
-import { body, C, mix } from '../theme';
+import { body, mix } from '../theme';
 import { T } from './ui';
 
 // Polegnuta vinova loza (kordonac): grozdovi rastu na mjestima odgovora, veličina prati udio recenzija.
@@ -104,9 +104,9 @@ const Y0 = 15;
 const H = 60;
 
 /** Loza s grozdovima ispod stavke na stranici vina. Dodir (ili prelazak mišem) na grozd pokaže što je. */
-export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]; colour: string; accent: string; total: number; unit: (n: number) => string }) {
+export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slots: VineSlot[]; colour: string; sel: string; selText: string; muted: string; total: number; unit: (n: number) => string }) {
   const [w, setW] = useState(0);
-  const [sel, setSel] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...slots.map((s) => s.n));
   const sizes = useGrow(slots.map((s) => (s.n > 0 ? 0.36 + 0.64 * (s.n / max) : 0)));
@@ -119,7 +119,7 @@ export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]
   let cane = '';
   for (let x = 6; x <= w - 4; x += 6) cane += (cane ? ' L' : 'M') + x.toFixed(1) + ' ' + yAt(x).toFixed(2);
   const end = w - 4;
-  const shownIdx = hover ?? sel;
+  const shownIdx = hover ?? picked;
   const shownSlot = shownIdx !== null ? slots[shownIdx] : null;
   return (
     <View style={{ width: '100%', alignItems: 'center' }}>
@@ -140,15 +140,15 @@ export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]
               const lit = s.on || shownIdx === i;
               return (
                 <G key={s.id}>
-                  {lit && sz > 0 ? <Circle cx={x} cy={y + 4 + (BUNCH_H * sz) / 2} r={(BUNCH_H * sz) / 2 + 5} fill={accent} opacity={shownIdx === i ? 0.26 : 0.16} /> : null}
-                  <Circle cx={x} cy={y} r={2.3} fill={lit ? accent : WOOD_HI} />
+                  {lit && sz > 0 ? <Circle cx={x} cy={y + 4 + (BUNCH_H * sz) / 2} r={(BUNCH_H * sz) / 2 + 5} fill={sel} opacity={shownIdx === i ? 0.26 : 0.16} /> : null}
+                  <Circle cx={x} cy={y} r={2.3} fill={lit ? sel : WOOD_HI} />
                   {sz > 0.01 ? (
                     <G transform={`translate(${x.toFixed(1)} ${(y + 3).toFixed(1)}) scale(${sz.toFixed(3)})`} opacity={lit ? 1 : 0.82}>
                       <Bunch colour={s.colour || colour} />
                     </G>
                   ) : null}
                   {s.n > 0 ? (
-                    <SvgText x={x} y={H - 3} fill={lit ? accent : C.muted} fontSize={10} fontFamily={body(700).fontFamily as string} fontWeight={lit ? '700' : '500'} textAnchor="middle">
+                    <SvgText x={x} y={H - 3} fill={lit ? selText : muted} fontSize={10} fontFamily={body(700).fontFamily as string} fontWeight={lit ? '700' : '500'} textAnchor="middle">
                       {s.pct + ' %'}
                     </SvgText>
                   ) : null}
@@ -161,7 +161,7 @@ export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]
           ? slots.map((s, i) => (
               <Pressable
                 key={s.id}
-                onPress={() => setSel(sel === i ? null : i)}
+                onPress={() => setPicked(picked === i ? null : i)}
                 onHoverIn={() => setHover(i)}
                 onHoverOut={() => setHover(null)}
                 accessibilityRole="button"
@@ -172,7 +172,7 @@ export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]
           : null}
       </View>
       {shownSlot ? (
-        <T size={12} color={accent} w={600} center>
+        <T size={12} color={selText} w={600} center>
           {shownSlot.label} · {shownSlot.n} {unit(shownSlot.n)}{total ? ` · ${Math.round((shownSlot.n / total) * 100)} %` : ''}
         </T>
       ) : null}
@@ -181,7 +181,7 @@ export function Vine({ slots, colour, accent, total, unit }: { slots: VineSlot[]
 }
 
 /** Tanka loza s bobicama za raspodjelu u otvorenoj stavci (umjesto crte). */
-export function GrapeBar({ pct, colour, on, accent }: { pct: number; colour: string; on: boolean; accent: string }) {
+export function GrapeBar({ pct, colour, on, sel }: { pct: number; colour: string; on: boolean; sel: string }) {
   const [w, setW] = useState(0);
   const n = Math.floor(Math.max(0, w - 6) / 7);
   const k = Math.round((n * Math.max(0, Math.min(100, pct))) / 100);
@@ -193,7 +193,7 @@ export function GrapeBar({ pct, colour, on, accent }: { pct: number; colour: str
         <Svg width={w} height={14}>
           <Path d={`M1 4 L${w - 1} 4`} stroke={on ? WOOD_HI : WOOD} strokeWidth={1.6} strokeLinecap="round" />
           {Array.from({ length: k }).map((_, i) => (
-            <Circle key={i} cx={5 + i * 7} cy={i % 2 ? 9.2 : 8.4} r={3} fill={colour} stroke={on ? accent : rim} strokeWidth={on ? 0.8 : 0.6} opacity={on ? 1 : 0.6} />
+            <Circle key={i} cx={5 + i * 7} cy={i % 2 ? 9.2 : 8.4} r={3} fill={colour} stroke={on ? sel : rim} strokeWidth={on ? 0.8 : 0.6} opacity={on ? 1 : 0.6} />
           ))}
         </Svg>
       ) : null}

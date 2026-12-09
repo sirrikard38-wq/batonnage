@@ -11,9 +11,10 @@ import { body, C } from '../theme';
 export default function NewWine() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ name?: string }>();
+  const params = useLocalSearchParams<{ name?: string; scan?: string }>();
   const addWine = useApp((s) => s.addWine);
   const startReview = useApp((s) => s.startReview);
+  const scanPhoto = useApp((s) => s.scanPhoto);
   const [f, setF] = useState({ name: params.name || '', producer: '', sort: '', region: '' });
   const [type, setType] = useState<WineType>('bijelo');
   const [err, setErr] = useState<string[]>([]);
@@ -24,7 +25,8 @@ export default function NewWine() {
     setErr(miss);
     if (miss.length) return;
     const id = addWine({ name: f.name.trim(), producer: f.producer.trim(), sort: f.sort.trim(), region: f.region.trim(), type });
-    startReview(id);
+    // vino dodano iz Skeniraj: slika etikete ide u njegovu prvu recenziju
+    startReview(id, params.scan && scanPhoto ? scanPhoto : undefined);
     router.dismissTo('/');
   };
 

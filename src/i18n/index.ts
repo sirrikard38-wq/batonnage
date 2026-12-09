@@ -27,7 +27,9 @@ const S = {
     typeAll: 'Vrsta vina', priceLabel: 'Cijena', glassLabel: 'Čaša',
     labelPhoto: 'Etiketa', scanLabel: 'Slikaj etiketu', retake: 'Slikaj ponovno', fromGallery: 'Iz galerije', removePhoto: 'Ukloni sliku',
     photoNotSaved: 'Slika je dodana, ali je ovaj preglednik ne može trajno spremiti.', photoFailed: 'Slika se nije mogla učitati. Pokušaj ponovno.', photoPermission: 'Aplikacija nema dopuštenje za kameru.',
-    groupsAll: 'Odaberi grupe aroma iznad da suziš popis.', groupsOn: 'Samo arome iz odabranih grupa.'
+    groupsAll: 'Odaberi grupe aroma iznad da suziš popis.', groupsOn: 'Samo arome iz odabranih grupa.',
+    tabScan: 'Skeniraj', scanTitle: 'Skeniraj etiketu', scanHint: 'Slikaj etiketu pa odaberi vino s popisa ili samo upiši naziv i otvori vino.',
+    whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu recenziju.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić ili dodirni vrijednost u sredini.'
   },
   en: {
     tabReview: 'Review', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
@@ -54,7 +56,9 @@ const S = {
     typeAll: 'Wine type', priceLabel: 'Price', glassLabel: 'Glass',
     labelPhoto: 'Label', scanLabel: 'Photograph the label', retake: 'Retake', fromGallery: 'From gallery', removePhoto: 'Remove photo',
     photoNotSaved: 'The photo was added, but this browser cannot store it permanently.', photoFailed: 'The photo could not be loaded. Please try again.', photoPermission: 'The app has no camera permission.',
-    groupsAll: 'Pick aroma groups above to narrow the list.', groupsOn: 'Only aromas from the selected groups.'
+    groupsAll: 'Pick aroma groups above to narrow the list.', groupsOn: 'Only aromas from the selected groups.',
+    tabScan: 'Scan', scanTitle: 'Scan a label', scanHint: 'Photograph the label, then pick the wine from the list – or just type a name and open the wine.',
+    whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new review.', noTemplate: 'No template', wheelHint: 'Spin the wheel or tap the value in the middle.'
   }
 };
 

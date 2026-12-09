@@ -1,30 +1,65 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
-import { body, C, head } from '../theme';
+import { body, C, head, Palette, paletteFor } from '../theme';
 
-/** Boja naglaska (zlatna s nijansom odabranog vina). */
-export const AccentCtx = createContext<string>(C.gold);
+// Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
+// dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
+type ToneVal = { wine: string | null; d: number };
+const ToneCtx = createContext<ToneVal>({ wine: null, d: 0.5 });
+
+/** Postavi boju vina i/ili udaljenost od kotača za sve unutra. */
+export function Tone({ wine, d, children }: { wine?: string | null; d?: number; children: React.ReactNode }) {
+  const parent = useContext(ToneCtx);
+  const w = wine === undefined ? parent.wine : wine;
+  const dd = d ?? parent.d;
+  const v = useMemo(() => ({ wine: w, d: dd }), [w, dd]);
+  return <ToneCtx.Provider value={v}>{children}</ToneCtx.Provider>;
+}
+
+/** Trenutna paleta (zlatna bez vina, inače u boji vina). */
+export function usePal(): Palette {
+  const t = useContext(ToneCtx);
+  return paletteFor(t.wine, t.d);
+}
+
+/** Paleta za istu boju vina, ali na zadanoj udaljenosti od kotača. */
+export function usePalAt(d: number): Palette {
+  const t = useContext(ToneCtx);
+  return paletteFor(t.wine, d);
+}
+
+/** Osnovne boje teme prevedi u boje trenutne palete (bijelo → slova, sivo → sporedno, zlatno → odabrano). */
+export function tint(pal: Palette, color?: string): string {
+  if (color === undefined || color === C.text || color === C.text2) return pal.text;
+  if (color === C.muted) return pal.muted;
+  if (color === C.gold) return pal.selText;
+  return color;
+}
 
 type TP = TextProps & { size?: number; color?: string; w?: 400 | 500 | 600 | 700; center?: boolean; style?: StyleProp<TextStyle> };
 
 /** Naslov (DM Serif Display). */
-export function H({ size = 24, color = C.text, center, style, ...rest }: TP) {
-  return <Text {...rest} style={[head, { fontSize: size, lineHeight: Math.round(size * 1.12), color, textAlign: center ? 'center' : undefined }, style]} />;
+export function H({ size = 24, color, center, style, ...rest }: TP) {
+  const pal = usePal();
+  return <Text {...rest} style={[head, { fontSize: size, lineHeight: Math.round(size * 1.12), color: tint(pal, color), textAlign: center ? 'center' : undefined }, style]} />;
 }
 
 /** Običan tekst (Manrope). */
-export function T({ size = 14, color = C.text, w = 400, center, style, ...rest }: TP) {
-  return <Text {...rest} style={[body(w), { fontSize: size, lineHeight: Math.round(size * 1.45), color, textAlign: center ? 'center' : undefined }, style]} />;
+export function T({ size = 14, color, w = 400, center, style, ...rest }: TP) {
+  const pal = usePal();
+  return <Text {...rest} style={[body(w), { fontSize: size, lineHeight: Math.round(size * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, style]} />;
 }
 
 /** Mala oznaka velikim slovima. */
 export function Label({ children, color, style }: { children: React.ReactNode; color?: string; style?: StyleProp<TextStyle> }) {
-  const accent = useContext(AccentCtx);
-  return <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: color ?? accent }, style]}>{children}</Text>;
+  const pal = usePal();
+  // izvan vina oznake su zlatne, uz vino su slova u boji vina
+  const c = color !== undefined ? tint(pal, color) : pal.wine ? pal.text : pal.selText;
+  return <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: c }, style]}>{children}</Text>;
 }
 
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
-  const accent = useContext(AccentCtx);
+  const pal = usePal();
   return (
     <Pressable
       onPress={onPress}
@@ -37,22 +72,22 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: on ? accent : dashed ? C.dim : C.chipLine,
-        backgroundColor: on ? accent : 'transparent',
+        borderColor: on ? pal.sel : dashed ? C.dim : C.chipLine,
+        backgroundColor: on ? pal.sel : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
-        ...(on ? { shadowColor: accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(on ? { shadowColor: pal.sel, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
-      <Text style={[body(on ? 700 : 500), { fontSize: small ? 12 : 14, color: on ? C.goldInk : C.text2 }]}>{label}</Text>
+      <Text style={[body(on ? 700 : 500), { fontSize: small ? 12 : 14, color: on ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Btn({ label, onPress, kind = 'primary', style, disabled }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   const primary = kind === 'primary';
-  const accent = useContext(AccentCtx);
+  const pal = usePal();
   return (
     <Pressable
       onPress={onPress}
@@ -60,11 +95,11 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled }: { lab
       accessibilityRole="button"
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary ? accent : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
+        backgroundColor: primary ? pal.sel : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1
       }, style]}
     >
-      <Text style={[body(700), { fontSize: 15, color: primary ? C.goldInk : kind === 'danger' ? C.danger : C.text }]}>{label}</Text>
+      <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? C.danger : pal.text }]}>{label}</Text>
     </Pressable>
   );
 }

@@ -1,11 +1,11 @@
-import React, { useContext } from 'react';
+import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Item, Lang, tr } from '../data/form';
 import { WINE_COLOURS } from '../data/glasses';
 import { valueLabel } from '../logic/criteria';
 import type { ItemStat } from '../logic/stats';
 import { C } from '../theme';
-import { AccentCtx, H, Row, T } from './ui';
+import { H, Row, T, usePal } from './ui';
 import { GrapeBar, Vine, VineSlot } from './Vine';
 
 const unitFor = (lang: Lang) => (n: number) => {
@@ -32,7 +32,7 @@ function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
 
 /** Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora. */
 export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, filterTag, colour }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; filterTag: string; colour: string }) {
-  const accent = useContext(AccentCtx);
+  const pal = usePal();
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
@@ -41,14 +41,14 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
           {filtered ? (
-            <View style={{ borderWidth: 1, borderColor: accent, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
-              <T size={10} color={accent} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
+            <View style={{ borderWidth: 1, borderColor: pal.sel, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
+              <T size={10} color={pal.selText} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
             </View>
           ) : null}
         </Row>
-        <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? accent : C.text} center>{n ? median : noData}</T>
+        <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? pal.selText : pal.text} center>{n ? median : noData}</T>
       </Pressable>
-      <Vine slots={slotsFor(item, stat, lang)} colour={colour} accent={accent} total={n} unit={unitFor(lang)} />
+      <Vine slots={slotsFor(item, stat, lang)} colour={colour} sel={pal.sel} selText={pal.selText} muted={pal.muted} total={n} unit={unitFor(lang)} />
       {open && n ? (
         <View style={{ gap: 6, paddingTop: 8 }}>
           {(stat.isMulti
@@ -56,8 +56,8 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
             : stat.counts.map((c) => ({ id: c.id, pct: Math.round((c.n / n) * 100), label: `${c.n} · ${Math.round((c.n / n) * 100)} %`, on: c.id === stat.top }))
           ).map((x) => (
             <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={12} color={x.on ? C.text : C.muted} style={{ width: 120 }}>{valueLabel(item.key, x.id, lang)}</T>
-              <GrapeBar pct={x.pct} colour={(item.key === 'boja' && WINE_COLOURS[x.id]) || colour} on={x.on} accent={accent} />
+              <T size={12} color={x.on ? pal.text : pal.muted} style={{ width: 120 }}>{valueLabel(item.key, x.id, lang)}</T>
+              <GrapeBar pct={x.pct} colour={(item.key === 'boja' && WINE_COLOURS[x.id]) || colour} on={x.on} sel={pal.sel} />
               <T size={12} color={C.muted} style={{ width: 64, textAlign: 'right' }}>{x.label}</T>
             </View>
           ))}

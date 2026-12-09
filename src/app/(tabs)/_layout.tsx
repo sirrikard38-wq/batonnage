@@ -6,9 +6,9 @@ import { TabIcon } from '../../components/parts';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useApp } from '../../store';
-import { accentFor, body, C } from '../../theme';
+import { body, C, paletteFor } from '../../theme';
 
-const LABELS: Record<string, Key> = { index: 'tabReview', pronadji: 'tabFind', trazi: 'tabSearch', podrum: 'tabCellar' };
+const LABELS: Record<string, Key> = { index: 'tabReview', skeniraj: 'tabScan', trazi: 'tabSearch', podrum: 'tabCellar' };
 
 type BarProps = {
   state: { index: number; routes: { key: string; name: string }[] };
@@ -22,7 +22,8 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const draft = useApp((s) => s.draft);
   // na kartici Recenzija naglasak dobije nijansu boje vina koje se ocjenjuje
   const reviewing = state.routes[state.index]?.name === 'index' && !!draft.wineId;
-  const accent = reviewing ? accentFor(wineColour(draft.type, (draft.values.boja || [])[0])) : C.gold;
+  // aktivna kartica je odabrani element: uz vino koje se ocjenjuje u njegovoj boji
+  const accent = paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText;
   return (
     <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
       {state.routes.map((r, i) => {
@@ -52,7 +53,7 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }} tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}>
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="pronadji" />
+      <Tabs.Screen name="skeniraj" />
       <Tabs.Screen name="trazi" />
       <Tabs.Screen name="podrum" />
     </Tabs>

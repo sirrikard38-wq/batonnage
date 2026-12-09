@@ -81,8 +81,11 @@ export async function takeLabelPhoto(source: 'camera' | 'library'): Promise<Pick
   try {
     let res: ImagePicker.ImagePickerResult;
     if (source === 'camera') {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return { error: 'permission' };
+      // na webu se izbornik mora otvoriti odmah u dodiru (bez čekanja), dopuštenje tamo nije potrebno
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) return { error: 'permission' };
+      }
       res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], cameraType: ImagePicker.CameraType.back, quality: 1 });
     } else {
       res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });

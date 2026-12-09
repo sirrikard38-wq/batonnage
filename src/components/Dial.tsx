@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPat
 import type { GlassShape } from '../data/glasses';
 import { C, HEAD_FAMILY } from '../theme';
 import { Glass } from './Glass';
+import { usePalAt } from './ui';
 
 const SPANS: [number, number][] = [[-40, 40], [50, 130], [140, 220], [230, 310]];
 
@@ -27,7 +28,6 @@ type Props = {
   colour: string;
   /** Udio volumena čaše (0–1). */
   level: number;
-  accent: string;
   sparkling?: boolean;
 };
 
@@ -37,8 +37,10 @@ const CX = W / 2;
 const CY = DIAL_H / 2;
 
 /** Kotač: četiri kategorije oko čaše na bijeloj podlozi, natpisi idu po luku. */
-export function Dial({ labels, active, progress, dots, onPick, glass, colour, level, accent, sparkling }: Props) {
+export function Dial({ labels, active, progress, dots, onPick, glass, colour, level, sparkling }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  // natpisi su uz kotač (najslabija nijansa), odabrano je u boji odabranih elemenata
+  const pal = usePalAt(0);
   const paths = [arcCW(CX, CY, 95, -70, 70), arcCW(CX, CY, 95, 20, 160), arcCCW(CX, CY, 104, 250, 110), arcCW(CX, CY, 95, 200, 340)];
   const hit = [
     { top: 0, left: W / 2 - 60, width: 120, height: 38 },
@@ -64,14 +66,14 @@ export function Dial({ labels, active, progress, dots, onPick, glass, colour, le
           ))}
           {SPANS.map(([a0, a1], i) => {
             const f = Math.max(0, Math.min(1, progress[i] || 0));
-            return f > 0 ? <Path key={'p' + i} d={arcCW(CX, CY, 80, a0, a0 + Math.max(4, (a1 - a0) * f))} fill="none" stroke={accent} strokeWidth={9} strokeLinecap="round" /> : null;
+            return f > 0 ? <Path key={'p' + i} d={arcCW(CX, CY, 80, a0, a0 + Math.max(4, (a1 - a0) * f))} fill="none" stroke={pal.sel} strokeWidth={9} strokeLinecap="round" /> : null;
           })}
           {[45, 135, 225, 315].map((a) => {
             const [x, y] = pt(CX, CY, 95, a).split(' ').map(Number);
             return <Circle key={a} cx={x} cy={y} r={1.6} fill={C.dim} />;
           })}
           {labels.map((l, i) => (
-            <SvgText key={i} fill={active === i ? accent : C.muted} fontSize={12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
+            <SvgText key={i} fill={active === i ? pal.selText : pal.wine ? pal.text : C.muted} fontSize={12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
               <TextPath href={`#lp${i}${uid}`} startOffset="50%">
                 {l.toUpperCase() + (dots && dots[i] ? '  •' : '')}
               </TextPath>

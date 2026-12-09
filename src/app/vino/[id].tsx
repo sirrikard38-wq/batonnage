@@ -6,13 +6,13 @@ import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
 import { Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
-import { AccentCtx, Btn, Chip, H, Row, T } from '../../components/ui';
+import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
 import { CATEGORIES, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
 import { allReviews, allWines, useApp } from '../../store';
-import { accentFor, C, MAX_W } from '../../theme';
+import { C, MAX_W, paletteFor } from '../../theme';
 
 export default function WinePage() {
   const { t, lang } = useT();
@@ -48,20 +48,23 @@ export default function WinePage() {
   const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
   const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
   const colour = wineColour(wine.type, sum.boja || undefined);
-  const accent = accentFor(colour);
+  const pFar = paletteFor(colour, 1);
+  const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
 
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
     const nf = its.filter((i) => active.includes(i.key)).length;
     return (
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 16, alignItems: 'center' }}>
-        <View style={{ alignItems: 'center', gap: 2 }}>
-          <H size={28}>{tr(CATEGORIES[c], lang)}</H>
-          <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''} · {t('swipe')}</T>
-        </View>
-        {its.map((item) => (
+        <Tone d={0.2}>
+          <View style={{ alignItems: 'center', gap: 2 }}>
+            <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+            <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''} · {t('swipe')}</T>
+          </View>
+        </Tone>
+        {its.map((item, idx) => (
+          <Tone key={item.key} d={itemD(idx)}>
           <StatRow
-            key={item.key}
             item={item}
             stat={itemStat(item, sel, wine.type)}
             filtered={active.includes(item.key)}
@@ -72,23 +75,25 @@ export default function WinePage() {
             filterTag={t('filter')}
             colour={colour}
           />
+          </Tone>
         ))}
       </View>
     );
   };
 
   return (
-    <AccentCtx.Provider value={accent}>
+    <Tone wine={colour} d={1}>
     <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
             <T size={18}>←</T>
           </Pressable>
-          {saved ? <T size={13} color={accent} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
+          {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
         </Row>
         <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}{wine.demo ? ' · ' + t('demo') : ''}</T>
+        <Tone d={0.8}>
         <Row wrap gap={6} style={{ paddingTop: 4 }}>
           <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />
           {allSum.years.map((y) => <Chip key={y} small label={`${y} · ${revs.filter((r) => r.year === y).length}`} on={year === y} onPress={() => setYear(y)} />)}
@@ -99,6 +104,7 @@ export default function WinePage() {
           {sum.alcohol ? ` · ${String(sum.alcohol).replace('.', ',')} % vol.` : ''}
           {sum.glass ? ` · ${t('glassShort')}: ${GLASS_BY_ID[sum.glass]?.name[lang] ?? ''}` : ''}
         </T>
+        </Tone>
       </View>
 
       <Dial
@@ -110,7 +116,6 @@ export default function WinePage() {
         glass={glass}
         colour={colour}
         level={sel.length ? 0.86 : 0.1}
-        accent={accent}
         sparkling={wine.type === 'pjenusavo'}
       />
 
@@ -123,16 +128,16 @@ export default function WinePage() {
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
-            {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={C.text2} />}
+            {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={pFar.text} />}
             <View style={{ flex: 1 }}>
               <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>
               {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
             </View>
-            <T size={12} color={accent} w={600}>{t('edit')}</T>
+            <T size={12} color={pFar.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('edit')}</T>
           </Pressable>
         ))}
       </View>
     </ScrollView>
-    </AccentCtx.Provider>
+    </Tone>
   );
 }

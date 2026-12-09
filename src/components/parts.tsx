@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
@@ -6,24 +6,43 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
-import { AccentCtx } from './ui';
+import { usePal } from './ui';
 
-/** Traka s čašama – korisnik bira čašu iz koje pije (centrirano, sve čaše stanu u širinu). */
+/** Traka s čašama: naslov ČAŠA, ime odabrane čaše iznad nje i razmaknute čaše bez okvira. */
 export function GlassPicker({ value, onPick, lang, title, placeholder, width }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string; width: number }) {
-  const accent = useContext(AccentCtx);
-  const sel = GLASSES.find((g) => g.id === value);
-  const gap = 5;
-  const bw = Math.max(28, Math.min(44, Math.floor((width - 24 - gap * (GLASSES.length - 1)) / GLASSES.length)));
-  const bh = Math.round(bw * 1.22);
+  const pal = usePal();
+  const n = GLASSES.length;
+  const side = 12;
+  const rowW = width - side * 2;
+  const cell = rowW / n;
+  const idx = GLASSES.findIndex((g) => g.id === value);
+  const sel = idx >= 0 ? GLASSES[idx] : null;
+  const iconW = Math.max(18, Math.min(26, Math.round(cell * 0.6)));
+  // ime stoji točno iznad odabrane čaše; skroz lijevo poravnato lijevo, skroz desno desno, inače centrirano
+  const [tw, setTw] = useState<{ id: string; w: number } | null>(null);
+  const textW = sel && tw && tw.id === sel.id ? tw.w : 0;
+  const centre = cell * (idx + 0.5);
+  const left = idx === 0 ? centre - iconW / 2 : idx === n - 1 ? centre + iconW / 2 - textW : Math.max(0, Math.min(rowW - textW, centre - textW / 2));
   return (
-    <View style={{ paddingTop: 8, alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingBottom: 6, paddingHorizontal: 20 }}>
-        <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: accent }]}>{title}</Text>
-        <Text style={[body(600), { fontSize: 12, color: sel ? C.text2 : C.muted }]}>{sel ? sel.name[lang] : placeholder}</Text>
+    <View style={{ paddingTop: 10, alignItems: 'center' }}>
+      <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: pal.wine ? pal.text : pal.selText }]}>{title}</Text>
+      <View style={{ width: rowW, height: 22, marginTop: 4 }}>
+        {sel ? (
+          <Text
+            key={sel.id}
+            numberOfLines={1}
+            onLayout={(e) => setTw({ id: sel.id, w: e.nativeEvent.layout.width })}
+            style={[body(600), { position: 'absolute', left, top: 2, maxWidth: rowW, fontSize: 12.5, opacity: textW ? 1 : 0, color: pal.wine ? pal.text : C.text2 }]}
+          >
+            {sel.name[lang]}
+          </Text>
+        ) : (
+          <Text numberOfLines={1} style={[body(600), { top: 2, fontSize: 12, textAlign: 'center', color: pal.muted }]}>{placeholder}</Text>
+        )}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ alignSelf: 'stretch' }} contentContainerStyle={{ gap, paddingHorizontal: 12, paddingBottom: 4, flexGrow: 1, justifyContent: 'center' }}>
-        {GLASSES.map((g) => {
-          const on = g.id === value;
+      <View style={{ width: rowW, flexDirection: 'row' }}>
+        {GLASSES.map((g, i) => {
+          const on = i === idx;
           return (
             <Pressable
               key={g.id}
@@ -31,13 +50,14 @@ export function GlassPicker({ value, onPick, lang, title, placeholder, width }: 
               accessibilityRole="button"
               accessibilityLabel={g.name[lang]}
               accessibilityState={{ selected: on }}
-              style={{ width: bw, height: bh, borderRadius: 10, borderWidth: 1, borderColor: on ? accent : C.line2, backgroundColor: on ? C.line : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+              style={({ pressed }) => ({ width: cell, height: 56, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
-              <MiniGlass shape={g} width={Math.round(bw * 0.56)} height={Math.round(bh * 0.76)} ink={on ? accent : C.muted} />
+              <MiniGlass shape={g} width={iconW} height={Math.round(iconW * 1.7)} ink={on ? pal.sel : pal.muted} />
+              <View style={{ width: 4, height: 4, borderRadius: 2, marginTop: 3, backgroundColor: on ? pal.sel : 'transparent' }} />
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -139,7 +159,7 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {name === 'index' ? <><Path d="M8 3h8l-1 7a3 3 0 0 1-6 0z" {...p} /><Path d="M12 13v6M8 21h8" {...p} /></> : null}
-      {name === 'pronadji' ? <><Path d="M10 2.5h4M10.5 2.5v4L8 10v10.5h8V10l-2.5-3.5v-4" {...p} /><Path d="M8 14h8" {...p} /></> : null}
+      {name === 'skeniraj' ? <><Path d="M3 8V4.5Q3 3 4.5 3H8M16 3h3.5Q21 3 21 4.5V8M21 16v3.5q0 1.5-1.5 1.5H16M8 21H4.5Q3 21 3 19.5V16" {...p} /><Path d="M8.5 7.5h7v9h-7z" {...p} /></> : null}
       {name === 'trazi' ? <><Circle cx={11} cy={11} r={7} {...p} /><Path d="M20 20l-3.5-3.5" {...p} /></> : null}
       {name === 'podrum' ? <><Path d="M6 4 C3 9 3 15 6 20 H18 C21 15 21 9 18 4 Z" {...p} /><Path d="M4.6 9 H19.4 M4.6 15 H19.4" {...p} /></> : null}
     </Svg>

@@ -68,10 +68,13 @@ type AppState = {
   draft: Draft;
   search: SearchState;
   myTemplates: Template[];
+  /** Slika etikete iz Skeniraj koja čeka da se odabere vino. */
+  scanPhoto: string | null;
+  setScanPhoto: (id: string | null) => void;
   setLang: (l: Lang) => void;
   setDefaultPublic: (p: boolean) => void;
   addWine: (w: Omit<Wine, 'id' | 'createdAt'>) => string;
-  startReview: (wineId: string) => void;
+  startReview: (wineId: string, photo?: string | null) => void;
   setDraft: (patch: Partial<Draft>) => void;
   resetDraft: () => void;
   saveDraft: () => SaveResult;
@@ -83,7 +86,9 @@ type AppState = {
   resetAll: () => void;
 };
 
-const initialSearch: SearchState = { q: '', active: ['svjezina', 'seceri', 'arome'], vals: { svjezina: ['izrazena', 'visoka'], seceri: ['suho'] }, modes: {}, tpl: null };
+// tražilica kreće bez predloška i bez kriterija; poslije pamti zadnji odabir
+const initialSearch: SearchState = { q: '', active: [], vals: {}, modes: {}, tpl: null };
+const OLD_DEFAULT_SEARCH = JSON.stringify({ active: ['svjezina', 'seceri', 'arome'], vals: { svjezina: ['izrazena', 'visoka'], seceri: ['suho'] } });
 
 /** Grupe aroma Primarne/Sekundarne/Tercijarne su ukinute – maknemo ih iz spremljenih podataka. */
 const OLD_GROUPS = ['primarne', 'sekundarne', 'tercijarne'];
@@ -100,6 +105,19 @@ function migrateGroups(state: unknown): unknown {
   };
 }
 
+/** Stara zadana pretraga (Svježina, Šećeri, Arome) zamijeni se praznom – kreće se bez predloška. */
+function migrateSearch(state: unknown): unknown {
+  const s = state as Partial<AppState> | undefined;
+  if (!s || !s.search) return state;
+  const same = JSON.stringify({ active: s.search.active, vals: s.search.vals }) === OLD_DEFAULT_SEARCH && !s.search.tpl;
+  return same ? { ...s, search: { ...initialSearch, q: s.search.q || '' } } : state;
+}
+
+/** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
+function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft }): boolean {
+  return s.draft.photo === id || s.myReviews.some((r) => r.photo === id);
+}
+
 export const useApp = create<AppState>()(
   persist(
     (set, get) => ({
@@ -110,6 +128,12 @@ export const useApp = create<AppState>()(
       draft: emptyDraft(),
       search: initialSearch,
       myTemplates: [],
+      scanPhoto: null,
+      setScanPhoto: (id) => {
+        const old = get().scanPhoto;
+        if (old && old !== id && !photoInUse(old, get())) deletePhoto(old);
+        set({ scanPhoto: id });
+      },
       setLang: (lang) => set({ lang }),
       setDefaultPublic: (defaultPublic) => set({ defaultPublic }),
       addWine: (w) => {
@@ -117,11 +141,17 @@ export const useApp = create<AppState>()(
         set({ myWines: [...get().myWines, { ...w, id, createdAt: Date.now() }] });
         return id;
       },
-      startReview: (wineId) => {
+      startReview: (wineId, photo) => {
         const wine = allWines(get().myWines).find((w) => w.id === wineId);
         const d = get().draft;
         const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level };
-        set({ draft: { ...fresh, wineId, type: wine?.type || 'bijelo' } });
+        const next: Draft = { ...fresh, wineId, type: wine?.type || 'bijelo' };
+        if (photo) {
+          // slika iz Skeniraj ide u recenziju; stara neiskorištena slika nacrta se briše
+          if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
+          next.photo = photo;
+        }
+        set({ draft: next, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
       resetDraft: () => {
@@ -160,15 +190,20 @@ export const useApp = create<AppState>()(
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: get().search.tpl === id ? null : get().search.tpl } }),
       resetAll: () => {
         deleteAllPhotos();
-        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [] });
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [], scanPhoto: null });
       }
     }),
     {
       name: 'batonnage-v1',
-      version: 1,
-      migrate: (state, from) => (from < 1 ? migrateGroups(state) : state) as AppState,
+      version: 2,
+      migrate: (state, from) => {
+        let s = state;
+        if (from < 1) s = migrateGroups(s);
+        if (from < 2) s = migrateSearch(s);
+        return s as AppState;
+      },
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates })
+      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
     }
   )
 );
