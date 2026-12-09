@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPat
 import type { GlassShape } from '../data/glasses';
 import { C, HEAD_FAMILY, MAX_W } from '../theme';
 import { Glass } from './Glass';
+import type { PosChannel } from './parts';
 import { usePalAt } from './ui';
 
 const SPANS: [number, number][] = [[-40, 40], [50, 130], [140, 220], [230, 310]];
@@ -31,6 +32,8 @@ type Props = {
   /** Udio volumena čaše (0–1). */
   level: number;
   sparkling?: boolean;
+  /** Položaj listanja kategorija – svjetlo ga prati dok se povlači. */
+  pos?: PosChannel;
 };
 
 export const DIAL_H = 236;
@@ -62,11 +65,12 @@ function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capS
 }
 
 /** Kut koji se glatko pomakne do novog (najkraćim putem). */
-function useAngle(target: number): number {
+function useAngle(target: number, override: number | null): number {
   const [a, setA] = useState(target);
   const cur = useRef(a);
   useEffect(() => {
-    cur.current = a;
+    // nakon povlačenja prijelaz kreće odande gdje je svjetlo stalo
+    cur.current = override ?? a;
   });
   useEffect(() => {
     const from = cur.current;
@@ -86,11 +90,11 @@ function useAngle(target: number): number {
     d = 0;
     return () => cancelAnimationFrame(raf);
   }, [target]);
-  return a;
+  return override ?? a;
 }
 
 /** Kotač: četiri kategorije oko čaše na bijeloj podlozi; odabrana svijetli kao kriška. */
-export function Dial({ labels, active, progress, counts, dots, onPick, glass, colour, level, sparkling }: Props) {
+export function Dial({ labels, active, progress, counts, dots, onPick, glass, colour, level, sparkling, pos }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   // natpisi su uz kotač (najslabija nijansa), odabrano je u boji odabranih elemenata
   const pal = usePalAt(0);
@@ -108,7 +112,9 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
     { top: CY - 40, left: 0, width: CX - 70, height: 80 }
   ];
   // svjetlo odabrane kategorije glatko klizi do nove (najkraćim putem oko kruga)
-  const mid = useAngle(active * 90);
+  const [drag, setDrag] = useState<number | null>(null);
+  useEffect(() => (pos ? pos.sub(setDrag) : undefined), [pos]);
+  const mid = useAngle(active * 90, drag === null ? null : drag * 90);
   const s0 = mid - 40;
   const s1 = mid + 40;
   const labelFill = (i: number) => (active === i ? pal.selText : pal.wine ? pal.text : C.muted);

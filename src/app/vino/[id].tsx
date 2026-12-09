@@ -4,7 +4,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
-import { Pager, PhotoThumb } from '../../components/parts';
+import { makePosChannel, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
 import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
@@ -31,6 +31,7 @@ export default function WinePage() {
   const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
   const [cat, setCat] = useState<number>(firstCat);
   const [open, setOpen] = useState<string | null>(null);
+  const [pos] = useState(makePosChannel);
 
   // boja (medijan boje odabranih berbi) se pri promjeni glatko pretopi
   const fadeTarget = wine ? wineColour(wine.type, wineSummary(year ? revs.filter((r) => r.year === year) : revs).boja || undefined) : '#E8CF6A';
@@ -119,6 +120,7 @@ export default function WinePage() {
         counts={[0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length)}
         dots={dots}
         onPick={setCat}
+        pos={pos}
         glass={glass}
         colour={colour}
         level={sel.length ? 0.86 : 0.1}
@@ -126,7 +128,7 @@ export default function WinePage() {
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} />
+        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} />
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>

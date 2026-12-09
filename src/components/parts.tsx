@@ -108,7 +108,22 @@ export function LogoMark({ size = 40, ink = C.text, accent = C.gold }: { size?: 
  * Na krajevima su kopije prve i zadnje stranice; kad se stane na kopiju, tiho se skoči na pravu.
  * Dodir na kotač prelazi ravno na odabranu kategoriju (bez treptanja kroz one između).
  */
-export function Pager({ width, index, onIndex, pages }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[] }) {
+/** Kanal kojim listanje javlja trenutni položaj (npr. 1,4 = 40 % puta od 2. prema 3. kategoriji). */
+export type PosChannel = { emit: (p: number | null) => void; sub: (f: (p: number | null) => void) => () => void };
+export function makePosChannel(): PosChannel {
+  const fs = new Set<(p: number | null) => void>();
+  return {
+    emit: (p) => fs.forEach((f) => f(p)),
+    sub: (f) => {
+      fs.add(f);
+      return () => {
+        fs.delete(f);
+      };
+    }
+  };
+}
+
+export function Pager({ width, index, onIndex, pages, pos }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel }) {
   const n = pages.length;
   const ref = useRef<ScrollViewInstance>(null);
   const [heights, setHeights] = useState<number[]>([]);
@@ -129,6 +144,7 @@ export function Pager({ width, index, onIndex, pages }: { width: number; index: 
       shown.current = real;
       onIndex(real);
     }
+    pos?.emit(null);
   };
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -162,6 +178,8 @@ export function Pager({ width, index, onIndex, pages }: { width: number; index: 
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
     if (busy.current) return;
+    // dok se povlači prstom, svjetlo oko čaše prati točan položaj
+    pos?.emit(lastX.current / width - 1);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(settle, 140);
   };

@@ -10,7 +10,7 @@ import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
-import { GlassPicker, Pager, PhotoThumb, ScanIcon } from './parts';
+import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
@@ -53,6 +53,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [confirmDel, setConfirmDel] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [openWheel, setOpenWheel] = useState<string | null>(null);
+  const [pos] = useState(makePosChannel);
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [customText, setCustomText] = useState('');
   const [customErr, setCustomErr] = useState<string | null>(null);
@@ -441,6 +442,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         progress={perCat.map((p) => (p.n ? p.done / p.n : 0))}
         counts={perCat.map((p) => p.n)}
         onPick={setCat}
+        pos={pos}
         glass={shape}
         colour={colour}
         level={fill}
@@ -448,7 +450,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} />
+        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} />
       </View>
 
       <Modal visible={ask} transparent animationType="fade" onRequestClose={() => setAsk(false)}>
