@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
@@ -120,13 +120,18 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [ask, setAsk] = useState(false);
   // brojke uz razine: koliko stavki ima svaka razina (pojave se na dodir, ~3 s, pa nestanu)
   const [countsFade] = useState(() => new Animated.Value(0));
+  const countsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (countsTimer.current) clearTimeout(countsTimer.current);
+  }, []);
+  // svaki dodir: brojke se pojave i ostanu potpuno vidljive punih 2,5 s, pa glatko nestanu
   const flashCounts = () => {
+    if (countsTimer.current) clearTimeout(countsTimer.current);
     countsFade.stopAnimation();
-    Animated.sequence([
-      Animated.timing(countsFade, { toValue: 1, duration: 350, useNativeDriver: false }),
-      Animated.delay(3000),
-      Animated.timing(countsFade, { toValue: 0, duration: 600, useNativeDriver: false })
-    ]).start();
+    Animated.timing(countsFade, { toValue: 1, duration: 250, useNativeDriver: false }).start();
+    countsTimer.current = setTimeout(() => {
+      Animated.timing(countsFade, { toValue: 0, duration: 500, useNativeDriver: false }).start();
+    }, 250 + 2500);
   };
   const save = () => {
     const bad = validateDraft(draft);
