@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon } from '../../components/parts';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
+import { useColourFade } from '../../components/useColourFade';
 import { useApp } from '../../store';
 import { body, C, paletteFor } from '../../theme';
 
@@ -23,7 +24,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // na kartici Recenzija naglasak dobije nijansu boje vina koje se ocjenjuje
   const reviewing = state.routes[state.index]?.name === 'index' && !!draft.wineId;
   // aktivna kartica je odabrani element: uz vino koje se ocjenjuje u njegovoj boji
-  const accent = paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText;
+  const accent = useColourFade(paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText);
   return (
     <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
       {state.routes.map((r, i) => {

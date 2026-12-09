@@ -7,6 +7,7 @@ import type { Draft, Wine } from '../logic/types';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
+import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
@@ -66,7 +67,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   });
   const total = items.length + 1;
   const done = items.filter((i) => filled(i.key)).length + (draft.glass ? 1 : 0);
-  const colour = wineColour(type, (draft.values.boja || [])[0]);
+  // nova boja vina se glatko pretopi iz trenutne (ne upali se odjednom)
+  const colour = useColourFade(wineColour(type, (draft.values.boja || [])[0]));
   const shape = (draft.glass && GLASS_BY_ID[draft.glass]) || defaultGlass(type);
   // boje uz ovo vino: slova jača što su dalje od kotača (d), odabrano jednake boje
   const P = (d: number) => paletteFor(colour, d);

@@ -6,6 +6,7 @@ import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
 import { Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
+import { useColourFade } from '../../components/useColourFade';
 import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
 import { CATEGORIES, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
@@ -31,6 +32,10 @@ export default function WinePage() {
   const [cat, setCat] = useState<number>(firstCat);
   const [open, setOpen] = useState<string | null>(null);
 
+  // boja (medijan boje odabranih berbi) se pri promjeni glatko pretopi
+  const fadeTarget = wine ? wineColour(wine.type, wineSummary(year ? revs.filter((r) => r.year === year) : revs).boja || undefined) : '#E8CF6A';
+  const faded = useColourFade(fadeTarget);
+
   if (!wine) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
@@ -47,7 +52,7 @@ export default function WinePage() {
   const mine = myReviews.filter((r) => r.wineId === wine.id);
   const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
   const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
-  const colour = wineColour(wine.type, sum.boja || undefined);
+  const colour = faded;
   const pFar = paletteFor(colour, 1);
   const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
 
