@@ -12,13 +12,13 @@ import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
 
-// kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 3–15 % u koracima od 0,5 % (kao na etiketi),
+// kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
 const MAX_YEAR = Math.max(2026, new Date().getFullYear());
 const OWN = '__own';
 const YEARS: WheelItem[] = Array.from({ length: MAX_YEAR - 2000 + 1 }, (_, k) => ({ value: String(MAX_YEAR - k), label: String(MAX_YEAR - k) }));
-const ALCOHOLS: WheelItem[] = Array.from({ length: 25 }, (_, k) => {
-  const v = (3 + k * 0.5).toFixed(1).replace('.', ',');
+const ALCOHOLS: WheelItem[] = Array.from({ length: 9 }, (_, k) => {
+  const v = (11 + k * 0.5).toFixed(1).replace('.', ',');
   return { value: v, label: v };
 });
 const WHEEL_PRICES = PRICES.slice(0, 5);
@@ -127,7 +127,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const yIn = YEARS.findIndex((y) => y.value === draft.year);
   const yOwn = yIn < 0 && /^\d{4}$/.test(draft.year);
   const aNum = num(draft.alcohol);
-  const aIn = aNum >= 3 && aNum <= 15 && Number.isInteger(aNum * 2) ? Math.round((aNum - 3) * 2) : -1;
+  const aIn = aNum >= 11 && aNum <= 15 && Number.isInteger(aNum * 2) ? Math.round((aNum - 11) * 2) : -1;
   const aOwn = aIn < 0 && aNum >= 3 && aNum <= 25;
   const pIn = draft.priceExact ? -1 : WHEEL_PRICES.findIndex((p) => p.id === draft.price);
   const pOwn = !!draft.priceExact || draft.price === 'p5';
@@ -143,7 +143,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
   const wheels = [
     {
-      key: 'year', title: t('year'), items: yearItems, start: 0, width: 84,
+      key: 'year', title: t('year'), items: yearItems, start: 0, width: 64,
       index: yIn >= 0 ? yIn : yOwn ? YEARS.length : -1,
       shown: yIn >= 0 || yOwn ? draft.year : '',
       ph: '1995', kb: 'number-pad' as const,
@@ -156,7 +156,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       }
     },
     {
-      key: 'alcohol', title: t('alcohol') + ' %', items: alcItems, start: 19, width: 84,
+      key: 'alcohol', title: t('alcohol') + ' %', items: alcItems, start: 0, width: 64,
       index: aIn >= 0 ? aIn : aOwn ? ALCOHOLS.length : -1,
       shown: aIn >= 0 ? ALCOHOLS[aIn].label + ' %' : aOwn ? fmtNum(aNum) + ' %' : '',
       ph: '16,5', kb: 'decimal-pad' as const,
@@ -169,7 +169,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       }
     },
     {
-      key: 'price', title: t('price'), items: priceItems, start: 1, width: 116,
+      key: 'price', title: t('price'), items: priceItems, start: 1, width: 92,
       index: pIn >= 0 ? pIn : pOwn ? WHEEL_PRICES.length : -1,
       shown: pIn >= 0 ? priceItems[pIn].label : draft.priceExact ? draft.priceExact + ' €' : draft.price === 'p5' ? PRICES[5][lang] : '',
       ph: '150', kb: 'decimal-pad' as const,
@@ -326,12 +326,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
 
       <Tone d={0.8}>
       <View style={{ alignItems: 'center', paddingTop: 12, gap: 4 }}>
-        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch', paddingHorizontal: 12 }}>
           {wheels.map((w) => {
             const bad = missing.includes(w.key);
             const open = openWheel === w.key;
             return (
-              <View key={w.key} style={{ alignItems: 'center', gap: 6, width: w.width }}>
+              <View key={w.key} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 {/* kategorija s vrijednošću; kotačić se otvori ispod nje tek na dodir */}
                 <Pressable
                   onPress={() => {
@@ -352,7 +352,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 </Pressable>
                 {open ? (
                   <View>
-                    <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: w.index >= 0 ? pFields.sel : C.line2 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: -4, right: -4, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: w.index >= 0 ? pFields.sel : C.line2 }} />
                     <Wheel
                       items={w.items}
                       index={w.index}
