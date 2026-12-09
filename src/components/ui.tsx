@@ -68,7 +68,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       accessibilityLabel={accessibilityLabel || label}
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
-        paddingHorizontal: small ? 12 : 14,
+        paddingHorizontal: small ? 11 : 12,
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',

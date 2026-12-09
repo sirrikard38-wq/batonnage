@@ -64,7 +64,7 @@ export default function WinePage() {
         <Tone d={0.2}>
           <View style={{ alignItems: 'center', gap: 2 }}>
             <H size={28}>{tr(CATEGORIES[c], lang)}</H>
-            <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''} · {t('swipe')}</T>
+            <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''}</T>
           </View>
         </Tone>
         {its.map((item, idx) => (

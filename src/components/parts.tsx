@@ -122,7 +122,9 @@ export function Pager({ width, index, onIndex, pages }: { width: number; index: 
     busy.current = false;
     const slot = Math.round(lastX.current / width);
     const real = (((slot - 1) % n) + n) % n;
+    // „magnetno”: uvijek stani točno na stranicu (na kopiji tiho skoči na pravu)
     if (slot === 0 || slot === n + 1) go(real + 1, false);
+    else if (Math.abs(lastX.current - slot * width) > 0.5) go(slot, true);
     if (real !== shown.current) {
       shown.current = real;
       onIndex(real);

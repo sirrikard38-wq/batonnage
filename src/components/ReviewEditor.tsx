@@ -208,11 +208,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
     return (
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 22, alignItems: 'center' }}>
+      <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 28, gap: 22, alignItems: 'center' }}>
         <Tone d={0.2}>
           <View style={{ alignItems: 'center', gap: 2 }}>
             <H size={28}>{tr(CATEGORIES[c], lang)}</H>
-            <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })} · {t('swipe')}</T>
+            <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })}</T>
           </View>
         </Tone>
         {its.map((item, idx) => {
@@ -238,7 +238,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
                 </View>
               ) : null}
-              <Row wrap center gap={8}>
+              <Row wrap center gap={6} style={{ rowGap: 8 }}>
                 {opts.map((op) => <Chip key={op.id} label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
                 {customs.map((cv) => <Chip key={cv} label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
                 {item.custom && adding !== item.key ? <Chip label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
