@@ -116,7 +116,7 @@ export default function WinePage() {
       <Dial
         labels={CATEGORIES.map((c) => tr(c, lang))}
         active={cat}
-        progress={[0, 1, 2, 3].map((i) => (i === cat ? 1 : 0))}
+        progress={[0, 0, 0, 0]}
         counts={[0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length)}
         dots={dots}
         onPick={setCat}

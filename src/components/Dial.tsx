@@ -45,8 +45,7 @@ const wedge = (cx: number, cy: number, r0: number, r1: number, a0: number, a1: n
   `M${pt(cx, cy, r0, a0)} A${r0} ${r0} 0 0 1 ${pt(cx, cy, r0, a1)} L${pt(cx, cy, r1, a1)} A${r1} ${r1} 0 0 0 ${pt(cx, cy, r1, a0)} Z`;
 
 /** Dio luka kao kobasica: u sredini pun, prema spoju se lagano suzi (blagi zavoj prema unutra). */
-function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capStart: boolean, capEnd: boolean): string {
-  const W = 10;
+function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capStart: boolean, capEnd: boolean, W = 10): string {
   const steps = 10;
   const w = (t: number) => W * (0.8 + 0.2 * Math.sin(Math.PI * t));
   const outer: string[] = [];
@@ -93,6 +92,26 @@ function useAngle(target: number) {
   return { a, setA, dragging };
 }
 
+/** Sporo vrijeme (u sekundama) za lagano kretanje ispunjenih dijelova; staje kad ništa nije ispunjeno. */
+function useTick(on: boolean): number {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let raf = 0;
+    let last = 0;
+    const step = (now: number) => {
+      if (now - last > 45) {
+        last = now;
+        setT(now / 1000);
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+  return t;
+}
+
 /** Kotač: četiri kategorije oko čaše na bijeloj podlozi; odabrana svijetli kao kriška. */
 export function Dial({ labels, active, progress, counts, dots, onPick, glass, colour, level, sparkling, pos }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -113,6 +132,8 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
   ];
   // svjetlo odabrane kategorije glatko klizi do nove (najkraćim putem oko kruga)
   const { a: mid, setA, dragging } = useAngle(active * 90);
+  const anyLit = progress.some((p) => (p || 0) > 0);
+  const tick = useTick(anyLit);
   // dok se kategorije povlače prstom, svjetlo je točno na istom mjestu; kad se pusti, ostaje tamo
   useEffect(
     () =>
@@ -151,11 +172,16 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
             // luk je podijeljen na onoliko dijelova koliko kategorija ima stavki; ispunjeni svijetle
             const n = Math.max(1, (counts && counts[i]) || 1);
             const lit = Math.round(Math.max(0, Math.min(1, progress[i] || 0)) * n);
-            const base = active === i ? '#5A3A50' : '#2E1D2A';
+            const base = '#2E1D2A'; // sve sivo; svijetli samo ispunjeno
             return Array.from({ length: n }, (_, k) => {
               const b0 = a0 + ((a1 - a0) * k) / n;
               const b1 = a0 + ((a1 - a0) * (k + 1)) / n;
-              return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1)} fill={k < lit ? pal.sel : base} />;
+              if (k >= lit) return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1)} fill={base} />;
+              // ispunjeno lagano „živi” kao tekućina: val svjetline i jedva primjetno njihanje ruba
+              const ph = (((b0 + b1) / 2) * Math.PI) / 180;
+              const glow = 0.8 + 0.2 * (0.5 + 0.5 * Math.sin(tick * 2.1 - ph * 3));
+              const w = 10 * (1 + 0.05 * Math.sin(tick * 1.6 - ph * 4));
+              return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1, w)} fill={pal.sel} fillOpacity={glow} />;
             });
           })}
           {[45, 135, 225, 315].map((a) => {
