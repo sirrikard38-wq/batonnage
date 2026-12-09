@@ -209,7 +209,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <Text style={[body(600), { fontSize: 11, color: pi.muted }]}>?</Text>
                 </View>
               </Pressable>
-              <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{item.multi ? t('moreAnswers') : t('oneAnswer')}</T>
+              {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
+              {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
               {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
               {info === item.key ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
