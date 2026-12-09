@@ -20,7 +20,8 @@ type Props = {
   index: number;
   /** Gdje kotač stoji dok vrijednost nije odabrana. */
   start: number;
-  onPick: (i: number) => void;
+  /** tapped = vrijednost je odabrana dodirom (ne vrtnjom). */
+  onPick: (i: number, tapped: boolean) => void;
   width: number;
   label: string;
   color: string;
@@ -52,7 +53,7 @@ export function Wheel({ items, index, start, onPick, width, label, color, fontSi
     const i = Math.max(0, Math.min(items.length - 1, Math.round(lastY.current / WHEEL_ITEM_H)));
     if (i !== shown.current) {
       shown.current = i;
-      onPick(i);
+      onPick(i, false);
     }
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -66,7 +67,7 @@ export function Wheel({ items, index, start, onPick, width, label, color, fontSi
   const tap = (i: number) => {
     shown.current = i;
     ref.current?.scrollTo({ y: i * WHEEL_ITEM_H, animated: true });
-    onPick(i);
+    onPick(i, true);
   };
 
   return (

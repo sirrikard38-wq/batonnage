@@ -42,6 +42,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [missing, setMissing] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [openWheel, setOpenWheel] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
@@ -113,10 +114,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const priceIdx = PRICES.findIndex((p) => p.id === draft.price);
   const priceItems: WheelItem[] = PRICES.map((p) => ({ value: p.id, label: p[lang] }));
   const wheels = [
-    { key: 'year', title: t('year'), items: YEARS, index: yearIdx, start: 0, width: 78, pick: (i: number) => onChange({ year: YEARS[i].value }) },
-    { key: 'alcohol', title: t('alcohol') + ' %', items: ALCOHOLS, index: alcIdx, start: 19, width: 72, pick: (i: number) => onChange({ alcohol: ALCOHOLS[i].value }) },
-    { key: 'price', title: t('price'), items: priceItems, index: priceIdx, start: 1, width: 112, pick: (i: number) => onChange({ price: PRICES[i].id }) }
+    { key: 'year', title: t('year'), items: YEARS, index: yearIdx, start: 0, width: 84, shown: yearIdx >= 0 ? YEARS[yearIdx].label : '', pick: (i: number) => onChange({ year: YEARS[i].value }) },
+    { key: 'alcohol', title: t('alcohol') + ' %', items: ALCOHOLS, index: alcIdx, start: 19, width: 84, shown: alcIdx >= 0 ? ALCOHOLS[alcIdx].label + ' %' : '', pick: (i: number) => onChange({ alcohol: ALCOHOLS[i].value }) },
+    { key: 'price', title: t('price'), items: priceItems, index: priceIdx, start: 1, width: 116, shown: priceIdx >= 0 ? priceItems[priceIdx].label : '', pick: (i: number) => onChange({ price: PRICES[i].id }) }
   ];
+  const openW = wheels.find((w) => w.key === openWheel);
 
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
@@ -260,21 +262,48 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
 
       <Tone d={0.8}>
       <View style={{ alignItems: 'center', paddingTop: 12, gap: 4 }}>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
           {wheels.map((w) => {
             const bad = missing.includes(w.key);
+            const open = openWheel === w.key;
             return (
-              <View key={w.key} style={{ alignItems: 'center', gap: 4 }}>
-                <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.6, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted }]}>{w.title.toUpperCase()}</Text>
-                <View>
-                  <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: bad ? C.danger : w.index >= 0 ? pFields.sel : C.line2 }} />
-                  <Wheel items={w.items} index={w.index} start={w.start} onPick={w.pick} width={w.width} label={w.title} color={pFields.text} fontSize={w.key === 'price' ? 15 : 18} />
-                </View>
+              <View key={w.key} style={{ alignItems: 'center', gap: 6, width: w.width }}>
+                {/* kategorija s vrijednošću; kotačić se otvori ispod nje tek na dodir */}
+                <Pressable
+                  onPress={() => setOpenWheel(open ? null : w.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
+                  accessibilityState={{ expanded: open }}
+                  style={{ alignItems: 'center', gap: 2, minHeight: 44, justifyContent: 'center', alignSelf: 'stretch' }}
+                >
+                  <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.6, color: bad ? C.danger : pFields.muted }]}>{w.title.toUpperCase()}</Text>
+                  <Text numberOfLines={1} style={[body(700), { fontSize: 16, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: open ? pFields.sel : bad ? C.danger : pFields.muted, paddingBottom: 1 }]}>
+                    {(w.shown || t('choosePrice')) + (open ? ' ▴' : ' ▾')}
+                  </Text>
+                </Pressable>
+                {open ? (
+                  <View>
+                    <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: w.index >= 0 ? pFields.sel : C.line2 }} />
+                    <Wheel
+                      items={w.items}
+                      index={w.index}
+                      start={w.start}
+                      onPick={(i, tapped) => {
+                        w.pick(i);
+                        if (tapped) setOpenWheel(null);
+                      }}
+                      width={w.width}
+                      label={w.title}
+                      color={pFields.text}
+                      fontSize={w.key === 'price' ? 15 : 18}
+                    />
+                  </View>
+                ) : null}
               </View>
             );
           })}
         </View>
-        {wheels.some((w) => w.index < 0) ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
+        {openW && openW.index < 0 ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
       </View>
       {missing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
       </Tone>
