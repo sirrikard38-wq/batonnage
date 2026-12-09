@@ -31,7 +31,8 @@ const S = {
     tabScan: 'Skeniraj', scanTitle: 'Skeniraj etiketu', scanHint: 'Slikaj etiketu pa odaberi vino s popisa ili samo upiši naziv i otvori vino.',
     whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu recenziju.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić ili dodirni vrijednost u sredini za odabir.',
     ownEntry: 'Unesi', ok: 'U redu', badYear: 'Upiši godinu od 1900. do {max}.', badAlcohol: 'Upiši alkohol od 3 do 25 %.', badPrice: 'Upiši cijenu u eurima.',
-    savePrompt: 'Kako želiš spremiti ovu recenziju?', privacyHint: 'Javnu recenziju vide i drugi i ulazi u medijan vina. Privatnu vidiš samo ti.', continueReview: 'Nastavi recenziju'
+    savePrompt: 'Kako želiš spremiti ovu recenziju?', privacyHint: 'Javnu recenziju vide i drugi i ulazi u medijan vina. Privatnu vidiš samo ti.', continueReview: 'Nastavi recenziju',
+    schoolTitle: 'Škola vina', schoolSub: 'Kako kušati, vidno, mirisno, okusno, zaključno i mane vina – kratko i s primjerima.', schoolTip: 'Savjet', schoolNext: 'Dalje', schoolMore: 'Više u Školi vina →'
   },
   en: {
     tabReview: 'Review', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
@@ -62,7 +63,8 @@ const S = {
     tabScan: 'Scan', scanTitle: 'Scan a label', scanHint: 'Photograph the label, then pick the wine from the list – or just type a name and open the wine.',
     whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new review.', noTemplate: 'No template', wheelHint: 'Spin the wheel or tap the value in the middle.',
     ownEntry: 'Enter', ok: 'OK', badYear: 'Enter a year from 1900 to {max}.', badAlcohol: 'Enter alcohol from 3 to 25 %.', badPrice: 'Enter the price in euros.',
-    savePrompt: 'How do you want to save this review?', privacyHint: 'A public review is visible to others and counts towards the wine median. A private one is only for you.', continueReview: 'Continue review'
+    savePrompt: 'How do you want to save this review?', privacyHint: 'A public review is visible to others and counts towards the wine median. A private one is only for you.', continueReview: 'Continue review',
+    schoolTitle: 'Wine school', schoolSub: 'How to taste, sight, nose, palate, conclusion and faults – short, with examples.', schoolTip: 'Tip', schoolNext: 'Next', schoolMore: 'More in Wine school →'
   }
 };
 

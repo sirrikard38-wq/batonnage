@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { MiniGlass } from '../../components/Glass';
 import { LogoMark, PhotoThumb } from '../../components/parts';
 import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
@@ -33,6 +34,16 @@ export default function CellarTab() {
         <LogoMark size={34} />
         <H size={30}>bâtonnage</H>
       </Row>
+      <Pressable onPress={() => router.push('/skola')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.panel2, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={C.gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <H size={21}>{t('schoolTitle')}</H>
+          <T size={12} color={C.muted}>{t('schoolSub')}</T>
+        </View>
+        <T size={18} color={C.gold}>→</T>
+      </Pressable>
       <Row gap={10} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
         <T size={13} color={C.muted}>{list.length} {list.length === 1 ? t('reviewsOne') : t('reviews')}</T>

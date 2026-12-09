@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
+import { router } from 'expo-router';
+import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
 import type { Draft, Wine } from '../logic/types';
 import { validateDraft } from '../store';
@@ -242,6 +244,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               {info === item.key ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
+                  <Pressable onPress={() => router.push({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
+                    <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
+                  </Pressable>
                 </View>
               ) : null}
               {item.key === 'arome'
