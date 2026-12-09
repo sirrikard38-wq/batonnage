@@ -116,7 +116,7 @@ export default function SearchTab() {
               <View key={g} style={{ gap: 6 }}>
                 <Label color={C.muted}>{groupName(g).toUpperCase()}</Label>
                 <Row wrap gap={6}>
-                  {list.map((c) => <Chip key={c.key} small label={'+ ' + c.label[lang]} onPress={() => { setSearch({ active: [...s.active, c.key], tpl: null }); setPicker(false); }} />)}
+                  {list.map((c) => <Chip key={c.key} small label={'+ ' + c.label[lang]} onPress={() => setSearch({ active: [...s.active, c.key], tpl: null })} />)}
                 </Row>
               </View>
             );
