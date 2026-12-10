@@ -12,36 +12,47 @@ import { C, MAX_W } from '../theme';
 // na mobitelu iz paketa aplikacije.
 const NATIVE_FONTS = Platform.OS === 'web' ? {} : { DMSerifDisplay_400Regular, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold };
 
-/** Web: kad je objavljena nova verzija, aplikacija se sama osvježi (i kad je dodana na početni zaslon). */
+/**
+ * Web: kad je objavljena nova verzija, aplikacija se sama osvježi (i kad je dodana na početni zaslon).
+ * Vraća true kad je osvježavanje krenulo – zaslon se tada odmah zatamni, da se stara verzija ne vidi.
+ */
+async function checkUpdate(): Promise<boolean> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const mine = (window as unknown as { __BT_BUILD__?: string }).__BT_BUILD__;
+  // adresa aplikacije = mjesto odakle je učitan njen kod (…/_expo/…)
+  const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
+  if (!mine || !script) return false;
+  const versionUrl = script.src.slice(0, script.src.indexOf('/_expo/')) + '/version.json';
+  try {
+    const r = await fetch(versionUrl + '?t=' + Date.now(), { cache: 'no-store' });
+    const j = (await r.json()) as { id?: string };
+    if (!j.id || j.id === mine) return false;
+    const key = 'bt-update-' + j.id;
+    if (sessionStorage.getItem(key)) return false; // samo jedan pokušaj po verziji
+    sessionStorage.setItem(key, '1');
+    const cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;inset:0;background:#0D070D;z-index:2147483647';
+    document.body.appendChild(cover);
+    const u = new URL(window.location.href);
+    u.searchParams.set('v', j.id); // nova adresa zaobilazi spremljenu staru stranicu
+    window.location.replace(u.toString());
+    return true;
+  } catch {
+    return false; // bez mreže – ništa
+  }
+}
+
+// provjera kreće čim se kod učita – uvod čeka njen odgovor (najviše ~1,5 s) prije nego krene
+const launchCheck: Promise<boolean> = checkUpdate();
+
 function useAutoUpdate() {
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return;
-    const mine = (window as unknown as { __BT_BUILD__?: string }).__BT_BUILD__;
-    // adresa aplikacije = mjesto odakle je učitan njen kod (…/_expo/…)
-    const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
-    if (!mine || !script) return;
-    const versionUrl = script.src.slice(0, script.src.indexOf('/_expo/')) + '/version.json';
-    const check = async () => {
-      try {
-        const r = await fetch(versionUrl + '?t=' + Date.now(), { cache: 'no-store' });
-        const j = (await r.json()) as { id?: string };
-        if (!j.id || j.id === mine) return;
-        const key = 'bt-update-' + j.id;
-        if (sessionStorage.getItem(key)) return; // samo jedan pokušaj po verziji
-        sessionStorage.setItem(key, '1');
-        const u = new URL(window.location.href);
-        u.searchParams.set('v', j.id); // nova adresa zaobilazi spremljenu staru stranicu
-        window.location.replace(u.toString());
-      } catch {
-        /* bez mreže – ništa */
-      }
-    };
-    check();
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onVis = () => {
-      if (document.visibilityState === 'visible') check();
+      if (document.visibilityState === 'visible') void checkUpdate();
     };
     document.addEventListener('visibilitychange', onVis);
-    const iv = setInterval(check, 5 * 60 * 1000);
+    const iv = setInterval(() => void checkUpdate(), 5 * 60 * 1000);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       clearInterval(iv);
@@ -72,7 +83,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
       </View>
-      {intro ? <Splash onDone={() => setIntro(false)} /> : null}
+      {intro ? <Splash gate={launchCheck} onDone={() => setIntro(false)} /> : null}
     </View>
   );
 }

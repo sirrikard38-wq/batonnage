@@ -31,7 +31,7 @@ const BUBBLES = Array.from({ length: 22 }, () => ({ x: Math.random(), d: Math.ra
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
-export function Splash({ onDone }: { onDone: () => void }) {
+export function Splash({ onDone, gate }: { onDone: () => void; /** Uvod kreće tek kad ovo završi; true = aplikacija se osvježava, uvod se ne pokreće. */ gate?: Promise<boolean> }) {
   const { width, height } = useWindowDimensions();
   const [ms, setMs] = useState(0);
   const [ready, setReady] = useState(Platform.OS !== 'web');
@@ -47,14 +47,18 @@ export function Splash({ onDone }: { onDone: () => void }) {
     let alive = true;
     const go = () => alive && setReady(true);
     const fonts = (typeof document !== 'undefined' ? (document as unknown as { fonts?: { load: (f: string) => Promise<unknown> } }).fonts : undefined);
-    const to = setTimeout(go, 1200);
-    if (fonts) fonts.load(`60px ${HEAD_FAMILY.split(',')[0]}`).then(go, go);
-    else go();
+    // čeka se font naslova i provjera nove verzije (ako se aplikacija osvježava, uvod ne kreće – zaslon ostaje taman)
+    const fontP = fonts ? fonts.load(`60px ${HEAD_FAMILY.split(',')[0]}`).then(() => undefined, () => undefined) : Promise.resolve();
+    const gateP = gate ? gate.catch(() => false) : Promise.resolve(false);
+    let reloading = false;
+    gateP.then((r) => { reloading = r; });
+    const to = setTimeout(() => { if (!reloading) go(); }, 1500);
+    Promise.all([fontP, gateP]).then(([, r]) => { if (!r) go(); });
     return () => {
       alive = false;
       clearTimeout(to);
     };
-  }, [ready]);
+  }, [ready, gate]);
 
   useEffect(() => {
     if (!ready) return;
