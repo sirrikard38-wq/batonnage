@@ -1,24 +1,90 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist, StateStorage } from 'zustand/middleware';
+import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES } from '../data/seed';
 import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
 
-/** Spremište koje nikad ne ruši aplikaciju (npr. preglednik bez localStorage). */
-const safeStorage: StateStorage = {
-  getItem: async (k) => {
-    try { return await AsyncStorage.getItem(k); } catch { return null; }
-  },
-  setItem: async (k, v) => {
-    try { await AsyncStorage.setItem(k, v); } catch { /* bez trajnog spremanja */ }
-  },
-  removeItem: async (k) => {
-    try { await AsyncStorage.removeItem(k); } catch { /* ništa */ }
+/**
+ * Trajno spremanje koje ne usporava aplikaciju ni s jako puno recenzija:
+ * - svaki dio stanja (recenzije, vina, nacrt, tražilica…) je pod svojim ključem i zapisuje se samo kad se promijeni
+ *   (klik u recenziji ne prepisuje sve recenzije),
+ * - zapisi se skupe i spreme ~0,4 s nakon zadnje promjene (i odmah kad se aplikacija zatvara),
+ * - nikad ne ruši aplikaciju (npr. preglednik bez localStorage ili pun prostor).
+ * Staro spremanje (sve u jednom ključu) se i dalje čita.
+ */
+function splitStorage<S>(): PersistStorage<S> {
+  const saved = new Map<string, unknown>();
+  // dio koji nije stao u spremište (npr. desetci tisuća recenzija u localStorage): ne pokušava se iznova dok ne postane manji
+  const tooBig = new Map<string, number>();
+  let pending: { name: string; value: StorageValue<S> } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = async () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const p = pending;
+    pending = null;
+    if (!p) return;
+    const state = p.value.state as Record<string, unknown>;
+    const keys = Object.keys(state);
+    for (const k of keys) {
+      const v = state[k];
+      if (saved.has(k) && saved.get(k) === v) continue;
+      saved.set(k, v); // i kad zapis ne uspije (pun prostor), ne pokušava se iznova pri svakom kliku
+      const len = Array.isArray(v) ? v.length : -1;
+      if (len >= 0 && len >= (tooBig.get(k) ?? Infinity)) continue;
+      try {
+        await AsyncStorage.setItem(`${p.name}:${k}`, JSON.stringify(v));
+        tooBig.delete(k);
+      } catch {
+        if (len >= 0) tooBig.set(k, len);
+      }
+    }
+    const meta = JSON.stringify({ split: 1, version: p.value.version, keys });
+    if (saved.get('__meta') !== meta) {
+      saved.set('__meta', meta);
+      try { await AsyncStorage.setItem(p.name, meta); } catch { /* ništa */ }
+    }
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => { void flush(); });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush(); });
   }
-};
+  return {
+    getItem: async (name) => {
+      try {
+        const raw = await AsyncStorage.getItem(name);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.split === 1) {
+          const state: Record<string, unknown> = {};
+          for (const k of parsed.keys as string[]) {
+            const part = await AsyncStorage.getItem(`${name}:${k}`);
+            if (part !== null) state[k] = JSON.parse(part);
+          }
+          return { state: state as S, version: parsed.version };
+        }
+        return parsed as StorageValue<S>; // staro spremanje: cijelo stanje u jednom ključu
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name, value) => {
+      pending = { name, value };
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void flush(); }, 400);
+    },
+    removeItem: async (name) => {
+      saved.clear();
+      try {
+        const keys = (await AsyncStorage.getAllKeys()).filter((k) => k === name || k.startsWith(name + ':'));
+        await AsyncStorage.multiRemove(keys);
+      } catch { /* ništa */ }
+    }
+  };
+}
 
 export const emptyDraft = (pub = true): Draft => ({
   wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', priceExact: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
@@ -240,18 +306,44 @@ export const useApp = create<AppState>()(
         if (from < 3) s = migrateIds(s);
         return s as AppState;
       },
-      storage: createJSONStorage(() => safeStorage),
+      storage: splitStorage(),
       partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
     }
   )
 );
 
+// isti popis za isti ulaz (ne stvara se novi niz pri svakom crtanju – izračuni ostaju zapamćeni)
+let winesCache: { mine: Wine[]; all: Wine[] } | null = null;
 export function allWines(mine: Wine[]): Wine[] {
-  return [...mine, ...DEMO_WINES];
+  if (!winesCache || winesCache.mine !== mine) winesCache = { mine, all: [...mine, ...DEMO_WINES] };
+  return winesCache.all;
 }
 
+let reviewsCache: { mine: Review[]; all: Review[] } | null = null;
 export function allReviews(mine: Review[]): Review[] {
-  return [...mine, ...DEMO_REVIEWS];
+  if (!reviewsCache || reviewsCache.mine !== mine) reviewsCache = { mine, all: [...mine, ...DEMO_REVIEWS] };
+  return reviewsCache.all;
+}
+
+/** Recenzije razvrstane po vinu (jednom za cijeli popis, ne za svako vino ispočetka). */
+const byWineCache = new WeakMap<Review[], Map<string, Review[]>>();
+export function reviewsByWine(mine: Review[]): Map<string, Review[]> {
+  let m = byWineCache.get(mine);
+  if (!m) {
+    m = new Map();
+    for (const r of allReviews(mine)) {
+      const l = m.get(r.wineId);
+      if (l) l.push(r);
+      else m.set(r.wineId, [r]);
+    }
+    byWineCache.set(mine, m);
+  }
+  return m;
 }
 
 export type { Level };
+
+// samo za testiranje opterećenja (zasebna testna verzija s EXPO_PUBLIC_STRESS=1); u pravoj aplikaciji ne postoji
+if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__bat = { useApp, DEMO_REVIEWS, DEMO_WINES };
+}

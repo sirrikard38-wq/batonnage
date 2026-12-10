@@ -12,7 +12,7 @@ import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from 
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
-import { allReviews, allWines, useApp } from '../../store';
+import { allWines, reviewsByWine, useApp } from '../../store';
 import { body, C, MAX_W, paletteFor } from '../../theme';
 
 export default function WinePage() {
@@ -25,7 +25,7 @@ export default function WinePage() {
   const active = useApp((s) => s.search.active);
   const startReview = useApp((s) => s.startReview);
   const wine = allWines(myWines).find((w) => w.id === id);
-  const revs = useMemo(() => allReviews(myReviews).filter((r) => r.wineId === id), [myReviews, id]);
+  const revs = useMemo(() => reviewsByWine(myReviews).get(id) || [], [myReviews, id]);
   const [year, setYear] = useState<number | null>(null);
   // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
   const draftLevel = useApp((s) => s.draft.level);

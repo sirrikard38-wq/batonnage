@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
@@ -133,6 +133,12 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
   const lastX = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const go = (slot: number, animated: boolean) => ref.current?.scrollTo({ x: slot * width, animated });
+  // stvarni položaj (web): kad prst uleti u prijelaz na dodir, stranica ne mora biti tamo kamo je prijelaz krenuo
+  const realX = (fallback: number) => {
+    const node = (ref.current as unknown as { getScrollableNode?: () => unknown } | null)?.getScrollableNode?.();
+    const x = node && typeof (node as { scrollLeft?: unknown }).scrollLeft === 'number' ? (node as { scrollLeft: number }).scrollLeft : null;
+    return x ?? fallback;
+  };
 
   const settle = () => {
     busy.current = false;
@@ -160,7 +166,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
       go(index, true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        lastX.current = index * width;
+        lastX.current = realX(index * width);
         settle();
       }, 650);
       return;
@@ -178,7 +184,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
     requestAnimationFrame(() => go(slot, true));
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      lastX.current = slot * width;
+      lastX.current = realX(slot * width);
       settle();
     }, 650);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,7 +214,8 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
       showsHorizontalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={32}
-      style={{ width, height: heights[index] || undefined }}
+      // povlačenje mišem (računalo) ne smije označavati tekst
+      style={[{ width, height: heights[index] || undefined }, Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null]}
       contentContainerStyle={{ alignItems: 'flex-start' }}
     >
       {slots.map((pi, k) => (

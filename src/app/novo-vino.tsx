@@ -41,6 +41,7 @@ export default function NewWine() {
             value={f[k]}
             onChangeText={(v) => setF({ ...f, [k]: v })}
             accessibilityLabel={label}
+            maxLength={k === 'name' ? 60 : 80}
             placeholderTextColor={C.dim}
             style={[body(500), { height: 46, borderRadius: 12, borderWidth: 1, borderColor: err.includes(label) ? C.danger : C.chipLine, paddingHorizontal: 14, color: C.text, fontSize: 16, backgroundColor: C.panel }]}
           />

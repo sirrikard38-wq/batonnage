@@ -1,11 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { WINE_TYPES } from '../data/form';
 import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { body, C } from '../theme';
-import { H, T } from './ui';
+import { Chip, H, T } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -20,7 +20,10 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
     return m;
   }, [reviews]);
   const nq = norm(q.trim());
-  const list = wines.filter((w) => !nq || norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`).includes(nq));
+  const list = useMemo(() => wines.filter((w) => !nq || norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`).includes(nq)), [wines, nq]);
+  // popis se crta u obrocima; nova pretraga kreće od prvih 30
+  const [more, setMore] = useState({ q: '', n: 30 });
+  const limit = more.q === nq ? more.n : 30;
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
@@ -35,7 +38,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
           style={[body(500), { flex: 1, color: C.text, fontSize: 16, padding: 0 }]}
         />
       </View>
-      {list.map((w) => {
+      {list.slice(0, limit).map((w) => {
         const n = counts.get(w.id) || 0;
         const type = WINE_TYPES.find((x) => x.id === w.type);
         return (
@@ -57,6 +60,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
           </Pressable>
         );
       })}
+      {list.length > limit ? <Chip dashed label={t('showMore', { n: list.length - limit })} onPress={() => setMore({ q: nq, n: limit + 30 })} /> : null}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -22,8 +22,10 @@ export default function CellarTab() {
   const setDefaultPublic = useApp((s) => s.setDefaultPublic);
   const resetAll = useApp((s) => s.resetAll);
   const [confirm, setConfirm] = useState(false);
-  const wines = allWines(myWines);
-  const list = [...myReviews].sort((a, b) => b.updatedAt - a.updatedAt);
+  const wineById = useMemo(() => new Map(allWines(myWines).map((w) => [w.id, w])), [myWines]);
+  const list = useMemo(() => [...myReviews].sort((a, b) => b.updatedAt - a.updatedAt), [myReviews]);
+  // recenzije se crtaju u obrocima (i s tisućama recenzija Podrum se otvara odmah)
+  const [shown, setShown] = useState(30);
 
   const summary = (values: Record<string, string[]>) =>
     ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
@@ -54,8 +56,8 @@ export default function CellarTab() {
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
       ) : null}
-      {list.map((r) => {
-        const w = wines.find((x) => x.id === r.wineId);
+      {list.slice(0, shown).map((r) => {
+        const w = wineById.get(r.wineId);
         if (!w) return null;
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
         const col = wineColour(w.type, (r.values.boja || [])[0]);
@@ -73,6 +75,7 @@ export default function CellarTab() {
           </Pressable>
         );
       })}
+      {list.length > shown ? <Chip dashed label={t('showMore', { n: list.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
 
       <View style={{ gap: 12, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
         <Label color={C.muted}>{t('settings').toUpperCase()}</Label>

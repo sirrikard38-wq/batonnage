@@ -14,13 +14,21 @@ export type ItemStat = {
 };
 
 export function itemStat(item: Item, reviews: Review[], type: WineType): ItemStat {
+  const vals: string[][] = [];
+  for (const r of reviews) {
+    const v = r.values[item.key];
+    if (v && v.length) vals.push(v);
+  }
+  return statFromValues(item, vals, type);
+}
+
+/** Isto kao itemStat, ali iz već skupljenih odgovora (jedan prolaz kroz recenzije za sve stavke). */
+function statFromValues(item: Item, vals: string[][], type: WineType): ItemStat {
   const base = optionsFor(item, type).map((o) => o.id);
   const extra: string[] = [];
   let n = 0;
   const counts = new Map<string, number>(base.map((id) => [id, 0]));
-  reviews.forEach((r) => {
-    const v = r.values[item.key];
-    if (!v || !v.length) return;
+  vals.forEach((v) => {
     n++;
     v.forEach((id) => {
       if (!counts.has(id)) {
@@ -88,9 +96,22 @@ export function wineProfile(wine: Wine, reviews: Review[]): Record<string, strin
   const s = wineSummary(reviews);
   if (s.price) out.cijena = [s.price];
   if (s.glass) out.casa = [s.glass];
+  // odgovori po stavkama skupe se jednim prolazom kroz recenzije
+  const byKey = new Map<string, string[][]>();
+  for (const r of reviews) {
+    for (const k in r.values) {
+      const v = r.values[k];
+      if (!v || !v.length) continue;
+      const l = byKey.get(k);
+      if (l) l.push(v);
+      else byKey.set(k, [v]);
+    }
+  }
   ITEMS.forEach((item) => {
     if (item.onlyFor && !item.onlyFor.includes(wine.type)) return;
-    const st = itemStat(item, reviews, wine.type);
+    const vs = byKey.get(item.key);
+    if (!vs) return;
+    const st = statFromValues(item, vs, wine.type);
     if (!st.n) return;
     if (item.multi) {
       const has = st.shares.filter((x) => x.pct >= 30).map((x) => x.id);
@@ -108,4 +129,20 @@ export function matches(profile: Record<string, string[]>, active: string[], val
     if (!have || !have.length) return false;
     return (modes[k] || 'any') === 'all' ? chosen.every((x) => have.includes(x)) : chosen.some((x) => have.includes(x));
   });
+}
+
+/** Profil jednog vina za tražilicu – računa se tek kad zatreba i pamti za isti popis recenzija. */
+const profileCache = new WeakMap<Map<string, Review[]>, Map<string, Record<string, string[]>>>();
+export function profileOf(w: Wine, byWine: Map<string, Review[]>): Record<string, string[]> {
+  let m = profileCache.get(byWine);
+  if (!m) {
+    m = new Map();
+    profileCache.set(byWine, m);
+  }
+  let p = m.get(w.id);
+  if (!p) {
+    p = wineProfile(w, byWine.get(w.id) || []);
+    m.set(w.id, p);
+  }
+  return p;
 }

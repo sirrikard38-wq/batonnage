@@ -116,7 +116,10 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
   const addCustom = (item: Item) => {
     const v = text.trim();
-    if (v) onChange({ values: { ...draft.values, [item.key]: [...(draft.values[item.key] || []), 'x:' + v] } });
+    const cur = draft.values[item.key] || [];
+    const id = 'x:' + v;
+    // isti vlastiti odgovor dvaput se ne dodaje; kod „jednog odgovora” vlastiti odgovor zamjenjuje odabrani
+    if (v && !cur.includes(id)) onChange({ values: { ...draft.values, [item.key]: item.multi ? [...cur, id] : [id] } });
     setAdding(null);
     setText('');
   };
@@ -179,7 +182,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       ph: '1995', kb: 'number-pad' as const,
       pick: (i: number) => (i === YEARS.length ? startCustom('year', yOwn ? draft.year : '') : (onChange({ year: YEARS[i].value }), setCustomFor(null))),
       commit: (v: string) => {
-        const y = parseInt(v, 10);
+        // samo četiri znamenke (ne prihvaća npr. „2020abc” ili „1999,5”)
+        const y = /^\s*\d{4}\s*$/.test(v) ? parseInt(v, 10) : NaN;
         if (!(y >= 1900 && y <= MAX_YEAR)) return t('badYear', { max: MAX_YEAR });
         onChange({ year: String(y) });
         return null;
@@ -192,7 +196,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       ph: '16,5', kb: 'decimal-pad' as const,
       pick: (i: number) => (i === ALCOHOLS.length ? startCustom('alcohol', aOwn ? fmtNum(aNum) : '') : (onChange({ alcohol: ALCOHOLS[i].value }), setCustomFor(null))),
       commit: (v: string) => {
-        const n = num(v);
+        const n = /^\s*\d{1,2}([.,]\d{1,2})?\s*$/.test(v) ? num(v.trim()) : NaN;
         if (!(n >= 3 && n <= 25)) return t('badAlcohol');
         onChange({ alcohol: fmtNum(n) });
         return null;
@@ -205,7 +209,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       ph: '150', kb: 'decimal-pad' as const,
       pick: (i: number) => (i === WHEEL_PRICES.length ? startCustom('price', draft.priceExact || '') : (onChange({ price: WHEEL_PRICES[i].id, priceExact: '' }), setCustomFor(null))),
       commit: (v: string) => {
-        const n = num(v);
+        const n = /^\s*\d{1,5}([.,]\d{1,2})?\s*$/.test(v) ? num(v.trim()) : NaN;
         if (!(n > 0 && n < 100000)) return t('badPrice');
         onChange({ price: priceRange(n), priceExact: fmtNum(n) });
         return null;
@@ -270,6 +274,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <TextInput
                     value={text}
                     onChangeText={setText}
+                    maxLength={40}
                     placeholder={t('ownPlaceholder')}
                     placeholderTextColor={C.dim}
                     autoFocus
@@ -290,6 +295,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <TextInput
               value={draft.notes}
               onChangeText={(notes) => onChange({ notes })}
+              maxLength={2000}
               placeholder={t('notesPh')}
               placeholderTextColor={C.dim}
               multiline
@@ -310,7 +316,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       <View style={{ paddingHorizontal: 20, paddingTop: 14, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
-          <H size={26} style={{ marginTop: 4 }}>{wine.name}</H>
+          {/* dugo ime: manja slova i najviše tri reda (ne smije se lomiti riječ po riječ niz pola zaslona) */}
+          <H size={wine.name.length <= 16 ? 26 : wine.name.length <= 30 ? 22 : 19} numberOfLines={3} style={{ marginTop: 4 }}>{wine.name}</H>
           <T size={13} color={C.muted}>{wine.sort} · {wine.producer}</T>
           {onChangeWine ? (
             <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
@@ -414,6 +421,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     <TextInput
                       value={customText}
                       onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
+                      maxLength={8}
                       autoFocus
                       keyboardType={w.kb}
                       returnKeyType="done"

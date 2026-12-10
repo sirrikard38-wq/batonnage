@@ -7,9 +7,9 @@ import { norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
-import { matches, wineProfile } from '../../logic/stats';
+import { matches, profileOf } from '../../logic/stats';
 import type { Template } from '../../logic/types';
-import { allReviews, allWines, BUILTIN_TEMPLATES, useApp } from '../../store';
+import { allWines, BUILTIN_TEMPLATES, reviewsByWine, useApp } from '../../store';
 import { body, C } from '../../theme';
 
 export default function SearchTab() {
@@ -51,19 +51,21 @@ export default function SearchTab() {
     });
   }, [s.active.length]);
 
-  const profiles = useMemo(() => {
-    const reviews = allReviews(myReviews);
-    return allWines(myWines).map((w) => {
-      const rs = reviews.filter((r) => r.wineId === w.id);
-      return { w, n: rs.length, p: wineProfile(w, rs) };
-    });
-  }, [myWines, myReviews]);
+  const wines = allWines(myWines);
+  const byWine = useMemo(() => reviewsByWine(myReviews), [myReviews]);
+  // rezultati se crtaju u obrocima (s tisućama vina popis ne smije zapeti)
+  const [shown, setShown] = useState(30);
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
   const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null });
   const nq = norm(s.q.trim());
-  const results = profiles.filter((x) => (!nq || norm(`${x.w.name} ${x.w.sort} ${x.w.producer} ${x.w.region}`).includes(nq)) && matches(x.p, s.active, s.vals, s.modes));
+  // profil vina (medijan odgovora) računa se samo kad je odabran neki odgovor u kriterijima
+  const needsProfile = s.active.some((k) => (s.vals[k] || []).length > 0);
+  const results = useMemo(
+    () => wines.filter((w) => (!nq || norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`).includes(nq)) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
+    [wines, nq, needsProfile, byWine, s.active, s.vals, s.modes]
+  );
 
   return (
     <ScrollView
@@ -178,7 +180,9 @@ export default function SearchTab() {
       ) : null}
 
       <H size={26} style={{ marginTop: 6 }}>{resultsLabel(lang, results.length)}</H>
-      {results.map(({ w, n, p }) => {
+      {results.slice(0, shown).map((w) => {
+        const n = (byWine.get(w.id) || []).length;
+        const p = profileOf(w, byWine);
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
@@ -192,6 +196,7 @@ export default function SearchTab() {
           </Pressable>
         );
       })}
+      {results.length > shown ? <Chip dashed label={t('showMore', { n: results.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
