@@ -92,7 +92,7 @@ export default function WinePage() {
 
   return (
     <Tone wine={colour} d={1}>
-    <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
+    <ScrollView key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>

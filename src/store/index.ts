@@ -74,6 +74,8 @@ type AppState = {
   setScanPhoto: (id: string | null) => void;
   /** Je li vino otvoreno na kartici Recenzija (ne pamti se – aplikacija kreće od popisa vina). */
   reviewOpen: boolean;
+  /** Broji svako otvaranje vina za recenziju (ne sprema se) – stranica tada kreće od vrha. */
+  openSeq: number;
   setReviewOpen: (v: boolean) => void;
   setLang: (l: Lang) => void;
   setDefaultPublic: (p: boolean) => void;
@@ -161,6 +163,7 @@ export const useApp = create<AppState>()(
       myTemplates: [],
       scanPhoto: null,
       reviewOpen: false,
+      openSeq: 0,
       setReviewOpen: (reviewOpen) => set({ reviewOpen }),
       setScanPhoto: (id) => {
         const old = get().scanPhoto;
@@ -185,7 +188,7 @@ export const useApp = create<AppState>()(
           if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
           next.photo = photo;
         }
-        set({ draft: next, reviewOpen: true, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
       resetDraft: () => {

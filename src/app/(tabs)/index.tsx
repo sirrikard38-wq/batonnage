@@ -22,6 +22,7 @@ export default function ReviewTab() {
   const [q, setQ] = useState('');
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);
+  const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
   const wines = allWines(myWines);
   const wine = reviewOpen ? wines.find((x) => x.id === draft.wineId) : undefined;
@@ -47,7 +48,7 @@ export default function ReviewTab() {
 
   if (!wine) {
     return (
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <ScrollView key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <Label>{t('newReview').toUpperCase()}</Label>
         <H size={32}>{t('chooseWine')}</H>
         {pending ? (
@@ -66,7 +67,8 @@ export default function ReviewTab() {
   }
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
+    // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
+    <ScrollView key={`${wine.id}:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
       <ReviewEditor
         key={wine.id}
         wine={wine}

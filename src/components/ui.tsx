@@ -3,6 +3,7 @@ import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } fro
 import Svg, { Circle, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
+import { useColourFade } from './useColourFade';
 
 // Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
 // dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
@@ -130,8 +131,10 @@ function useDrip(on: boolean, w: number, h: number): Drip[] {
 
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
   const pal = usePal();
-  // ispuna, rub, sjaj i boja slova pale se zajedno, brzo, od trenutka dodira
-  const k = useLit(!!on, 160);
+  // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
+  const k = useLit(!!on, 500);
+  // kad se zbog kontrasta promijeni boja slova na odabranom (npr. pri promjeni boje vina), i to se glatko pretopi
+  const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
   const offLine = dashed ? C.dim : C.chipLine;
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
@@ -175,7 +178,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no">{label}</Text>
-        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? pal.ink : mix(offText, pal.ink, k) }]}>{label}</Text>
+        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }]}>{label}</Text>
       </View>
     </Pressable>
   );

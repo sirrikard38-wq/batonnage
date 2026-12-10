@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import type { GlassShape } from '../data/glasses';
-import { C, HEAD_FAMILY, MAX_W } from '../theme';
+import { C, HEAD_FAMILY, MAX_W, mix } from '../theme';
 import { Glass } from './Glass';
 import type { PosChannel } from './parts';
 import { useLit, usePalAt } from './ui';
@@ -158,12 +158,13 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
   // istaknuti natpis: pri dodiru odmah, a dok se povlači prstom čim svjetlo prijeđe pola puta do nove kategorije
   const shownActive = isDrag ? ((Math.round(mid / 90) % 4) + 4) % 4 : active;
   // odabrana kategorija je ~20 % podebljanija (obrub slova iste boje), prijelaz je brz i gladak
-  const b0 = useLit(shownActive === 0, 160);
-  const b1 = useLit(shownActive === 1, 160);
-  const b2 = useLit(shownActive === 2, 160);
-  const b3 = useLit(shownActive === 3, 160);
+  const b0 = useLit(shownActive === 0, 500);
+  const b1 = useLit(shownActive === 1, 500);
+  const b2 = useLit(shownActive === 2, 500);
+  const b3 = useLit(shownActive === 3, 500);
   const bold = (i: number) => ({ stroke: labelFill(i), strokeWidth: 0.36 * [b0, b1, b2, b3][i], strokeLinejoin: 'round' as const });
-  const labelFill = (i: number) => (shownActive === i ? pal.selText : pal.wine ? pal.text : C.muted);
+  // boja natpisa se glatko „upali” (0,5 s) čim se kategorija odabere
+  const labelFill = (i: number) => mix(pal.wine ? pal.text : C.muted, pal.selText, [b0, b1, b2, b3][i]);
   return (
     <View style={{ height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: W, height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
