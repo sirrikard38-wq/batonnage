@@ -3,8 +3,9 @@ import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { Splash } from '../components/Splash';
 import { C, MAX_W } from '../theme';
 
 // Na webu se fontovi učitavaju preko Google Fonts (radi i u pregledu kao link);
@@ -63,12 +64,15 @@ export default function RootLayout() {
   const [loaded] = useFonts(NATIVE_FONTS);
   useWebFonts();
   useAutoUpdate();
+  // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
+  const [intro, setIntro] = useState(true);
   return (
     <View style={{ flex: 1, backgroundColor: C.page, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: MAX_W, backgroundColor: C.bg }}>
         <StatusBar style="light" />
         {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
       </View>
+      {intro ? <Splash onDone={() => setIntro(false)} /> : null}
     </View>
   );
 }
