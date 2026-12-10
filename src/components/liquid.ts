@@ -6,9 +6,12 @@ export function blob(L: number, R: number, top: number, bot: number, t: number, 
   const r = Math.min(h / 2, (R - L) / 2);
   const x0 = L + r;
   const x1 = R - r;
-  const N = 10;
-  const yT = (u: number) => top + amp * Math.sin(Math.PI * u) * Math.sin(u * 7 + t * 3.2);
-  const yB = (u: number) => bot + amp * Math.sin(Math.PI * u) * Math.sin(u * 6.3 - t * 2.7 + 1.3);
+  // valovi su jednako gusti bez obzira na širinu (širok gumb ne smije izgledati ravno)
+  const len = Math.max(1, x1 - x0);
+  const f = Math.max(1, len / 80);
+  const N = Math.max(10, Math.round(10 * f));
+  const yT = (u: number) => top + amp * Math.sin(Math.PI * u) * Math.sin(u * 7 * f + t * 3.2);
+  const yB = (u: number) => bot + amp * Math.sin(Math.PI * u) * Math.sin(u * 6.3 * f - t * 2.7 + 1.3);
   const pts = (fn: (u: number) => number, rev: boolean) => {
     const out: [number, number][] = [];
     for (let k = 0; k <= N; k++) {
