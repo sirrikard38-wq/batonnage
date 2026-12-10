@@ -92,14 +92,14 @@ type Drip = { x: number; y: number; vx: number; vy: number; r: number; age: numb
 const DRIP_LIFE = 0.6;
 const DRIP_ROOM = 34;
 
-/** Pri odabiru (35 % šanse) s donjeg ruba gumba kapne par kapljica. */
+/** Pri odabiru (15 % šanse) s donjeg ruba gumba kapne par kapljica. */
 function useDrip(on: boolean, w: number, h: number): Drip[] {
   const [drops, setDrops] = useState<Drip[]>([]);
   const prev = useRef(on);
   useEffect(() => {
     const was = prev.current;
     prev.current = on;
-    if (!on || was || !w || Math.random() >= 0.35) return;
+    if (!on || was || !w || Math.random() >= 0.15) return;
     let list: Drip[] = Array.from({ length: Math.random() < 0.5 ? 2 : 3 }, (_, i) => ({
       x: w * (0.3 + Math.random() * 0.4),
       y: h - 2,
