@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
-import { Chip, Row, T, usePal } from './ui';
+import { blob, useLiquidClock } from './liquid';
+import { Chip, LiquidView, Row, T, usePal } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
 /** Vaga mekoće i tvrdoće: dodaješ sastojke i vidiš kamo se vaga nagne. */
+/** Mala okrugla „kapljica” (tekući krug) za crteže. */
+const drop = (cx: number, cy: number, r: number, tt: number) => blob(cx - r, cx + r, cy - r, cy + r, tt, 0.3, 0, 0.08);
+
 export function Vaga({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const tick = useLiquidClock(true);
   const soft = [tx(lang, 'Šećeri', 'Sugar'), tx(lang, 'Alkohol', 'Alcohol'), tx(lang, 'Viši alkoholi', 'Glycerol')];
   const hard = [tx(lang, 'Kiselost', 'Acidity'), tx(lang, 'Tanini', 'Tannin'), tx(lang, 'Mineralnost', 'Minerality')];
   const [v, setV] = useState([1, 2, 1, 2, 1, 1]);
@@ -30,7 +35,7 @@ export function Vaga({ lang }: { lang: Lang }) {
         <T size={16}>−</T>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 3 }}>
-        {[0, 1, 2].map((k) => <View key={k} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k < v[i] ? pal.sel : C.line2 }} />)}
+        {[0, 1, 2].map((k) => <LiquidView key={k} fill={k < v[i] ? pal.sel : null} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k < v[i] ? 'transparent' : C.line2 }} />)}
       </View>
       <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>+</T>
@@ -49,7 +54,7 @@ export function Vaga({ lang }: { lang: Lang }) {
               <Path d={`M${pan.x} ${pan.y} L${pan.x - 26} ${pan.y + 38} M${pan.x} ${pan.y} L${pan.x + 26} ${pan.y + 38}`} stroke={C.dim} strokeWidth={1.2} />
               <Path d={`M${pan.x - 32} ${pan.y + 38} Q${pan.x} ${pan.y + 56} ${pan.x + 32} ${pan.y + 38} Z`} fill={C.line2} stroke={pal.sel} strokeWidth={1.5} />
               {Array.from({ length: pan.n }).map((_, j) => (
-                <Circle key={j} cx={pan.x - 20 + (j % 5) * 10} cy={pan.y + 33 - Math.floor(j / 5) * 9} r={4} fill={k === 0 ? '#E8CF6A' : '#9B1B30'} />
+                <Path key={j} d={drop(pan.x - 20 + (j % 5) * 10, pan.y + 33 - Math.floor(j / 5) * 9, 4, tick + j * 1.3 + k * 5)} fill={k === 0 ? '#E8CF6A' : '#9B1B30'} />
               ))}
               <SvgText x={pan.x} y={pan.y + 66} fill={C.muted} fontSize={10} fontWeight="700" textAnchor="middle" fontFamily={body(700).fontFamily as string}>{pan.label}</SvgText>
             </G>
@@ -70,6 +75,7 @@ export function Vaga({ lang }: { lang: Lang }) {
 /** Krivulja razvoja vina: dodirni godinu i vidi u kojem je stupnju. */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const tick = useLiquidClock(true);
   const [year, setYear] = useState(5);
   const W = 300;
   const H = 150;
@@ -91,7 +97,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
             <SvgText key={x} x={px(x)} y={H - 8} fill={x === year ? pal.selText : C.dim} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SvgText>
           ))}
           <Line x1={px(year)} y1={py(q(year))} x2={px(year)} y2={H - 22} stroke={pal.sel} strokeWidth={1} strokeDasharray="3 3" />
-          <Circle cx={px(year)} cy={py(q(year))} r={6} fill={pal.sel} />
+          <Path d={drop(px(year), py(q(year)), 6, tick)} fill={pal.sel} />
         </Svg>
       </View>
       <Row wrap center gap={5}>
@@ -127,7 +133,7 @@ export function Seceri({ lang }: { lang: Lang }) {
               <T size={12} color={C.muted}>{g}</T>
             </Row>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
-              <View style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: on ? pal.sel : C.line2 }} />
+              <LiquidView fill={on ? pal.sel : null} style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: on ? 'transparent' : C.line2 }} />
             </View>
           </Pressable>
         );

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
@@ -138,12 +138,40 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
 
 /** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
 function LiquidFill({ w, h, k, fill, t, seed, drops }: { w: number; h: number; k: number; fill: string; t: number; seed: number; drops: Drip[] }) {
+  // mali oblici (točkice, tanke trake) valovitost dobivaju razmjerno svojoj visini
+  const amp = 0.6 * Math.min(1, h / 24);
   if (k <= 0 && !drops.length) return null;
   return (
     <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      {k > 0 ? <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t + seed, 0.6, 0, 0.03)} fill={fill} fillOpacity={k} /> : null}
+      {k > 0 && h > w * 1.2 ? (
+        // uspravni oblik (npr. traka boje vina): isti tekući obris, okrenut za 90°
+        <G transform={`translate(${w} 0) rotate(90)`}>
+          <Path d={blob(-0.5, h + 0.5, -0.5, w + 0.5, t + seed, 0.6 * Math.min(1, w / 24), 0, w < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
+        </G>
+      ) : k > 0 ? (
+        <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t + seed, amp, 0, h < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
+      ) : null}
       {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
     </Svg>
+  );
+}
+
+/** Bilo koji ispunjeni oblik (značka, traka, točkica) kao tekućina; bez `fill` je obična prazna podloga. */
+export function LiquidView({ fill, style, children }: { fill?: string | null; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
+  const t = useLiquidClock(!!sz && !!fill);
+  const seed = useSeed();
+  return (
+    <View
+      style={style}
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
+      }}
+    >
+      {sz && fill ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={fill} t={t} seed={seed} drops={[]} /> : null}
+      {children}
+    </View>
   );
 }
 

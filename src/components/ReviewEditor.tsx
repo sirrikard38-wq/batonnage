@@ -14,7 +14,7 @@ import { Cork } from './Cork';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, H, Label, Row, T, Tone } from './ui';
+import { Btn, Chip, LiquidView, H, Label, Row, T, Tone } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -451,8 +451,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pLevels.sel : 'transparent' }}>
                 <Text style={[body(600), { fontSize: 14, color: on ? pLevels.selText : pLevels.muted }]}>{tr(lv, lang)}</Text>
               </View>
-              <Animated.View style={{ opacity: countsFade, minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? pLevels.sel : C.line2, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
+              <Animated.View style={{ opacity: countsFade }}>
+                {/* odabrana razina: značka s brojem je „tekuća” */}
+                <LiquidView fill={on ? pLevels.sel : null} style={{ minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
+                </LiquidView>
               </Animated.View>
             </Pressable>
           );

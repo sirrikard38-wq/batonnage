@@ -5,7 +5,7 @@ import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { body, C } from '../theme';
-import { Chip, H, T } from './ui';
+import { Chip, H, LiquidView, T } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -48,7 +48,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
             accessibilityRole="button"
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}
           >
-            <View style={{ width: 12, alignSelf: 'stretch', borderRadius: 6, backgroundColor: wineColour(w.type) }} />
+            <LiquidView fill={wineColour(w.type)} style={{ width: 12, alignSelf: 'stretch', borderRadius: 6 }} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={19}>{w.name}</H>

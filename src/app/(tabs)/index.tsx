@@ -58,7 +58,7 @@ export default function ReviewTab() {
             <T size={12} color={C.muted}>{pending.sort} · {pending.producer}</T>
           </Pressable>
         ) : null}
-        <Btn label={t('addWine')} drip={0.35} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
+        <Btn label={t('addWine')} drip={0.4} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         <T size={12} color={C.muted}>{t('demoNote')}</T>

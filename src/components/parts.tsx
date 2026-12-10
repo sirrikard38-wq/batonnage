@@ -6,7 +6,7 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
-import { usePal } from './ui';
+import { LiquidView, usePal } from './ui';
 
 /** Traka s čašama: naslov ČAŠA, ime odabrane čaše iznad nje i razmaknute čaše bez okvira. */
 export function GlassPicker({ value, onPick, lang, title, placeholder, width }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string; width: number }) {
@@ -53,7 +53,7 @@ export function GlassPicker({ value, onPick, lang, title, placeholder, width }: 
               style={({ pressed }) => ({ width: cell, height: 56, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
               <MiniGlass shape={g} width={iconW} height={Math.round(iconW * 1.7)} ink={on ? pal.sel : pal.muted} />
-              <View style={{ width: 4, height: 4, borderRadius: 2, marginTop: 3, backgroundColor: on ? pal.sel : 'transparent' }} />
+              <LiquidView fill={on ? pal.sel : null} style={{ width: 5, height: 5, borderRadius: 3, marginTop: 3 }} />
             </Pressable>
           );
         })}
