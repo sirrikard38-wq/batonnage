@@ -1,37 +1,33 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, View } from 'react-native';
+import { Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LessonTabs } from '../components/LessonTabs';
+import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
 import { Chip, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
-import { LESSONS } from '../data/skola';
+import { Lesson, LESSONS } from '../data/skola';
 import { useT } from '../i18n';
-import { C } from '../theme';
+import { C, MAX_W } from '../theme';
 
-/** Škola vina: kratke lekcije s interaktivnim primjerima (ulaz iz Podruma i iz „?” u obrascu). */
+/** Škola vina: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
 export default function Skola() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, MAX_W);
   const params = useLocalSearchParams<{ t?: string }>();
-  const [id, setId] = useState(LESSONS.some((x) => x.id === params.t) ? (params.t as string) : 'uvod');
-  const lesson = LESSONS.find((x) => x.id === id) || LESSONS[0];
+  const start = Math.max(0, LESSONS.findIndex((x) => x.id === params.t));
+  const [idx, setIdx] = useState(start);
+  const [pos] = useState(makePosChannel);
   const ref = useRef<ScrollViewInstance>(null);
-  const go = (n: string) => {
-    setId(n);
-    ref.current?.scrollTo({ y: 0, animated: false });
+  const go = (i: number) => {
+    setIdx(i);
+    ref.current?.scrollTo({ y: 0, animated: true });
   };
-  return (
-    <ScrollView ref={ref} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>
-      <Row gap={10}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/podrum'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
-          <T size={18}>←</T>
-        </Pressable>
-        <Label>{t('schoolTitle').toUpperCase()}</Label>
-      </Row>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        {LESSONS.map((x) => <Chip key={x.id} small label={tr(x.title, lang)} on={x.id === id} onPress={() => go(x.id)} />)}
-      </ScrollView>
+
+  const page = (lesson: Lesson, k: number) => (
+    <View key={lesson.id} style={{ paddingHorizontal: 20, paddingTop: 6, gap: 16 }}>
       <H size={34}>{tr(lesson.title, lang)}</H>
       <T size={15} color={C.text2}>{tr(lesson.intro, lang)}</T>
       {lesson.sections.map((s, i) => (
@@ -47,11 +43,23 @@ export default function Skola() {
           {s.widget === 'vaga' ? <Vaga lang={lang} /> : s.widget === 'razvoj' ? <Razvoj lang={lang} /> : s.widget === 'seceri' ? <Seceri lang={lang} /> : null}
         </View>
       ))}
-      {(() => {
-        const k = LESSONS.findIndex((x) => x.id === id);
-        const next = LESSONS[k + 1];
-        return next ? <Chip label={`${t('schoolNext')}: ${tr(next.title, lang)} →`} onPress={() => go(next.id)} /> : null;
-      })()}
+      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => go(k + 1)} /> : null}
+      <View style={{ height: 8 }} />
+    </View>
+  );
+
+  return (
+    <ScrollView ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
+      <Row gap={10} style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/podrum'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+          <T size={18}>←</T>
+        </Pressable>
+        <Label>{t('schoolTitle').toUpperCase()}</Label>
+      </Row>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: C.bg }}>
+        <LessonTabs labels={LESSONS.map((x) => tr(x.title, lang))} index={idx} pos={pos} onPick={go} />
+      </View>
+      <Pager width={width} index={idx} onIndex={setIdx} pages={LESSONS.map(page)} pos={pos} loop={false} />
     </ScrollView>
   );
 }

@@ -123,8 +123,9 @@ export function makePosChannel(): PosChannel {
   };
 }
 
-export function Pager({ width, index, onIndex, pages, pos }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel }) {
+export function Pager({ width, index, onIndex, pages, pos, loop = true }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean }) {
   const n = pages.length;
+  const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
   const ref = useRef<ScrollViewInstance>(null);
   const [heights, setHeights] = useState<number[]>([]);
   const shown = useRef(index);
@@ -136,9 +137,9 @@ export function Pager({ width, index, onIndex, pages, pos }: { width: number; in
   const settle = () => {
     busy.current = false;
     const slot = Math.round(lastX.current / width);
-    const real = (((slot - 1) % n) + n) % n;
+    const real = loop ? (((slot - 1) % n) + n) % n : Math.max(0, Math.min(n - 1, slot));
     // „magnetno”: uvijek stani točno na stranicu (na kopiji tiho skoči na pravu)
-    if (slot === 0 || slot === n + 1) go(real + 1, false);
+    if (loop && (slot === 0 || slot === n + 1)) go(real + 1, false);
     else if (Math.abs(lastX.current - slot * width) > 0.5) go(slot, true);
     if (real !== shown.current) {
       shown.current = real;
@@ -152,6 +153,18 @@ export function Pager({ width, index, onIndex, pages, pos }: { width: number; in
   // promjena izvana (dodir na kotač): najkraćim putem, jedan glatki korak
   useEffect(() => {
     if (!width || shown.current === index) return;
+    if (!loop) {
+      // bez kruga: ravno do odabrane stranice
+      shown.current = index;
+      busy.current = true;
+      go(index, true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        lastX.current = index * width;
+        settle();
+      }, 650);
+      return;
+    }
     const from = shown.current;
     let d = (((index - from) % n) + n) % n;
     if (d > n / 2) d -= n;
@@ -171,20 +184,22 @@ export function Pager({ width, index, onIndex, pages, pos }: { width: number; in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, width, n]);
   useEffect(() => {
-    if (width > 0) go(shown.current + 1, false);
+    if (width > 0) go(shown.current + off, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width]);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
+    // bez kruga položaj se javlja i pri prijelazu na dodir (oznaka klizi kroz kategorije)
+    if (!loop) pos?.emit(lastX.current / width);
     if (busy.current) return;
     // dok se povlači prstom, svjetlo oko čaše prati točan položaj
-    pos?.emit(lastX.current / width - 1);
+    if (loop) pos?.emit(lastX.current / width - 1);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(settle, 140);
   };
   if (!width) return null;
-  const slots = [n - 1, ...pages.map((_, i) => i), 0];
+  const slots = loop ? [n - 1, ...pages.map((_, i) => i), 0] : pages.map((_, i) => i);
   return (
     <ScrollView
       ref={ref}
@@ -201,7 +216,7 @@ export function Pager({ width, index, onIndex, pages, pos }: { width: number; in
           key={k}
           style={{ width }}
           onLayout={
-            k === 0 || k === n + 1
+            loop && (k === 0 || k === n + 1)
               ? undefined
               : (e) => {
                   const h = Math.ceil(e.nativeEvent.layout.height);
