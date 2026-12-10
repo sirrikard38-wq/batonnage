@@ -102,6 +102,9 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     let lastDrop = 0;
     let lastDraw = 0;
     const s = { L: NaN, R: NaN, vL: 0, vR: 0, drops: [] as Drop[] };
+    // svaki prelazak (od mirovanja do mirovanja) jednom „baci novčić”: 50 % šanse za kapljice
+    let moving = false;
+    let lucky = false;
     const spring = (x0: number, v: number, to: number, k: number, c: number, dt: number): [number, number] => {
       const nv = v + (k * (to - x0) - c * v) * dt;
       return [x0 + nv * dt, nv];
@@ -133,8 +136,11 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         s.R = m + 10;
       }
       const vC = (s.vL + s.vR) / 2;
-      // brzo povlačenje: sa stražnjeg ruba odskoči kapljica
-      if (Math.abs(vC) > 520 && now - lastDrop > 70 && s.drops.length < 10) {
+      const going = Math.abs(vC) > 40 || Math.abs(gap) > 2;
+      if (going && !moving) lucky = Math.random() < 0.5;
+      moving = going;
+      // kretanje: sa stražnjeg ruba odskoči kapljica (ako je ovaj prelazak „sretan”)
+      if (lucky && Math.abs(vC) > 150 && now - lastDrop > 70 && s.drops.length < 10) {
         lastDrop = now;
         s.drops.push({
           x: vC > 0 ? s.L + 8 : s.R - 8,
