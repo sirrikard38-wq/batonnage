@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { body, C } from '../theme';
 import type { PosChannel } from './parts';
 import { usePal } from './ui';
@@ -16,6 +17,10 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   const [p, setP] = useState<number | null>(null);
   const [box, setBox] = useState<{ x: number; w: number }[]>([]);
   const ref = useRef<ScrollViewInstance>(null);
+  // rubovi: koliko je odskrolano i koliko je sadržaja, da se zna ima li još naziva lijevo ili desno
+  const [sx, setSx] = useState(0);
+  const [cw, setCw] = useState(0);
+  const [vw, setVw] = useState(0);
   useEffect(() => pos.sub(setP), [pos]);
 
   // drži odabranu kategoriju u vidnom polju
@@ -52,8 +57,32 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     </Pressable>
   );
 
+  const moreLeft = sx > 2;
+  const moreRight = sx + vw < cw - 2;
+  const fade = (side: 'l' | 'r') => (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 44, [side === 'l' ? 'left' : 'right']: 0 }}>
+      <Svg width={44} height={H} style={{ position: 'absolute', top: 0 }}>
+        <Defs>
+          <LinearGradient id={'tabfade' + side} x1={side === 'l' ? '0' : '1'} y1="0" x2={side === 'l' ? '1' : '0'} y2="0">
+            <Stop offset="0" stopColor={C.bg} stopOpacity={1} />
+            <Stop offset="0.45" stopColor={C.bg} stopOpacity={0.75} />
+            <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={44} height={H} fill={`url(#tabfade${side})`} />
+      </Svg>
+    </View>
+  );
   return (
-    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false}>
+    <View onLayout={(e) => setVw(Math.round(e.nativeEvent.layout.width))}>
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={16}
+      onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSx(e.nativeEvent.contentOffset.x)}
+      onContentSizeChange={(w) => setCw(Math.round(w))}
+    >
       <View>
         <View style={{ flexDirection: 'row', gap: GAP }}>{labels.map((l, i) => chip(l, i, false))}</View>
         {a ? (
@@ -63,5 +92,8 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         ) : null}
       </View>
     </ScrollView>
+    {moreLeft ? fade('l') : null}
+    {moreRight ? fade('r') : null}
+    </View>
   );
 }
