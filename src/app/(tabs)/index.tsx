@@ -58,8 +58,8 @@ export default function ReviewTab() {
             <T size={12} color={C.muted}>{pending.sort} · {pending.producer}</T>
           </Pressable>
         ) : null}
-        {/* širok koliko natpis + ~pola centimetra */}
-        <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 15 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
+        {/* natpis + ~40 točaka sa svake strane, na sredini */}
+        <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         <T size={12} color={C.muted}>{t('demoNote')}</T>

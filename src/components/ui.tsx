@@ -257,7 +257,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       onPress={(e) => {
         if (celebrate && !disabled) {
           // prasak kapljica iz mjesta dodira po cijelom zaslonu; ekran se otvori kad prasak već leti
-          burst(e.nativeEvent.pageX, e.nativeEvent.pageY);
+          burst(e.nativeEvent.pageX, e.nativeEvent.pageY, pal.sel);
           if (onPress) setTimeout(onPress, 320);
           return;
         }

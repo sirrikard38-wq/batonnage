@@ -8,14 +8,15 @@ import { mix } from '../theme';
 // Crta se iznad cijele aplikacije, pa kapljice padaju i preko ekrana koji se upravo otvorio.
 
 type P = { x: number; y: number; vx: number; vy: number; r: number; c: string; age: number; life: number };
-const subs = new Set<(x: number, y: number) => void>();
+const subs = new Set<(x: number, y: number, colour: string) => void>();
 
-/** Pokreni prskanje kapljica iz točke (koordinate zaslona). */
-export function burst(x: number, y: number) {
-  subs.forEach((f) => f(x, y));
+/** Pokreni prskanje kapljica iz točke (koordinate zaslona) u boji gumba (blage nijanse, ne šareno). */
+export function burst(x: number, y: number, colour = WINE_COLOURS.zlatnozuta) {
+  subs.forEach((f) => f(x, y, colour));
 }
 
-const PALETTE = [WINE_COLOURS.slamnatozuta, WINE_COLOURS.zlatnozuta, WINE_COLOURS.losos, WINE_COLOURS.svijetloruzicasta, WINE_COLOURS.tresnja, WINE_COLOURS.rubin, WINE_COLOURS.granat];
+// jedna boja u nekoliko blagih nijansi (svjetlija / tamnija)
+const shade = (c: string, r: number) => (r < 0.5 ? mix(c, '#FFFFFF', (0.5 - r) * 0.4) : mix(c, '#000000', (r - 0.5) * 0.3));
 
 export function BurstLayer() {
   const { width: W, height: H } = useWindowDimensions();
@@ -34,16 +35,16 @@ export function BurstLayer() {
       raf = list.length ? requestAnimationFrame(step) : 0;
       if (!list.length) last = 0;
     };
-    const fire = (x: number, y: number) => {
+    const fire = (x: number, y: number, colour: string) => {
       const R = Math.random;
       // prasak iz dodirnutog mjesta: na sve strane, više prema gore
-      const fromTouch: P[] = Array.from({ length: 46 }, () => {
+      const fromTouch: P[] = Array.from({ length: 30 }, () => {
         const a = -Math.PI / 2 + (R() - 0.5) * Math.PI * 1.9;
         const sp = 280 + R() * 760;
-        return { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: 2.2 + R() * 4.8, c: PALETTE[Math.floor(R() * PALETTE.length)], age: -R() * 0.08, life: 1.1 + R() * 0.7 };
+        return { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: 2.2 + R() * 4.2, c: shade(colour, R()), age: -R() * 0.08, life: 1.1 + R() * 0.7 };
       });
       // kiša s vrha zaslona – kapljice posvuda
-      const rain: P[] = Array.from({ length: 34 }, () => ({ x: R() * W, y: -10 - R() * 60, vx: (R() - 0.5) * 60, vy: 120 + R() * 260, r: 1.8 + R() * 4, c: PALETTE[Math.floor(R() * PALETTE.length)], age: -0.12 - R() * 0.5, life: 1.6 + R() * 0.6 }));
+      const rain: P[] = Array.from({ length: 20 }, () => ({ x: R() * W, y: -10 - R() * 60, vx: (R() - 0.5) * 60, vy: 120 + R() * 260, r: 1.8 + R() * 3.4, c: shade(colour, R()), age: -0.12 - R() * 0.5, life: 1.6 + R() * 0.6 }));
       list = list.concat(fromTouch, rain);
       if (!raf) raf = requestAnimationFrame(step);
     };
