@@ -2,8 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Chip, H, Label, Row, T } from '../components/ui';
+import { useColourFade } from '../components/useColourFade';
+import { Btn, Chip, H, Label, Row, T, Tone } from '../components/ui';
 import { WINE_TYPES, WineType } from '../data/form';
+import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import { useApp } from '../store';
 import { body, C } from '../theme';
@@ -30,32 +32,46 @@ export default function NewWine() {
     router.dismissTo({ pathname: '/', params: { w: id } });
   };
 
+  // odabrana vrsta oboji ekran bojom vina (kao recenzija), uz glatki prijelaz
+  const colour = useColourFade(wineColour(type));
+  const field = ([k, label]: [keyof typeof f, string]) => (
+    <View key={k} style={{ gap: 6, flexGrow: 1, flexBasis: 150 }}>
+      <T size={12} color={C.muted} w={600}>{label}</T>
+      <TextInput
+        value={f[k]}
+        onChangeText={(v) => setF({ ...f, [k]: v })}
+        accessibilityLabel={label}
+        maxLength={k === 'name' ? 60 : 80}
+        placeholderTextColor={C.dim}
+        style={[body(500), { height: 46, borderRadius: 12, borderWidth: 1, borderColor: err.includes(label) ? C.danger : C.chipLine, paddingHorizontal: 14, color: C.text, fontSize: 16, backgroundColor: C.panel }]}
+      />
+    </View>
+  );
+
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 40, gap: 18 }}>
-      <Label>{t('newWine').toUpperCase()}</Label>
-      <H size={32}>{t('newWine')}</H>
-      {fields.map(([k, label]) => (
-        <View key={k} style={{ gap: 6 }}>
-          <T size={12} color={C.muted} w={600}>{label}</T>
-          <TextInput
-            value={f[k]}
-            onChangeText={(v) => setF({ ...f, [k]: v })}
-            accessibilityLabel={label}
-            maxLength={k === 'name' ? 60 : 80}
-            placeholderTextColor={C.dim}
-            style={[body(500), { height: 46, borderRadius: 12, borderWidth: 1, borderColor: err.includes(label) ? C.danger : C.chipLine, paddingHorizontal: 14, color: C.text, fontSize: 16, backgroundColor: C.panel }]}
-          />
+    <Tone wine={colour} d={1}>
+      {/* sve na sredini zaslona (po visini i širini) */}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 40, gap: 18 }}>
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <Label>{t('newWine').toUpperCase()}</Label>
+          <H size={32} center>{t('newWine')}</H>
         </View>
-      ))}
-      <View style={{ gap: 8 }}>
-        <T size={12} color={C.muted} w={600}>{t('wineType')}</T>
-        <Row wrap gap={8}>
-          {WINE_TYPES.map((w) => <Chip key={w.id} label={w[lang]} on={type === w.id} onPress={() => setType(w.id as WineType)} />)}
-        </Row>
-      </View>
-      {err.length ? <T size={13} color={C.danger}>{t('needField', { f: err.join(', ') })}</T> : null}
-      <Btn label={t('continue')} onPress={submit} />
-      <Btn label={t('cancel')} kind="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-    </ScrollView>
+        {/* naziv i proizvođač u prvom redu, sorta i podrijetlo u drugom (kad nema mjesta, polje prelazi u novi red) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{fields.slice(0, 2).map(field)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{fields.slice(2).map(field)}</View>
+        <View style={{ gap: 8, alignItems: 'center' }}>
+          <T size={12} color={C.muted} w={600}>{t('wineType')}</T>
+          <Row wrap center gap={8}>
+            {WINE_TYPES.map((w) => <Chip key={w.id} label={w[lang]} on={type === w.id} onPress={() => setType(w.id as WineType)} />)}
+          </Row>
+        </View>
+        {err.length ? <T size={13} color={C.danger} center>{t('needField', { f: err.join(', ') })}</T> : null}
+        {/* oba gumba kratka i jednake širine, na sredini */}
+        <View style={{ alignSelf: 'center', alignItems: 'stretch', gap: 10 }}>
+          <Btn label={t('continue')} onPress={submit} style={{ paddingHorizontal: 28 }} />
+          <Btn label={t('cancel')} kind="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ paddingHorizontal: 28 }} />
+        </View>
+      </ScrollView>
+    </Tone>
   );
 }

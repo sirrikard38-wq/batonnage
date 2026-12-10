@@ -138,27 +138,27 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
 }
 
 /** Sam valoviti obris – jedini dio koji se osvježava ~20 puta u sekundi (gumb oko njega se ne crta ispočetka). */
-const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed }: { w: number; h: number; k: number; fill: string; seed: number }) {
+const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed, boost = 1 }: { w: number; h: number; k: number; fill: string; seed: number; boost?: number }) {
   const t = useLiquidClock(k > 0) + seed;
   if (k <= 0) return null;
   if (h > w * 1.2) {
     // uspravni oblik (npr. traka boje vina): isti tekući obris, okrenut za 90°
     return (
       <G transform={`translate(${w} 0) rotate(90)`}>
-        <Path d={blob(-0.5, h + 0.5, -0.5, w + 0.5, t, 0.6 * Math.min(1, w / 24), 0, w < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
+        <Path d={blob(-0.5, h + 0.5, -0.5, w + 0.5, t, 0.6 * boost * Math.min(1, w / 24), 0, (w < 16 ? 0.06 : 0.03) * boost)} fill={fill} fillOpacity={k} />
       </G>
     );
   }
   // mali oblici (točkice, tanke trake) valovitost dobivaju razmjerno svojoj visini
-  return <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t, 0.6 * Math.min(1, h / 24), 0, h < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />;
+  return <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t, 0.6 * boost * Math.min(1, h / 24), 0, (h < 16 ? 0.06 : 0.03) * boost)} fill={fill} fillOpacity={k} />;
 });
 
 /** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
-function LiquidFill({ w, h, k, fill, seed, drops }: { w: number; h: number; k: number; fill: string; seed: number; drops: Drip[] }) {
+function LiquidFill({ w, h, k, fill, seed, drops, boost }: { w: number; h: number; k: number; fill: string; seed: number; drops: Drip[]; boost?: number }) {
   if (k <= 0 && !drops.length) return null;
   return (
     <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      <LiquidShape w={w} h={h} k={k} fill={fill} seed={seed} />
+      <LiquidShape w={w} h={h} k={k} fill={fill} seed={seed} boost={boost} />
       {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
     </Svg>
   );
@@ -243,7 +243,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, celebrate }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Poseban trenutak: kapljice vina po cijelom zaslonu. */ celebrate?: boolean }) {
+export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, celebrate, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Poseban trenutak: kapljice vina po cijelom zaslonu. */ celebrate?: boolean; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
   // ispunjeni gumb je „tekući” kao odabrani odgovori; pri dodiru (uz zadanu šansu) iskoče kapljice
@@ -283,7 +283,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
         zIndex: drops.length ? 3 : 0
       }, style]}
     >
-      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} /> : null}
+      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
       <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? C.danger : pal.text }]}>{label}</Text>
     </Pressable>
   );
