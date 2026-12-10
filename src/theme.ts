@@ -108,7 +108,8 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
     muted: readable(mix(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
     sel,
     selText: readable(mix(mix(mix(sel, WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
-    ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE
+    // tamna ili bijela slova na odabranom – na granici se glatko pretapaju (nema naglog skoka dok se boja vina mijenja)
+    ink: mix(WHITE, C.goldInk, Math.max(0, Math.min(1, 0.5 + Math.log(contrast(C.goldInk, sel) / contrast(WHITE, sel)) * 2)))
   };
   if (palCache.size > 600) palCache.clear(); // među-boje animacije ne smiju puniti memoriju
   palCache.set(key, pal);

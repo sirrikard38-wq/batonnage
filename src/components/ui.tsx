@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
-import { body, C, head, Palette, paletteFor } from '../theme';
+import { body, C, head, mix, Palette, paletteFor } from '../theme';
 
 // Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
 // dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
@@ -58,8 +58,40 @@ export function Label({ children, color, style }: { children: React.ReactNode; c
   return <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: c }, style]}>{children}</Text>;
 }
 
+/** Glatko „paljenje” 0 → 1 (i gašenje) čim se stanje promijeni; vraća trenutnu jačinu. */
+export function useLit(on: boolean, ms = 300): number {
+  const [k, setK] = useState(on ? 1 : 0);
+  const cur = useRef(k);
+  useEffect(() => {
+    cur.current = k;
+  });
+  useEffect(() => {
+    const from = cur.current;
+    const to = on ? 1 : 0;
+    if (from === to) return;
+    let raf = 0;
+    let start = 0;
+    const step = (now: number) => {
+      if (!start) start = now;
+      const t = Math.min(1, (now - start) / ms);
+      const e = 1 - Math.pow(1 - t, 3);
+      setK(from + (to - from) * e);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [on, ms]);
+  return k;
+}
+
+const alphaHex = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
+
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
   const pal = usePal();
+  // ispuna, rub, sjaj i boja slova pale se zajedno i glatko
+  const k = useLit(!!on);
+  const offText = pal.wine ? pal.text : C.text2;
+  const offLine = dashed ? C.dim : C.chipLine;
   return (
     <Pressable
       onPress={onPress}
@@ -72,18 +104,18 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: on ? pal.sel : dashed ? C.dim : C.chipLine,
-        backgroundColor: on ? pal.sel : 'transparent',
+        borderColor: k >= 1 ? pal.sel : mix(offLine, pal.sel, k),
+        backgroundColor: k <= 0 ? 'transparent' : pal.sel + alphaHex(k),
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
-        ...(on ? { shadowColor: pal.sel, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no">{label}</Text>
-        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: on ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{label}</Text>
+        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? pal.ink : mix(offText, pal.ink, k) }]}>{label}</Text>
       </View>
     </Pressable>
   );
