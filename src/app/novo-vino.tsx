@@ -53,7 +53,7 @@ export default function NewWine() {
       {/* sve na sredini zaslona (po visini i širini) */}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 40, gap: 18 }}>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Label>{t('newWine').toUpperCase()}</Label>
+          <Label>{t('newReview').toUpperCase()}</Label>
           <H size={32} center>{t('newWine')}</H>
         </View>
         {/* naziv i proizvođač u prvom redu, sorta i podrijetlo u drugom (kad nema mjesta, polje prelazi u novi red) */}

@@ -5,7 +5,7 @@ const S = {
   hr: {
     tabReview: 'Recenzija', tabFind: 'Pronađi', tabSearch: 'Traži', tabCellar: 'Podrum',
     newReview: 'Nova recenzija', chooseWine: 'Odaberi vino koje kušaš ili dodaj novo.', searchWine: 'Naziv, sorta, proizvođač…',
-    addWine: '+ Novo vino', changeWine: 'Promijeni vino', demo: 'primjer',
+    addWine: '+ Nova recenzija', changeWine: 'Promijeni vino', demo: 'primjer',
     year: 'Berba', alcohol: 'Alkohol', price: 'Cijena', choosePrice: 'odaberi', glass: 'Čaša', chooseGlass: 'odaberi čašu iz koje piješ',
     public: 'Javno', private: 'Privatno', save: 'Spremi', saveReview: 'Spremi recenziju', saveChanges: 'Spremi izmjene', delete: 'Obriši recenziju', confirmDelete: 'Sigurno obrisati? Dodirni ponovno.',
     swipe: 'povuci ← →', filled: '{n} od {m}', required: 'obavezno', oneAnswer: 'jedan odgovor', moreAnswers: 'više odgovora',
@@ -37,7 +37,7 @@ const S = {
   en: {
     tabReview: 'Review', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
     newReview: 'New review', chooseWine: 'Pick the wine you are tasting or add a new one.', searchWine: 'Name, grape, producer…',
-    addWine: '+ New wine', changeWine: 'Change wine', demo: 'sample',
+    addWine: '+ New review', changeWine: 'Change wine', demo: 'sample',
     year: 'Vintage', alcohol: 'Alcohol', price: 'Price', choosePrice: 'choose', glass: 'Glass', chooseGlass: 'choose the glass you drink from',
     public: 'Public', private: 'Private', save: 'Save', saveReview: 'Save review', saveChanges: 'Save changes', delete: 'Delete review', confirmDelete: 'Delete for sure? Tap again.',
     swipe: 'swipe ← →', filled: '{n} of {m}', required: 'required', oneAnswer: 'one answer', moreAnswers: 'several answers',
