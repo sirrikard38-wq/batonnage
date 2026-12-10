@@ -32,7 +32,7 @@ export default function ScanTab() {
     setBusy(false);
     if (!res) return;
     if ('error' in res) {
-      setMsg(res.error === 'permission' ? t('photoPermission') : t('photoFailed'));
+      setMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : t('photoFailed'));
       return;
     }
     setScanPhoto(res.id);

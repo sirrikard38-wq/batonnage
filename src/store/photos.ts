@@ -74,7 +74,60 @@ async function get(id: string): Promise<string | null> {
 
 // ---------- javno sučelje ----------
 
-export type PickResult = { id: string; saved: boolean } | { error: 'permission' | 'failed' } | null;
+export type PhotoProblem = 'dark' | 'bright' | 'blurry';
+export type PickResult = { id: string; saved: boolean } | { error: 'permission' | 'failed' | PhotoProblem } | null;
+
+/**
+ * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
+ * pretamna, presvijetla ili mutna slika se ne prihvaća. Na webu; drugdje se ne provjerava.
+ * Mjeri se prosječna svjetlina i oštrina (varijanca Laplaceova operatora) na umanjenoj slici, širine 400 px.
+ */
+export async function checkPhotoQuality(dataUrl: string): Promise<PhotoProblem | null> {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = bad;
+      i.src = dataUrl;
+    });
+    const W = 400;
+    const H = Math.max(1, Math.round((img.height / img.width) * W));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(img, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data;
+    const y = new Float32Array(W * H);
+    let sum = 0;
+    for (let i = 0; i < W * H; i++) {
+      y[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+      sum += y[i];
+    }
+    const bright = sum / (W * H);
+    if (bright < 28) return 'dark';
+    if (bright > 225) return 'bright';
+    let m = 0;
+    let m2 = 0;
+    let n = 0;
+    for (let r = 1; r < H - 1; r++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = r * W + x;
+        const l = 4 * y[i] - y[i - 1] - y[i + 1] - y[i - W] - y[i + W];
+        m += l;
+        m2 += l * l;
+        n++;
+      }
+    }
+    const mean = m / n;
+    if (m2 / n - mean * mean < 25) return 'blurry';
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Slikaj etiketu (kamera) ili je odaberi iz galerije; slika se smanji i spremi. */
 export async function takeLabelPhoto(source: 'camera' | 'library'): Promise<PickResult> {
@@ -98,6 +151,9 @@ export async function takeLabelPhoto(source: 'camera' | 'library'): Promise<Pick
     const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.62, base64: true });
     if (!out.base64) return { error: 'failed' };
     const data = out.base64.startsWith('data:') ? out.base64 : 'data:image/jpeg;base64,' + out.base64;
+    // pretamna, presvijetla ili mutna slika se ne sprema – korisnik dobije razlog i slika ponovno
+    const problem = await checkPhotoQuality(data);
+    if (problem) return { error: problem };
     const id = 'ph-' + uid();
     cache.set(id, data);
     const saved = await put(id, data);

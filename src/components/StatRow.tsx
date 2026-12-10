@@ -5,7 +5,7 @@ import { WINE_COLOURS } from '../data/glasses';
 import { valueLabel } from '../logic/criteria';
 import type { ItemStat } from '../logic/stats';
 import { C } from '../theme';
-import { Cork } from './Cork';
+import { Pour } from './Pour';
 import { H, Row, T, usePal } from './ui';
 import { GrapeBar, Vine, VineSlot } from './Vine';
 
@@ -41,7 +41,7 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, co
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
-          {n ? <Cork open={open} ink={pal.text} wine={pal.sel} /> : null}
+          {n ? <Pour open={open} ink={pal.text} wine={pal.sel} /> : null}
         </Row>
         <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? pal.selText : pal.text} center>{n ? median : noData}</T>
       </Pressable>

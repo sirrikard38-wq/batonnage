@@ -7,6 +7,7 @@ import { Btn, Chip, H, Label, Row, T, Tone } from '../components/ui';
 import { WINE_TYPES, WineType } from '../data/form';
 import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
+import { findBlockedIn } from '../logic/moderation';
 import { useApp } from '../store';
 import { body, C } from '../theme';
 
@@ -20,12 +21,17 @@ export default function NewWine() {
   const [f, setF] = useState({ name: params.name || '', producer: '', sort: '', region: '' });
   const [type, setType] = useState<WineType>('bijelo');
   const [err, setErr] = useState<string[]>([]);
+  const [wordErr, setWordErr] = useState<string | null>(null);
 
   const fields: [keyof typeof f, string][] = [['name', t('wineName')], ['producer', t('producer')], ['sort', t('sort')], ['region', t('region')]];
   const submit = () => {
     const miss = fields.filter(([k]) => !f[k].trim()).map(([, l]) => l);
     setErr(miss);
     if (miss.length) return;
+    // prostote i govor mržnje se ne spremaju
+    const blocked = findBlockedIn(f.name, f.producer, f.sort, f.region);
+    setWordErr(blocked ? t('badWords', { w: blocked }) : null);
+    if (blocked) return;
     const id = addWine({ name: f.name.trim(), producer: f.producer.trim(), sort: f.sort.trim(), region: f.region.trim(), type });
     // vino dodano iz Skeniraj: slika etikete ide u njegovu prvu recenziju
     startReview(id, params.scan && scanPhoto ? scanPhoto : undefined);
@@ -66,6 +72,7 @@ export default function NewWine() {
           </Row>
         </View>
         {err.length ? <T size={13} color={C.danger} center>{t('needField', { f: err.join(', ') })}</T> : null}
+        {wordErr ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
         {/* oba gumba kratka i jednake širine, na sredini */}
         <View style={{ alignSelf: 'center', alignItems: 'stretch', gap: 10 }}>
           <Btn label={t('continue')} onPress={submit} style={{ paddingHorizontal: 28 }} />

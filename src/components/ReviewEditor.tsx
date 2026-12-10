@@ -10,7 +10,8 @@ import { validateDraft } from '../store';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
-import { Cork } from './Cork';
+import { findBlocked, findBlockedIn } from '../logic/moderation';
+import { Pour } from './Pour';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
@@ -95,7 +96,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setBusy(false);
     if (!res) return;
     if ('error' in res) {
-      setPhotoMsg(res.error === 'permission' ? t('photoPermission') : t('photoFailed'));
+      setPhotoMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : t('photoFailed'));
       return;
     }
     dropPhoto(draft.photo);
@@ -116,6 +117,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
   const addCustom = (item: Item) => {
     const v = text.trim();
+    const blocked = findBlocked(v);
+    setWordErr(blocked ? t('badWords', { w: blocked }) : null);
+    if (blocked) return;
     const cur = draft.values[item.key] || [];
     const id = 'x:' + v;
     // isti vlastiti odgovor dvaput se ne dodaje; kod „jednog odgovora” vlastiti odgovor zamjenjuje odabrani
@@ -140,7 +144,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       Animated.timing(countsFade, { toValue: 0, duration: 500, useNativeDriver: false }).start();
     }, 250 + 2000);
   };
+  // zabranjene riječi (prostote, mržnja) u bilješkama ili vlastitim odgovorima: ne sprema se
+  const [wordErr, setWordErr] = useState<string | null>(null);
   const save = () => {
+    const blocked = findBlockedIn(draft.notes, ...Object.values(draft.values).flat().filter((v) => v.startsWith('x:')).map((v) => v.slice(2)));
+    setWordErr(blocked ? t('badWords', { w: blocked }) : null);
+    if (blocked) return;
     const bad = validateDraft(draft);
     const miss = bad && !bad.ok ? bad.missing.filter((m) => m !== 'wine') : [];
     setMissing(miss);
@@ -239,8 +248,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
                 <H size={21}>{tr(item.label, lang)}</H>
-                {/* čep: klik otvori objašnjenje (čep iskoči), ponovni klik zatvori */}
-                <Cork open={info === item.key} ink={pi.text} wine={pi.sel} />
+                {/* boca: klik otvori objašnjenje (boca natoči u čašu), ponovni klik zatvori */}
+                <Pour open={info === item.key} ink={pi.text} wine={pi.sel} />
               </Pressable>
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
               {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
@@ -284,6 +293,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <Btn label={t('add')} onPress={() => addCustom(item)} style={{ minHeight: 42 }} />
                 </Row>
               ) : null}
+              {adding === item.key && wordErr ? (
+                <T size={12} color={C.danger} center>{wordErr}</T>
+              ) : null}
             </View>
             </Tone>
           );
@@ -303,6 +315,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             />
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {missing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
+            {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
             {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
           </View>
           </Tone>
