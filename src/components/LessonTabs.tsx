@@ -59,12 +59,13 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   useEffect(() => {
     let raf = 0;
     let last = 0;
-    let lastDrop = 0;
     let lastDraw = 0;
     const s = { L: NaN, R: NaN, vL: 0, vR: 0, drops: [] as Drop[] };
     // svaki prelazak (od mirovanja do mirovanja) jednom „baci novčić”: 50 % šanse za kapljice
     let moving = false;
     let lucky = false;
+    let burst = true;
+    let restSince = -1e9;
     const spring = (x0: number, v: number, to: number, k: number, c: number, dt: number): [number, number] => {
       const nv = v + (k * (to - x0) - c * v) * dt;
       return [x0 + nv * dt, nv];
@@ -97,21 +98,34 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
       }
       const vC = (s.vL + s.vR) / 2;
       const going = Math.abs(vC) > 40 || Math.abs(gap) > 2;
-      if (going && !moving) lucky = Math.random() < 0.5;
+      // jedan „novčić” po prelasku lekcije (tek nakon pravog mirovanja – zastajkivanje tijekom povlačenja ne baca ponovno)
+      if (going && !moving && now - restSince > 400) {
+        lucky = Math.random() < 0.5;
+        burst = false;
+      }
+      if (!going && moving) restSince = now;
       moving = going;
-      // kretanje: sa stražnjeg ruba odskoči kapljica (ako je ovaj prelazak „sretan”)
-      if (lucky && Math.abs(vC) > 150 && now - lastDrop > 70 && s.drops.length < 10) {
-        lastDrop = now;
-        s.drops.push({
-          x: vC > 0 ? s.L + 8 : s.R - 8,
-          y: PT + H / 2 + (Math.random() - 0.5) * H * 0.5,
-          vx: -Math.sign(vC) * (40 + Math.random() * 110),
-          vy: -(90 + Math.random() * 150),
-          r: 1.6 + Math.random() * 2.2,
-          age: 0
-        });
+      // sretan prelazak: jedan mali nalet od 2–4 kapljice sa stražnjeg ruba, isti bez obzira na brzinu povlačenja
+      if (lucky && !burst && Math.abs(vC) > 60) {
+        burst = true;
+        const dir = Math.sign(vC);
+        const n = 2 + Math.floor(Math.random() * 3);
+        for (let q = 0; q < n; q++) {
+          s.drops.push({
+            x: dir > 0 ? s.L + 8 : s.R - 8,
+            y: PT + H / 2 + (Math.random() - 0.5) * H * 0.5,
+            vx: -dir * (40 + Math.random() * 110),
+            vy: -(90 + Math.random() * 150),
+            r: 1.6 + Math.random() * 2.2,
+            age: -q * 0.06
+          });
+        }
       }
       for (const d of s.drops) {
+        if (d.age < 0) {
+          d.age += dt;
+          continue;
+        }
         d.vy += 700 * dt;
         d.x += d.vx * dt;
         d.y += d.vy * dt;
@@ -177,7 +191,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
       <>
         <Svg pointerEvents="none" width={cw} height={TOTAL} style={{ position: 'absolute', top: 0, left: 0 }}>
           <Path d={blob(fr.L, fr.R, PT + sq / 2, PT + H - sq / 2, fr.t, amp, lead)} fill={pal.sel} />
-          {fr.drops.map((d, k) => (
+          {fr.drops.filter((d) => d.age >= 0).map((d, k) => (
             <Circle key={k} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / DROP_LIFE) * 0.5)} fill={pal.sel} fillOpacity={Math.max(0, 1 - d.age / DROP_LIFE)} />
           ))}
         </Svg>
