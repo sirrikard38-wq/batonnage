@@ -32,21 +32,16 @@ function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
 }
 
 /** Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora. */
-export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, filterTag, colour }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; filterTag: string; colour: string }) {
+export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, colour }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; colour: string }) {
   const pal = usePal();
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
-    <View style={{ width: '100%', paddingBottom: 30 }}>
+    <View style={{ width: '100%', paddingBottom: 12 }}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
           {n ? <Cork open={open} ink={pal.text} wine={pal.sel} /> : null}
-          {filtered ? (
-            <View style={{ borderWidth: 1, borderColor: pal.sel, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
-              <T size={10} color={pal.selText} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
-            </View>
-          ) : null}
         </Row>
         <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? pal.selText : pal.text} center>{n ? median : noData}</T>
       </Pressable>

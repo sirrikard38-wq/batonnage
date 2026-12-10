@@ -81,7 +81,6 @@ export default function WinePage() {
             onToggle={() => setOpen(open === item.key ? null : item.key)}
             lang={lang}
             noData={t('noData')}
-            filterTag={t('filter')}
             colour={colour}
           />
           </Tone>

@@ -197,13 +197,16 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
             ))
           : null}
       </View>
+      {/* stalni prostor za natpis grozda: natpis se pojavi u njemu, a ništa ispod (npr. otvorena statistika) ga ne prekriva */}
+      <View style={{ width: '100%', height: 26 }}>
       {shownSlot ? (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: H + 4, left: 0, right: 0, opacity: fade }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, left: 0, right: 0, opacity: fade }}>
           <T size={12} color={selText} w={600} center>
           {shownSlot.label} · {shownSlot.n} {unit(shownSlot.n)}{total ? ` · ${Math.round((shownSlot.n / total) * 100)} %` : ''}
         </T>
         </Animated.View>
       ) : null}
+      </View>
     </View>
   );
 }
