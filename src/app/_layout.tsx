@@ -13,47 +13,81 @@ import { C, MAX_W } from '../theme';
 // na mobitelu iz paketa aplikacije.
 const NATIVE_FONTS = Platform.OS === 'web' ? {} : { DMSerifDisplay_400Regular, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold };
 
-/**
- * Web: kad je objavljena nova verzija, aplikacija se sama osvježi (i kad je dodana na početni zaslon).
- * Vraća true kad je osvježavanje krenulo – zaslon se tada odmah zatamni, da se stara verzija ne vidi.
- */
-async function checkUpdate(): Promise<boolean> {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return false;
+const isWeb = Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined';
+const SKIP_INTRO = 'bt-skip-intro';
+
+/** Oznaka nove verzije ako postoji (null = nema nove ili nema mreže). */
+async function newerVersion(): Promise<string | null> {
+  if (!isWeb) return null;
   const mine = (window as unknown as { __BT_BUILD__?: string }).__BT_BUILD__;
   // adresa aplikacije = mjesto odakle je učitan njen kod (…/_expo/…)
   const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
-  if (!mine || !script) return false;
+  if (!mine || !script) return null;
   const versionUrl = script.src.slice(0, script.src.indexOf('/_expo/')) + '/version.json';
   try {
     const r = await fetch(versionUrl + '?t=' + Date.now(), { cache: 'no-store' });
     const j = (await r.json()) as { id?: string };
-    if (!j.id || j.id === mine) return false;
-    const key = 'bt-update-' + j.id;
-    if (sessionStorage.getItem(key)) return false; // samo jedan pokušaj po verziji
-    sessionStorage.setItem(key, '1');
-    const cover = document.createElement('div');
-    cover.style.cssText = 'position:fixed;inset:0;background:#0D070D;z-index:2147483647';
-    document.body.appendChild(cover);
-    const u = new URL(window.location.href);
-    u.searchParams.set('v', j.id); // nova adresa zaobilazi spremljenu staru stranicu
-    window.location.replace(u.toString());
-    return true;
+    if (!j.id || j.id === mine) return null;
+    if (sessionStorage.getItem('bt-update-' + j.id)) return null; // samo jedan pokušaj po verziji
+    return j.id;
   } catch {
-    return false; // bez mreže – ništa
+    return null; // bez mreže – ništa
   }
 }
 
-// provjera kreće čim se kod učita – uvod čeka njen odgovor (najviše ~1,5 s) prije nego krene
-const launchCheck: Promise<boolean> = checkUpdate();
+/** Prijeđi na novu verziju; `quiet` = bez uvoda (aplikacija je već bila otvorena). */
+function reloadTo(id: string, quiet: boolean) {
+  sessionStorage.setItem('bt-update-' + id, '1');
+  if (quiet) sessionStorage.setItem(SKIP_INTRO, '1');
+  const cover = document.createElement('div');
+  cover.style.cssText = 'position:fixed;inset:0;background:#0D070D;z-index:2147483647';
+  document.body.appendChild(cover);
+  const u = new URL(window.location.href);
+  u.searchParams.set('v', id); // nova adresa zaobilazi spremljenu staru stranicu
+  window.location.replace(u.toString());
+}
 
+// Pri pokretanju: uvod ili ne? Nakon tihog prijelaza na novu verziju (aplikacija je već bila otvorena) – bez uvoda.
+const skipIntro = (() => {
+  if (!isWeb) return false;
+  try {
+    const v = sessionStorage.getItem(SKIP_INTRO) === '1';
+    sessionStorage.removeItem(SKIP_INTRO);
+    return v;
+  } catch {
+    return false;
+  }
+})();
+
+// Pri svježem otvaranju provjera nove verzije ide prije uvoda (uvod čeka odgovor, zaslon je taman);
+// ako postoji nova verzija, prelazi se na nju odmah, pa se uvod prikaže samo jednom – u novoj verziji.
+const launchCheck: Promise<boolean> = (async () => {
+  if (skipIntro) return false;
+  const id = await newerVersion();
+  if (!id) return false;
+  reloadTo(id, false);
+  return true;
+})();
+
+/**
+ * Dok je aplikacija otvorena: nova verzija se samo zapamti, a prijelaz na nju dogodi se kad korisnik
+ * napusti aplikaciju (skrivena je) – tiho, bez uvoda. Kad se vrati, odmah je u novoj verziji, bez naslova.
+ */
 function useAutoUpdate() {
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (!isWeb) return;
+    let pending: string | null = null;
+    const look = async () => {
+      if (!pending) pending = await newerVersion();
+      if (pending && document.visibilityState === 'hidden') reloadTo(pending, true);
+    };
     const onVis = () => {
-      if (document.visibilityState === 'visible') void checkUpdate();
+      if (document.visibilityState === 'hidden') {
+        if (pending) reloadTo(pending, true);
+      } else void look();
     };
     document.addEventListener('visibilitychange', onVis);
-    const iv = setInterval(() => void checkUpdate(), 5 * 60 * 1000);
+    const iv = setInterval(() => void look(), 5 * 60 * 1000);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
       clearInterval(iv);
@@ -77,7 +111,7 @@ export default function RootLayout() {
   useWebFonts();
   useAutoUpdate();
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(!skipIntro);
   return (
     <View style={{ flex: 1, backgroundColor: C.page, alignItems: 'center' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: MAX_W, backgroundColor: C.bg }}>
