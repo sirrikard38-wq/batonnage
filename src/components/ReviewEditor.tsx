@@ -301,7 +301,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               multiline
               style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: C.chipLine, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: C.panel, textAlignVertical: 'top' }]}
             />
-            <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} style={{ alignSelf: 'stretch', marginTop: 6 }} />
+            <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {missing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
           </View>
@@ -352,7 +352,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         </View>
         </View>
         <View style={{ gap: 8, alignItems: 'flex-end' }}>
-          <Btn label={t('save')} onPress={save} style={{ minHeight: 40, paddingHorizontal: 16 }} />
+          <Btn label={t('save')} onPress={save} drip={1} style={{ minHeight: 40, paddingHorizontal: 16 }} />
         </View>
       </View>
 

@@ -89,26 +89,33 @@ export function useLit(on: boolean, ms = 300): number {
 
 const alphaHex = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
 
-type Drip = { x: number; y: number; vx: number; vy: number; r: number; age: number };
-const DRIP_LIFE = 0.6;
-const DRIP_ROOM = 34;
+type Drip = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number };
 
-/** Pri odabiru (15 % šanse) s donjeg ruba gumba kapne par kapljica. */
-function useDrip(on: boolean, w: number, h: number): Drip[] {
+/**
+ * Kapljice s gumba. Svaki novi `fire` pusti jedan nalet:
+ * - 'drip': 2–3 kapljice kapnu s donjeg ruba,
+ * - 'splash': nasumičan broj (2–7) i smjer – iskaču odozgo, slijeva, zdesna ili kapnu odozdo.
+ */
+function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): Drip[] {
   const [drops, setDrops] = useState<Drip[]>([]);
-  const prev = useRef(on);
+  const done = useRef(fire);
   useEffect(() => {
-    const was = prev.current;
-    prev.current = on;
-    if (!on || was || !w || Math.random() >= 0.15) return;
-    let list: Drip[] = Array.from({ length: Math.random() < 0.5 ? 2 : 3 }, (_, i) => ({
-      x: w * (0.3 + Math.random() * 0.4),
-      y: h - 2,
-      vx: (Math.random() - 0.5) * 16,
-      vy: 15 + Math.random() * 40,
-      r: 1.4 + Math.random(),
-      age: -i * 0.09
-    }));
+    if (fire === done.current || !w) return;
+    done.current = fire;
+    const R = Math.random;
+    let list: Drip[];
+    if (mode === 'drip') {
+      list = Array.from({ length: R() < 0.5 ? 2 : 3 }, (_, i) => ({ x: w * (0.3 + R() * 0.4), y: h - 2, vx: (R() - 0.5) * 16, vy: 15 + R() * 40, r: 1.4 + R(), age: -i * 0.09, life: 0.6 }));
+    } else {
+      list = Array.from({ length: 2 + Math.floor(R() * 6) }, (_, i) => {
+        const side = Math.floor(R() * 4); // 0 gore, 1 desno, 2 dolje, 3 lijevo
+        const base = { r: 1.4 + R() * 1.6, age: -i * (0.03 + R() * 0.05), life: 0.55 + R() * 0.3 };
+        if (side === 0) return { ...base, x: w * (0.15 + R() * 0.7), y: 1, vx: (R() - 0.5) * 90, vy: -(70 + R() * 130) };
+        if (side === 1) return { ...base, x: w - 4, y: h * (0.25 + R() * 0.5), vx: 40 + R() * 110, vy: -(20 + R() * 110) };
+        if (side === 3) return { ...base, x: 4, y: h * (0.25 + R() * 0.5), vx: -(40 + R() * 110), vy: -(20 + R() * 110) };
+        return { ...base, x: w * (0.2 + R() * 0.6), y: h - 2, vx: (R() - 0.5) * 30, vy: 10 + R() * 50 };
+      });
+    }
     let raf = 0;
     let last = 0;
     const step = (now: number) => {
@@ -116,7 +123,7 @@ function useDrip(on: boolean, w: number, h: number): Drip[] {
       last = now;
       list = list
         .map((d) => (d.age < 0 ? { ...d, age: d.age + dt } : { ...d, vy: d.vy + 500 * dt, x: d.x + d.vx * dt, y: d.y + d.vy * dt, age: d.age + dt }))
-        .filter((d) => d.age < DRIP_LIFE);
+        .filter((d) => d.age < d.life);
       setDrops(list);
       if (list.length) raf = requestAnimationFrame(step);
     };
@@ -125,9 +132,25 @@ function useDrip(on: boolean, w: number, h: number): Drip[] {
       cancelAnimationFrame(raf);
       setDrops([]);
     };
-  }, [on, w, h]);
+  }, [fire, w, h, mode]);
   return drops;
 }
+
+/** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
+function LiquidFill({ w, h, k, fill, t, seed, drops }: { w: number; h: number; k: number; fill: string; t: number; seed: number; drops: Drip[] }) {
+  if (k <= 0 && !drops.length) return null;
+  return (
+    <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+      {k > 0 ? <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t + seed, 0.6, 0, 0.03)} fill={fill} fillOpacity={k} /> : null}
+      {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
+    </Svg>
+  );
+}
+
+const useSeed = () => {
+  const id = useId();
+  return useMemo(() => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 17, [id]);
+};
 
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
   const pal = usePal();
@@ -140,13 +163,17 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const t = useLiquidClock(k > 0 && !!sz);
-  const id = useId();
-  const seed = useMemo(() => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 17, [id]);
-  const drops = useDrip(!!on, sz ? sz.w : 0, sz ? sz.h : 0);
+  const seed = useSeed();
+  // pri odabiru (15 % šanse) kapne par kapljica
+  const [fire, setFire] = useState(0);
+  const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, 'drip');
   const liquid = !!sz;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (on === false && !dashed && Math.random() < 0.15) setFire((f) => f + 1);
+        onPress?.();
+      }}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
@@ -169,12 +196,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
-      {liquid && (k > 0 || drops.length) ? (
-        <Svg pointerEvents="none" width={sz.w} height={sz.h + DRIP_ROOM} style={{ position: 'absolute', left: -1, top: -1, overflow: 'visible' }}>
-          {k > 0 ? <Path d={blob(-0.5, sz.w + 0.5, -0.5, sz.h + 0.5, t + seed, 0.6, 0, 0.03)} fill={pal.sel} fillOpacity={k} /> : null}
-          {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / DRIP_LIFE) * 0.4)} fill={pal.sel} fillOpacity={Math.max(0, 1 - d.age / DRIP_LIFE)} />))}
-        </Svg>
-      ) : null}
+      {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
+      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} t={t} seed={seed} drops={drops} /></View> : null}
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
@@ -184,20 +207,42 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
+  // ispunjeni gumb je „tekući” kao odabrani odgovori; pri dodiru (uz zadanu šansu) iskoče kapljice
+  const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
+  const t = useLiquidClock(primary && !!sz);
+  const seed = useSeed();
+  const [fire, setFire] = useState(0);
+  const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, drip >= 1 ? 'splash' : 'drip');
+  const liquid = primary && !!sz;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        // kad kapljice iskoče, radnja (npr. prijelaz na drugi ekran ili prozor) krene malo kasnije da se kapljice vide
+        if (primary && !disabled && Math.random() < drip) {
+          setFire((f) => f + 1);
+          if (onPress) setTimeout(onPress, 260);
+          return;
+        }
+        onPress?.();
+      }}
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
+      }}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary ? pal.sel : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
-        opacity: disabled ? 0.5 : pressed ? 0.8 : 1
+        backgroundColor: primary && !liquid ? pal.sel : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
+        opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+        zIndex: drops.length ? 3 : 0
       }, style]}
     >
+      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} t={t} seed={seed} drops={drops} /> : null}
       <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? C.danger : pal.text }]}>{label}</Text>
     </Pressable>
   );
