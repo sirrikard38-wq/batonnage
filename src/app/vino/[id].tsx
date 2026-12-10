@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
@@ -8,12 +8,12 @@ import { makePosChannel, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
 import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
-import { CATEGORIES, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
+import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
 import { allReviews, allWines, useApp } from '../../store';
-import { C, MAX_W, paletteFor } from '../../theme';
+import { body, C, MAX_W, paletteFor } from '../../theme';
 
 export default function WinePage() {
   const { t, lang } = useT();
@@ -27,7 +27,10 @@ export default function WinePage() {
   const wine = allWines(myWines).find((w) => w.id === id);
   const revs = useMemo(() => allReviews(myReviews).filter((r) => r.wineId === id), [myReviews, id]);
   const [year, setYear] = useState<number | null>(null);
-  const items = wine ? visibleItems(wine.type, 3) : [];
+  // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
+  const draftLevel = useApp((s) => s.draft.level);
+  const [lvl, setLvl] = useState<Level>(draftLevel);
+  const items = wine ? visibleItems(wine.type, lvl) : [];
   const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
   const [cat, setCat] = useState<number>(firstCat);
   const [open, setOpen] = useState<string | null>(null);
@@ -111,6 +114,19 @@ export default function WinePage() {
           {sum.glass ? ` · ${t('glassShort')}: ${GLASS_BY_ID[sum.glass]?.name[lang] ?? ''}` : ''}
         </T>
         </Tone>
+      </View>
+
+      <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 10 }}>
+        {LEVELS.map((lv, i) => {
+          const on = lvl === i + 1;
+          return (
+            <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pFar.sel : 'transparent' }}>
+                <Text style={[body(600), { fontSize: 14, color: on ? pFar.selText : pFar.muted }]}>{tr(lv, lang)}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
 
       <Dial

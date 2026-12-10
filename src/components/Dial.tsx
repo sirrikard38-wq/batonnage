@@ -5,7 +5,7 @@ import type { GlassShape } from '../data/glasses';
 import { C, HEAD_FAMILY, MAX_W } from '../theme';
 import { Glass } from './Glass';
 import type { PosChannel } from './parts';
-import { usePalAt } from './ui';
+import { useLit, usePalAt } from './ui';
 
 const SPANS: [number, number][] = [[-40, 40], [50, 130], [140, 220], [230, 310]];
 
@@ -157,6 +157,12 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
   const s1 = mid + 40;
   // istaknuti natpis: pri dodiru odmah, a dok se povlači prstom čim svjetlo prijeđe pola puta do nove kategorije
   const shownActive = isDrag ? ((Math.round(mid / 90) % 4) + 4) % 4 : active;
+  // odabrana kategorija je ~20 % podebljanija (obrub slova iste boje), prijelaz je brz i gladak
+  const b0 = useLit(shownActive === 0, 160);
+  const b1 = useLit(shownActive === 1, 160);
+  const b2 = useLit(shownActive === 2, 160);
+  const b3 = useLit(shownActive === 3, 160);
+  const bold = (i: number) => ({ stroke: labelFill(i), strokeWidth: 0.36 * [b0, b1, b2, b3][i], strokeLinejoin: 'round' as const });
   const labelFill = (i: number) => (shownActive === i ? pal.selText : pal.wine ? pal.text : C.muted);
   return (
     <View style={{ height: DIAL_H, alignItems: 'center', justifyContent: 'center' }}>
@@ -201,14 +207,14 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
             return <Circle key={a} cx={x} cy={y} r={1.6} fill={C.dim} />;
           })}
           {[0, 2].map((i, k) => (
-            <SvgText key={i} fill={labelFill(i)} fontSize={shownActive === i ? 14 : 12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
+            <SvgText key={i} fill={labelFill(i)} {...bold(i)} fontSize={shownActive === i ? 14 : 12.5} letterSpacing={2.6} fontFamily={HEAD_FAMILY} textAnchor="middle">
               <TextPath href={`#lp${k}${uid}`} startOffset="50%">
                 {text(i)}
               </TextPath>
             </SvgText>
           ))}
-          <SvgText x={CX + 94} y={CY + 4} fill={labelFill(1)} fontSize={sideSize(1) + (shownActive === 1 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="start">{text(1)}</SvgText>
-          <SvgText x={CX - 94} y={CY + 4} fill={labelFill(3)} fontSize={sideSize(3) + (shownActive === 3 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="end">{text(3)}</SvgText>
+          <SvgText x={CX + 94} y={CY + 4} fill={labelFill(1)} {...bold(1)} fontSize={sideSize(1) + (shownActive === 1 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="start">{text(1)}</SvgText>
+          <SvgText x={CX - 94} y={CY + 4} fill={labelFill(3)} {...bold(3)} fontSize={sideSize(3) + (shownActive === 3 ? 1 : 0)} letterSpacing={1.4} fontFamily={HEAD_FAMILY} textAnchor="end">{text(3)}</SvgText>
         </Svg>
         <View style={{ position: 'absolute' }} pointerEvents="none">
           <Glass shape={glass} colour={colour} level={level} width={90} height={150} sparkling={sparkling} />

@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react';
+
+/** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. */
+export function blob(L: number, R: number, top: number, bot: number, t: number, amp: number, lead: number, capBreath = 0.07): string {
+  const h = bot - top;
+  const r = Math.min(h / 2, (R - L) / 2);
+  const x0 = L + r;
+  const x1 = R - r;
+  const N = 10;
+  const yT = (u: number) => top + amp * Math.sin(Math.PI * u) * Math.sin(u * 7 + t * 3.2);
+  const yB = (u: number) => bot + amp * Math.sin(Math.PI * u) * Math.sin(u * 6.3 - t * 2.7 + 1.3);
+  const pts = (fn: (u: number) => number, rev: boolean) => {
+    const out: [number, number][] = [];
+    for (let k = 0; k <= N; k++) {
+      const u = rev ? 1 - k / N : k / N;
+      out.push([x0 + (x1 - x0) * u, fn(u)]);
+    }
+    return out;
+  };
+  const n2 = (v: number) => v.toFixed(2);
+  // glatko kroz točke (kvadratne krivulje kroz polovišta)
+  const smooth = (q: [number, number][]) => {
+    let s = '';
+    for (let k = 1; k < q.length - 1; k++) {
+      s += ` Q${n2(q[k][0])} ${n2(q[k][1])} ${n2((q[k][0] + q[k + 1][0]) / 2)} ${n2((q[k][1] + q[k + 1][1]) / 2)}`;
+    }
+    const e = q[q.length - 1];
+    return s + ` L${n2(e[0])} ${n2(e[1])}`;
+  };
+  // krajevi lagano „dišu”, a prednji se pri kretanju malo ispupči
+  const capR = r * 1.33 * (1 + capBreath * Math.sin(t * 2.1) + Math.max(0, lead));
+  const capL = r * 1.33 * (1 + capBreath * Math.sin(t * 2.1 + 1.7) + Math.max(0, -lead));
+  const tp = pts(yT, false);
+  const bp = pts(yB, true);
+  return (
+    `M${n2(tp[0][0])} ${n2(tp[0][1])}` +
+    smooth(tp) +
+    ` C${n2(x1 + capR)} ${n2(tp[N][1])} ${n2(x1 + capR)} ${n2(bp[0][1])} ${n2(bp[0][0])} ${n2(bp[0][1])}` +
+    smooth(bp) +
+    ` C${n2(x0 - capL)} ${n2(bp[N][1])} ${n2(x0 - capL)} ${n2(tp[0][1])} ${n2(tp[0][0])} ${n2(tp[0][1])} Z`
+  );
+}
+
+// jedan zajednički sat za sve „tekuće” gumbe (~20 sličica u sekundi), radi samo dok ga netko treba
+const subs = new Set<(t: number) => void>();
+let raf = 0;
+let last = 0;
+function loop(now: number) {
+  if (now - last > 50) {
+    last = now;
+    subs.forEach((f) => f(now / 1000));
+  }
+  raf = subs.size ? requestAnimationFrame(loop) : 0;
+}
+
+/** Vrijeme (s) za lagano njihanje; dok je `on` false ne troši ništa. */
+export function useLiquidClock(on: boolean): number {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    subs.add(setT);
+    if (!raf) raf = requestAnimationFrame(loop);
+    return () => {
+      subs.delete(setT);
+    };
+  }, [on]);
+  return t;
+}

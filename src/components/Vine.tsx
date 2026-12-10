@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, View } from 'react-native';
+import { Animated, LayoutChangeEvent, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { body, mix } from '../theme';
 import { T } from './ui';
@@ -107,8 +107,27 @@ const H = 76;
 /** Loza s grozdovima ispod stavke na stranici vina. Dodir (ili prelazak mišem) na grozd pokaže što je. */
 export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slots: VineSlot[]; colour: string; sel: string; selText: string; muted: string; total: number; unit: (n: number) => string }) {
   const [w, setW] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+  // dodir na grozd: natpis se glatko pojavi na 3 s pa nestane (u već rezerviranom prostoru – ništa se ne pomiče)
+  const [label, setLabel] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [fade] = useState(() => new Animated.Value(0));
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const hide = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    Animated.timing(fade, { toValue: 0, duration: 450, useNativeDriver: false }).start(({ finished }) => {
+      if (finished) setLabel(null);
+    });
+  };
+  const show = (i: number, auto: boolean) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = auto ? setTimeout(hide, 3000) : null;
+    setLabel(i);
+    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: false }).start();
+  };
   const max = Math.max(1, ...slots.map((s) => s.n));
   const sizes = useGrow(slots.map((s) => (s.n > 0 ? 0.36 + 0.64 * (s.n / max) : 0)));
   const onLayout = (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width));
@@ -120,10 +139,10 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
   let cane = '';
   for (let x = 6; x <= w - 4; x += 6) cane += (cane ? ' L' : 'M') + x.toFixed(1) + ' ' + yAt(x).toFixed(2);
   const end = w - 4;
-  const shownIdx = hover ?? picked;
-  const shownSlot = shownIdx !== null ? slots[shownIdx] : null;
+  const shownIdx = hover ?? label;
+  const shownSlot = label !== null ? slots[label] : null;
   return (
-    <View style={{ width: '100%', alignItems: 'center' }}>
+    <View style={{ width: '100%', alignItems: 'center', zIndex: 1 }}>
       <View onLayout={onLayout} style={{ width: '100%', height: H }}>
         {w > 0 ? (
           <Svg width={w} height={H} pointerEvents="none">
@@ -162,9 +181,15 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
           ? slots.map((s, i) => (
               <Pressable
                 key={s.id}
-                onPress={() => setPicked(picked === i ? null : i)}
-                onHoverIn={() => setHover(i)}
-                onHoverOut={() => setHover(null)}
+                onPress={() => show(i, true)}
+                onHoverIn={() => {
+                  setHover(i);
+                  show(i, false);
+                }}
+                onHoverOut={() => {
+                  setHover(null);
+                  if (!timer.current) hide();
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={`${s.label}: ${s.n}, ${s.pct} %`}
                 style={{ position: 'absolute', left: xs[i] - step / 2, width: step, top: 0, height: H }}
@@ -173,9 +198,11 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
           : null}
       </View>
       {shownSlot ? (
-        <T size={12} color={selText} w={600} center style={{ paddingTop: 6, paddingBottom: 4 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: H + 4, left: 0, right: 0, opacity: fade }}>
+          <T size={12} color={selText} w={600} center>
           {shownSlot.label} · {shownSlot.n} {unit(shownSlot.n)}{total ? ` · ${Math.round((shownSlot.n / total) * 100)} %` : ''}
         </T>
+        </Animated.View>
       ) : null}
     </View>
   );

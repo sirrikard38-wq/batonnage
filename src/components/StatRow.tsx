@@ -5,6 +5,7 @@ import { WINE_COLOURS } from '../data/glasses';
 import { valueLabel } from '../logic/criteria';
 import type { ItemStat } from '../logic/stats';
 import { C } from '../theme';
+import { Cork } from './Cork';
 import { H, Row, T, usePal } from './ui';
 import { GrapeBar, Vine, VineSlot } from './Vine';
 
@@ -36,10 +37,11 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
-    <View style={{ width: '100%', paddingBottom: 16 }}>
+    <View style={{ width: '100%', paddingBottom: 30 }}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
+          {n ? <Cork open={open} ink={pal.text} wine={pal.sel} /> : null}
           {filtered ? (
             <View style={{ borderWidth: 1, borderColor: pal.sel, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 }}>
               <T size={10} color={pal.selText} w={700} style={{ letterSpacing: 1.2 }}>{filterTag}</T>
@@ -54,7 +56,11 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
           {(stat.isMulti
             ? stat.shares.map((s, i) => ({ id: s.id, pct: s.pct, label: s.pct + ' %', on: i < 3 }))
             : stat.counts.map((c) => ({ id: c.id, pct: Math.round((c.n / n) * 100), label: `${c.n} · ${Math.round((c.n / n) * 100)} %`, on: c.id === stat.top }))
-          ).map((x) => (
+          )
+            // najčešći odgovor na vrhu
+            .map((x, i) => ({ ...x, i }))
+            .sort((a, b) => b.pct - a.pct || a.i - b.i)
+            .map((x) => (
             <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <T size={12} color={x.on ? pal.text : pal.muted} style={{ width: 120 }}>{valueLabel(item.key, x.id, lang)}</T>
               <GrapeBar pct={x.pct} colour={(item.key === 'boja' && WINE_COLOURS[x.id]) || colour} on={x.on} sel={pal.sel} />

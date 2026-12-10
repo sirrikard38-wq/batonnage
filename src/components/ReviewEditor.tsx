@@ -10,6 +10,7 @@ import { validateDraft } from '../store';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
+import { Cork } from './Cork';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
@@ -234,9 +235,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
                 <H size={21}>{tr(item.label, lang)}</H>
-                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: C.dim, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[body(600), { fontSize: 11, color: pi.muted }]}>?</Text>
-                </View>
+                {/* čep: klik otvori objašnjenje (čep iskoči), ponovni klik zatvori */}
+                <Cork open={info === item.key} ink={pi.text} wine={pi.sel} />
               </Pressable>
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
               {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
@@ -308,9 +308,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   return (
     <Tone wine={colour} d={1}>
       <View style={{ paddingHorizontal: 20, paddingTop: 14, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
-          <H size={28} style={{ marginTop: 4 }}>{wine.name}</H>
+          <H size={26} style={{ marginTop: 4 }}>{wine.name}</H>
           <T size={13} color={C.muted}>{wine.sort} · {wine.producer}</T>
           {onChangeWine ? (
             <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
@@ -318,6 +318,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             </Pressable>
           ) : null}
         </View>
+        {/* skeniranje stoji na sredini praznog prostora između naziva i gumba Spremi */}
+        <View style={{ flex: 1, minWidth: 84, alignItems: 'center' }}>
         <View style={{ alignItems: 'center', gap: 2, width: 58 }}>
           <Pressable
             onPress={() => (draft.photo ? setPhotoOpen(!photoOpen) : shoot('camera'))}
@@ -340,6 +342,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('fromGallery').toLowerCase()}</Text>
             </Pressable>
           ) : null}
+        </View>
         </View>
         <View style={{ gap: 8, alignItems: 'flex-end' }}>
           <Btn label={t('save')} onPress={save} style={{ minHeight: 40, paddingHorizontal: 16 }} />
