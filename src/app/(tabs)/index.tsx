@@ -59,7 +59,7 @@ export default function ReviewTab() {
           </Pressable>
         ) : null}
         {/* širok koliko natpis + ~pola centimetra */}
-        <Btn label={t('addWine')} drip={0.4} style={{ alignSelf: 'center', paddingHorizontal: 15 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
+        <Btn label={t('addWine')} celebrate style={{ alignSelf: 'center', paddingHorizontal: 15 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         <T size={12} color={C.muted}>{t('demoNote')}</T>

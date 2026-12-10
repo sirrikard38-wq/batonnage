@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useId, useMemo, useRef, us
 import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
+import { burst } from './Burst';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
 
@@ -136,21 +137,28 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
   return drops;
 }
 
-/** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
-function LiquidFill({ w, h, k, fill, t, seed, drops }: { w: number; h: number; k: number; fill: string; t: number; seed: number; drops: Drip[] }) {
+/** Sam valoviti obris – jedini dio koji se osvježava ~20 puta u sekundi (gumb oko njega se ne crta ispočetka). */
+const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed }: { w: number; h: number; k: number; fill: string; seed: number }) {
+  const t = useLiquidClock(k > 0) + seed;
+  if (k <= 0) return null;
+  if (h > w * 1.2) {
+    // uspravni oblik (npr. traka boje vina): isti tekući obris, okrenut za 90°
+    return (
+      <G transform={`translate(${w} 0) rotate(90)`}>
+        <Path d={blob(-0.5, h + 0.5, -0.5, w + 0.5, t, 0.6 * Math.min(1, w / 24), 0, w < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
+      </G>
+    );
+  }
   // mali oblici (točkice, tanke trake) valovitost dobivaju razmjerno svojoj visini
-  const amp = 0.6 * Math.min(1, h / 24);
+  return <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t, 0.6 * Math.min(1, h / 24), 0, h < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />;
+});
+
+/** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
+function LiquidFill({ w, h, k, fill, seed, drops }: { w: number; h: number; k: number; fill: string; seed: number; drops: Drip[] }) {
   if (k <= 0 && !drops.length) return null;
   return (
     <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      {k > 0 && h > w * 1.2 ? (
-        // uspravni oblik (npr. traka boje vina): isti tekući obris, okrenut za 90°
-        <G transform={`translate(${w} 0) rotate(90)`}>
-          <Path d={blob(-0.5, h + 0.5, -0.5, w + 0.5, t + seed, 0.6 * Math.min(1, w / 24), 0, w < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
-        </G>
-      ) : k > 0 ? (
-        <Path d={blob(-0.5, w + 0.5, -0.5, h + 0.5, t + seed, amp, 0, h < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />
-      ) : null}
+      <LiquidShape w={w} h={h} k={k} fill={fill} seed={seed} />
       {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
     </Svg>
   );
@@ -159,7 +167,6 @@ function LiquidFill({ w, h, k, fill, t, seed, drops }: { w: number; h: number; k
 /** Bilo koji ispunjeni oblik (značka, traka, točkica) kao tekućina; bez `fill` je obična prazna podloga. */
 export function LiquidView({ fill, style, children }: { fill?: string | null; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
-  const t = useLiquidClock(!!sz && !!fill);
   const seed = useSeed();
   return (
     <View
@@ -169,11 +176,13 @@ export function LiquidView({ fill, style, children }: { fill?: string | null; st
         setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
       }}
     >
-      {sz && fill ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={fill} t={t} seed={seed} drops={[]} /> : null}
+      {sz && fill ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={fill} seed={seed} drops={NO_DROPS} /> : null}
       {children}
     </View>
   );
 }
+
+const NO_DROPS: Drip[] = [];
 
 const useSeed = () => {
   const id = useId();
@@ -190,7 +199,6 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   const offLine = dashed ? C.dim : C.chipLine;
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
-  const t = useLiquidClock(k > 0 && !!sz);
   const seed = useSeed();
   // pri odabiru (15 % šanse) kapne par kapljica
   const [fire, setFire] = useState(0);
@@ -225,7 +233,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       })}
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} t={t} seed={seed} drops={drops} /></View> : null}
+      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /></View> : null}
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
@@ -235,19 +243,24 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number }) {
+export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, celebrate }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Poseban trenutak: kapljice vina po cijelom zaslonu. */ celebrate?: boolean }) {
   const primary = kind === 'primary';
   const pal = usePal();
   // ispunjeni gumb je „tekući” kao odabrani odgovori; pri dodiru (uz zadanu šansu) iskoče kapljice
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
-  const t = useLiquidClock(primary && !!sz);
   const seed = useSeed();
   const [fire, setFire] = useState(0);
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, drip >= 1 ? 'splash' : 'drip');
   const liquid = primary && !!sz;
   return (
     <Pressable
-      onPress={() => {
+      onPress={(e) => {
+        if (celebrate && !disabled) {
+          // prasak kapljica iz mjesta dodira po cijelom zaslonu; ekran se otvori kad prasak već leti
+          burst(e.nativeEvent.pageX, e.nativeEvent.pageY);
+          if (onPress) setTimeout(onPress, 320);
+          return;
+        }
         // kad kapljice iskoče, radnja (npr. prijelaz na drugi ekran ili prozor) krene malo kasnije da se kapljice vide
         if (primary && !disabled && Math.random() < drip) {
           setFire((f) => f + 1);
@@ -270,7 +283,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
         zIndex: drops.length ? 3 : 0
       }, style]}
     >
-      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} t={t} seed={seed} drops={drops} /> : null}
+      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} /> : null}
       <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? C.danger : pal.text }]}>{label}</Text>
     </Pressable>
   );
