@@ -80,7 +80,11 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         ...(on ? { shadowColor: pal.sel, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
-      <Text style={[body(on ? 700 : 500), { fontSize: small ? 12 : 14, color: on ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{label}</Text>
+      {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
+      <View>
+        <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no">{label}</Text>
+        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: on ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{label}</Text>
+      </View>
     </Pressable>
   );
 }

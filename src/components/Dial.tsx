@@ -45,9 +45,11 @@ const wedge = (cx: number, cy: number, r0: number, r1: number, a0: number, a1: n
   `M${pt(cx, cy, r0, a0)} A${r0} ${r0} 0 0 1 ${pt(cx, cy, r0, a1)} L${pt(cx, cy, r1, a1)} A${r1} ${r1} 0 0 0 ${pt(cx, cy, r1, a0)} Z`;
 
 /** Dio luka kao kobasica: u sredini pun, prema spoju se lagano suzi (blagi zavoj prema unutra). */
-function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capStart: boolean, capEnd: boolean, W = 10): string {
+function sausage(cx: number, cy: number, r: number, b0: number, b1: number, capStart: boolean, capEnd: boolean, W = 10, ripple?: { amp: number; ph: number }): string {
   const steps = 10;
-  const w = (t: number) => W * (0.8 + 0.2 * Math.sin(Math.PI * t));
+  // ispunjeni dio ima i lagani val po dužini (nestaje prema krajevima, da spojevi ostanu čisti)
+  const wave = (t: number) => (ripple ? 1 + ripple.amp * Math.sin(Math.PI * t) * Math.sin(t * 2 * Math.PI * 1.2 + ripple.ph) : 1);
+  const w = (t: number) => W * (0.8 + 0.2 * Math.sin(Math.PI * t)) * wave(t);
   const outer: string[] = [];
   const inner: string[] = [];
   for (let k = 0; k <= steps; k++) {
@@ -185,11 +187,13 @@ export function Dial({ labels, active, progress, counts, dots, onPick, glass, co
               const b0 = a0 + ((a1 - a0) * k) / n;
               const b1 = a0 + ((a1 - a0) * (k + 1)) / n;
               if (k >= lit) return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1)} fill={base} />;
-              // ispunjeno lagano „živi” kao tekućina: val svjetline i jedva primjetno njihanje ruba
+              // ispunjeno „živi” kao tekućina: val svjetline, valoviti rub i polagano disanje (širi se i skuplja)
               const ph = (((b0 + b1) / 2) * Math.PI) / 180;
-              const glow = 0.8 + 0.2 * (0.5 + 0.5 * Math.sin(tick * 2.1 - ph * 3));
-              const w = 10 * (1 + 0.05 * Math.sin(tick * 1.6 - ph * 4));
-              return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1, w)} fill={pal.sel} fillOpacity={glow} />;
+              const breath = Math.sin(tick * ((2 * Math.PI) / 4.2)); // jedan udah ≈ 4 s
+              const glow = 0.78 + 0.16 * (0.5 + 0.5 * Math.sin(tick * 2.1 - ph * 3)) + 0.06 * (0.5 + 0.5 * breath);
+              const w = 10 * (1 + 0.058 * Math.sin(tick * 1.6 - ph * 4) + 0.06 * breath);
+              const ripple = { amp: 0.07, ph: tick * 2.4 - ph * 5 };
+              return <Path key={`s${i}-${k}`} d={sausage(CX, CY, 80, b0, b1, k === 0, k === n - 1, w, ripple)} fill={pal.sel} fillOpacity={glow} />;
             });
           })}
           {[45, 135, 225, 315].map((a) => {

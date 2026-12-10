@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
+import { Btn, Chip, H, Label, Row, T, usePal } from '../../components/ui';
 import { norm } from '../../components/WineList';
-import { CATEGORIES, PRICES } from '../../data/form';
+import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, wineProfile } from '../../logic/stats';
@@ -23,6 +23,33 @@ export default function SearchTab() {
   const myWines = useApp((x) => x.myWines);
   const myReviews = useApp((x) => x.myReviews);
   const [picker, setPicker] = useState(false);
+  // razina kriterija u popisu (kao u recenziji: viša razina uključuje i niže); zadano ona iz recenzije
+  const draftLevel = useApp((x) => x.draft.level);
+  const [lvl, setLvl] = useState<Level>(draftLevel);
+  const pal = usePal();
+  // kad se doda kriterij, popis ostaje pod prstom (stranica se pomakne za visinu novog kriterija iznad)
+  const scroller = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const pickRef = useRef<ViewInstance>(null);
+  const anchorTop = useRef<number | null>(null);
+  const addCriterion = (key: string) => {
+    // zapamti gdje je popis na zaslonu prije dodavanja
+    const go = () => setSearch({ active: [...useApp.getState().search.active, key], tpl: null });
+    if (!pickRef.current) return go();
+    pickRef.current.measureInWindow((_x, y) => {
+      anchorTop.current = y;
+      go();
+    });
+  };
+  useLayoutEffect(() => {
+    const before = anchorTop.current;
+    if (before === null) return;
+    anchorTop.current = null;
+    pickRef.current?.measureInWindow((_x, y) => {
+      const d = y - before;
+      if (Math.abs(d) > 0.5) scroller.current?.scrollTo({ y: Math.max(0, scrollY.current + d), animated: false });
+    });
+  }, [s.active.length]);
 
   const profiles = useMemo(() => {
     const reviews = allReviews(myReviews);
@@ -39,7 +66,15 @@ export default function SearchTab() {
   const results = profiles.filter((x) => (!nq || norm(`${x.w.name} ${x.w.sort} ${x.w.producer} ${x.w.region}`).includes(nq)) && matches(x.p, s.active, s.vals, s.modes));
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+    <ScrollView
+      ref={scroller}
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
+      // preglednik ne smije sam „sidriti” sadržaj – to radimo mi, inače bi se pomaknulo dvaput
+      style={Platform.OS === 'web' ? ({ overflowAnchor: 'none' } as object) : undefined}
+      contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
+    >
       <H size={34}>{t('searchTitle')}</H>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
         <T size={16} color={C.muted}>⌕</T>
@@ -106,17 +141,35 @@ export default function SearchTab() {
         );
       })}
 
-      <Chip dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
+      <View ref={pickRef}>
+        <Chip dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
+      </View>
       {picker ? (
         <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: C.panel }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
+            {LEVELS.map((lv, i) => {
+              const on = lvl === i + 1;
+              return (
+                <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pal.sel : 'transparent' }}>
+                    <Text style={[body(600), { fontSize: 14, color: on ? pal.selText : C.muted }]}>{tr(lv, lang)}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {/* dodani filtri / kategorije na odabranoj razini */}
+            <T size={12} color={C.muted} w={600} style={{ paddingLeft: 6, paddingTop: 6 }}>
+              {s.active.length}/{CRITERIA.filter((c) => c.level <= lvl).length}
+            </T>
+          </View>
           {[-1, 0, 1, 2, 3].map((g) => {
-            const list = CRITERIA.filter((c) => c.group === g && !s.active.includes(c.key));
+            const list = CRITERIA.filter((c) => c.group === g && c.level <= lvl && !s.active.includes(c.key));
             if (!list.length) return null;
             return (
               <View key={g} style={{ gap: 6 }}>
                 <Label color={C.muted}>{groupName(g).toUpperCase()}</Label>
                 <Row wrap gap={6}>
-                  {list.map((c) => <Chip key={c.key} small label={'+ ' + c.label[lang]} onPress={() => setSearch({ active: [...s.active, c.key], tpl: null })} />)}
+                  {list.map((c) => <Chip key={c.key} small label={'+ ' + c.label[lang]} onPress={() => addCriterion(c.key)} />)}
                 </Row>
               </View>
             );

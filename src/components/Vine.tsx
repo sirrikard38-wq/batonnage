@@ -100,8 +100,9 @@ function useGrow(targets: number[]): number[] {
   return shown;
 }
 
-const Y0 = 15;
-const H = 60;
+// više mjesta: grozdovi slobodno vise, postoci su ispod njih (ne preko)
+const Y0 = 18;
+const H = 76;
 
 /** Loza s grozdovima ispod stavke na stranici vina. Dodir (ili prelazak mišem) na grozd pokaže što je. */
 export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slots: VineSlot[]; colour: string; sel: string; selText: string; muted: string; total: number; unit: (n: number) => string }) {
@@ -172,7 +173,7 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
           : null}
       </View>
       {shownSlot ? (
-        <T size={12} color={selText} w={600} center>
+        <T size={12} color={selText} w={600} center style={{ paddingTop: 6, paddingBottom: 4 }}>
           {shownSlot.label} · {shownSlot.n} {unit(shownSlot.n)}{total ? ` · ${Math.round((shownSlot.n / total) * 100)} %` : ''}
         </T>
       ) : null}

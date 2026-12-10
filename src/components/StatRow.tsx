@@ -36,8 +36,8 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
-    <View style={{ width: '100%', paddingBottom: 6 }}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 4, paddingTop: 4 }}>
+    <View style={{ width: '100%', paddingBottom: 16 }}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
         <Row gap={8} center>
           <H size={20}>{tr(item.label, lang)}</H>
           {filtered ? (
@@ -50,7 +50,7 @@ export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, fi
       </Pressable>
       <Vine slots={slotsFor(item, stat, lang)} colour={colour} sel={pal.sel} selText={pal.selText} muted={pal.muted} total={n} unit={unitFor(lang)} />
       {open && n ? (
-        <View style={{ gap: 6, paddingTop: 8 }}>
+        <View style={{ gap: 8, paddingTop: 12 }}>
           {(stat.isMulti
             ? stat.shares.map((s, i) => ({ id: s.id, pct: s.pct, label: s.pct + ' %', on: i < 3 }))
             : stat.counts.map((c) => ({ id: c.id, pct: Math.round((c.n / n) * 100), label: `${c.n} · ${Math.round((c.n / n) * 100)} %`, on: c.id === stat.top }))

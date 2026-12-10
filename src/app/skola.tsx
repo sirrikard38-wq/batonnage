@@ -56,7 +56,7 @@ export default function Skola() {
         </Pressable>
         <Label>{t('schoolTitle').toUpperCase()}</Label>
       </Row>
-      <View style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: C.bg }}>
+      <View style={{ paddingHorizontal: 20, backgroundColor: C.bg }}>
         <LessonTabs labels={LESSONS.map((x) => tr(x.title, lang))} index={idx} pos={pos} onPick={go} />
       </View>
       <Pager width={width} index={idx} onIndex={setIdx} pages={LESSONS.map(page)} pos={pos} loop={false} />
