@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { useLit } from './ui';
 
@@ -14,7 +14,12 @@ export function Pour({ open, ink, wine }: { open: boolean; ink: string; wine: st
   const tilt = -58 * p;
   const stream = clamp((p - 0.5) / 0.25);
   const rise = clamp((p - 0.6) / 0.4);
-  const level = 9.5 - 2.5 * rise;
+  // čaša je prazna dok se stavka prvi put ne otvori; prvim točenjem se napuni i vino u njoj ostaje
+  const [ever, setEver] = useState(open);
+  if (open && !ever) setEver(true);
+  const [full, setFull] = useState(false);
+  if (ever && !full && rise >= 1) setFull(true);
+  const level = full ? 7 : ever ? 13.5 - 6.5 * rise : 13.5;
   return (
     <Svg width={24} height={31} viewBox="-1 -10.5 26 34" pointerEvents="none" style={{ overflow: 'visible' }}>
       <Defs>
@@ -24,9 +29,11 @@ export function Pour({ open, ink, wine }: { open: boolean; ink: string; wine: st
       </Defs>
       {/* čaša (lijevo, malo manja) */}
       <G transform="translate(-3 3) scale(0.85)">
-        <G clipPath={`url(#${id})`}>
-          <Path d={`M3 ${level} Q7.5 ${level - 1.2} 12 ${level} T21 ${level} V16 H3Z`} fill={wine} />
-        </G>
+        {level < 13.4 ? (
+          <G clipPath={`url(#${id})`}>
+            <Path d={`M3 ${level} Q7.5 ${level - 1.2} 12 ${level} T21 ${level} V16 H3Z`} fill={wine} />
+          </G>
+        ) : null}
         <Path d={BOWL} fill="none" stroke={ink} strokeWidth={1.4} />
         <Path d={STEM} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
       </G>
