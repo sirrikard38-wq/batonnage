@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, H, Label, Row, T, usePal } from '../../components/ui';
+import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT } from '../../i18n';
@@ -56,6 +57,7 @@ export default function SearchTab() {
   const byWine = useMemo(() => reviewsByWine(myReviews), [myReviews]);
   // rezultati se crtaju u obrocima (s tisućama vina popis ne smije zapeti)
   const [shown, setShown] = useState(30);
+  const [viewer, setViewer] = useState<{ uri: string; fallback?: string } | null>(null);
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
@@ -187,15 +189,22 @@ export default function SearchTab() {
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <Pressable key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, gap: 4 })}>
-            <Row gap={8} wrap>
+          <Pressable key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <H size={21}>{w.name}</H>
-            </Row>
-            <T size={12} color={C.muted}>{w.producer} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
-            {line ? <T size={12} color={C.gold}>{line}</T> : null}
+              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
+              {line ? <T size={12} color={C.gold}>{line}</T> : null}
+            </View>
+            {/* fotografija butelje u gornjem desnom kutu; dodir je otvara u punoj kvaliteti */}
+            {w.thumb ? (
+              <Pressable onPress={() => setViewer({ uri: fullImage(w.img) || w.thumb || '', fallback: w.img || w.thumb })} accessibilityRole="button" accessibilityLabel={t('labelPhoto') + ': ' + w.name} style={{ width: 46, height: 62, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={{ uri: w.thumb }} style={{ width: 46, height: 62 }} resizeMode="contain" />
+              </Pressable>
+            ) : null}
           </Pressable>
         );
       })}
+      <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={t('offCredit')} onClose={() => setViewer(null)} />
       {results.length > shown ? <Chip dashed label={t('showMore', { n: results.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>

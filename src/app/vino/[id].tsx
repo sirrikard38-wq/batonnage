@@ -4,6 +4,7 @@ import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
+import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
@@ -36,6 +37,7 @@ export default function WinePage() {
   const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
   const [cat, setCat] = useState<number>(firstCat);
   const [open, setOpen] = useState<string | null>(null);
+  const [viewer, setViewer] = useState(false);
   const [pos] = useState(makePosChannel);
 
   // boja (medijan boje odabranih berbi) se pri promjeni glatko pretopi
@@ -103,14 +105,15 @@ export default function WinePage() {
         </Row>
         {wine.img ? (
           // fotografija butelje iz baze vina
-          <View style={{ alignItems: 'center', paddingTop: 4 }}>
-            <Image source={{ uri: wine.img }} style={{ width: 150, height: 200, borderRadius: 12 }} resizeMode="contain" accessibilityLabel={wine.name} />
-          </View>
+          <Pressable onPress={() => setViewer(true)} accessibilityRole="button" accessibilityLabel={wine.name} style={{ alignItems: 'center', paddingTop: 4 }}>
+            <Image source={{ uri: wine.img }} style={{ width: 150, height: 200, borderRadius: 12 }} resizeMode="contain" />
+          </Pressable>
         ) : null}
         <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
         {wine.src === 'off' ? <T size={10.5} color={C.dim}>{t('offCredit')}</T> : null}
+        <PhotoViewer uri={viewer && wine.img ? fullImage(wine.img) || wine.img : null} fallback={wine.img} caption={t('offCredit')} onClose={() => setViewer(false)} />
         <Tone d={0.8}>
         <Row wrap gap={6} style={{ paddingTop: 4 }}>
           <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />

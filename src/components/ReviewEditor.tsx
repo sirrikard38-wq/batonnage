@@ -11,6 +11,7 @@ import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
+import { fullImage, PhotoViewer } from './PhotoViewer';
 import { Pour } from './Pour';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
@@ -55,7 +56,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [text, setText] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState(false);
-  const [photoOpen, setPhotoOpen] = useState(false);
+  const [viewer, setViewer] = useState<{ uri: string; fallback?: string; caption?: string } | null>(null);
   const [openWheel, setOpenWheel] = useState<string | null>(null);
   const [pos] = useState(makePosChannel);
   const [customFor, setCustomFor] = useState<string | null>(null);
@@ -106,7 +107,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const removePhoto = () => {
     dropPhoto(draft.photo);
     onChange({ photo: null });
-    setPhotoOpen(false);
     setPhotoMsg(null);
   };
 
@@ -326,60 +326,65 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
 
   return (
     <Tone wine={colour} d={1}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 14, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        <View style={{ flexShrink: 1, minWidth: 0 }}>
+      {/* vrh: oznaka i Spremi u prvom redu; ispod naziv (manji) i fotografija butelje u gornjem desnom kutu */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
+        <Row gap={10} style={{ justifyContent: 'space-between' }}>
           <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
-          {/* dugo ime: manja slova i najviše tri reda (ne smije se lomiti riječ po riječ niz pola zaslona) */}
-          <H size={wine.name.length <= 16 ? 26 : wine.name.length <= 30 ? 22 : 19} numberOfLines={3} style={{ marginTop: 4 }}>{wine.name}</H>
-          <T size={13} color={C.muted}>{[wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}</T>
-          {onChangeWine ? (
-            <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
-              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
+          <Btn label={t('save')} onPress={save} drip={1} style={{ minHeight: 36, paddingHorizontal: 16 }} />
+        </Row>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <H size={wine.name.length <= 22 ? 22 : wine.name.length <= 40 ? 19 : 17} numberOfLines={3}>{wine.name}</H>
+            <T size={12.5} color={C.muted}>{[wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}</T>
+            {onChangeWine ? (
+              <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
+                <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={{ alignItems: 'center', gap: 3, width: 74 }}>
+            {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti */}
+            <Pressable
+              onPress={() => {
+                if (draft.photo && photoUri) setViewer({ uri: photoUri });
+                else if (wine.img) setViewer({ uri: fullImage(wine.img) || wine.img, fallback: wine.img, caption: t('offCredit') });
+                else shoot('camera');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scanLabel')}
+              accessibilityState={{ busy }}
+              style={({ pressed }) => ({ width: 64, height: 86, borderRadius: 12, borderWidth: 1, borderColor: draft.photo ? pHead.sel : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : 'transparent' })}
+            >
+              {draft.photo ? (
+                <PhotoThumb id={draft.photo} width={62} height={84} radius={11} />
+              ) : wine.img ? (
+                <Image source={{ uri: wine.img }} style={{ width: 62, height: 84 }} resizeMode="contain" accessibilityLabel={wine.name} />
+              ) : (
+                <>
+                  <ScanIcon size={26} color={pHead.text} />
+                  <Text style={[body(700), { fontSize: 8.5, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
+                </>
+              )}
             </Pressable>
-          ) : null}
-        </View>
-        {/* skeniranje stoji na sredini praznog prostora između naziva i gumba Spremi */}
-        <View style={{ flex: 1, minWidth: 84, alignItems: 'center' }}>
-        <View style={{ alignItems: 'center', gap: 2, width: 58 }}>
-          <Pressable
-            onPress={() => (draft.photo ? setPhotoOpen(!photoOpen) : shoot('camera'))}
-            accessibilityRole="button"
-            accessibilityLabel={draft.photo ? t('labelPhoto') : t('scanLabel')}
-            accessibilityState={{ expanded: photoOpen, busy }}
-            style={({ pressed }) => ({ width: 52, height: 64, borderRadius: 12, borderWidth: 1, borderColor: draft.photo ? pHead.sel : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden' })}
-          >
+            <Row gap={6}>
+              <Pressable onPress={() => shoot('camera')} accessibilityRole="button" accessibilityLabel={t('retake')} style={{ minHeight: 22, justifyContent: 'center' }}>
+                <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('shootShort')}</Text>
+              </Pressable>
+              <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={{ minHeight: 22, justifyContent: 'center' }}>
+                <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('galleryShort')}</Text>
+              </Pressable>
+            </Row>
             {draft.photo ? (
-              <PhotoThumb id={draft.photo} width={50} height={62} radius={11} />
-            ) : (
-              <>
-                <ScanIcon size={26} color={pHead.text} />
-                <Text style={[body(700), { fontSize: 8.5, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
-              </>
-            )}
-          </Pressable>
-          {!draft.photo ? (
-            <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={{ minHeight: 24, justifyContent: 'center' }}>
-              <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('fromGallery').toLowerCase()}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-        </View>
-        <View style={{ gap: 8, alignItems: 'flex-end' }}>
-          <Btn label={t('save')} onPress={save} drip={1} style={{ minHeight: 40, paddingHorizontal: 16 }} />
+              <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 20, justifyContent: 'center' }}>
+                <Text style={[body(600), { fontSize: 10, color: C.dim, textDecorationLine: 'underline' }]}>{t('removeShort')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
+      <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={viewer?.caption} onClose={() => setViewer(null)} />
 
       <Tone d={0.9}>
-      {photoOpen && draft.photo ? (
-        <View style={{ marginHorizontal: 20, marginTop: 10, padding: 10, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, alignItems: 'center', gap: 10 }}>
-          {photoUri ? <Image source={{ uri: photoUri }} style={{ width: '100%', height: 260, borderRadius: 10 }} resizeMode="contain" accessibilityLabel={t('labelPhoto')} /> : null}
-          <Row wrap center gap={8}>
-            <Chip small label={t('retake')} onPress={() => shoot('camera')} />
-            <Chip small label={t('fromGallery')} onPress={() => shoot('library')} />
-            <Chip small label={t('removePhoto')} onPress={removePhoto} />
-          </Row>
-        </View>
-      ) : null}
       {photoMsg ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
       </Tone>
 
