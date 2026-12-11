@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
@@ -21,10 +21,12 @@ export default function WinePage() {
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
   const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
+  const catalogState = useApp((s) => s.catalogState);
   const myReviews = useApp((s) => s.myReviews);
   const active = useApp((s) => s.search.active);
   const startReview = useApp((s) => s.startReview);
-  const wine = allWines(myWines).find((w) => w.id === id);
+  const wine = allWines(myWines, catalog).find((w) => w.id === id);
   const revs = useMemo(() => reviewsByWine(myReviews).get(id) || [], [myReviews, id]);
   const [year, setYear] = useState<number | null>(null);
   // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
@@ -43,7 +45,7 @@ export default function WinePage() {
   if (!wine) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
-        <T>{t('wineNotFound')}</T>
+        <T>{catalogState === 'loading' || catalogState === 'idle' ? t('catalogLoading') : t('wineNotFound')}</T>
         <Btn label={t('back')} onPress={() => router.replace('/')} />
       </View>
     );
@@ -99,8 +101,16 @@ export default function WinePage() {
           </Pressable>
           {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
         </Row>
+        {wine.img ? (
+          // fotografija butelje iz baze vina
+          <View style={{ alignItems: 'center', paddingTop: 4 }}>
+            <Image source={{ uri: wine.img }} style={{ width: 150, height: 200, borderRadius: 12 }} resizeMode="contain" accessibilityLabel={wine.name} />
+          </View>
+        ) : null}
         <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
-        <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}{wine.demo ? ' · ' + t('demo') : ''}</T>
+        <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
+        {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
+        {wine.src === 'off' ? <T size={10.5} color={C.dim}>{t('offCredit')}</T> : null}
         <Tone d={0.8}>
         <Row wrap gap={6} style={{ paddingTop: 4 }}>
           <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />

@@ -16,6 +16,7 @@ export default function ScanTab() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
   const myReviews = useApp((s) => s.myReviews);
   const scanPhoto = useApp((s) => s.scanPhoto);
   const setScanPhoto = useApp((s) => s.setScanPhoto);
@@ -86,7 +87,7 @@ export default function ScanTab() {
         </View>
       )}
       {msg ? <T size={12} color={C.danger}>{msg}</T> : null}
-      <WineList wines={allWines(myWines)} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pick} />
+      <WineList wines={allWines(myWines, catalog)} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pick} />
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 6 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
         <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => router.push({ pathname: '/novo-vino', params: scanPhoto ? { name: q, scan: '1' } : { name: q } })} />

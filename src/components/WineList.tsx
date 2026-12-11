@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Image, Pressable, TextInput, View } from 'react-native';
 import { WINE_TYPES } from '../data/form';
 import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
@@ -48,11 +48,14 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
             accessibilityRole="button"
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}
           >
-            <LiquidView fill={wineColour(w.type)} style={{ width: 12, alignSelf: 'stretch', borderRadius: 6 }} />
+            {w.thumb ? (
+              <Image source={{ uri: w.thumb }} style={{ width: 34, height: 48, borderRadius: 6 }} resizeMode="contain" accessibilityElementsHidden importantForAccessibility="no" />
+            ) : (
+              <LiquidView fill={wineColour(w.type)} style={{ width: 12, alignSelf: 'stretch', borderRadius: 6 }} />
+            )}
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={19}>{w.name}</H>
-                {w.demo ? <T size={10} color={C.gold} w={700} style={{ letterSpacing: 1 }}>{t('demo').toUpperCase()}</T> : null}
               </View>
               <T size={12} color={C.muted}>{[w.producer, w.sort, w.region, type ? type[lang] : ''].filter(Boolean).join(' · ')}</T>
             </View>

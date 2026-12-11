@@ -16,9 +16,10 @@ export default function EditReview() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const review = useApp((s) => s.myReviews.find((r) => r.id === id));
   const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
   const saveReview = useApp((s) => s.saveReview);
   const deleteReview = useApp((s) => s.deleteReview);
-  const wine = review ? allWines(myWines).find((w) => w.id === review.wineId) : undefined;
+  const wine = review ? allWines(myWines, catalog).find((w) => w.id === review.wineId) : undefined;
   const [draft, setDraft] = useState<Draft | null>(review && wine ? draftFromReview(review, wine.type) : null);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/podrum'));

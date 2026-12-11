@@ -17,12 +17,13 @@ export default function CellarTab() {
   const insets = useSafeAreaInsets();
   const myReviews = useApp((s) => s.myReviews);
   const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
   const setLang = useApp((s) => s.setLang);
   const defaultPublic = useApp((s) => s.defaultPublic);
   const setDefaultPublic = useApp((s) => s.setDefaultPublic);
   const resetAll = useApp((s) => s.resetAll);
   const [confirm, setConfirm] = useState(false);
-  const wineById = useMemo(() => new Map(allWines(myWines).map((w) => [w.id, w])), [myWines]);
+  const wineById = useMemo(() => new Map(allWines(myWines, catalog).map((w) => [w.id, w])), [myWines, catalog]);
   const list = useMemo(() => [...myReviews].sort((a, b) => b.updatedAt - a.updatedAt), [myReviews]);
   // recenzije se crtaju u obrocima (i s tisućama recenzija Podrum se otvara odmah)
   const [shown, setShown] = useState(30);
@@ -89,7 +90,7 @@ export default function CellarTab() {
           <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
           <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
         </Row>
-        <T size={12} color={C.muted}>{t('demoNote')}</T>
+        <T size={12} color={C.muted}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </View>
     </ScrollView>

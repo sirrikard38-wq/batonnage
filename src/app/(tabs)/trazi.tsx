@@ -21,6 +21,7 @@ export default function SearchTab() {
   const saveTemplate = useApp((x) => x.saveTemplate);
   const deleteTemplate = useApp((x) => x.deleteTemplate);
   const myWines = useApp((x) => x.myWines);
+  const catalog = useApp((s) => s.catalog);
   const myReviews = useApp((x) => x.myReviews);
   const [picker, setPicker] = useState(false);
   // razina kriterija u popisu (kao u recenziji: viša razina uključuje i niže); zadano ona iz recenzije
@@ -51,7 +52,7 @@ export default function SearchTab() {
     });
   }, [s.active.length]);
 
-  const wines = allWines(myWines);
+  const wines = allWines(myWines, catalog);
   const byWine = useMemo(() => reviewsByWine(myReviews), [myReviews]);
   // rezultati se crtaju u obrocima (s tisućama vina popis ne smije zapeti)
   const [shown, setShown] = useState(30);
@@ -189,7 +190,6 @@ export default function SearchTab() {
           <Pressable key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, gap: 4 })}>
             <Row gap={8} wrap>
               <H size={21}>{w.name}</H>
-              {w.demo ? <T size={10} color={C.gold} w={700} style={{ letterSpacing: 1 }}>{t('demo').toUpperCase()}</T> : null}
             </Row>
             <T size={12} color={C.muted}>{w.producer} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
             {line ? <T size={12} color={C.gold}>{line}</T> : null}

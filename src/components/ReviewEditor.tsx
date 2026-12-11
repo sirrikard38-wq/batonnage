@@ -331,7 +331,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
           {/* dugo ime: manja slova i najviše tri reda (ne smije se lomiti riječ po riječ niz pola zaslona) */}
           <H size={wine.name.length <= 16 ? 26 : wine.name.length <= 30 ? 22 : 19} numberOfLines={3} style={{ marginTop: 4 }}>{wine.name}</H>
-          <T size={13} color={C.muted}>{wine.sort} · {wine.producer}</T>
+          <T size={13} color={C.muted}>{[wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}</T>
           {onChangeWine ? (
             <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
               <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>

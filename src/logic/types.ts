@@ -9,6 +9,12 @@ export type Wine = {
   type: WineType;
   demo?: boolean;
   createdAt: number;
+  /** Iz baze vina (Open Food Facts): fotografija butelje (velika i mala), zemlja i barkod. */
+  img?: string;
+  thumb?: string;
+  country?: string;
+  code?: string;
+  src?: 'off';
 };
 
 export type Review = {

@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { BurstLayer } from '../components/Burst';
 import { Splash } from '../components/Splash';
+import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
 // Na webu se fontovi učitavaju preko Google Fonts (radi i u pregledu kao link);
@@ -110,6 +111,10 @@ export default function RootLayout() {
   const [loaded] = useFonts(NATIVE_FONTS);
   useWebFonts();
   useAutoUpdate();
+  // baza vina se učitava u pozadini (dok traje uvod)
+  useEffect(() => {
+    useApp.getState().loadCatalog();
+  }, []);
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
   return (

@@ -18,13 +18,15 @@ export default function ReviewTab() {
   const saveDraft = useApp((s) => s.saveDraft);
   const startReview = useApp((s) => s.startReview);
   const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
+  const catalogState = useApp((s) => s.catalogState);
   const myReviews = useApp((s) => s.myReviews);
   const [q, setQ] = useState('');
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);
   const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
-  const wines = allWines(myWines);
+  const wines = allWines(myWines, catalog);
   const wine = reviewOpen ? wines.find((x) => x.id === draft.wineId) : undefined;
   const pending = !wine ? wines.find((x) => x.id === draft.wineId) : undefined;
   const open = (id: string) => startReview(id);
@@ -55,14 +57,15 @@ export default function ReviewTab() {
           <Pressable onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
             <Label>{t('continueReview').toUpperCase()}</Label>
             <H size={22}>{pending.name}</H>
-            <T size={12} color={C.muted}>{pending.sort} · {pending.producer}</T>
+            <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
           </Pressable>
         ) : null}
         {/* natpis + ~40 točaka sa svake strane, na sredini */}
         <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
-        <T size={12} color={C.muted}>{t('demoNote')}</T>
+        {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
+        <T size={11} color={C.dim} center>{t('offCredit')}</T>
       </ScrollView>
     );
   }

@@ -86,6 +86,38 @@ function splitStorage<S>(): PersistStorage<S> {
   };
 }
 
+/**
+ * Baza vina: sažeti zapis [barkod, naziv, proizvođač, vrsta, zemlja, slika] u datoteci data/wines.json uz aplikaciju.
+ * Slika je dio adrese na images.openfoodfacts.org (…/images/products/<slika>.400.jpg, mala .200.jpg).
+ */
+type CatalogRow = [string, string, string, string, string, string];
+const TYPES: Record<string, WineType> = { b: 'bijelo', r: 'rose', c: 'crno', p: 'pjenusavo', d: 'desertno' };
+async function fetchCatalog(): Promise<Wine[]> {
+  let base = './';
+  if (typeof document !== 'undefined') {
+    const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
+    if (script) base = script.src.slice(0, script.src.indexOf('/_expo/')) + '/';
+  }
+  const r = await fetch(base + 'data/wines.json');
+  if (!r.ok) throw new Error('catalog ' + r.status);
+  const rows = (await r.json()) as CatalogRow[];
+  const IMG = 'https://images.openfoodfacts.org/images/products/';
+  return rows.map(([code, name, producer, t, country, img]) => ({
+    id: 'off-' + code,
+    code,
+    name,
+    producer,
+    sort: '',
+    region: country,
+    country,
+    type: TYPES[t] || 'crno',
+    createdAt: 0,
+    src: 'off' as const,
+    img: img ? IMG + img + '.400.jpg' : undefined,
+    thumb: img ? IMG + img + '.200.jpg' : undefined
+  }));
+}
+
 export const emptyDraft = (pub = true): Draft => ({
   wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', priceExact: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
 });
@@ -140,6 +172,10 @@ type AppState = {
   setScanPhoto: (id: string | null) => void;
   /** Je li vino otvoreno na kartici Recenzija (ne pamti se – aplikacija kreće od popisa vina). */
   reviewOpen: boolean;
+  /** Baza vina (učitava se iz datoteke uz aplikaciju, ne sprema se u uređaj). */
+  catalog: Wine[];
+  catalogState: 'idle' | 'loading' | 'ready' | 'error';
+  loadCatalog: () => void;
   /** Broji svako otvaranje vina za recenziju (ne sprema se) – stranica tada kreće od vrha. */
   openSeq: number;
   setReviewOpen: (v: boolean) => void;
@@ -212,6 +248,26 @@ function migrateIds(state: unknown): unknown {
   };
 }
 
+/**
+ * Izmišljena (primjer) vina i recenzije su uklonjeni. Ako je korisnik pisao recenziju za takvo vino,
+ * vino se prepiše u njegova vina, da njegova recenzija ostane.
+ */
+function migrateDemo(state: unknown): unknown {
+  const s = state as Partial<AppState> | undefined;
+  if (!s) return state;
+  const mine = s.myWines || [];
+  const used = new Set([...(s.myReviews || []).map((r) => r.wineId), s.draft?.wineId].filter(Boolean) as string[]);
+  const add = DEMO_WINES.filter((w) => used.has(w.id) && !mine.some((m) => m.id === w.id)).map((w) => ({ ...w, demo: false }));
+  return add.length ? { ...s, myWines: [...mine, ...add] } : state;
+}
+
+/** Vino iz baze se pri spremanju recenzije prepiše u vlastita vina (ostaje dostupno i bez mreže). */
+function keepWine(mine: Wine[], catalog: Wine[], id: string): Wine[] {
+  if (mine.some((w) => w.id === id)) return mine;
+  const w = catalog.find((x) => x.id === id);
+  return w ? [w, ...mine] : mine;
+}
+
 /** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
 function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft }): boolean {
   return s.draft.photo === id || s.myReviews.some((r) => r.photo === id);
@@ -230,6 +286,16 @@ export const useApp = create<AppState>()(
       scanPhoto: null,
       reviewOpen: false,
       openSeq: 0,
+      catalog: [],
+      catalogState: 'idle',
+      loadCatalog: () => {
+        if (get().catalogState === 'loading' || get().catalogState === 'ready') return;
+        set({ catalogState: 'loading' });
+        fetchCatalog().then(
+          (catalog) => set({ catalog, catalogState: 'ready' }),
+          () => set({ catalogState: 'error' })
+        );
+      },
       setReviewOpen: (reviewOpen) => set({ reviewOpen }),
       setScanPhoto: (id) => {
         const old = get().scanPhoto;
@@ -244,7 +310,7 @@ export const useApp = create<AppState>()(
         return id;
       },
       startReview: (wineId, photo) => {
-        const wine = allWines(get().myWines).find((w) => w.id === wineId);
+        const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
         const d = get().draft;
         // nova recenzija: čaša predodređena za vrstu vina odmah je odabrana
         const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level, glass: defaultGlass(wine?.type).id };
@@ -267,7 +333,7 @@ export const useApp = create<AppState>()(
         const bad = validateDraft(d);
         if (bad) return bad;
         const r = toReview(d);
-        set({ myReviews: [r, ...get().myReviews], draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
+        set({ myReviews: [r, ...get().myReviews], myWines: keepWine(get().myWines, get().catalog, r.wineId), draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
       saveReview: (id, d) => {
@@ -298,12 +364,13 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'batonnage-v1',
-      version: 3,
+      version: 4,
       migrate: (state, from) => {
         let s = state;
         if (from < 1) s = migrateGroups(s);
         if (from < 2) s = migrateSearch(s);
         if (from < 3) s = migrateIds(s);
+        if (from < 4) s = migrateDemo(s);
         return s as AppState;
       },
       storage: splitStorage(),
@@ -313,16 +380,19 @@ export const useApp = create<AppState>()(
 );
 
 // isti popis za isti ulaz (ne stvara se novi niz pri svakom crtanju – izračuni ostaju zapamćeni)
-let winesCache: { mine: Wine[]; all: Wine[] } | null = null;
-export function allWines(mine: Wine[]): Wine[] {
-  if (!winesCache || winesCache.mine !== mine) winesCache = { mine, all: [...mine, ...DEMO_WINES] };
+// vlastita vina su prva, pa vina iz baze (bez onih koja su već prepisana u vlastita)
+let winesCache: { mine: Wine[]; catalog: Wine[]; all: Wine[] } | null = null;
+export function allWines(mine: Wine[], catalog: Wine[] = []): Wine[] {
+  if (!winesCache || winesCache.mine !== mine || winesCache.catalog !== catalog) {
+    const own = new Set(mine.map((w) => w.id));
+    winesCache = { mine, catalog, all: own.size ? [...mine, ...catalog.filter((w) => !own.has(w.id))] : [...mine, ...catalog] };
+  }
   return winesCache.all;
 }
 
-let reviewsCache: { mine: Review[]; all: Review[] } | null = null;
+/** Sve recenzije (zasad samo vlastite – zajedničke dolaze s poslužiteljem). */
 export function allReviews(mine: Review[]): Review[] {
-  if (!reviewsCache || reviewsCache.mine !== mine) reviewsCache = { mine, all: [...mine, ...DEMO_REVIEWS] };
-  return reviewsCache.all;
+  return mine;
 }
 
 /** Recenzije razvrstane po vinu (jednom za cijeli popis, ne za svako vino ispočetka). */
