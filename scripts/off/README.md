@@ -11,7 +11,10 @@ Open Food Facts traži da se automatski korisnici služe javnim preuzimanjem cij
 2. Pretvorba u sažetu bazu za aplikaciju (`public/data/wines.json`); treći argument je provjera riječi
    (`src/logic/moderation.ts` preveden u CommonJS, npr. `npx tsc --ignoreConfig src/logic/moderation.ts --outDir out --module commonjs`):
 
-   node scripts/off/convert.js wines.jsonl public/data/wines.json out/moderation.js
+   node scripts/off/convert.js wines.jsonl public/data/wines.json out/moderation.js [ocr.jsonl]
+
+3. (Neobavezno) berba i alkohol s fotografija butelja: preuzmi fotografije (do 1200 px) i pročitaj ih Tesseractom
+   (`parseLabel` iz `src/logic/labelRead.ts`; prihvaćaju se berbe 2010–2025); rezultat `{code, year, alcohol}` po retku ide kao četvrti argument gore.
 
 Redak baze: `[barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja, slika, berba?, alkohol?]`; slika je dio adrese
 `https://images.openfoodfacts.org/images/products/<slika>.400.jpg` (mala: `.200.jpg`).
