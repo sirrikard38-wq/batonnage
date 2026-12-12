@@ -245,6 +245,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     }
   ];
   const openW = wheels.find((w) => w.key === openWheel);
+  const hasPhoto = !!draft.photo || !!wine.img;
   const draftSort = draft.sort || '';
   const field = (key: string) => {
     const w = wheels.find((x) => x.key === key);
@@ -391,7 +392,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-          <View style={{ width: 52 }} />
+          {hasPhoto ? <View style={{ width: 52 }} /> : null}
           <View style={{ alignItems: 'center', gap: 4 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti */}
             <Pressable
@@ -422,10 +423,10 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </Pressable>
             ) : null}
           </View>
-          {/* skeniranje: mobitel ponudi kameru ili galeriju */}
-          <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+          {/* skeniranje: mobitel ponudi kameru ili galeriju; bez fotografije okvir „Etiketa” sam skenira, pa gumba sa strane nema */}
+          {hasPhoto ? <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
             <ScanIcon size={24} color={pHead.text} />
-          </Pressable>
+          </Pressable> : null}
         </View>
       </View>
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={viewer?.caption} onClose={() => setViewer(null)} />
@@ -454,6 +455,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                         // dodir na vrijednost zatvara kotačić (osim „Unesi sam”, gdje se otvara upis)
                         if (tapped && i !== w.items.length - 1) closeWheel();
                       }}
+                      // zavrćen kotač koji 2 s stoji na istoj vrijednosti sam se potvrdi i zatvori
+                      onRest={(i) => { if (i !== w.items.length - 1) closeWheel(); }}
                       width={w.width}
                       label={w.title}
                       color={pFields.text}
