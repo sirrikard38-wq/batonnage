@@ -15,6 +15,8 @@ Open Food Facts traži da se automatski korisnici služe javnim preuzimanjem cij
 
 3. (Neobavezno) berba i alkohol s fotografija butelja: preuzmi fotografije (do 1200 px) i pročitaj ih Tesseractom
    (`parseLabel` iz `src/logic/labelRead.ts`; prihvaćaju se berbe 2010–2025); rezultat `{code, year, alcohol}` po retku ide kao četvrti argument gore.
+   Za alkohol se mogu pročitati i ostale fotografije proizvoda (stražnja etiketa, sastav; popis preko
+   `/api/v2/product/<barkod>.json?fields=images`, najviše ~90 upita u minuti); tamo se uzima samo postotak uz „vol”/„alc”.
 
 Redak baze: `[barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja, slika, berba?, alkohol?]`; slika je dio adrese
 `https://images.openfoodfacts.org/images/products/<slika>.400.jpg` (mala: `.200.jpg`).

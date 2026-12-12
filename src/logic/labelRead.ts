@@ -34,10 +34,12 @@ export function parseLabel(text: string, now = new Date().getFullYear()): LabelI
   const years = [...clean.matchAll(/(?:^|\D)(19[5-9]\d|20\d\d)(?!\d)/g)].map((m) => +m[1]).filter((y) => y <= now);
   if (tagged && +tagged[1] <= now) out.year = tagged[1];
   else if (years.length) out.year = String(Math.max(...years));
-  const alc = [...text.matchAll(/(?<![\d.,])(\d{1,2})(?:\s*[.,]\s*(\d))?\s*%\s*(?:vol|alc|v\/v)?/gi)]
-    .map((m) => parseFloat(m[1] + (m[2] ? '.' + m[2] : '')))
-    .filter((a) => a >= 8 && a <= 20);
-  if (alc.length) out.alcohol = String(alc[0]).replace('.', ',');
+  // alkohol: prednost postotku uz „vol/alc” (inače npr. „Merlot 50 %” ili „šećeri 20 %” s tablice)
+  const alc = [...text.matchAll(/(alc\w*\.?\s*:?\s*)?(?<![\d.,])(\d{1,2})(?:\s*[.,]\s*(\d))?\s*%\s*(vol|alc|v\/v|by\s*vol|abv)?/gi)]
+    .map((m) => ({ v: parseFloat(m[2] + (m[3] ? '.' + m[3] : '')), sure: !!(m[1] || m[4]) }))
+    .filter((a) => a.v >= 8 && a.v <= 20);
+  const best = alc.find((a) => a.sure) || alc[0];
+  if (best) out.alcohol = String(best.v).replace('.', ',');
   const t = ' ' + norm(text).replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
   const hit = GRAPES_N.find(([n]) => t.includes(' ' + n + ' '));
   if (hit) out.sort = hit[1];
