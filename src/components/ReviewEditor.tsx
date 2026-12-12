@@ -368,9 +368,28 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
 
   return (
     <Tone wine={colour} d={1}>
-      {/* vrh: „Spremi recenziju”; fotografija butelje (veća, na sredini) s ikonom za skeniranje desno; naziv i podaci */}
+      {/* vrh: „Spremi recenziju”; naziv i podaci na sredini; ispod fotografija butelje s ikonom za skeniranje desno */}
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 10 }}>
         <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+        {/* naziv na sredini, ispod svi podaci o vinu u jednom (centriranom) retku */}
+        <View style={{ gap: 4, alignItems: 'center' }}>
+          <H size={wine.name.length <= 22 ? 26 : wine.name.length <= 40 ? 21 : 18} numberOfLines={3} center>{wine.name}</H>
+          {/* berba, alkohol i cijena su samo vrijednosti (podcrtane = mogu se dodirnuti); dok nisu upisane piše naziv */}
+          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted, textAlign: 'center' }]}>
+            {[draftSort || wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}
+            {[draftSort || wine.sort, wine.producer, wine.region].some(Boolean) ? ' · ' : ''}
+            {field('year')}
+            {' · '}
+            {field('alcohol')}
+            {' · '}
+            {field('price')}
+          </Text>
+          {onChangeWine ? (
+            <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
+              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
           <View style={{ width: 52 }} />
           <View style={{ alignItems: 'center', gap: 4 }}>
@@ -408,29 +427,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <ScanIcon size={24} color={pHead.text} />
           </Pressable>
         </View>
-        <View style={{ gap: 3 }}>
-          <H size={wine.name.length <= 22 ? 24 : wine.name.length <= 40 ? 20 : 18} numberOfLines={3}>{wine.name}</H>
-          {/* podaci o vinu; berba, alkohol i cijena su samo vrijednosti (podcrtane = mogu se dodirnuti), a dok nisu upisane piše naziv */}
-          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted }]}>
-            {[draftSort || wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}
-            {[draftSort || wine.sort, wine.producer, wine.region].some(Boolean) ? ' · ' : ''}
-            {field('year')}
-            {' · '}
-            {field('alcohol')}
-          </Text>
-          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted }]}>{field('price')}</Text>
-          {onChangeWine ? (
-            <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
-              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
-            </Pressable>
-          ) : null}
-        </View>
       </View>
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={viewer?.caption} onClose={() => setViewer(null)} />
 
       <Tone d={0.9}>
-      {photoMsg ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
-      {labelMsg ? <T size={12} color={pHead.selText} style={{ paddingHorizontal: 20, paddingTop: 4 }}>{labelMsg}</T> : null}
+      {photoMsg ? <T size={12} color={C.danger} center style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
+      {labelMsg ? <T size={12} color={pHead.selText} center style={{ paddingHorizontal: 20, paddingTop: 4 }}>{labelMsg}</T> : null}
       </Tone>
 
       <Tone d={0.8}>
