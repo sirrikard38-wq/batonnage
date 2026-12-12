@@ -15,6 +15,9 @@ export type Wine = {
   country?: string;
   code?: string;
   src?: 'off';
+  /** Berba (iz naziva) i alkohol (% vol) iz baze, ako su poznati. */
+  year?: number;
+  alc?: number;
 };
 
 export type Review = {

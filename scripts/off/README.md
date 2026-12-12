@@ -13,6 +13,6 @@ Open Food Facts traži da se automatski korisnici služe javnim preuzimanjem cij
 
    node scripts/off/convert.js wines.jsonl public/data/wines.json out/moderation.js
 
-Redak baze: `[barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja, slika]`; slika je dio adrese
+Redak baze: `[barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja, slika, berba?, alkohol?]`; slika je dio adrese
 `https://images.openfoodfacts.org/images/products/<slika>.400.jpg` (mala: `.200.jpg`).
 Vina bez naziva, bez prepoznate vrste, s nedopuštenim riječima i duplikati se izostave.

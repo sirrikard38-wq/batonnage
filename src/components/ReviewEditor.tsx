@@ -336,6 +336,32 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <H size={wine.name.length <= 22 ? 22 : wine.name.length <= 40 ? 19 : 17} numberOfLines={3}>{wine.name}</H>
             <T size={12.5} color={C.muted}>{[wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}</T>
+            {/* berba, alkohol, cijena: male podcrtane oznake jedna ispod druge; dodir otvara kotačić ispod */}
+            <View style={{ gap: 1, paddingTop: 4, alignItems: 'flex-start' }}>
+              {wheels.map((w) => {
+                const bad = missing.includes(w.key);
+                const open = openWheel === w.key;
+                return (
+                  <Pressable
+                    key={w.key}
+                    onPress={() => {
+                      if (open) return closeWheel();
+                      setOpenWheel(w.key);
+                      if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
+                      else setCustomFor(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
+                    accessibilityState={{ expanded: open }}
+                    style={{ minHeight: 24, justifyContent: 'center' }}
+                  >
+                    <Text style={[body(600), { fontSize: 12.5, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'dashed', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}>
+                      {w.title}: {w.shown || t('choosePrice')} {open ? '▴' : '▾'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             {onChangeWine ? (
               <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
                 <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
@@ -389,32 +415,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       </Tone>
 
       <Tone d={0.8}>
-      <View style={{ alignItems: 'center', paddingTop: 12, gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch', paddingHorizontal: 12 }}>
-          {wheels.map((w) => {
-            const bad = missing.includes(w.key);
-            const open = openWheel === w.key;
-            return (
-              <View key={w.key} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                {/* kategorija s vrijednošću; kotačić se otvori ispod nje tek na dodir */}
-                <Pressable
-                  onPress={() => {
-                    if (open) return closeWheel();
-                    setOpenWheel(w.key);
-                    if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
-                    else setCustomFor(null);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
-                  accessibilityState={{ expanded: open }}
-                  style={{ alignItems: 'center', gap: 2, minHeight: 44, justifyContent: 'center', alignSelf: 'stretch' }}
-                >
-                  <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.6, color: bad ? C.danger : pFields.muted }]}>{w.title.toUpperCase()}</Text>
-                  <Text numberOfLines={1} style={[body(700), { fontSize: 16, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: open ? pFields.sel : bad ? C.danger : pFields.muted, paddingBottom: 1 }]}>
-                    {(w.shown || t('choosePrice')) + (open ? ' ▴' : ' ▾')}
-                  </Text>
-                </Pressable>
-                {open ? (
+      {/* kotačić se pojavi tek na dodir male oznake u vrhu (Berba / Alkohol / Cijena) */}
+      {openW ? (
+        <View style={{ alignItems: 'center', paddingTop: 10, gap: 4 }}>
+          {((w) => (
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{w.title.toUpperCase()}</T>
+                {/* kotačić s istaknutim srednjim redom */}
                   <View>
                     <View pointerEvents="none" style={{ position: 'absolute', left: -4, right: -4, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: w.index >= 0 ? pFields.sel : C.line2 }} />
                     <Wheel
@@ -432,8 +439,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       fontSize={w.key === 'price' ? 15 : 18}
                     />
                   </View>
-                ) : null}
-                {open && customFor === w.key ? (
+                {customFor === w.key ? (
                   // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
                   <View style={{ alignItems: 'center', gap: 6, marginTop: 8 - 2 * WHEEL_ITEM_H }}>
                     <TextInput
@@ -452,12 +458,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     <Chip small on label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else closeWheel(); }} />
                   </View>
                 ) : null}
-              </View>
-            );
-          })}
+            </View>
+          ))(openW)}
+          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
         </View>
-        {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW && openW.index < 0 && !customFor ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
-      </View>
+      ) : null}
       {missing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
       </Tone>
 

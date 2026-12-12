@@ -2,7 +2,7 @@
 import sys, csv, gzip, io, json
 csv.field_size_limit(10**9)
 out = open(sys.argv[1], 'w', encoding='utf-8')
-keep = ['code', 'product_name', 'brands', 'image_url', 'image_small_url', 'countries_en', 'countries_tags', 'categories_tags', 'categories_en', 'origins', 'origins_en', 'manufacturing_places', 'quantity', 'labels_en', 'generic_name', 'lang']
+keep = ['code', 'product_name', 'brands', 'alcohol_100g', 'alcohol_value', 'image_url', 'image_small_url', 'countries_en', 'countries_tags', 'categories_tags', 'categories_en', 'origins', 'origins_en', 'manufacturing_places', 'quantity', 'labels_en', 'generic_name', 'lang']
 f = io.TextIOWrapper(gzip.GzipFile(fileobj=sys.stdin.buffer), encoding='utf-8', errors='replace', newline='')
 r = csv.reader(f, delimiter='\t', quoting=csv.QUOTE_NONE)
 head = next(r)

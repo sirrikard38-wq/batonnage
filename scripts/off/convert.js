@@ -1,5 +1,5 @@
 // Pretvara izdvojena vina iz Open Food Facts (jsonl) u sažetu bazu za aplikaciju: public/data/wines.json
-// Redak: [barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja (hr), slika (dio adrese bez .400.jpg)]
+// Redak: [barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja (hr), slika (dio adrese bez .400.jpg), berba?, alkohol?]
 // Uporaba: node convert.js <wines.jsonl> <izlaz.json> <moderation.js>
 const fs = require('fs');
 const [, , input, output, moderationPath] = process.argv;
@@ -58,7 +58,7 @@ const cap = (s) => (s ? s.charAt(0).toLocaleUpperCase('hr') + s.slice(1) : s);
 const lines = fs.readFileSync(input, 'utf8').split('\n').filter(Boolean);
 const seen = new Set();
 const rows = [];
-const stats = { total: lines.length, noName: 0, blocked: 0, noType: 0, dup: 0, notAlcoholic: 0, kept: 0, withImg: 0, hr: 0 };
+const stats = { year: 0, alc: 0, total: lines.length, noName: 0, blocked: 0, noType: 0, dup: 0, notAlcoholic: 0, kept: 0, withImg: 0, hr: 0 };
 for (const line of lines) {
   let p;
   try { p = JSON.parse(line); } catch { continue; }
@@ -77,7 +77,21 @@ for (const line of lines) {
   const country = originOf(p);
   let img = '';
   if (p.image_url && p.image_url.startsWith(IMG) && p.image_url.endsWith('.400.jpg')) img = p.image_url.slice(IMG.length, -'.400.jpg'.length);
-  rows.push([p.code, cap(name), cap(producer), t, country, img]);
+  // berba iz naziva (npr. „Graševina 2020 premium”), alkohol iz podataka ili naziva („12,5 %”)
+  const ym = name.match(/(?:^|\D)(19[5-9]\d|20[0-2]\d)(?!\d)/);
+  const year = ym && +ym[1] <= 2026 ? +ym[1] : 0;
+  let alc = parseFloat(String(p.alcohol_100g || p.alcohol_value || '').replace(',', '.'));
+  if (!(alc >= 5 && alc <= 25)) {
+    const am = name.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s*%/);
+    alc = am ? parseFloat(am[1].replace(',', '.')) : 0;
+  }
+  if (!(alc >= 5 && alc <= 25)) alc = 0;
+  alc = Math.round(alc * 10) / 10;
+  const row = [p.code, cap(name), cap(producer), t, country, img];
+  if (year || alc) row.push(year, alc);
+  rows.push(row);
+  if (year) stats.year++;
+  if (alc) stats.alc++;
   stats.kept++;
   if (img) stats.withImg++;
   if (country === 'Hrvatska') stats.hr++;
