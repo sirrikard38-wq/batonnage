@@ -1,8 +1,12 @@
 // Pretvara izdvojena vina iz Open Food Facts (jsonl) u sažetu bazu za aplikaciju: public/data/wines.json
 // Redak: [barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja (hr), slika (dio adrese bez .400.jpg), berba?, alkohol?]
-// Uporaba: node convert.js <wines.jsonl> <izlaz.json> <moderation.js>
+// Uporaba: node convert.js <wines.jsonl> <izlaz.json> <moderation.js> [ocr.jsonl]
+// ocr.jsonl (neobavezno): berba/alkohol pročitani s fotografija butelja ({code, year, alcohol} po retku)
 const fs = require('fs');
-const [, , input, output, moderationPath] = process.argv;
+const [, , input, output, moderationPath, ocrPath] = process.argv;
+// pročitano s etiketa (fotografije iz baze) – koristi se kad u nazivu i podacima nema berbe/alkohola
+const OCR = new Map();
+if (ocrPath && fs.existsSync(ocrPath)) for (const l of fs.readFileSync(ocrPath, 'utf8').split('\n')) if (l) { try { const o = JSON.parse(l); OCR.set(o.code, o); } catch {} }
 const { findBlocked } = require(moderationPath);
 
 const COUNTRY = {
@@ -58,7 +62,7 @@ const cap = (s) => (s ? s.charAt(0).toLocaleUpperCase('hr') + s.slice(1) : s);
 const lines = fs.readFileSync(input, 'utf8').split('\n').filter(Boolean);
 const seen = new Set();
 const rows = [];
-const stats = { year: 0, alc: 0, total: lines.length, noName: 0, blocked: 0, noType: 0, dup: 0, notAlcoholic: 0, kept: 0, withImg: 0, hr: 0 };
+const stats = { year: 0, alc: 0, yearOcr: 0, alcOcr: 0, total: lines.length, noName: 0, blocked: 0, noType: 0, dup: 0, notAlcoholic: 0, kept: 0, withImg: 0, hr: 0 };
 for (const line of lines) {
   let p;
   try { p = JSON.parse(line); } catch { continue; }
@@ -87,10 +91,14 @@ for (const line of lines) {
   }
   if (!(alc >= 5 && alc <= 25)) alc = 0;
   alc = Math.round(alc * 10) / 10;
+  const o = OCR.get(p.code);
+  let yr = year;
+  if (!yr && o && o.year && +o.year >= 2010 && +o.year <= 2025) { yr = +o.year; stats.yearOcr++; }
+  if (!alc && o && o.alcohol) { const v = parseFloat(String(o.alcohol).replace(',', '.')); if (v >= 8 && v <= 20) { alc = v; stats.alcOcr++; } }
   const row = [p.code, cap(name), cap(producer), t, country, img];
-  if (year || alc) row.push(year, alc);
+  if (yr || alc) row.push(yr, alc);
   rows.push(row);
-  if (year) stats.year++;
+  if (yr) stats.year++;
   if (alc) stats.alc++;
   stats.kept++;
   if (img) stats.withImg++;

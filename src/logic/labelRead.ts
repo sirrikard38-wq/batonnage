@@ -23,9 +23,18 @@ const GRAPES_N = GRAPES.map((g) => [norm(g), g] as const).sort((a, b) => b[0].le
 /** Iz pročitanog teksta: berba (najnovija godina koja nije u budućnosti), alkohol (8–20 %), sorta. */
 export function parseLabel(text: string, now = new Date().getFullYear()): LabelInfo {
   const out: LabelInfo = {};
-  const years = [...text.matchAll(/(?:^|\D)(19[5-9]\d|20\d\d)(?!\d)/g)].map((m) => +m[1]).filter((y) => y <= now);
-  if (years.length) out.year = String(Math.max(...years));
-  const alc = [...text.matchAll(/(\d{1,2})(?:\s*[.,]\s*(\d))?\s*%\s*(?:vol|alc|v\/v)?/gi)]
+  // datumi (punjenje, rok trajanja, lot) i "osnovano 1985" nisu berba
+  const clean = text
+    .replace(/\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*(?:19|20)\d\d/g, ' ')
+    .replace(/(?:19|20)\d\d\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{1,2}/g, ' ')
+    .replace(/\b\d{1,2}\s*[./]\s*(?:19|20)\d\d\b/g, ' ')
+    .replace(/\b(?:lot|l\.|exp|bbe?|best before|mhd|ddm|dluo|use by|since|seit|depuis|desde|dal|est\.?|established|founded|fond[ée]e?|gegr[üu]ndet|osnovan[oa]?|od godine)\s*[:.]?\s*[a-z]*\s*\d[\w/.-]*/gi, ' ')
+    .replace(/[a-z]+\d*[-/]?(?:19|20)\d\d|(?:19|20)\d\d[a-z]+/gi, ' ');
+  const tagged = clean.match(/(?:vintage|berba|mill[ée]sime|jahrgang|annata|cosecha|colheita|anno|year)\D{0,4}(19[5-9]\d|20\d\d)(?!\d)/i);
+  const years = [...clean.matchAll(/(?:^|\D)(19[5-9]\d|20\d\d)(?!\d)/g)].map((m) => +m[1]).filter((y) => y <= now);
+  if (tagged && +tagged[1] <= now) out.year = tagged[1];
+  else if (years.length) out.year = String(Math.max(...years));
+  const alc = [...text.matchAll(/(?<![\d.,])(\d{1,2})(?:\s*[.,]\s*(\d))?\s*%\s*(?:vol|alc|v\/v)?/gi)]
     .map((m) => parseFloat(m[1] + (m[2] ? '.' + m[2] : '')))
     .filter((a) => a >= 8 && a <= 20);
   if (alc.length) out.alcohol = String(alc[0]).replace('.', ',');
