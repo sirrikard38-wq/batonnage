@@ -29,11 +29,11 @@ export default function ScanTab() {
   const shoot = async (source: 'camera' | 'library') => {
     if (busy) return;
     setBusy(true);
-    const res = await takeLabelPhoto(source);
+    const res = await takeLabelPhoto(source, () => setMsg(t('photoChecking')));
     setBusy(false);
     if (!res) return;
     if ('error' in res) {
-      setMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : t('photoFailed'));
+      setMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed'));
       return;
     }
     setScanPhoto(res.id);

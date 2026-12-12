@@ -93,11 +93,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const shoot = async (source: 'camera' | 'library') => {
     if (busy) return;
     setBusy(true);
-    const res = await takeLabelPhoto(source);
+    const res = await takeLabelPhoto(source, () => setPhotoMsg(t('photoChecking')));
     setBusy(false);
     if (!res) return;
     if ('error' in res) {
-      setPhotoMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : t('photoFailed'));
+      setPhotoMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed'));
       return;
     }
     dropPhoto(draft.photo);
@@ -368,7 +368,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </Pressable>
             ) : null}
           </View>
-          <View style={{ alignItems: 'center', gap: 3, width: 74 }}>
+          <View style={{ alignItems: 'center', gap: 3, width: 104 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti */}
             <Pressable
               onPress={() => {
@@ -392,19 +392,23 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 </>
               )}
             </Pressable>
-            <Row gap={6}>
-              <Pressable onPress={() => shoot('camera')} accessibilityRole="button" accessibilityLabel={t('retake')} style={{ minHeight: 22, justifyContent: 'center' }}>
-                <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('shootShort')}</Text>
+            {/* svatko smije slikati svoju butelju (i kad slika iz baze postoji) – slika ide u arhivu fotografija tog vina */}
+            <View style={{ gap: 8, paddingTop: 4, alignSelf: 'stretch' }}>
+              {draft.photo || wine.img ? (
+                <Pressable onPress={() => shoot('camera')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ height: 34, borderRadius: 17, borderWidth: 1, borderColor: pHead.sel, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, opacity: pressed || busy ? 0.6 : 1 })}>
+                  <ScanIcon size={15} color={pHead.text} />
+                  <Text style={[body(700), { fontSize: 12, color: pHead.text }]}>{t('scanShort')}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={({ pressed }) => ({ height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+                <Text style={[body(600), { fontSize: 12, color: pHead.text }]}>{t('galleryShort')}</Text>
               </Pressable>
-              <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={{ minHeight: 22, justifyContent: 'center' }}>
-                <Text style={[body(600), { fontSize: 10, color: pHead.muted, textDecorationLine: 'underline' }]}>{t('galleryShort')}</Text>
-              </Pressable>
-            </Row>
-            {draft.photo ? (
-              <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 20, justifyContent: 'center' }}>
-                <Text style={[body(600), { fontSize: 10, color: C.dim, textDecorationLine: 'underline' }]}>{t('removeShort')}</Text>
-              </Pressable>
-            ) : null}
+              {draft.photo ? (
+                <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 28, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={[body(600), { fontSize: 11.5, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </View>
       </View>

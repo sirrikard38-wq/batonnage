@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
-import { makePosChannel, Pager, PhotoThumb } from '../../components/parts';
+import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
 import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
@@ -38,6 +38,7 @@ export default function WinePage() {
   const [cat, setCat] = useState<number>(firstCat);
   const [open, setOpen] = useState<string | null>(null);
   const [viewer, setViewer] = useState(false);
+  const [ownUri, setOwnUri] = useState<string | null>(null);
   const [pos] = useState(makePosChannel);
 
   // boja (medijan boje odabranih berbi) se pri promjeni glatko pretopi
@@ -52,6 +53,8 @@ export default function WinePage() {
       </View>
     );
   }
+  // vlastite fotografije ovog vina (iz recenzija), najnovije prve
+  const ownPhotos = Array.from(new Set([...revs].sort((x, y) => y.updatedAt - x.updatedAt).map((r) => r.photo).filter(Boolean) as string[]));
   const sel = year ? revs.filter((r) => r.year === year) : revs;
   const sum = wineSummary(sel);
   const allSum = wineSummary(revs);
@@ -113,7 +116,21 @@ export default function WinePage() {
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
         {wine.src === 'off' ? <T size={10.5} color={C.dim}>{t('offCredit')}</T> : null}
-        <PhotoViewer uri={viewer && wine.img ? fullImage(wine.img) || wine.img : null} fallback={wine.img} caption={t('offCredit')} onClose={() => setViewer(false)} />
+        {/* arhiva fotografija vina: slika iz baze i fotografije iz recenzija */}
+        {ownPhotos.length ? (
+          <View style={{ gap: 6, paddingTop: 2 }}>
+            <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.4 }}>{t('photoArchive').toUpperCase()} · {ownPhotos.length + (wine.img ? 1 : 0)}</T>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {wine.img ? (
+                <Pressable onPress={() => setViewer(true)} accessibilityRole="button" accessibilityLabel={wine.name} style={{ width: 54, height: 72, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
+                  <Image source={{ uri: wine.thumb || wine.img }} style={{ width: 54, height: 72 }} resizeMode="contain" />
+                </Pressable>
+              ) : null}
+              {ownPhotos.map((id) => <OwnPhoto key={id} id={id} width={54} height={72} onOpen={setOwnUri} />)}
+            </ScrollView>
+          </View>
+        ) : null}
+        <PhotoViewer uri={viewer && wine.img ? fullImage(wine.img) || wine.img : ownUri} fallback={viewer ? wine.img : undefined} caption={viewer ? t('offCredit') : undefined} onClose={() => { setViewer(false); setOwnUri(null); }} />
         <Tone d={0.8}>
         <Row wrap gap={6} style={{ paddingTop: 4 }}>
           <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />

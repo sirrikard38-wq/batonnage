@@ -83,6 +83,16 @@ export function PhotoThumb({ id, width, height, radius = 8 }: { id?: string | nu
   );
 }
 
+/** Vlastita fotografija u arhivi: dodir je otvori u punoj veličini (podatak slike se čita tek kad postoji). */
+export function OwnPhoto({ id, width, height, onOpen }: { id: string; width: number; height: number; onOpen: (uri: string) => void }) {
+  const uri = usePhoto(id);
+  return (
+    <Pressable onPress={() => uri && onOpen(uri)} accessibilityRole="button" accessibilityLabel="Etiketa">
+      <PhotoThumb id={id} width={width} height={height} radius={8} />
+    </Pressable>
+  );
+}
+
 /** Logo Bâtonnage – lukovi vrtloga u obliku bačve i štap iznad. */
 export function LogoMark({ size = 40, ink = C.text, accent = C.gold }: { size?: number; ink?: string; accent?: string }) {
   const rows: [number, number, number][] = [[31, 13, 200], [42, 18.5, 260], [53, 18.5, 320], [64, 13, 20]];
