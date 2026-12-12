@@ -11,6 +11,13 @@ export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 }
 
+/** Pretraga: vino odgovara kad sadrži sve upisane riječi (bilo kojim redom). */
+export function matchesQuery(w: { name: string; sort: string; producer: string; region: string }, nq: string): boolean {
+  if (!nq) return true;
+  const hay = norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`);
+  return nq.split(/\s+/).every((t) => hay.includes(t));
+}
+
 /** Pretraga vina po nazivu, sorti ili proizvođaču + popis rezultata. */
 export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines: Wine[]; reviews: Review[]; q: string; onQ: (q: string) => void; onPick: (w: Wine) => void; autoFocus?: boolean }) {
   const { t, lang } = useT();
@@ -20,7 +27,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
     return m;
   }, [reviews]);
   const nq = norm(q.trim());
-  const list = useMemo(() => wines.filter((w) => !nq || norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`).includes(nq)), [wines, nq]);
+  const list = useMemo(() => wines.filter((w) => matchesQuery(w, nq)), [wines, nq]);
   // popis se crta u obrocima; nova pretraga kreće od prvih 30
   const [more, setMore] = useState({ q: '', n: 30 });
   const limit = more.q === nq ? more.n : 30;

@@ -12,11 +12,12 @@ import { body, C, paletteFor } from '../theme';
 import { Dial } from './Dial';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
+import { readLabel } from '../logic/labelRead';
 import { Pour } from './Pour';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, LiquidView, H, Label, Row, T, Tone } from './ui';
+import { Btn, Chip, LiquidView, H, Row, T, Tone } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -57,6 +58,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [missing, setMissing] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState(false);
   const [viewer, setViewer] = useState<{ uri: string; fallback?: string; caption?: string } | null>(null);
+  const [labelMsg, setLabelMsg] = useState<string | null>(null);
+  // najnoviji nacrt (čitanje etikete završi nakon što se nacrt možda već promijenio)
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
   const [openWheel, setOpenWheel] = useState<string | null>(null);
   const [pos] = useState(makePosChannel);
   const [customFor, setCustomFor] = useState<string | null>(null);
@@ -103,6 +110,18 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     dropPhoto(draft.photo);
     onChange({ photo: res.id });
     setPhotoMsg(res.saved ? null : t('photoNotSaved'));
+    // s etikete se pročitaju berba, alkohol i sorta i upišu tamo gdje još ništa nije upisano
+    setLabelMsg(t('labelReading'));
+    const info = await readLabel(res.data);
+    const d = draftRef.current;
+    const patch: Partial<Draft> = {};
+    if (info.year && !d.year) patch.year = info.year;
+    if (info.alcohol && !d.alcohol) patch.alcohol = info.alcohol;
+    if (info.sort && !wine.sort && !d.sort) patch.sort = info.sort;
+    if (Object.keys(patch).length) onChange(patch);
+    const found = [patch.sort, patch.year, patch.alcohol ? patch.alcohol + ' %' : ''].filter(Boolean).join(' · ');
+    setLabelMsg(found ? t('labelRead', { v: found }) : null);
+    if (found) setTimeout(() => setLabelMsg(null), 4000);
   };
   const removePhoto = () => {
     dropPhoto(draft.photo);
@@ -199,7 +218,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       }
     },
     {
-      key: 'alcohol', title: t('alcohol') + ' %', items: alcItems, start: 0, width: 64,
+      key: 'alcohol', title: t('alcohol'), items: alcItems, start: 0, width: 64,
       index: aIn >= 0 ? aIn : aOwn ? ALCOHOLS.length : -1,
       shown: aIn >= 0 ? ALCOHOLS[aIn].label + ' %' : aOwn ? fmtNum(aNum) + ' %' : '',
       ph: '16,5', kb: 'decimal-pad' as const,
@@ -226,6 +245,29 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     }
   ];
   const openW = wheels.find((w) => w.key === openWheel);
+  const draftSort = draft.sort || '';
+  const field = (key: string) => {
+    const w = wheels.find((x) => x.key === key);
+    if (!w) return null;
+    const bad = missing.includes(w.key);
+    const open = openWheel === w.key;
+    return (
+      <Text
+        key={w.key}
+        onPress={() => {
+          if (open) return closeWheel();
+          setOpenWheel(w.key);
+          if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
+          else setCustomFor(null);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
+        style={[body(w.shown ? 700 : 600), { fontSize: 13, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+      >
+        {w.shown || w.title}
+      </Text>
+    );
+  };
 
   const page = (c: number) => {
     const its = items.filter((i) => i.cat === c);
@@ -326,96 +368,69 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
 
   return (
     <Tone wine={colour} d={1}>
-      {/* vrh: oznaka i Spremi u prvom redu; ispod naziv (manji) i fotografija butelje u gornjem desnom kutu */}
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
-        <Row gap={10} style={{ justifyContent: 'space-between' }}>
-          <Label>{mode === 'edit' ? t('edit').toUpperCase() : t('newReview').toUpperCase()}</Label>
-          <Btn label={t('save')} onPress={save} drip={1} style={{ minHeight: 36, paddingHorizontal: 16 }} />
-        </Row>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <H size={wine.name.length <= 22 ? 22 : wine.name.length <= 40 ? 19 : 17} numberOfLines={3}>{wine.name}</H>
-            <T size={12.5} color={C.muted}>{[wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}</T>
-            {/* berba, alkohol, cijena: male podcrtane oznake jedna ispod druge; dodir otvara kotačić ispod */}
-            <View style={{ gap: 1, paddingTop: 4, alignItems: 'flex-start' }}>
-              {wheels.map((w) => {
-                const bad = missing.includes(w.key);
-                const open = openWheel === w.key;
-                return (
-                  <Pressable
-                    key={w.key}
-                    onPress={() => {
-                      if (open) return closeWheel();
-                      setOpenWheel(w.key);
-                      if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
-                      else setCustomFor(null);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
-                    accessibilityState={{ expanded: open }}
-                    style={{ minHeight: 24, justifyContent: 'center' }}
-                  >
-                    <Text style={[body(600), { fontSize: 12.5, color: bad ? C.danger : w.index >= 0 ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'dashed', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}>
-                      {w.title}: {w.shown || t('choosePrice')} {open ? '▴' : '▾'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {onChangeWine ? (
-              <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
-                <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={{ alignItems: 'center', gap: 3, width: 104 }}>
+      {/* vrh: „Spremi recenziju”; fotografija butelje (veća, na sredini) s ikonom za skeniranje desno; naziv i podaci */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 10 }}>
+        <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+          <View style={{ width: 52 }} />
+          <View style={{ alignItems: 'center', gap: 4 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti */}
             <Pressable
               onPress={() => {
                 if (draft.photo && photoUri) setViewer({ uri: photoUri });
                 else if (wine.img) setViewer({ uri: fullImage(wine.img) || wine.img, fallback: wine.img, caption: t('offCredit') });
-                else shoot('camera');
+                else shoot('library');
               }}
               accessibilityRole="button"
               accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scanLabel')}
               accessibilityState={{ busy }}
-              style={({ pressed }) => ({ width: 64, height: 86, borderRadius: 12, borderWidth: 1, borderColor: draft.photo ? pHead.sel : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : 'transparent' })}
+              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: draft.photo ? pHead.sel : C.chipLine, alignItems: 'center', justifyContent: 'center', gap: 4, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : 'transparent' })}
             >
               {draft.photo ? (
-                <PhotoThumb id={draft.photo} width={62} height={84} radius={11} />
+                <PhotoThumb id={draft.photo} width={102} height={138} radius={13} />
               ) : wine.img ? (
-                <Image source={{ uri: wine.img }} style={{ width: 62, height: 84 }} resizeMode="contain" accessibilityLabel={wine.name} />
+                <Image source={{ uri: wine.img }} style={{ width: 102, height: 138 }} resizeMode="contain" accessibilityLabel={wine.name} />
               ) : (
                 <>
-                  <ScanIcon size={26} color={pHead.text} />
-                  <Text style={[body(700), { fontSize: 8.5, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
+                  <ScanIcon size={30} color={pHead.text} />
+                  <Text style={[body(700), { fontSize: 9, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
                 </>
               )}
             </Pressable>
-            {/* svatko smije slikati svoju butelju (i kad slika iz baze postoji) – slika ide u arhivu fotografija tog vina */}
-            <View style={{ gap: 8, paddingTop: 4, alignSelf: 'stretch' }}>
-              {draft.photo || wine.img ? (
-                <Pressable onPress={() => shoot('camera')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ height: 34, borderRadius: 17, borderWidth: 1, borderColor: pHead.sel, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, opacity: pressed || busy ? 0.6 : 1 })}>
-                  <ScanIcon size={15} color={pHead.text} />
-                  <Text style={[body(700), { fontSize: 12, color: pHead.text }]}>{t('scanShort')}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('fromGallery')} style={({ pressed }) => ({ height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
-                <Text style={[body(600), { fontSize: 12, color: pHead.text }]}>{t('galleryShort')}</Text>
+            {draft.photo ? (
+              <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 24, justifyContent: 'center' }}>
+                <Text style={[body(600), { fontSize: 11, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
               </Pressable>
-              {draft.photo ? (
-                <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 28, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[body(600), { fontSize: 11.5, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
-                </Pressable>
-              ) : null}
-            </View>
+            ) : null}
           </View>
+          {/* skeniranje: mobitel ponudi kameru ili galeriju */}
+          <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+            <ScanIcon size={24} color={pHead.text} />
+          </Pressable>
+        </View>
+        <View style={{ gap: 3 }}>
+          <H size={wine.name.length <= 22 ? 24 : wine.name.length <= 40 ? 20 : 18} numberOfLines={3}>{wine.name}</H>
+          {/* podaci o vinu; berba, alkohol i cijena su samo vrijednosti (podcrtane = mogu se dodirnuti), a dok nisu upisane piše naziv */}
+          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted }]}>
+            {[draftSort || wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}
+            {[draftSort || wine.sort, wine.producer, wine.region].some(Boolean) ? ' · ' : ''}
+            {field('year')}
+            {' · '}
+            {field('alcohol')}
+          </Text>
+          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted }]}>{field('price')}</Text>
+          {onChangeWine ? (
+            <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
+              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
+            </Pressable>
+          ) : null}
         </View>
       </View>
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={viewer?.caption} onClose={() => setViewer(null)} />
 
       <Tone d={0.9}>
       {photoMsg ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
+      {labelMsg ? <T size={12} color={pHead.selText} style={{ paddingHorizontal: 20, paddingTop: 4 }}>{labelMsg}</T> : null}
       </Tone>
 
       <Tone d={0.8}>

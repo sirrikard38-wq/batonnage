@@ -76,7 +76,7 @@ async function get(id: string): Promise<string | null> {
 // ---------- javno sučelje ----------
 
 export type PhotoProblem = 'dark' | 'bright' | 'blurry';
-export type PickResult = { id: string; saved: boolean } | { error: 'permission' | 'failed' | PhotoProblem | ContentProblem } | null;
+export type PickResult = { id: string; saved: boolean; data: string } | { error: 'permission' | 'failed' | PhotoProblem | ContentProblem } | null;
 
 /**
  * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
@@ -169,7 +169,7 @@ export async function takeLabelPhoto(source: 'camera' | 'library', onChecking?: 
     cache.set(id, data);
     const saved = await put(id, data);
     notify();
-    return { id, saved };
+    return { id, saved, data };
   } catch {
     return { error: 'failed' };
   }

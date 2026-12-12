@@ -270,6 +270,12 @@ function keepWine(mine: Wine[], catalog: Wine[], id: string): Wine[] {
   return w ? [w, ...mine] : mine;
 }
 
+/** Sorta pročitana s etikete upiše se vinu koje je još nema. */
+function withSort(mine: Wine[], id: string, sort?: string): Wine[] {
+  if (!sort) return mine;
+  return mine.map((w) => (w.id === id && !w.sort ? { ...w, sort } : w));
+}
+
 /** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
 function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft }): boolean {
   return s.draft.photo === id || s.myReviews.some((r) => r.photo === id);
@@ -337,7 +343,7 @@ export const useApp = create<AppState>()(
         const bad = validateDraft(d);
         if (bad) return bad;
         const r = toReview(d);
-        set({ myReviews: [r, ...get().myReviews], myWines: keepWine(get().myWines, get().catalog, r.wineId), draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
+        set({ myReviews: [r, ...get().myReviews], myWines: withSort(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, d.sort), draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
       saveReview: (id, d) => {

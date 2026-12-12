@@ -4,7 +4,7 @@ import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextI
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, H, Label, Row, T, usePal } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
-import { norm } from '../../components/WineList';
+import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
@@ -66,7 +66,7 @@ export default function SearchTab() {
   // profil vina (medijan odgovora) računa se samo kad je odabran neki odgovor u kriterijima
   const needsProfile = s.active.some((k) => (s.vals[k] || []).length > 0);
   const results = useMemo(
-    () => wines.filter((w) => (!nq || norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`).includes(nq)) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
+    () => wines.filter((w) => matchesQuery(w, nq) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
     [wines, nq, needsProfile, byWine, s.active, s.vals, s.modes]
   );
 

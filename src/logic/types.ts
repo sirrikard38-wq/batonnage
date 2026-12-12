@@ -51,6 +51,8 @@ export type Draft = {
   level: Level;
   glass: string | null;
   photo?: string | null;
+  /** Sorta pročitana s etikete (ako vino nema upisanu sortu). */
+  sort?: string;
   values: Record<string, string[]>;
   notes: string;
   public: boolean;
