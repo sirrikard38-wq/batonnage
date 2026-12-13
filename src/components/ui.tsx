@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { burst } from './Burst';
@@ -295,4 +295,27 @@ export function Row({ children, style, gap = 8, wrap, center }: { children: Reac
 
 export function Divider() {
   return <View style={{ height: 1, backgroundColor: C.line }} />;
+}
+
+// Red u popisu koji otvara baš ono što je prst dotaknuo.
+// Preglednik (osobito Safari na iPhoneu) javlja „klik” tek nakon što se prst digne; ako se u međuvremenu
+// stranica pomakne (zatvori se tipkovnica, učita se popis…), klik padne na susjedni red. Zato se pamti
+// red s početka dodira i klik se predaje njemu.
+let armedRow: { fn: () => void; at: number } | null = null;
+export function TapRow({ onPress, onPressIn, ...rest }: Omit<PressableProps, 'onPress'> & { onPress: () => void }) {
+  return (
+    <Pressable
+      {...rest}
+      onPressIn={(e) => {
+        armedRow = { fn: onPress, at: Date.now() };
+        onPressIn?.(e);
+      }}
+      onPress={() => {
+        const a = armedRow;
+        armedRow = null;
+        if (a && Date.now() - a.at < 1500) a.fn();
+        else onPress();
+      }}
+    />
+  );
 }

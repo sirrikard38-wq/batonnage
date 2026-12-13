@@ -289,10 +289,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           return (
             <Tone key={item.key} d={itemD(idx)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
-                <H size={21}>{tr(item.label, lang)}</H>
+              {/* naziv stavke je centriran točno ispod naziva kategorije; ikona stoji sa strane i ne pomiče riječ */}
+              <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ justifyContent: 'center', minHeight: 36, maxWidth: '76%' }}>
+                <H size={21} center>{tr(item.label, lang)}</H>
                 {/* boca: klik otvori objašnjenje (boca natoči u čašu), ponovni klik zatvori */}
-                <Pour open={info === item.key} ink={pi.text} wine={pi.sel} />
+                <View style={{ position: 'absolute', left: '100%', top: 0, bottom: 0, marginLeft: 8, justifyContent: 'center' }}>
+                  <Pour open={info === item.key} ink={pi.text} wine={pi.sel} />
+                </View>
               </Pressable>
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
               {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
@@ -317,9 +320,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   ))
                 : null}
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
-                {customs.map((cv) => <Chip key={cv} label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
-                {item.custom && adding !== item.key ? <Chip label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
+                {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
+                {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
+                {item.custom && adding !== item.key ? <Chip small label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
               </Row>
               {adding === item.key ? (
                 <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>

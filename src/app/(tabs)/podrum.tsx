@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { MiniGlass } from '../../components/Glass';
 import { LogoMark, PhotoThumb } from '../../components/parts';
-import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
+import { Btn, Chip, H, Label, Row, T, TapRow } from '../../components/ui';
 import { ITEM_BY_KEY, optionLabel } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
@@ -63,7 +63,7 @@ export default function CellarTab() {
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
         const col = wineColour(w.type, (r.values.boja || [])[0]);
         return (
-          <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
+          <TapRow key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
             <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
               <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
             </View>
@@ -73,7 +73,7 @@ export default function CellarTab() {
               <T size={12} color={C.muted}>{w.producer} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')} · {r.public ? t('public') : t('private')}</T>
               {summary(r.values) ? <T size={12} color={paletteFor(col, 1).text} numberOfLines={1}>{summary(r.values)}</T> : null}
             </View>
-          </Pressable>
+          </TapRow>
         );
       })}
       {list.length > shown ? <Chip dashed label={t('showMore', { n: list.length - shown })} onPress={() => setShown(shown + 30)} /> : null}

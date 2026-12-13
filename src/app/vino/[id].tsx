@@ -8,7 +8,7 @@ import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
-import { Btn, Chip, H, Row, T, Tone } from '../../components/ui';
+import { Btn, Chip, H, Row, T, Tone, TapRow } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
@@ -177,17 +177,17 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); router.navigate({ pathname: '/', params: { w: wine.id } }); }} />
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); /* stranica vina se zatvara (ne ostaje skrivena u memoriji) */ router.dismissTo({ pathname: '/', params: { w: wine.id } }); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
-          <Pressable key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+          <TapRow key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
             {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={pFar.text} />}
             <View style={{ flex: 1 }}>
               <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>
               {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
             </View>
             <T size={12} color={pFar.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('edit')}</T>
-          </Pressable>
+          </TapRow>
         ))}
       </View>
     </ScrollView>

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Chip, H, Label, Row, T, usePal } from '../../components/ui';
+import { Btn, Chip, H, Label, Row, T, usePal, TapRow } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
@@ -147,7 +147,7 @@ export default function SearchTab() {
       })}
 
       <View ref={pickRef}>
-        <Chip dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
+        <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (
         <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: C.panel }}>
@@ -189,7 +189,7 @@ export default function SearchTab() {
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <Pressable key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <H size={21}>{w.name}</H>
               <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
@@ -201,7 +201,7 @@ export default function SearchTab() {
                 <Image source={{ uri: w.thumb }} style={{ width: 46, height: 62 }} resizeMode="contain" />
               </Pressable>
             ) : null}
-          </Pressable>
+          </TapRow>
         );
       })}
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={t('offCredit')} onClose={() => setViewer(null)} />
