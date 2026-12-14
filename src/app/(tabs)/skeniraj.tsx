@@ -21,6 +21,7 @@ export default function ScanTab() {
   const scanPhoto = useApp((s) => s.scanPhoto);
   const setScanPhoto = useApp((s) => s.setScanPhoto);
   const startReview = useApp((s) => s.startReview);
+  const startNewReview = useApp((s) => s.startNewReview);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export default function ScanTab() {
       <WineList wines={allWines(myWines, catalog)} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pick} />
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 6 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => router.push({ pathname: '/novo-vino', params: scanPhoto ? { name: q, scan: '1' } : { name: q } })} />
+        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto, q); setMsg(null); router.navigate('/'); }} />
       </View>
     </ScrollView>
   );

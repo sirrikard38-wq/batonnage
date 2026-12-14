@@ -4,7 +4,7 @@ import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
-import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
+import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
 
 /**
@@ -124,11 +124,26 @@ export const emptyDraft = (pub = true): Draft => ({
   wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', priceExact: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
 });
 
-export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: ('year' | 'alcohol' | 'price' | 'wine')[] };
+export type MissingKey = 'year' | 'alcohol' | 'price' | 'wine' | 'name' | 'producer' | 'sort' | 'region' | 'type';
+export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: MissingKey[] };
+
+/** Podaci o vinu za novo vino: svi su obavezni. */
+export const INFO_KEYS = ['name', 'producer', 'sort', 'region', 'type'] as const;
+
+/** Podaci upisani u analizi (i stari zapis sorte s etikete). */
+export function draftInfo(d: Draft): WineInfo {
+  return { ...(d.sort ? { sort: d.sort } : null), ...(d.info || {}) };
+}
 
 export function validateDraft(d: Draft): SaveResult | null {
-  const missing: ('year' | 'alcohol' | 'price' | 'wine')[] = [];
+  const missing: MissingKey[] = [];
   if (!d.wineId) missing.push('wine');
+  if (d.wineId === NEW_WINE) {
+    const info = draftInfo(d);
+    INFO_KEYS.forEach((k) => {
+      if (!String(info[k] || '').trim()) missing.push(k);
+    });
+  }
   const y = parseInt(d.year, 10);
   if (!(y >= 1900 && y <= 2100)) missing.push('year');
   const a = parseFloat(d.alcohol.replace(',', '.'));
@@ -185,6 +200,10 @@ type AppState = {
   setDefaultPublic: (p: boolean) => void;
   addWine: (w: Omit<Wine, 'id' | 'createdAt'>) => string;
   startReview: (wineId: string, photo?: string | null) => void;
+  /** Nova analiza vina kojeg još nema u popisu (podaci o vinu upisuju se u samoj analizi). */
+  startNewReview: (photo?: string | null, name?: string) => void;
+  /** Analiza novog vina se poveže s vinom iz baze (npr. prepoznatim s etikete). */
+  linkDraftWine: (wineId: string) => void;
   setDraft: (patch: Partial<Draft>) => void;
   resetDraft: () => void;
   saveDraft: () => SaveResult;
@@ -273,9 +292,18 @@ function keepWine(mine: Wine[], catalog: Wine[], id: string): Wine[] {
 }
 
 /** Sorta pročitana s etikete upiše se vinu koje je još nema. */
-function withSort(mine: Wine[], id: string, sort?: string): Wine[] {
-  if (!sort) return mine;
-  return mine.map((w) => (w.id === id && !w.sort ? { ...w, sort } : w));
+/** Podaci upisani u analizi popune samo ono što vinu nedostaje (postojeći podaci se ne mijenjaju). */
+function withInfo(mine: Wine[], id: string, info: WineInfo): Wine[] {
+  const keys = (['name', 'producer', 'sort', 'region'] as const).filter((k) => String(info[k] || '').trim());
+  if (!keys.length) return mine;
+  return mine.map((w) => {
+    if (w.id !== id) return w;
+    const patch: Partial<Wine> = {};
+    keys.forEach((k) => {
+      if (!w[k]) patch[k] = String(info[k]).trim();
+    });
+    return Object.keys(patch).length ? { ...w, ...patch } : w;
+  });
 }
 
 /** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
@@ -334,6 +362,26 @@ export const useApp = create<AppState>()(
         }
         set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
+      startNewReview: (photo, name) => {
+        const d = get().draft;
+        // stara neiskorištena slika nacrta se briše (osim ako je to baš ova slika)
+        if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
+        const next: Draft = { ...emptyDraft(get().defaultPublic), level: d.level, wineId: NEW_WINE, type: 'bijelo', glass: defaultGlass('bijelo').id, info: name && name.trim() ? { name: name.trim() } : {}, photo: photo || null };
+        set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+      },
+      linkDraftWine: (wineId) => {
+        const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
+        if (!wine) return;
+        const d = get().draft;
+        const glass = !d.glass || d.glass === defaultGlass(d.type).id ? defaultGlass(wine.type).id : d.glass;
+        set({
+          draft: {
+            ...d, wineId, type: wine.type, glass,
+            year: d.year || (wine.year ? String(wine.year) : ''),
+            alcohol: d.alcohol || (wine.alc ? String(wine.alc).replace('.', ',') : '')
+          }
+        });
+      },
       setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
       resetDraft: () => {
         const ph = get().draft.photo;
@@ -345,7 +393,17 @@ export const useApp = create<AppState>()(
         const bad = validateDraft(d);
         if (bad) return bad;
         const r = toReview(d);
-        set({ myReviews: [r, ...get().myReviews], myWines: withSort(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, d.sort), draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
+        let myWines = get().myWines;
+        if (d.wineId === NEW_WINE) {
+          // novo vino nastaje tek sada, s podacima upisanima u analizi
+          const info = draftInfo(d);
+          const w: Wine = { id: uid(), name: String(info.name).trim(), producer: String(info.producer).trim(), sort: String(info.sort).trim(), region: String(info.region).trim(), type: info.type || d.type, createdAt: Date.now() };
+          myWines = [...myWines, w];
+          r.wineId = w.id;
+        } else {
+          myWines = withInfo(keepWine(myWines, get().catalog, r.wineId), r.wineId, draftInfo(d));
+        }
+        set({ myReviews: [r, ...get().myReviews], myWines, draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
       saveReview: (id, d) => {
@@ -354,7 +412,7 @@ export const useApp = create<AppState>()(
         const base = get().myReviews.find((r) => r.id === id);
         const r = toReview(d, base);
         if (base?.photo && base.photo !== r.photo) deletePhoto(base.photo);
-        set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)) });
+        set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)), myWines: withInfo(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, draftInfo(d)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
       deleteReview: (id) => {

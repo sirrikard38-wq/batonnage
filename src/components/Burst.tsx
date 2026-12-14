@@ -4,7 +4,7 @@ import Svg, { Circle, Ellipse, G } from 'react-native-svg';
 import { WINE_COLOURS } from '../data/glasses';
 import { mix } from '../theme';
 
-// „Poseban trenutak”: kapljice vina prsnu iz dodirnutog mjesta po cijelom zaslonu i padnu preko ekrana.
+// „Poseban trenutak”: kapljice vina prsnu iz dodirnutog mjesta (jedan val) preko cijelog zaslona.
 // Crta se iznad cijele aplikacije, pa kapljice padaju i preko ekrana koji se upravo otvorio.
 
 type P = { x: number; y: number; vx: number; vy: number; r: number; c: string; age: number; life: number };
@@ -41,11 +41,10 @@ export function BurstLayer() {
       const fromTouch: P[] = Array.from({ length: 30 }, () => {
         const a = -Math.PI / 2 + (R() - 0.5) * Math.PI * 1.9;
         const sp = 280 + R() * 760;
-        return { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: 2.2 + R() * 4.2, c: shade(colour, R()), age: -R() * 0.08, life: 1.1 + R() * 0.7 };
+        return { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: 2.2 + R() * 4.2, c: shade(colour, R()), age: -R() * 0.08, life: 0.7 + R() * 0.35 };
       });
-      // kiša s vrha zaslona – kapljice posvuda
-      const rain: P[] = Array.from({ length: 20 }, () => ({ x: R() * W, y: -10 - R() * 60, vx: (R() - 0.5) * 60, vy: 120 + R() * 260, r: 1.8 + R() * 3.4, c: shade(colour, R()), age: -0.12 - R() * 0.5, life: 1.6 + R() * 0.6 }));
-      list = list.concat(fromTouch, rain);
+      // samo prvi val iz dodirnutog mjesta (bez kiše kapljica s vrha zaslona)
+      list = list.concat(fromTouch);
       if (!raf) raf = requestAnimationFrame(step);
     };
     subs.add(fire);

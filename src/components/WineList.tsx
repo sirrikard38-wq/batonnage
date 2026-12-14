@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Image, TextInput, View } from 'react-native';
 import { WINE_TYPES } from '../data/form';
 import { wineColour } from '../data/glasses';
-import { useT } from '../i18n';
+import { useT, reviewsLabel } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { body, C } from '../theme';
 import { Chip, DemoTag, H, LiquidView, T, TapRow } from './ui';
@@ -67,7 +67,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
               </View>
               <T size={12} color={C.muted}>{[w.producer, w.sort, w.region, type ? type[lang] : ''].filter(Boolean).join(' · ')}</T>
             </View>
-            <T size={12} color={C.muted}>{n} {n === 1 ? t('reviewsOne') : t('reviews')}</T>
+            <T size={12} color={C.muted}>{reviewsLabel(lang, n)}</T>
           </TapRow>
         );
       })}

@@ -1,11 +1,12 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T, TapRow } from '../../components/ui';
 import { WineList } from '../../components/WineList';
 import { useT } from '../../i18n';
+import { NEW_WINE, Wine } from '../../logic/types';
 import { allReviews, allWines, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
@@ -17,6 +18,7 @@ export default function ReviewTab() {
   const setDraft = useApp((s) => s.setDraft);
   const saveDraft = useApp((s) => s.saveDraft);
   const startReview = useApp((s) => s.startReview);
+  const startNewReview = useApp((s) => s.startNewReview);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
   const catalogState = useApp((s) => s.catalogState);
@@ -27,9 +29,16 @@ export default function ReviewTab() {
   const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
   const wines = allWines(myWines, catalog);
-  const wine = reviewOpen ? wines.find((x) => x.id === draft.wineId) : undefined;
-  const pending = !wine ? wines.find((x) => x.id === draft.wineId) : undefined;
-  const open = (id: string) => startReview(id);
+  // analiza novog vina: „vino” se slaže iz podataka upisanih u analizi (pravo vino nastaje pri spremanju)
+  const newWine = useMemo<Wine | undefined>(() => {
+    if (draft.wineId !== NEW_WINE) return undefined;
+    const i = draft.info || {};
+    return { id: NEW_WINE, name: i.name || '', producer: i.producer || '', sort: i.sort || '', region: i.region || '', type: i.type || draft.type, createdAt: 0 };
+  }, [draft.wineId, draft.info, draft.type]);
+  const current = newWine || wines.find((x) => x.id === draft.wineId);
+  const wine = reviewOpen ? current : undefined;
+  const pending = !wine ? current : undefined;
+  const open = (id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id));
 
   // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
   const wid = wine?.id;
@@ -41,7 +50,7 @@ export default function ReviewTab() {
     useCallback(() => {
       if (Platform.OS !== 'web' || !wid || !onTop) return;
       const marked = () => !!(window.history.state && (window.history.state as { __bat?: string }).__bat);
-      const stacked = () => /\/(vino|recenzija|novo-vino|skola)(\/|$)/.test(window.location.pathname);
+      const stacked = () => /\/(vino|analiza|skola)(\/|$)/.test(window.location.pathname);
       let here = '';
       const onPop = () => {
         // natrag s našeg koraka (ista kartica, bez oznake) zatvara vino; natrag na drugu karticu ga ostavlja
@@ -70,12 +79,12 @@ export default function ReviewTab() {
         {pending ? (
           <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
             <Label>{t('continueReview').toUpperCase()}</Label>
-            <H size={22}>{pending.name}</H>
+            <H size={22}>{pending.name || t('newWine')}</H>
             <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
           </TapRow>
         ) : null}
         {/* natpis + ~40 točaka sa svake strane, na sredini */}
-        <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => router.push({ pathname: '/novo-vino', params: { name: q } })} />
+        <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => startNewReview(null, q)} />
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
@@ -86,9 +95,10 @@ export default function ReviewTab() {
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
-    <ScrollView key={`${wine.id}:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
+    // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
+    <ScrollView key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
       <ReviewEditor
-        key={wine.id}
+        key={openSeq}
         wine={wine}
         draft={draft}
         onChange={setDraft}

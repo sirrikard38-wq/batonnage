@@ -10,6 +10,8 @@ import { uid } from '../logic/types';
 
 const PREFIX = 'batonnage-photo:';
 const MAX_SIDE = 1000;
+/** Za čitanje etikete: oštrija kopija (ne sprema se). */
+const OCR_SIDE = 1600;
 const cache = new Map<string, string>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
@@ -76,7 +78,7 @@ async function get(id: string): Promise<string | null> {
 // ---------- javno sučelje ----------
 
 export type PhotoProblem = 'dark' | 'bright' | 'blurry';
-export type PickResult = { id: string; saved: boolean; data: string } | { error: 'permission' | 'failed' | PhotoProblem | ContentProblem } | null;
+export type PickResult = { id: string; saved: boolean; data: string; ocr?: string } | { error: 'permission' | 'failed' | PhotoProblem | ContentProblem } | null;
 
 /**
  * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
@@ -169,7 +171,17 @@ export async function takeLabelPhoto(source: 'camera' | 'library', onChecking?: 
     cache.set(id, data);
     const saved = await put(id, data);
     notify();
-    return { id, saved, data };
+    // oštrija kopija samo za čitanje etikete (sitna slova na etiketi trebaju više piksela i manje sažimanja)
+    let ocr: string | undefined;
+    try {
+      const big = ImageManipulator.manipulate(a.uri);
+      if (a.width > OCR_SIDE || a.height > OCR_SIDE) big.resize(a.width >= a.height ? { width: OCR_SIDE } : { height: OCR_SIDE });
+      const o = await (await big.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
+      if (o.base64) ocr = o.base64.startsWith('data:') ? o.base64 : 'data:image/jpeg;base64,' + o.base64;
+    } catch {
+      ocr = undefined;
+    }
+    return { id, saved, data, ocr };
   } catch {
     return { error: 'failed' };
   }

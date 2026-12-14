@@ -40,6 +40,12 @@ export type Review = {
   updatedAt: number;
 };
 
+/** Podaci o vinu koji se upisuju u analizi. */
+export type WineInfo = { name?: string; producer?: string; sort?: string; region?: string; type?: WineType };
+
+/** Analiza vina koje još nije u popisu (vino se stvori pri spremanju). */
+export const NEW_WINE = 'new';
+
 /** Recenzija u izradi (polja su tekst dok ih korisnik upisuje). */
 export type Draft = {
   wineId: string | null;
@@ -51,8 +57,12 @@ export type Draft = {
   level: Level;
   glass: string | null;
   photo?: string | null;
-  /** Sorta pročitana s etikete (ako vino nema upisanu sortu). */
+  /** Sorta pročitana s etikete (ako vino nema upisanu sortu) – stari zapis, sada u `info.sort`. */
   sort?: string;
+  /** Podaci o vinu upisani u analizi: za novo vino svi, za postojeće samo oni koji mu nedostaju. */
+  info?: WineInfo;
+  /** Fotografija iz Skeniraj je već pročitana (ne čita se ponovno). */
+  scanned?: boolean;
   values: Record<string, string[]>;
   notes: string;
   public: boolean;

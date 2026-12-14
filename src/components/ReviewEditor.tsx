@@ -1,23 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems } from '../data/form';
+import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { router } from 'expo-router';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
-import type { Draft, Wine } from '../logic/types';
-import { validateDraft } from '../store';
+import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
+import { draftInfo, useApp, validateDraft } from '../store';
+import { matchCatalog } from '../logic/catalogMatch';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
-import { body, C, paletteFor } from '../theme';
+import { body, C, head, paletteFor } from '../theme';
 import { Dial } from './Dial';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
-import { readLabel } from '../logic/labelRead';
+import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
 import { Pour } from './Pour';
 import { useColourFade } from './useColourFade';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, LiquidView, H, Row, T, Tone } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -33,6 +34,13 @@ const num = (s: string) => parseFloat(s.replace(',', '.'));
 const fmtNum = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 /** Raspon cijene za upisani iznos (za medijan i tražilicu). */
 const priceRange = (eur: number) => (eur <= 10 ? 'p0' : eur <= 20 ? 'p1' : eur <= 35 ? 'p2' : eur <= 60 ? 'p3' : eur <= 100 ? 'p4' : 'p5');
+
+// šanse za kapljice / mjehuriće na odgovorima i gumbima u analizi, prema razini
+const POLICY = { 1: { drop: 0.85, bubble: 0 }, 2: { drop: 0.4, bubble: 0 }, 3: { drop: 0.1, bubble: 0.2 } } as const;
+
+const INFO_FIELDS = ['name', 'producer', 'sort', 'region', 'type'] as const;
+type InfoKey = (typeof INFO_FIELDS)[number];
+const normTxt = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
 type Props = {
   wine: Wine;
@@ -70,6 +78,15 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [customText, setCustomText] = useState('');
   const [customErr, setCustomErr] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
+  const [infoText, setInfoText] = useState('');
+  // kapljice / mjehurići na gumbima razina (brojač po gumbu) i njihove veličine
+  const [lvFx, setLvFx] = useState([0, 0, 0]);
+  const [lvSize, setLvSize] = useState([{ w: 0, h: 0 }, { w: 0, h: 0 }, { w: 0, h: 0 }]);
+  const [infoErr, setInfoErr] = useState<string | null>(null);
+  // vino prepoznato s etikete (iz baze) – „Nije to vino?” vraća na podatke pročitane s etikete
+  const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
+  const catalog = useApp((s) => s.catalog);
+  const linkDraftWine = useApp((s) => s.linkDraftWine);
   const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
 
@@ -110,18 +127,61 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     dropPhoto(draft.photo);
     onChange({ photo: res.id });
     setPhotoMsg(res.saved ? null : t('photoNotSaved'));
-    // s etikete se pročitaju berba, alkohol i sorta i upišu tamo gdje još ništa nije upisano
+    setMatched(null);
+    await readAndFill(res.ocr || res.data);
+  };
+  // s etikete se pročitaju berba, alkohol, sorta, naziv, vinarija, podrijetlo i vrsta i upišu tamo gdje još ništa nije upisano;
+  // novo vino se usporedi s bazom vina i, ako se jasno prepozna, analiza se poveže s tim vinom
+  const readAndFill = async (img: string) => {
     setLabelMsg(t('labelReading'));
-    const info = await readLabel(res.data);
+    const info: LabelInfo = await readLabel(img);
     const d = draftRef.current;
-    const patch: Partial<Draft> = {};
+    const nowNew = d.wineId === NEW_WINE;
+    const patch: Partial<Draft> = { scanned: true };
     if (info.year && !d.year) patch.year = info.year;
     if (info.alcohol && !d.alcohol) patch.alcohol = info.alcohol;
-    if (info.sort && !wine.sort && !d.sort) patch.sort = info.sort;
-    if (Object.keys(patch).length) onChange(patch);
-    const found = [patch.sort, patch.year, patch.alcohol ? patch.alcohol + ' %' : ''].filter(Boolean).join(' · ');
+    const cur = draftInfo(d);
+    const next: WineInfo = { ...cur };
+    const keys: InfoKey[] = nowNew ? ['name', 'producer', 'sort', 'region', 'type'] : ['producer', 'sort', 'region'];
+    const added = keys.filter((k) => {
+      const v = info[k];
+      if (!v || next[k] || (!nowNew && wine[k as 'producer' | 'sort' | 'region'])) return false;
+      (next as Record<string, string>)[k] = v;
+      return true;
+    });
+    if (added.length) patch.info = next;
+    if (nowNew && added.includes('type') && next.type) {
+      patch.type = next.type;
+      if (!d.glass || d.glass === defaultGlass(d.type).id) patch.glass = defaultGlass(next.type).id;
+    }
+    const hit = nowNew && info.text ? matchCatalog(info.text, catalog) : undefined;
+    onChange(patch);
+    if (hit) {
+      linkDraftWine(hit.id);
+      setMatched({ name: hit.name, info: next });
+      setLabelMsg(t('labelMatched', { v: [hit.name, hit.producer].filter(Boolean).join(' · ') }));
+      return;
+    }
+    const typeName = (id?: WineType) => WINE_TYPES.find((x) => x.id === id)?.[lang] || '';
+    const found = [...added.map((k) => (k === 'type' ? typeName(next.type) : next[k])), patch.year, patch.alcohol ? patch.alcohol + ' %' : ''].filter(Boolean).join(' · ');
     setLabelMsg(found ? t('labelRead', { v: found }) : null);
-    if (found) setTimeout(() => setLabelMsg(null), 4000);
+    if (found) setTimeout(() => setLabelMsg(null), 5000);
+  };
+  // fotografija koja je stigla iz Skeniraj pročita se jednom, čim se analiza otvori
+  const readRef = useRef(readAndFill);
+  useEffect(() => {
+    readRef.current = readAndFill;
+  });
+  useEffect(() => {
+    if (mode !== 'new' || !draft.photo || draft.scanned || !photoUri) return;
+    void readRef.current(photoUri);
+  }, [mode, draft.photo, draft.scanned, photoUri]);
+  // „Nije to vino?” – analiza se odvoji od prepoznatog vina i vrati na podatke pročitane s etikete
+  const unlink = () => {
+    if (!matched) return;
+    onChange({ wineId: NEW_WINE, info: matched.info, ...(matched.info.type ? { type: matched.info.type } : null) });
+    setMatched(null);
+    setLabelMsg(null);
   };
   const removePhoto = () => {
     dropPhoto(draft.photo);
@@ -179,7 +239,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     const miss = onSave(pub);
     setMissing(miss || []);
   };
-  const missLabels = missing.map((m) => (m === 'year' ? t('year') : m === 'alcohol' ? t('alcohol') : m === 'price' ? t('price') : t('wineName')));
+  // popis „nedostaje” se smanjuje kako se polja upisuju (ne čeka novi pokušaj spremanja)
+  const liveBad = validateDraft(draft);
+  const liveMissing: string[] = liveBad && !liveBad.ok ? liveBad.missing : [];
+  const shownMissing = missing.filter((m) => liveMissing.includes(m));
+  const missLabels = shownMissing.map((m) => (m === 'year' ? t('year') : m === 'alcohol' ? t('alcohol') : m === 'price' ? t('price') : m === 'producer' ? t('producer') : m === 'sort' ? t('sort') : m === 'region' ? t('region') : m === 'type' ? t('wineType') : t('wineName')));
   // kotačići za berbu, alkohol i cijenu (vrijednost se računa tek kad se kotač zavrti ili dodirne)
   const own: WheelItem = { value: OWN, label: t('ownEntry'), small: true };
   const yearItems = [...YEARS, own];
@@ -246,11 +310,76 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   ];
   const openW = wheels.find((w) => w.key === openWheel);
   const hasPhoto = !!draft.photo || !!wine.img;
-  const draftSort = draft.sort || '';
+  // podaci o vinu: novo vino ih sve upisuje u analizi; postojećem se mogu upisati samo oni koji mu nedostaju
+  const isNew = draft.wineId === NEW_WINE;
+  const winfo = draftInfo(draft);
+  const infoVal = (k: InfoKey): string => {
+    if (k === 'type') {
+      const wt = WINE_TYPES.find((x) => x.id === (isNew ? winfo.type : wine.type));
+      return wt ? wt[lang] : '';
+    }
+    return (isNew ? '' : wine[k]) || winfo[k] || '';
+  };
+  const infoEditable = (k: InfoKey) => isNew || (k !== 'type' && !wine[k]);
+  const infoTitle = (k: InfoKey) => (k === 'name' ? t('nameShort') : k === 'producer' ? t('producer') : k === 'sort' ? t('sort') : k === 'region' ? t('region') : t('typeShort'));
+  const setInfoField = (k: InfoKey, v: string) => {
+    const patch: Partial<Draft> = { info: { ...(draftRef.current.info || {}), ...(k === 'sort' || !draftRef.current.sort ? {} : { sort: draftRef.current.sort }), [k]: v } };
+    if (k === 'type') {
+      // vrsta mijenja pitanja i predodređenu čašu (ako čaša nije sam odabrana)
+      const tp = v as WineType;
+      patch.type = tp;
+      if (!draft.glass || draft.glass === defaultGlass(draft.type).id) patch.glass = defaultGlass(tp).id;
+    }
+    onChange(patch);
+  };
+  const openInfo = (k: InfoKey) => {
+    if (openWheel === k) return closeWheel();
+    setOpenWheel(k);
+    setCustomFor(null);
+    setCustomErr(null);
+    setInfoText(k === 'type' ? '' : infoVal(k));
+    setInfoErr(null);
+  };
+  const commitInfo = (k: InfoKey, value?: string) => {
+    const v = (value ?? infoText).trim();
+    if (!v) return setInfoErr(t('needField', { f: infoTitle(k) }));
+    const blocked = findBlocked(v);
+    if (blocked) return setInfoErr(t('badWords', { w: blocked }));
+    setInfoField(k, v);
+    closeWheel();
+  };
+  const infoKey = (INFO_FIELDS as readonly string[]).includes(openWheel || '') ? (openWheel as InfoKey) : null;
+  const suggestions = (k: InfoKey): string[] => {
+    const q = normTxt(infoText.trim());
+    if (q.length < 2 || (k !== 'sort' && k !== 'region')) return [];
+    const list = k === 'sort' ? GRAPES : REGION_NAMES;
+    return list.filter((g) => normTxt(g).includes(q) && normTxt(g) !== q).slice(0, 8);
+  };
+  // podatak o vinu u vrhu: upisan = samo vrijednost; može se upisati = podcrtano (dok je prazno piše naziv polja)
+  const infoField = (k: InfoKey) => {
+    const v = infoVal(k);
+    const big = k === 'name';
+    const size = big ? (v.length <= 22 ? 25 : v.length <= 40 ? 21 : 18) : 15;
+    const font = big ? head : body(600);
+    if (!infoEditable(k)) return v ? <Text key={k} style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{v}</Text> : null;
+    const bad = shownMissing.includes(k);
+    const open = openWheel === k;
+    return (
+      <Text
+        key={k}
+        onPress={() => openInfo(k)}
+        accessibilityRole="button"
+        accessibilityLabel={`${infoTitle(k)}: ${v || t('choosePrice')}`}
+        style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: bad ? C.danger : open ? pFields.selText : v ? pHead.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+      >
+        {v || infoTitle(k)}
+      </Text>
+    );
+  };
   const field = (key: string) => {
     const w = wheels.find((x) => x.key === key);
     if (!w) return null;
-    const bad = missing.includes(w.key);
+    const bad = shownMissing.includes(w.key);
     const open = openWheel === w.key;
     return (
       <Text
@@ -263,7 +392,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         }}
         accessibilityRole="button"
         accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
-        style={[body(w.shown ? 700 : 600), { fontSize: 13, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+        style={[body(w.shown ? 700 : 600), { fontSize: 15, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
       >
         {w.shown || w.title}
       </Text>
@@ -360,7 +489,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: C.chipLine, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: C.panel, textAlignVertical: 'top' }]}
             />
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
-            {missing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
+            {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
             {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
           </View>
@@ -371,33 +500,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
 
   return (
+    <DripPolicyProvider value={POLICY[draft.level]}>
     <Tone wine={colour} d={1}>
-      {/* vrh: „Spremi recenziju”; naziv i podaci na sredini; ispod fotografija butelje s ikonom za skeniranje desno */}
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 10 }}>
+      {/* vrh: „Spremi analizu”; ispod fotografija etikete lijevo, a desno podaci o vinu (svaki u svom retku) */}
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
         <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
-        {/* naziv na sredini, ispod svi podaci o vinu u jednom (centriranom) retku */}
-        <View style={{ gap: 4, alignItems: 'center' }}>
-          <H size={wine.name.length <= 22 ? 26 : wine.name.length <= 40 ? 21 : 18} numberOfLines={3} center>{wine.name}</H>
-          {/* berba, alkohol i cijena su samo vrijednosti (podcrtane = mogu se dodirnuti); dok nisu upisane piše naziv */}
-          <Text style={[body(500), { fontSize: 13, lineHeight: 20, color: C.muted, textAlign: 'center' }]}>
-            {[draftSort || wine.sort, wine.producer, wine.region].filter(Boolean).join(' · ')}
-            {[draftSort || wine.sort, wine.producer, wine.region].some(Boolean) ? ' · ' : ''}
-            {field('year')}
-            {' · '}
-            {field('alcohol')}
-            {' · '}
-            {field('price')}
-          </Text>
-          {onChangeWine ? (
-            <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
-              <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-          {hasPhoto ? <View style={{ width: 52 }} /> : null}
-          <View style={{ alignItems: 'center', gap: 4 }}>
-            {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
             <Pressable
               onPress={() => {
                 if (draft.photo && photoUri) setViewer({ uri: photoUri });
@@ -420,16 +530,42 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 </>
               )}
             </Pressable>
-            {draft.photo ? (
-              <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 24, justifyContent: 'center' }}>
-                <Text style={[body(600), { fontSize: 11, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
+            {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i „Ukloni sliku” */}
+            {hasPhoto ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+                  <ScanIcon size={18} color={pHead.text} />
+                </Pressable>
+                {draft.photo ? (
+                  <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ minHeight: 30, justifyContent: 'center' }}>
+                    <Text style={[body(600), { fontSize: 11, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+          {/* podaci o vinu: naziv, vinarija, sorta, podrijetlo · vrsta, berba · alkohol, cijena */}
+          <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+            {infoField('name')}
+            {infoField('producer')}
+            {infoField('sort')}
+            <Text style={[body(600), { fontSize: 15, lineHeight: 20, color: pHead.text }]}>
+              {infoField('region')}
+              {infoVal('region') || infoEditable('region') ? ' · ' : ''}
+              {infoField('type')}
+            </Text>
+            <Text style={[body(600), { fontSize: 15, lineHeight: 20, color: C.muted }]}>
+              {field('year')}
+              {' · '}
+              {field('alcohol')}
+            </Text>
+            <Text style={[body(600), { fontSize: 15, lineHeight: 20 }]}>{field('price')}</Text>
+            {onChangeWine ? (
+              <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
+                <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
               </Pressable>
             ) : null}
           </View>
-          {/* skeniranje: mobitel ponudi kameru ili galeriju; bez fotografije okvir „Etiketa” sam skenira, pa gumba sa strane nema */}
-          {hasPhoto ? <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
-            <ScanIcon size={24} color={pHead.text} />
-          </Pressable> : null}
         </View>
       </View>
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={viewer?.caption} onClose={() => setViewer(null)} />
@@ -437,9 +573,47 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       <Tone d={0.9}>
       {photoMsg ? <T size={12} color={C.danger} center style={{ paddingHorizontal: 20, paddingTop: 6 }}>{photoMsg}</T> : null}
       {labelMsg ? <T size={12} color={pHead.selText} center style={{ paddingHorizontal: 20, paddingTop: 4 }}>{labelMsg}</T> : null}
+      {matched && !isNew ? (
+        <Pressable onPress={unlink} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 30, justifyContent: 'center', paddingHorizontal: 8 }}>
+          <T size={12} w={700} color={pHead.text} style={{ textDecorationLine: 'underline' }}>{t('notThisWine')}</T>
+        </Pressable>
+      ) : null}
       </Tone>
 
       <Tone d={0.8}>
+      {/* upis podatka o vinu (naziv, vinarija, sorta, podrijetlo) ili odabir vrste */}
+      {infoKey ? (
+        <View style={{ alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, gap: 8 }}>
+          <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{infoTitle(infoKey).toUpperCase()}</T>
+          {infoKey === 'type' ? (
+            <Row wrap center gap={6} style={{ rowGap: 8 }}>
+              {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => { setInfoField('type', wt.id); closeWheel(); }} />)}
+            </Row>
+          ) : (
+            <>
+              <TextInput
+                value={infoText}
+                onChangeText={(v) => { setInfoText(v); setInfoErr(null); }}
+                maxLength={60}
+                autoFocus
+                returnKeyType="done"
+                placeholder={infoTitle(infoKey)}
+                placeholderTextColor={C.dim}
+                accessibilityLabel={infoTitle(infoKey)}
+                onSubmitEditing={() => commitInfo(infoKey)}
+                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderRadius: 10, borderWidth: 1, borderColor: infoErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 16, textAlign: 'center', backgroundColor: C.panel, paddingHorizontal: 10 }]}
+              />
+              {suggestions(infoKey).length ? (
+                <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                  {suggestions(infoKey).map((g) => <Chip key={g} small label={g} onPress={() => commitInfo(infoKey, g)} />)}
+                </Row>
+              ) : null}
+              <Chip small on label={t('ok')} onPress={() => commitInfo(infoKey)} />
+            </>
+          )}
+          {infoErr ? <T size={12} color={C.danger} center>{infoErr}</T> : null}
+        </View>
+      ) : null}
       {/* kotačić se pojavi tek na dodir male oznake u vrhu (Berba / Alkohol / Cijena) */}
       {openW ? (
         <View style={{ alignItems: 'center', paddingTop: 10, gap: 4 }}>
@@ -490,16 +664,29 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
         </View>
       ) : null}
-      {missing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
+      {shownMissing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
       </Tone>
 
       <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 14 }}>
         {LEVELS.map((lv, i) => {
           const on = draft.level === i + 1;
           return (
-            <Pressable key={i} onPress={() => { onChange({ level: (i + 1) as 1 | 2 | 3 }); flashCounts(); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
-              <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pLevels.sel : 'transparent' }}>
+            <Pressable
+              key={i}
+              onPress={() => {
+                onChange({ level: (i + 1) as 1 | 2 | 3 });
+                flashCounts();
+                // Početnik: uvijek kapljice; Amater: kapljice u pola slučajeva; Profesionalac: uvijek mjehurići
+                if (i === 0 || (i === 1 && Math.random() < 0.5)) setLvFx((f) => f.map((n, k) => (k === i ? n + 1 : n)));
+                if (i === 2) setLvFx((f) => f.map((n, k) => (k === i ? n + 1 : n)));
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, zIndex: 2 }}
+            >
+              <View onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setLvSize((sz) => (sz[i].w === w && sz[i].h === h ? sz : sz.map((x, k) => (k === i ? { w, h } : x)))); }} style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pLevels.sel : 'transparent' }}>
                 <Text style={[body(600), { fontSize: 14, color: on ? pLevels.selText : pLevels.muted }]}>{tr(lv, lang)}</Text>
+                <FxLayer fire={lvFx[i]} kind={i === 2 ? 'bubble' : 'drip'} w={lvSize[i].w} h={lvSize[i].h} colour={pLevels.sel} />
               </View>
               <Animated.View style={{ opacity: countsFade }}>
                 {/* odabrana razina: značka s brojem je „tekuća” */}
@@ -549,5 +736,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         </Tone>
       </Modal>
     </Tone>
+    </DripPolicyProvider>
   );
 }

@@ -7,7 +7,7 @@ import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow } from '../../comp
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
-import { resultsLabel, useT } from '../../i18n';
+import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
 import type { Template } from '../../logic/types';
@@ -25,6 +25,7 @@ export default function SearchTab() {
   const myWines = useApp((x) => x.myWines);
   const catalog = useApp((s) => s.catalog);
   const myReviews = useApp((x) => x.myReviews);
+  const startNewReview = useApp((x) => x.startNewReview);
   const [picker, setPicker] = useState(false);
   // razina kriterija u popisu (kao u recenziji: viša razina uključuje i niže); zadano ona iz recenzije
   const draftLevel = useApp((x) => x.draft.level);
@@ -196,7 +197,7 @@ export default function SearchTab() {
                 <H size={21}>{w.name}</H>
                 {w.demo ? <DemoTag /> : null}
               </View>
-              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
+              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang] : ''}</T>
               {line ? <T size={12} color={C.gold}>{line}</T> : null}
             </View>
             {/* fotografija butelje u gornjem desnom kutu; dodir je otvara u punoj kvaliteti */}
@@ -214,7 +215,7 @@ export default function SearchTab() {
       {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => router.push({ pathname: '/novo-vino', params: { name: s.q } })} />
+        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(null, s.q); router.navigate('/'); }} />
       </View>
     </ScrollView>
   );

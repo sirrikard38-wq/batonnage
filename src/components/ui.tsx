@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { burst } from './Burst';
 import { blob, useLiquidClock } from './liquid';
@@ -138,6 +138,98 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
   return drops;
 }
 
+/**
+ * Šanse za kapljice i mjehuriće ovise o razini u analizi (Početnik / Amater / Profesionalac).
+ * Izvan analize nema pravila pa vrijedi zadano (odgovori 15 %, gumbi prema `drip`).
+ */
+export type DripPolicy = { drop: number; bubble: number };
+const DripCtx = createContext<DripPolicy | null>(null);
+export const DripPolicyProvider = DripCtx.Provider;
+type Fx = 'drip' | 'bubble' | null;
+function roll(p: DripPolicy): Fx {
+  const r = Math.random();
+  return r < p.drop ? 'drip' : r < p.drop + p.bubble ? 'bubble' : null;
+}
+
+type Bubble = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number; ph: number };
+
+/** Mjehurići: izađu oko gumba, malo lebde i puknu (zadnji dio života: napuhnu se, rub se raspe u kapljice). */
+function useBubbles(fire: number, w: number, h: number): Bubble[] {
+  const [list, setList] = useState<Bubble[]>([]);
+  const done = useRef(fire);
+  useEffect(() => {
+    if (fire === done.current || !w) return;
+    done.current = fire;
+    const R = Math.random;
+    let bs: Bubble[] = Array.from({ length: 3 + Math.floor(R() * 4) }, (_, i) => {
+      const side = Math.floor(R() * 3); // 0 gore, 1 lijevo, 2 desno
+      const x = side === 0 ? w * (0.1 + R() * 0.8) : side === 1 ? -2 : w + 2;
+      const y = side === 0 ? -2 : h * (0.2 + R() * 0.6);
+      return { x, y, vx: side === 1 ? -(8 + R() * 18) : side === 2 ? 8 + R() * 18 : (R() - 0.5) * 20, vy: -(18 + R() * 30), r: 4 + R() * 5.5, age: -i * (0.05 + R() * 0.08), life: 0.9 + R() * 0.6, ph: R() * 6 };
+    });
+    let raf = 0;
+    let last = 0;
+    const step = (now: number) => {
+      const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
+      last = now;
+      bs = bs.map((b) => (b.age < 0 ? { ...b, age: b.age + dt } : { ...b, x: b.x + (b.vx + Math.sin(b.ph + b.age * 9) * 14) * dt, y: b.y + b.vy * dt, vx: b.vx * (1 - 1.5 * dt), age: b.age + dt })).filter((b) => b.age < b.life);
+      setList(bs);
+      if (bs.length) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      setList([]);
+    };
+  }, [fire, w, h]);
+  return list;
+}
+
+function BubbleLayer({ w, h, bubbles, colour }: { w: number; h: number; bubbles: Bubble[]; colour: string }) {
+  if (!bubbles.length) return null;
+  const rim = mix(colour, '#FFFFFF', 0.55);
+  return (
+    <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+      {bubbles.map((b, i) => {
+        if (b.age < 0) return null;
+        const pop = Math.max(0, (b.age / b.life - 0.78) / 0.22); // 0 → 1 dok puca
+        const r = b.r * (1 + pop * 0.45);
+        return (
+          <G key={i} opacity={1 - pop}>
+            <Circle cx={b.x} cy={b.y} r={r} fill={colour} fillOpacity={0.12 * (1 - pop)} stroke={rim} strokeOpacity={0.9} strokeWidth={1.2} strokeDasharray={pop > 0 ? `${2 + (1 - pop) * 6} ${2 + pop * 6}` : undefined} />
+            {pop === 0 ? <Circle cx={b.x - r * 0.35} cy={b.y - r * 0.38} r={r * 0.22} fill="#FFFFFF" fillOpacity={0.7} /> : null}
+            {pop > 0
+              ? [0, 1, 2, 3, 4, 5].map((k) => {
+                  const a = (k / 6) * Math.PI * 2 + b.ph;
+                  const r0 = r + 1 + pop * 3;
+                  const r1 = r0 + 2 + pop * 3;
+                  return <Line key={k} x1={b.x + Math.cos(a) * r0} y1={b.y + Math.sin(a) * r0} x2={b.x + Math.cos(a) * r1} y2={b.y + Math.sin(a) * r1} stroke={rim} strokeWidth={1.1} strokeLinecap="round" />;
+                })
+              : null}
+          </G>
+        );
+      })}
+    </Svg>
+  );
+}
+
+/** Kapljice ili mjehurići bilo gdje (npr. na razinama u analizi): crta se preko elementa veličine w × h. */
+export function FxLayer({ fire, kind, w, h, colour }: { fire: number; kind: 'drip' | 'bubble'; w: number; h: number; colour: string }) {
+  const drops = useDrip(kind === 'drip' ? fire : 0, w, h, 'splash');
+  const bubbles = useBubbles(kind === 'bubble' ? fire : 0, w, h);
+  if (!w) return null;
+  return (
+    <>
+      {drops.length ? (
+        <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+          {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={colour} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
+        </Svg>
+      ) : null}
+      <BubbleLayer w={w} h={h} bubbles={bubbles} colour={colour} />
+    </>
+  );
+}
+
 /** Sam valoviti obris – jedini dio koji se osvježava ~20 puta u sekundi (gumb oko njega se ne crta ispočetka). */
 const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed, boost = 1 }: { w: number; h: number; k: number; fill: string; seed: number; boost?: number }) {
   const t = useLiquidClock(k > 0) + seed;
@@ -204,14 +296,21 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
-  // pri odabiru (15 % šanse) kapne par kapljica
+  // pri odabiru kapne par kapljica (15 % šanse; u analizi prema razini, Profesionalac ponekad dobije mjehuriće)
+  const policy = useContext(DripCtx);
   const [fire, setFire] = useState(0);
+  const [bfire, setBfire] = useState(0);
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, 'drip');
+  const bubbles = useBubbles(bfire, sz ? sz.w : 0, sz ? sz.h : 0);
   const liquid = !!sz;
   return (
     <Pressable
       onPress={() => {
-        if (on === false && !dashed && Math.random() < 0.15) setFire((f) => f + 1);
+        if (on === false && !dashed) {
+          const fx = policy ? roll(policy) : Math.random() < 0.15 ? 'drip' : null;
+          if (fx === 'drip') setFire((f) => f + 1);
+          else if (fx === 'bubble') setBfire((f) => f + 1);
+        }
         onPress?.();
       }}
       onLayout={(e) => {
@@ -232,12 +331,12 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
-        zIndex: drops.length ? 2 : 0,
+        zIndex: drops.length || bubbles.length ? 2 : 0,
         ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /></View> : null}
+      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
@@ -254,7 +353,10 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
   const [fire, setFire] = useState(0);
+  const [bfire, setBfire] = useState(0);
+  const policy = useContext(DripCtx);
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, drip >= 1 ? 'splash' : 'drip');
+  const bubbles = useBubbles(bfire, sz ? sz.w : 0, sz ? sz.h : 0);
   const liquid = primary && !!sz;
   return (
     <Pressable
@@ -266,8 +368,10 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
           return;
         }
         // kad kapljice iskoče, radnja (npr. prijelaz na drugi ekran ili prozor) krene malo kasnije da se kapljice vide
-        if (primary && !disabled && Math.random() < drip) {
-          setFire((f) => f + 1);
+        const fx: Fx = primary && !disabled ? (policy ? roll(policy) : Math.random() < drip ? 'drip' : null) : null;
+        if (fx) {
+          if (fx === 'drip') setFire((f) => f + 1);
+          else setBfire((f) => f + 1);
           if (onPress) setTimeout(onPress, 260);
           return;
         }
@@ -284,10 +388,11 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
         backgroundColor: primary && !liquid ? pal.sel : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
-        zIndex: drops.length ? 3 : 0
+        zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}
     >
       {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
+      {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /> : null}
       <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? C.danger : pal.text }]}>{label}</Text>
     </Pressable>
   );

@@ -10,10 +10,10 @@ import { H, Row, T, usePal } from './ui';
 import { GrapeBar, Vine, VineSlot } from './Vine';
 
 const unitFor = (lang: Lang) => (n: number) => {
-  if (lang === 'en') return n === 1 ? 'review' : 'reviews';
+  if (lang === 'en') return n === 1 ? 'analysis' : 'analyses';
   const a = n % 10;
   const b = n % 100;
-  return a >= 2 && a <= 4 && !(b >= 12 && b <= 14) ? 'recenzije' : 'recenzija';
+  return a >= 2 && a <= 4 && !(b >= 12 && b <= 14) ? 'analize' : 'analiza';
 };
 
 /** Grozdovi za lozu: ljestvica pokazuje sve stupnjeve, ostalo samo dane odgovore. */

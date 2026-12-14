@@ -8,7 +8,7 @@ import { LogoMark, PhotoThumb } from '../../components/parts';
 import { Btn, Chip, H, Label, Row, T, TapRow } from '../../components/ui';
 import { ITEM_BY_KEY, optionLabel } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
-import { useT } from '../../i18n';
+import { useT, reviewsLabel } from '../../i18n';
 import { allWines, useApp } from '../../store';
 import { C, paletteFor } from '../../theme';
 
@@ -49,7 +49,7 @@ export default function CellarTab() {
       </Pressable>
       <Row gap={10} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
-        <T size={13} color={C.muted}>{list.length} {list.length === 1 ? t('reviewsOne') : t('reviews')}</T>
+        <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
       {!list.length ? (
         <View style={{ gap: 12, padding: 16, borderRadius: 16, backgroundColor: C.panel }}>
@@ -63,7 +63,7 @@ export default function CellarTab() {
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
         const col = wineColour(w.type, (r.values.boja || [])[0]);
         return (
-          <TapRow key={r.id} onPress={() => router.push({ pathname: '/recenzija/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
+          <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
             <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
               <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
             </View>
