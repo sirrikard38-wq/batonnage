@@ -1,7 +1,7 @@
 {
   "name": "Bâtonnage",
   "short_name": "Bâtonnage",
-  "description": "Vinski dnevnik i degustacijske recenzije",
+  "description": "Vinski dnevnik i degustacijske analize",
   "lang": "hr",
   "start_url": ".",
   "scope": ".",
