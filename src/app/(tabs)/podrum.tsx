@@ -1,36 +1,26 @@
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { MiniGlass } from '../../components/Glass';
-import { LogoMark, PhotoThumb } from '../../components/parts';
-import { Btn, Chip, H, Label, Row, T, TapRow } from '../../components/ui';
-import { ITEM_BY_KEY, optionLabel } from '../../data/form';
-import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
+import { LogoMark } from '../../components/parts';
+import { MyReviews } from '../../components/MyReviews';
+import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
 import { useT, reviewsLabel } from '../../i18n';
-import { allWines, useApp } from '../../store';
-import { C, paletteFor } from '../../theme';
+import { useApp } from '../../store';
+import { C } from '../../theme';
 
 export default function CellarTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const myReviews = useApp((s) => s.myReviews);
-  const myWines = useApp((s) => s.myWines);
-  const catalog = useApp((s) => s.catalog);
   const setLang = useApp((s) => s.setLang);
   const defaultPublic = useApp((s) => s.defaultPublic);
   const setDefaultPublic = useApp((s) => s.setDefaultPublic);
   const resetAll = useApp((s) => s.resetAll);
   const [confirm, setConfirm] = useState(false);
-  const wineById = useMemo(() => new Map(allWines(myWines, catalog).map((w) => [w.id, w])), [myWines, catalog]);
-  const list = useMemo(() => [...myReviews].sort((a, b) => b.updatedAt - a.updatedAt), [myReviews]);
-  // recenzije se crtaju u obrocima (i s tisućama recenzija Podrum se otvara odmah)
-  const [shown, setShown] = useState(30);
-
-  const summary = (values: Record<string, string[]>) =>
-    ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
+  const list = myReviews;
 
   return (
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
@@ -58,26 +48,8 @@ export default function CellarTab() {
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
       ) : null}
-      {list.slice(0, shown).map((r) => {
-        const w = wineById.get(r.wineId);
-        if (!w) return null;
-        const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
-        const col = wineColour(w.type, (r.values.boja || [])[0]);
-        return (
-          <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
-            <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-              <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
-            </View>
-            {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
-            <View style={{ flex: 1, gap: 2 }}>
-              <H size={19}>{w.name} {r.year}</H>
-              <T size={12} color={C.muted}>{w.producer} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')} · {r.public ? t('public') : t('private')}</T>
-              {summary(r.values) ? <T size={12} color={paletteFor(col, 1).text} numberOfLines={1}>{summary(r.values)}</T> : null}
-            </View>
-          </TapRow>
-        );
-      })}
-      {list.length > shown ? <Chip dashed label={t('showMore', { n: list.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
+      {/* moje analize: javno / privatno, sortiranje i filteri */}
+      <MyReviews />
 
       <View style={{ gap: 12, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
         <Label color={C.muted}>{t('settings').toUpperCase()}</Label>

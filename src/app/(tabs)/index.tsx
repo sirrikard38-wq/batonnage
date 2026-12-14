@@ -1,10 +1,11 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T, TapRow } from '../../components/ui';
 import { WineList } from '../../components/WineList';
+import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
@@ -25,6 +26,7 @@ export default function ReviewTab() {
   const catalogState = useApp((s) => s.catalogState);
   const myReviews = useApp((s) => s.myReviews);
   const [q, setQ] = useState('');
+  const [mineOpen, setMineOpen] = useState(false);
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);
   const openSeq = useApp((s) => s.openSeq);
@@ -81,6 +83,16 @@ export default function ReviewTab() {
         ) : null}
         {/* natpis + ~40 točaka sa svake strane, na sredini */}
         <Btn label={t('addWine')} celebrate liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => startNewReview(null, q)} />
+        {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
+        {myReviews.length ? (
+          <View style={{ gap: 12 }}>
+            <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+              <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
+              <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
+            </Pressable>
+            {mineOpen ? <MyReviews /> : null}
+          </View>
+        ) : null}
         <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
         <View style={{ height: 8 }} />
         {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}

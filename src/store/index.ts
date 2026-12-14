@@ -227,6 +227,8 @@ type AppState = {
   saveDraft: () => SaveResult;
   saveReview: (id: string, d: Draft) => SaveResult;
   deleteReview: (id: string) => void;
+  /** Analiza se u bilo kojem trenutku prebaci u javnu ili privatnu. */
+  setReviewPublic: (id: string, pub: boolean) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
@@ -457,6 +459,7 @@ export const useApp = create<AppState>()(
         set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)), myWines: withInfo(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, draftInfo(d)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
+      setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
         set({ myReviews: get().myReviews.filter((r) => r.id !== id) });
