@@ -7,6 +7,7 @@ import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
 import { yesterday } from '../logic/quiz';
+import { CurrencyCode, setCurrency } from '../logic/money';
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number };
 
@@ -232,6 +233,9 @@ type AppState = {
   deleteReview: (id: string) => void;
   /** Analiza se u bilo kojem trenutku prebaci u javnu ili privatnu. */
   setReviewPublic: (id: string, pub: boolean) => void;
+  /** Valuta prikaza cijena (spremljeno je u eurima). */
+  currency: CurrencyCode;
+  setCurrencyCode: (c: CurrencyCode) => void;
   /** Dnevni kviz: odgovori za danas, rezultat i niz dana zaredom. */
   quiz: QuizState;
   answerQuiz: (day: string, i: number, choice: number, correct: boolean, total: number) => void;
@@ -468,6 +472,11 @@ export const useApp = create<AppState>()(
         set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)), myWines: withInfo(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, draftInfo(d)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
+      currency: 'EUR',
+      setCurrencyCode: (currency) => {
+        setCurrency(currency);
+        set({ currency });
+      },
       quiz: { day: '', answers: [], score: 0, streak: 0, lastDone: null, best: 0 },
       answerQuiz: (day, i, choice, correct, total) => {
         let q = get().quiz;
@@ -517,7 +526,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ quiz: s.quiz, appIcon: s.appIcon, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );
@@ -594,3 +603,7 @@ export type { Level };
 if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
   (window as unknown as Record<string, unknown>).__bat = { useApp, DEMO_REVIEWS, DEMO_WINES };
 }
+
+// valuta prikaza prati spremljeni odabir (i nakon učitavanja iz uređaja)
+setCurrency(useApp.getState().currency);
+useApp.subscribe((st) => setCurrency(st.currency));

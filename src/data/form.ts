@@ -1,3 +1,4 @@
+import { priceRangeLabel } from '../logic/money';
 // Definicija obrasca za opisno ocjenjivanje vina.
 // Svaka stavka i svaki ponuđeni odgovor imaju stalni ID (sprema se u bazu)
 // te prijevod na hrvatski i engleski.
@@ -51,14 +52,17 @@ export const WINE_TYPES: Option[] = [
   o('desertno', 'Desertno', 'Dessert')
 ];
 
-export const PRICES: Option[] = [
-  o('p0', 'do 10 €', 'under €10'),
-  o('p1', '10–20 €', '€10–20'),
-  o('p2', '20–35 €', '€20–35'),
-  o('p3', '35–60 €', '€35–60'),
-  o('p4', '60–100 €', '€60–100'),
-  o('p5', '100 € +', '€100+')
-];
+/** Rasponi cijena (u eurima); oznake se prikazuju u valuti odabranoj u postavkama. */
+const price = (id: string): Option => ({
+  id,
+  get hr() {
+    return priceRangeLabel(id, 'hr');
+  },
+  get en() {
+    return priceRangeLabel(id, 'en');
+  }
+});
+export const PRICES: Option[] = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'].map(price);
 
 const COLOURS: Record<'white' | 'rose' | 'red', Option[]> = {
   white: [

@@ -6,7 +6,7 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
-import { LiquidView, usePal } from './ui';
+import { LiquidView, useLit, usePal } from './ui';
 
 /** Traka s čašama: naslov ČAŠA, ime odabrane čaše iznad nje i razmaknute čaše bez okvira. */
 export function GlassPicker({ value, onPick, lang, title, placeholder, width }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string; width: number }) {
@@ -269,6 +269,25 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
       {name === 'trazi' ? <><Circle cx={11} cy={11} r={7} {...p} /><Path d="M20 20l-3.5-3.5" {...p} /></> : null}
       {/* Podrum: ikona aplikacije – bâtonnage štap s vrtlogom (u crtama, kao ostale ikone) */}
       {name === 'podrum' ? <><Circle cx={12} cy={2.6} r={1.5} fill={color} /><Path d="M12 4.2 V9.2" {...p} /><Path d={LOGO_ARCS} {...p} /></> : null}
+    </Svg>
+  );
+}
+
+/** Vadičep (ikona postavki): drška u obliku slova T i spirala; pri otvaranju se spirala „zavrne”. */
+export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: number; color?: string; open?: boolean }) {
+  const k = useLit(open, 600);
+  // spirala: cik-cak luk koji se pri otvaranju zrcali (izgleda kao okretanje)
+  const sx = Math.cos(k * Math.PI * 2);
+  let d = 'M24 20';
+  for (let i = 0; i < 8; i++) {
+    const y = 20 + i * 3.3;
+    d += ` Q${(24 + (i % 2 ? -7 : 7) * sx).toFixed(2)} ${(y + 1.65).toFixed(2)} 24 ${(y + 3.3).toFixed(2)}`;
+  }
+  return (
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Path d="M8 9 Q24 3 40 9" stroke={color} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+      <Path d="M24 8 V20" stroke={color} strokeWidth={3} strokeLinecap="round" />
+      <Path d={d} stroke={color} strokeWidth={2.4} strokeLinecap="round" fill="none" />
     </Svg>
   );
 }

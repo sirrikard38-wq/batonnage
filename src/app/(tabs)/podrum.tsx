@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { LogoMark } from '../../components/parts';
+import { Corkscrew, LogoMark } from '../../components/parts';
+import { HWheel } from '../../components/HWheel';
+import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { AppIconArt, ICON_TYPES } from '../../components/AppIcon';
 import { WINE_TYPES } from '../../data/form';
-import { Btn, Chip, H, Label, Row, T } from '../../components/ui';
+import { Btn, Chip, H, Row, T } from '../../components/ui';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
-import { C } from '../../theme';
+import { C, MAX_W } from '../../theme';
 
 export default function CellarTab() {
   const { t, lang } = useT();
@@ -24,6 +26,10 @@ export default function CellarTab() {
   const appIcon = useApp((s) => s.appIcon);
   const setAppIcon = useApp((s) => s.setAppIcon);
   const [confirm, setConfirm] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const currencyCode = useApp((s) => s.currency);
+  const setCurrencyCode = useApp((s) => s.setCurrencyCode);
+  const width = Math.min(useWindowDimensions().width, MAX_W);
   const list = myReviews;
 
   return (
@@ -55,21 +61,31 @@ export default function CellarTab() {
       {/* moje analize: javno / privatno, sortiranje i filteri */}
       <MyReviews />
 
-      <View style={{ gap: 12, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
-        <Label color={C.muted}>{t('settings').toUpperCase()}</Label>
-        <Row gap={8} wrap>
-          <T size={13} style={{ width: 130 }}>{t('language')}</T>
+      {/* postavke: samo vadičep; dodir rasklopi redove s odgovorima (pitanja su jasna iz odgovora) */}
+      <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: settingsOpen ? C.gold : C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.panel2 : 'transparent' })}>
+        <Corkscrew size={44} open={settingsOpen} />
+      </Pressable>
+      {settingsOpen ? (
+      <View style={{ gap: 14, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
+        <Row gap={8} wrap center>
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
         </Row>
-        <Row gap={8} wrap>
-          <T size={13} style={{ width: 130 }}>{t('defaultPrivacy')}</T>
+        <Row gap={8} wrap center>
           <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
           <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
         </Row>
+        <HWheel
+          items={CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
+          value={currencyCode}
+          onPick={(v) => setCurrencyCode(v as CurrencyCode)}
+          width={Math.min(320, width - 72)}
+          color={C.text}
+          accent={C.gold}
+          label={t('currency')}
+        />
         {/* ikona aplikacije: boja vina, s pregledom (u aplikaciji animirana, na početnom zaslonu mirna) */}
         <View style={{ gap: 10, paddingTop: 4 }}>
-          <T size={13}>{t('appIconTitle')}</T>
           <Row gap={8} wrap style={{ rowGap: 8 }}>
             {ICON_TYPES.map((tp) => {
               const on = appIcon === tp;
@@ -104,6 +120,7 @@ export default function CellarTab() {
         <T size={12} color={C.muted}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </View>
+      ) : null}
     </BatonScroll>
   );
 }

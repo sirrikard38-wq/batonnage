@@ -16,6 +16,7 @@ import { fullImage, PhotoViewer } from './PhotoViewer';
 import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
+import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
 import { isIOS, useSwipe } from './swipe';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
@@ -317,13 +318,15 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     {
       key: 'price', title: t('price'), items: priceItems, start: 1, width: 92,
       index: pIn >= 0 ? pIn : pOwn ? WHEEL_PRICES.length : -1,
-      shown: pIn >= 0 ? priceItems[pIn].label : draft.priceExact ? draft.priceExact + ' €' : draft.price === 'p5' ? PRICES[5][lang] : '',
+      shown: pIn >= 0 ? priceItems[pIn].label : draft.priceExact ? money(num(draft.priceExact)) : draft.price === 'p5' ? PRICES[5][lang] : '',
       ph: '150', kb: 'decimal-pad' as const,
-      pick: (i: number) => (i === WHEEL_PRICES.length ? startCustom('price', draft.priceExact || '') : (onChange({ price: WHEEL_PRICES[i].id, priceExact: '' }), setCustomFor(null))),
+      pick: (i: number) => (i === WHEEL_PRICES.length ? startCustom('price', draft.priceExact ? fromEurText(num(draft.priceExact)) : '') : (onChange({ price: WHEEL_PRICES[i].id, priceExact: '' }), setCustomFor(null))),
       commit: (v: string) => {
         const n = /^\s*\d{1,5}([.,]\d{1,2})?\s*$/.test(v) ? num(v.trim()) : NaN;
         if (!(n > 0 && n < 100000)) return t('badPrice');
-        onChange({ price: priceRange(n), priceExact: fmtNum(n) });
+        // upisano u odabranoj valuti, sprema se u eurima
+        const eur = toEur(n);
+        onChange({ price: priceRange(eur), priceExact: fmtNum(eur) });
         return null;
       }
     }
@@ -407,7 +410,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         onPress={() => {
           if (open) return closeWheel();
           setOpenWheel(w.key);
-          if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? draft.priceExact || '' : w.shown.replace(' %', ''));
+          if (w.index === w.items.length - 1) startCustom(w.key, w.key === 'price' ? (draft.priceExact ? fromEurText(num(draft.priceExact)) : '') : w.shown.replace(' %', ''));
           else setCustomFor(null);
         }}
         accessibilityRole="button"

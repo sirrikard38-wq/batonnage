@@ -17,6 +17,7 @@ const S = {
     myAnalyses: 'Moje analize', allShort: 'Sve', sortBy: 'Sortiraj', filters: 'Filteri', clearFilters: 'Očisti filtere', noMatch: 'Nema analiza za odabrane filtere.', sDate: 'Datum', sRating: 'Ocjena', sName: 'Naziv', sVintage: 'Berba', sPrice: 'Cijena', sCountry: 'Država', sGrape: 'Sorta', sWinery: 'Vinarija', sType: 'Vrsta', r4: '4 i više', r3: '3 – 4', r0: 'ispod 3', rNone: 'bez ocjene', togglePublicHint: 'Dodirni za promjenu: javno ↔ privatno',
     appIconTitle: 'Ikona aplikacije', appIconInApp: 'u aplikaciji', appIconHome: 'na početnom zaslonu', appIconNote: 'Ikona u kartici preglednika mijenja se odmah. Ako je aplikacija već na početnom zaslonu mobitela, ukloni je i ponovno dodaj (Safari: Podijeli → Dodaj na početni zaslon) da se pojavi nova ikona.',
     quizTitle: 'Dnevni kviz', quizSub: '5 kratkih pitanja iz Škole vina – svaki dan nova.', quizDoneToday: 'Današnji kviz riješen: {n}/5 · niz {s} d.', quizReminder: 'Današnji kviz čeka – 5 pitanja iz Škole vina', countriesTab: 'Države', grapesTab: 'Sorte', quizCorrect: 'Točno!', quizWrong: 'Netočno – točan odgovor: {a}', quizNext: 'Sljedeće pitanje', quizFinish: 'Gotovo', quizResult: 'Danas: {n} od {m} točno', quizStreak: 'Niz: {s} dana zaredom (najbolji {b})', quizComeBack: 'Nova pitanja stižu sutra.', quizOf: 'Pitanje {i} od {m}',
+    currency: 'Valuta',
     nameShort: 'Naziv', typeShort: 'Vrsta', labelMatched: 'Prepoznato iz baze: {v}', notThisWine: 'Nije to vino?',
     newWine: 'Novo vino', wineName: 'Naziv vina', producer: 'Vinarija', sort: 'Sorta', region: 'Podrijetlo', continue: 'Dalje na analizu', cancel: 'Odustani', back: 'Natrag',
     needField: 'Upiši: {f}',
@@ -36,7 +37,7 @@ const S = {
     groupsAll: 'Odaberi grupe aroma iznad da suziš popis.', groupsOn: 'Samo arome iz odabranih grupa.',
     tabScan: 'Skeniraj', scanTitle: 'Skeniraj etiketu', scanHint: 'Slikaj etiketu pa odaberi vino s popisa ili samo upiši naziv i otvori vino.',
     whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu analizu.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić pa dodirni vrijednost ili pričekaj 2 s da se sama potvrdi.',
-    ownEntry: 'Unesi', ok: 'U redu', badYear: 'Upiši godinu od 1900. do {max}.', badAlcohol: 'Upiši alkohol od 3 do 25 %.', badPrice: 'Upiši cijenu u eurima.',
+    ownEntry: 'Unesi', ok: 'U redu', badYear: 'Upiši godinu od 1900. do {max}.', badAlcohol: 'Upiši alkohol od 3 do 25 %.', badPrice: 'Upiši cijenu (broj).',
     savePrompt: 'Kako želiš spremiti ovu analizu?', privacyHint: 'Javnu analizu vide i drugi i ulazi u medijan vina. Privatnu vidiš samo ti.', continueReview: 'Nastavi analizu',
     schoolTitle: 'Škola vina', schoolSub: 'Kako kušati, vidno, mirisno, okusno, zaključno i mane vina – kratko i s primjerima.', schoolTip: 'Savjet', schoolNext: 'Dalje', schoolMore: 'Više u Školi vina →'
   },
@@ -55,6 +56,7 @@ const S = {
     myAnalyses: 'My analyses', allShort: 'All', sortBy: 'Sort', filters: 'Filters', clearFilters: 'Clear filters', noMatch: 'No analyses match these filters.', sDate: 'Date', sRating: 'Rating', sName: 'Name', sVintage: 'Vintage', sPrice: 'Price', sCountry: 'Country', sGrape: 'Grape', sWinery: 'Winery', sType: 'Type', r4: '4 and above', r3: '3 – 4', r0: 'below 3', rNone: 'not rated', togglePublicHint: 'Tap to switch: public ↔ private',
     appIconTitle: 'App icon', appIconInApp: 'in the app', appIconHome: 'on the home screen', appIconNote: 'The browser tab icon changes right away. If the app is already on your home screen, remove it and add it again (Safari: Share → Add to Home Screen) to get the new icon.',
     quizTitle: 'Daily quiz', quizSub: '5 short questions from the Wine school – new every day.', quizDoneToday: 'Today’s quiz done: {n}/5 · streak {s} d.', quizReminder: 'Today’s quiz is waiting – 5 questions from the Wine school', countriesTab: 'Countries', grapesTab: 'Grapes', quizCorrect: 'Correct!', quizWrong: 'Wrong – the right answer: {a}', quizNext: 'Next question', quizFinish: 'Done', quizResult: 'Today: {n} of {m} correct', quizStreak: 'Streak: {s} days in a row (best {b})', quizComeBack: 'New questions arrive tomorrow.', quizOf: 'Question {i} of {m}',
+    currency: 'Currency',
     nameShort: 'Name', typeShort: 'Type', labelMatched: 'Recognised from the database: {v}', notThisWine: 'Not this wine?',
     newWine: 'New wine', wineName: 'Wine name', producer: 'Winery', sort: 'Grape', region: 'Origin', continue: 'Continue to analysis', cancel: 'Cancel', back: 'Back',
     needField: 'Enter: {f}',
@@ -74,7 +76,7 @@ const S = {
     groupsAll: 'Pick aroma groups above to narrow the list.', groupsOn: 'Only aromas from the selected groups.',
     tabScan: 'Scan', scanTitle: 'Scan a label', scanHint: 'Photograph the label, then pick the wine from the list – or just type a name and open the wine.',
     whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new analysis.', noTemplate: 'No template', wheelHint: 'Spin the wheel, then tap the value or wait 2 s for it to confirm.',
-    ownEntry: 'Enter', ok: 'OK', badYear: 'Enter a year from 1900 to {max}.', badAlcohol: 'Enter alcohol from 3 to 25 %.', badPrice: 'Enter the price in euros.',
+    ownEntry: 'Enter', ok: 'OK', badYear: 'Enter a year from 1900 to {max}.', badAlcohol: 'Enter alcohol from 3 to 25 %.', badPrice: 'Enter the price (a number).',
     savePrompt: 'How do you want to save this analysis?', privacyHint: 'A public analysis is visible to others and counts towards the wine median. A private one is only for you.', continueReview: 'Continue analysis',
     schoolTitle: 'Wine school', schoolSub: 'How to taste, sight, nose, palate, conclusion and faults – short, with examples.', schoolTip: 'Tip', schoolNext: 'Next', schoolMore: 'More in Wine school →'
   }
@@ -90,6 +92,8 @@ export function translate(lang: Lang, key: Key, vars?: Record<string, string | n
 
 export function useT() {
   const lang = useApp((s) => s.lang);
+  // valuta mijenja oznake cijena – komponente se iscrtaju ponovno
+  useApp((s) => s.currency);
   return { lang, t: (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars) };
 }
 
