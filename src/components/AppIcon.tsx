@@ -1,8 +1,7 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { WineType } from '../data/form';
-import { useLiquidClock } from './liquid';
 
 // Ikona aplikacije (vino s valom i sjajem, zlatni bâtonnage štap s vrtlogom) u boji odabranog vina.
 // Isti crtež kao datoteke u public/icons/<vrsta>/ – ovdje može biti i animiran (pregled u Postavkama).
@@ -33,15 +32,35 @@ const wave = (y: number, amp: number, t: number, close = true) => {
 };
 const BUBBLES: [number, number, number][] = [[18, 86, 1.4], [30, 74, 1.0], [70, 90, 1.6], [82, 70, 1.1], [62, 80, 0.9]];
 
+// brzina animacije ikone (štap i val) – 2,5 × brže od laganog njihanja gumba
+const SPEED = 2.5;
+
+/** Glatki sat (≈60 sličica u sekundi) samo dok je animacija uključena. */
+function useFastClock(on: boolean): number {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let raf = 0;
+    const step = (now: number) => {
+      setT((now / 1000) * SPEED);
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+  return t;
+}
+
 /** Ikona u zadanoj boji vina; `animate` = val i štap se polako miču (inače zamrznuti trenutak kao na početnom zaslonu). */
 export function AppIconArt({ type, size, animate, radius = 22 }: { type: WineType; size: number; animate?: boolean; radius?: number }) {
-  const clock = useLiquidClock(!!animate);
+  const clock = useFastClock(!!animate);
   const t = animate ? clock : 0.6;
   const c = PAL[type];
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const gid = 'ai-' + type + uid;
   const cid = 'aic' + uid;
-  const r = Math.sin(t * 1.6) * 6;
+  // štap se njiše oko točke ispod površine; u animaciji s većim zamahom
+  const r = Math.sin(t * 1.6) * (animate ? 10 : 6);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
