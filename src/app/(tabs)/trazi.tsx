@@ -4,6 +4,10 @@ import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextI
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SHOW_DEMO } from '../../data/seed';
+import { PhotoThumb, ScanIcon } from '../../components/parts';
+import { readLabel } from '../../logic/labelRead';
+import { matchCatalog } from '../../logic/catalogMatch';
+import { takeLabelPhoto } from '../../store/photos';
 import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
@@ -12,7 +16,7 @@ import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
 import type { Template } from '../../logic/types';
-import { allWines, BUILTIN_TEMPLATES, reviewsByWine, useApp, ratingsByWine } from '../../store';
+import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C } from '../../theme';
 
 export default function SearchTab() {
@@ -27,6 +31,38 @@ export default function SearchTab() {
   const catalog = useApp((s) => s.catalog);
   const myReviews = useApp((x) => x.myReviews);
   const startNewReview = useApp((x) => x.startNewReview);
+  const scanPhoto = useApp((x) => x.scanPhoto);
+  const scanFor = useApp((x) => x.scanFor);
+  const setScanPhoto = useApp((x) => x.setScanPhoto);
+  // skeniranje etikete u tražilici: prepoznato vino odmah se otvori (etiketa ide u njegovu novu analizu),
+  // a nepoznato se traži po nazivu pročitanom s etikete
+  const [busy, setBusy] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const scan = async () => {
+    if (busy) return;
+    setBusy(true);
+    setScanMsg(null);
+    const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
+    if (!res || 'error' in res) {
+      setBusy(false);
+      if (res && 'error' in res) setScanMsg({ bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') });
+      else setScanMsg(null);
+      return;
+    }
+    setScanMsg({ text: t('labelReading') });
+    const info = await readLabel(res.ocr || res.data);
+    const hit = info.text ? matchCatalog(info.text, allWines(useApp.getState().myWines, useApp.getState().catalog)) : undefined;
+    setBusy(false);
+    if (hit) {
+      setScanPhoto(res.id, hit.id);
+      setScanMsg(null);
+      router.push({ pathname: '/vino/[id]', params: { id: hit.id } });
+      return;
+    }
+    setScanPhoto(res.id, null);
+    if (info.name) setSearch({ q: info.name });
+    setScanMsg({ text: info.name ? t('scanNotFound', { v: info.name }) : t('scanNothing') });
+  };
   const [picker, setPicker] = useState(false);
   // razina kriterija u popisu (kao u recenziji: viša razina uključuje i niže); zadano ona iz recenzije
   const draftLevel = useApp((x) => x.draft.level);
@@ -39,7 +75,7 @@ export default function SearchTab() {
   const anchorTop = useRef<number | null>(null);
   const addCriterion = (key: string) => {
     // zapamti gdje je popis na zaslonu prije dodavanja
-    const go = () => setSearch({ active: [...useApp.getState().search.active, key], tpl: null });
+    const go = () => setSearch({ active: [...useApp.getState().search.active, key], tpl: null, tpls: [] });
     if (!pickRef.current) return go();
     pickRef.current.measureInWindow((_x, y) => {
       anchorTop.current = y;
@@ -64,14 +100,20 @@ export default function SearchTab() {
   const [viewer, setViewer] = useState<{ uri: string; fallback?: string } | null>(null);
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
-  // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju naizmjence (kraći red prvi)
+  // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju u kraći red
   const tplRows = useMemo(() => {
     const rows: Template[][] = [BUILTIN_TEMPLATES.slice(0, 10), BUILTIN_TEMPLATES.slice(10)];
-    myTemplates.forEach((tp) => (rows[0].length + 1 <= rows[1].length ? rows[0] : rows[1]).push(tp));
+    myTemplates.forEach((tp) => (rows[0].length <= rows[1].length ? rows[0] : rows[1]).push(tp));
     return rows;
   }, [myTemplates]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
-  const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null });
+  const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null, tpls: [] });
+  // predlošci se uključuju i isključuju (više odjednom); kad su svi isključeni, nema kriterija
+  const onTpls = activeTemplates(s);
+  const toggleTpl = (id: string) => {
+    const next = onTpls.includes(id) ? onTpls.filter((x) => x !== id) : [...onTpls, id];
+    setSearch({ tpl: null, tpls: next, ...combineTemplates(next, [...BUILTIN_TEMPLATES, ...myTemplates]) });
+  };
   const nq = norm(s.q.trim());
   // profil vina (medijan odgovora) računa se samo kad je odabran neki odgovor u kriterijima
   const needsProfile = s.active.some((k) => (s.vals[k] || []).length > 0);
@@ -90,7 +132,24 @@ export default function SearchTab() {
       style={Platform.OS === 'web' ? ({ overflowAnchor: 'none' } as object) : undefined}
       contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
     >
-      <H size={34}>{t('searchTitle')}</H>
+      {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <H size={34}>{t('searchTitle')}</H>
+        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} accessibilityState={{ busy }} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+          <ScanIcon size={24} color={pal.text} />
+        </Pressable>
+      </View>
+      {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
+      {/* skenirana etiketa koja još čeka analizu */}
+      {scanPhoto ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+          <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
+          <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
+          <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
+            <T size={12} w={600} color={C.dim} style={{ textDecorationLine: 'underline' }}>{t('removePhoto')}</T>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
         <T size={16} color={C.muted}>⌕</T>
         <TextInput value={s.q} onChangeText={(q) => setSearch({ q })} placeholder={t('searchWine')} placeholderTextColor={C.dim} accessibilityLabel={t('searchWine')} style={[body(500), { flex: 1, color: C.text, fontSize: 16, padding: 0 }]} />
@@ -103,20 +162,20 @@ export default function SearchTab() {
           <View style={{ gap: 8 }}>
             {tplRows.map((row, ri) => (
               <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>
-                {ri === 0 ? <Chip small label={t('noTemplate')} on={s.tpl === null} onPress={() => setSearch({ tpl: null, active: [], vals: {}, modes: {} })} /> : null}
                 {row.map((tp) => (
-                  <Chip key={tp.id} small label={tplName(tp)} on={s.tpl === tp.id} onPress={() => setSearch({ tpl: tp.id, active: [...tp.active], vals: JSON.parse(JSON.stringify(tp.vals)), modes: { ...tp.modes } })} />
+                  <Chip key={tp.id} small label={tplName(tp)} on={onTpls.includes(tp.id)} onPress={() => toggleTpl(tp.id)} />
                 ))}
               </View>
             ))}
           </View>
           <Chip small dashed label={t('saveTemplate')} onPress={saveTemplate} />
         </ScrollView>
-        {s.tpl && !s.tpl.startsWith('tpl-') ? (
-          <Pressable onPress={() => deleteTemplate(s.tpl as string)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
-            <T size={12} color={C.danger} w={600}>× {tplName(myTemplates.find((x) => x.id === s.tpl) || { id: '', name: '#?', active: [], vals: {}, modes: {} })}</T>
+        {/* uključeni vlastiti predlošci mogu se obrisati */}
+        {myTemplates.filter((tp) => onTpls.includes(tp.id)).map((tp) => (
+          <Pressable key={tp.id} onPress={() => deleteTemplate(tp.id)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
+            <T size={12} color={C.danger} w={600}>× {tplName(tp)}</T>
           </Pressable>
-        ) : null}
+        ))}
       </View>
 
       <T size={12} color={C.muted}>{t('searchInfo')}</T>
@@ -137,7 +196,7 @@ export default function SearchTab() {
                 onPress={() => {
                   const vals = { ...s.vals };
                   delete vals[k];
-                  setSearch({ active: s.active.filter((x) => x !== k), vals, tpl: null });
+                  setSearch({ active: s.active.filter((x) => x !== k), vals, tpl: null, tpls: [] });
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
@@ -231,7 +290,7 @@ export default function SearchTab() {
       {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(null, s.q, false); router.push('/analiza/nova'); }} />
+        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, s.q, false); setScanMsg(null); router.push('/analiza/nova'); }} />
       </View>
     </BatonScroll>
   );

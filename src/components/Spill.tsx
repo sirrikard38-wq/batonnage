@@ -19,9 +19,9 @@ const BOWL = 'M6 3 H18 C18 10 15.5 13 12 13 C8.5 13 6 10 6 3Z';
 const STEM = 'M12 13 V20 M8.5 21 H15.5';
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
-type Props = { label: string; stage: PourStage; ink: string; wine: string; size?: number; onPress: () => void };
+type Props = { label: string; stage: PourStage; ink: string; wine: string; size?: number; onPress: () => void; /** bez ikone (npr. kad nema što otvoriti) */ icon?: boolean };
 
-export function PourTitle({ label, stage, ink, wine, size = 21, onPress }: Props) {
+export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = true }: Props) {
   const id = 'pt' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const pour = useLit(stage === 1, 600); // boca nagnuta
   const full = useLit(stage === 1 || stage === 2, 1400); // vino u čaši
@@ -42,6 +42,8 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress }: Props
           <Text style={{ color: mix(ink, wine, 0.6 * smudge), textShadowColor: wine, textShadowRadius: 2.5 * smudge, textShadowOffset: { width: 0.6 * smudge, height: 1.2 * smudge } }}>{last}</Text>
         </Text>
         {/* čaša i boca desno od naziva (ne prelaze preko slova) */}
+        {icon ? (
+        <>
         {/* ikona je dio istog gumba: dodir na bocu/čašu radi isto što i dodir na naziv (veće područje za prst) */}
         <View style={{ position: 'absolute', left: '100%', top: -6, bottom: -6, marginLeft: 3, paddingHorizontal: 6, justifyContent: 'center', cursor: 'pointer' } as object}>
           <Svg width={30} height={31} viewBox="-3 -10.5 30 34" style={{ overflow: 'visible' }}>
@@ -69,6 +71,8 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress }: Props
             </G>
           </Svg>
         </View>
+        </>
+        ) : null}
       </View>
     </Pressable>
   );

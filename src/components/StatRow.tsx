@@ -5,8 +5,8 @@ import { WINE_COLOURS } from '../data/glasses';
 import { valueLabel } from '../logic/criteria';
 import type { ItemStat } from '../logic/stats';
 import { C } from '../theme';
-import { Pour } from './Pour';
-import { H, Row, T, usePal } from './ui';
+import { PourStage, PourTitle, stageOpen } from './Spill';
+import { T, usePal } from './ui';
 import { GrapeBar, Vine, VineSlot } from './Vine';
 
 const unitFor = (lang: Lang) => (n: number) => {
@@ -32,17 +32,16 @@ function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
 }
 
 /** Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora. */
-export function StatRow({ item, stat, filtered, open, onToggle, lang, noData, colour }: { item: Item; stat: ItemStat; filtered: boolean; open: boolean; onToggle: () => void; lang: Lang; noData: string; colour: string }) {
+export function StatRow({ item, stat, filtered, stage, onToggle, lang, noData, colour }: { item: Item; stat: ItemStat; filtered: boolean; /** faza ikone boce i čaše (0–3); detalji su otvoreni u fazama 1 i 3 */ stage: PourStage; onToggle: () => void; lang: Lang; noData: string; colour: string }) {
+  const open = stageOpen(stage);
   const pal = usePal();
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
     <View style={{ width: '100%', paddingBottom: 12 }}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
-        <Row gap={8} center>
-          <H size={20}>{tr(item.label, lang)}</H>
-          {n ? <Pour open={open} ink={pal.text} wine={pal.sel} /> : null}
-        </Row>
+        {/* naziv s bocom i čašom – ista ikona u četiri koraka kao u analizi */}
+        <PourTitle label={tr(item.label, lang)} stage={stage} ink={pal.text} wine={pal.sel} size={20} onPress={onToggle} icon={n > 0} />
         <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? pal.selText : pal.text} center>{n ? median : noData}</T>
       </Pressable>
       <Vine slots={slotsFor(item, stat, lang)} colour={colour} sel={pal.sel} selText={pal.selText} muted={pal.muted} total={n} unit={unitFor(lang)} />

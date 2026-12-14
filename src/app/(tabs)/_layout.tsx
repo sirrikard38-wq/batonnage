@@ -10,7 +10,7 @@ import { useColourFade } from '../../components/useColourFade';
 import { useApp } from '../../store';
 import { body, C, paletteFor } from '../../theme';
 
-const LABELS: Record<string, Key> = { index: 'tabReview', skeniraj: 'tabScan', trazi: 'tabSearch', podrum: 'tabCellar' };
+const LABELS: Record<string, Key> = { index: 'tabReview', trazi: 'tabSearch', podrum: 'tabCellar' };
 
 type BarProps = {
   state: { index: number; routes: { key: string; name: string; params?: { w?: string } }[] };
@@ -65,7 +65,6 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }} tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}>
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="skeniraj" />
       <Tabs.Screen name="trazi" />
       <Tabs.Screen name="podrum" />
     </Tabs>

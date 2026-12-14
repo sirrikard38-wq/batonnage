@@ -88,7 +88,10 @@ export type SearchState = {
   active: string[];
   vals: Record<string, string[]>;
   modes: Record<string, SearchMode>;
+  /** Stari zapis (jedan predložak) – sada `tpls`. */
   tpl: string | null;
+  /** Uključeni predlošci (može ih biti više; prazno = bez predloška). */
+  tpls?: string[];
 };
 
 export const uid = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

@@ -266,7 +266,6 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {name === 'index' ? <><Path d="M8 3h8l-1 7a3 3 0 0 1-6 0z" {...p} /><Path d="M12 13v6M8 21h8" {...p} /></> : null}
-      {name === 'skeniraj' ? <><Path d="M3 8V4.5Q3 3 4.5 3H8M16 3h3.5Q21 3 21 4.5V8M21 16v3.5q0 1.5-1.5 1.5H16M8 21H4.5Q3 21 3 19.5V16" {...p} /><Path d="M8.5 7.5h7v9h-7z" {...p} /></> : null}
       {name === 'trazi' ? <><Circle cx={11} cy={11} r={7} {...p} /><Path d="M20 20l-3.5-3.5" {...p} /></> : null}
       {/* Podrum: ikona aplikacije – bâtonnage štap s vrtlogom (u crtama, kao ostale ikone) */}
       {name === 'podrum' ? <><Circle cx={12} cy={2.6} r={1.5} fill={color} /><Path d="M12 4.2 V9.2" {...p} /><Path d={LOGO_ARCS} {...p} /></> : null}

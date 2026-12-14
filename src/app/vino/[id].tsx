@@ -8,6 +8,7 @@ import { MiniGlass } from '../../components/Glass';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
+import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow, RatingTag } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
@@ -28,6 +29,10 @@ export default function WinePage() {
   const myReviews = useApp((s) => s.myReviews);
   const active = useApp((s) => s.search.active);
   const startReview = useApp((s) => s.startReview);
+  // etiketa skenirana u Traži: ide u novu analizu ovog vina (ako je prepoznato ovo vino ili još nije odabrano)
+  const scanPhoto = useApp((s) => s.scanPhoto);
+  const scanFor = useApp((s) => s.scanFor);
+  const scanHere = !!scanPhoto && (!scanFor || scanFor === id);
   const wine = allWines(myWines, catalog).find((w) => w.id === id);
   const revs = useMemo(() => reviewsByWine(myReviews).get(id) || [], [myReviews, id]);
   const [year, setYear] = useState<number | null>(null);
@@ -37,7 +42,8 @@ export default function WinePage() {
   const items = wine ? visibleItems(wine.type, lvl) : [];
   const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
   const [cat, setCat] = useState<number>(firstCat);
-  const [open, setOpen] = useState<string | null>(null);
+  // ikona boce i čaše uz svaku stavku: faza 0–3 u krug (kao u analizi)
+  const [stages, setStages] = useState<Record<string, PourStage>>({});
   const [viewer, setViewer] = useState(false);
   const [ownUri, setOwnUri] = useState<string | null>(null);
   const [pos] = useState(makePosChannel);
@@ -85,8 +91,8 @@ export default function WinePage() {
             item={item}
             stat={itemStat(item, sel, wine.type)}
             filtered={active.includes(item.key)}
-            open={open === item.key}
-            onToggle={() => setOpen(open === item.key ? null : item.key)}
+            stage={stages[item.key] || 0}
+            onToggle={() => setStages((st) => ({ ...st, [item.key]: nextStage(st[item.key] || 0) }))}
             lang={lang}
             noData={t('noData')}
             colour={colour}
@@ -183,7 +189,13 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ router.push('/analiza/nova'); }} />
+        {scanHere && scanPhoto ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PhotoThumb id={scanPhoto} width={30} height={40} radius={6} />
+            <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
+          </View>
+        ) : null}
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanHere ? scanPhoto : null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ router.push('/analiza/nova'); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>

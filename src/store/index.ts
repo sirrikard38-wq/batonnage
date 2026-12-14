@@ -201,7 +201,9 @@ type AppState = {
   myTemplates: Template[];
   /** Slika etikete iz Skeniraj koja čeka da se odabere vino. */
   scanPhoto: string | null;
-  setScanPhoto: (id: string | null) => void;
+  /** Za koje je vino skenirana etiketa (prepoznato s etikete); null = za vino koje se odabere sljedeće. */
+  scanFor: string | null;
+  setScanPhoto: (id: string | null, forWine?: string | null) => void;
   /** Je li vino otvoreno na kartici Recenzija (ne pamti se – aplikacija kreće od popisa vina). */
   reviewOpen: boolean;
   /** Baza vina (učitava se iz datoteke uz aplikaciju, ne sprema se u uređaj). */
@@ -232,7 +234,30 @@ type AppState = {
 };
 
 // tražilica kreće bez predloška i bez kriterija; poslije pamti zadnji odabir
-const initialSearch: SearchState = { q: '', active: [], vals: {}, modes: {}, tpl: null };
+const initialSearch: SearchState = { q: '', active: [], vals: {}, modes: {}, tpl: null, tpls: [] };
+
+/** Uključeni predlošci (i stari zapis s jednim predloškom). */
+export const activeTemplates = (s: SearchState): string[] => s.tpls ?? (s.tpl ? [s.tpl] : []);
+
+/**
+ * Više uključenih predložaka: kriteriji se spoje (vino mora zadovoljiti sve), a kad dva predloška
+ * diraju isti kriterij, vrijedi bilo koji od njihovih odgovora.
+ */
+export function combineTemplates(ids: string[], all: Template[]): Pick<SearchState, 'active' | 'vals' | 'modes'> {
+  const active: string[] = [];
+  const vals: Record<string, string[]> = {};
+  const modes: SearchState['modes'] = {};
+  ids.forEach((id) => {
+    const tp = all.find((x) => x.id === id);
+    if (!tp) return;
+    tp.active.forEach((k) => {
+      if (!active.includes(k)) active.push(k);
+      vals[k] = [...new Set([...(vals[k] || []), ...(tp.vals[k] || [])])];
+      if (tp.modes[k]) modes[k] = tp.modes[k];
+    });
+  });
+  return { active, vals, modes };
+}
 const OLD_DEFAULT_SEARCH = JSON.stringify({ active: ['svjezina', 'seceri', 'arome'], vals: { svjezina: ['izrazena', 'visoka'], seceri: ['suho'] } });
 
 /** Grupe aroma Primarne/Sekundarne/Tercijarne su ukinute – maknemo ih iz spremljenih podataka. */
@@ -338,6 +363,7 @@ export const useApp = create<AppState>()(
       search: initialSearch,
       myTemplates: [],
       scanPhoto: null,
+      scanFor: null,
       reviewOpen: false,
       openSeq: 0,
       catalog: [],
@@ -351,10 +377,10 @@ export const useApp = create<AppState>()(
         );
       },
       setReviewOpen: (reviewOpen) => set({ reviewOpen }),
-      setScanPhoto: (id) => {
+      setScanPhoto: (id, forWine = null) => {
         const old = get().scanPhoto;
         if (old && old !== id && !photoInUse(old, get())) deletePhoto(old);
-        set({ scanPhoto: id });
+        set({ scanPhoto: id, scanFor: id ? forWine : null });
       },
       setLang: (lang) => set({ lang }),
       setDefaultPublic: (defaultPublic) => set({ defaultPublic }),
@@ -440,9 +466,9 @@ export const useApp = create<AppState>()(
         const s = get().search;
         const n = get().myTemplates.length + 1;
         const tpl: Template = { id: uid(), name: '#' + n, active: [...s.active], vals: JSON.parse(JSON.stringify(s.vals)), modes: { ...s.modes } };
-        set({ myTemplates: [...get().myTemplates, tpl], search: { ...s, tpl: tpl.id } });
+        set({ myTemplates: [...get().myTemplates, tpl], search: { ...s, tpl: null, tpls: [tpl.id] } });
       },
-      deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: get().search.tpl === id ? null : get().search.tpl } }),
+      deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: null, tpls: activeTemplates(get().search).filter((x) => x !== id) } }),
       resetAll: () => {
         deleteAllPhotos();
         set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [], scanPhoto: null });
@@ -460,7 +486,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
+      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );
