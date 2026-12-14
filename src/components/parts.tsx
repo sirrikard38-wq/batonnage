@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
@@ -273,11 +273,13 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
   );
 }
 
-/** Vadičep (ikona postavki): drška u obliku slova T i spirala; pri otvaranju se spirala „zavrne”. */
+/** Vadičep (ikona postavki): drška u obliku slova T i spirala; pri otvaranju se dvaput zavrne, nagne i poskoči. */
 export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: number; color?: string; open?: boolean }) {
-  const k = useLit(open, 600);
-  // spirala: cik-cak luk koji se pri otvaranju zrcali (izgleda kao okretanje)
-  const sx = Math.cos(k * Math.PI * 2);
+  const k = useLit(open, 900);
+  // spirala se „okreće” (zrcali) dva puta; cijeli vadičep se pri tome nagne i lagano poskoči
+  const sx = Math.cos(k * Math.PI * 4);
+  const tilt = Math.sin(k * Math.PI) * 18;
+  const hop = -Math.sin(k * Math.PI) * 4;
   let d = 'M24 20';
   for (let i = 0; i < 8; i++) {
     const y = 20 + i * 3.3;
@@ -285,9 +287,60 @@ export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: 
   }
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Path d="M8 9 Q24 3 40 9" stroke={color} strokeWidth={4.5} strokeLinecap="round" fill="none" />
-      <Path d="M24 8 V20" stroke={color} strokeWidth={3} strokeLinecap="round" />
-      <Path d={d} stroke={color} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+      <G transform={`translate(0 ${hop.toFixed(2)}) rotate(${tilt.toFixed(1)} 24 24)`}>
+        <Path d="M8 9 Q24 3 40 9" stroke={color} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+        <Path d="M24 8 V20" stroke={color} strokeWidth={3} strokeLinecap="round" />
+        <Path d={d} stroke={color} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+      </G>
     </Svg>
+  );
+}
+
+/**
+ * Postavke „iscure” iz vadičepa: tanki mlaz vina se spusti, a redovi se jedan za drugim izliju
+ * (rastu iz točke ispod vadičepa, lagano se zanjišu i smire). Zatvaranje ide unatrag pa se sakrije.
+ */
+export function PourOut({ open, colour, children: kids }: { open: boolean; colour: string; children: React.ReactNode }) {
+  const children = React.Children.toArray(kids);
+  const n = children.length;
+  const [k] = useState(() => new Animated.Value(open ? 1 : 0));
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    Animated.timing(k, { toValue: open ? 1 : 0, duration: open ? 260 + n * 140 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
+      if (finished && !open) setShown(false);
+    });
+  }, [open, n, k]);
+  if (!shown) return null;
+  const step = 1 / (n + 1);
+  return (
+    <View style={{ alignItems: 'center' }}>
+      {/* mlaz vina iz vadičepa */}
+      <Animated.View style={{ width: 3, borderRadius: 2, backgroundColor: colour, opacity: k.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.9, 0.35] }), height: k.interpolate({ inputRange: [0, step], outputRange: [0, 18], extrapolate: 'clamp' }) }} />
+      <View style={{ gap: 14, alignSelf: 'stretch', alignItems: 'center' }}>
+        {children.map((c, i) => {
+          const a = step * (i + 0.6);
+          const b = Math.min(1, a + step * 1.6);
+          return (
+            <Animated.View
+              key={i}
+              style={{
+                alignSelf: 'stretch',
+                alignItems: 'center',
+                opacity: k.interpolate({ inputRange: [a, b], outputRange: [0, 1], extrapolate: 'clamp' }),
+                transform: [
+                  { translateY: k.interpolate({ inputRange: [a, b], outputRange: [-24 - i * 10, 0], extrapolate: 'clamp' }) },
+                  // kap se izduži pa razlije u redak
+                  { scaleX: k.interpolate({ inputRange: [a, a + (b - a) * 0.5, b], outputRange: [0.15, 1.06, 1], extrapolate: 'clamp' }) },
+                  { scaleY: k.interpolate({ inputRange: [a, a + (b - a) * 0.5, b], outputRange: [1.4, 0.94, 1], extrapolate: 'clamp' }) }
+                ]
+              }}
+            >
+              {c}
+            </Animated.View>
+          );
+        })}
+      </View>
+    </View>
   );
 }

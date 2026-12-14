@@ -4,7 +4,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { Corkscrew, LogoMark } from '../../components/parts';
+import { Corkscrew, LogoMark, PourOut } from '../../components/parts';
 import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
@@ -65,8 +65,8 @@ export default function CellarTab() {
       <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: settingsOpen ? C.gold : C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.panel2 : 'transparent' })}>
         <Corkscrew size={44} open={settingsOpen} />
       </Pressable>
-      {settingsOpen ? (
-      <View style={{ gap: 14, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
+      {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
+      <PourOut open={settingsOpen} colour={C.gold}>
         <Row gap={8} wrap center>
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
@@ -119,8 +119,7 @@ export default function CellarTab() {
         </View>
         <T size={12} color={C.muted}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
-      </View>
-      ) : null}
+      </PourOut>
     </BatonScroll>
   );
 }
