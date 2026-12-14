@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LessonTabs } from '../components/LessonTabs';
+import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
 import { Chip, H, Label, Row, T } from '../components/ui';
@@ -10,6 +11,8 @@ import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
 import { useT } from '../i18n';
+import { today } from '../logic/quiz';
+import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
 /** Škola vina: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
@@ -18,7 +21,13 @@ export default function Skola() {
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const params = useLocalSearchParams<{ t?: string }>();
-  const start = Math.max(0, LESSONS.findIndex((x) => x.id === params.t));
+  // uz lekcije o kušanju: vinske države i sorte
+  const EXTRA = ['drzave', 'sorte'];
+  const ids = [...LESSONS.map((x) => x.id), ...EXTRA];
+  const start = Math.max(0, ids.indexOf(params.t || ''));
+  const [grapeFocus, setGrapeFocus] = useState<string | null>(null);
+  const quiz = useApp((s) => s.quiz);
+  const quizDone = quiz.lastDone === today();
   const [idx, setIdx] = useState(start);
   const [pos] = useState(makePosChannel);
   const ref = useRef<ScrollViewInstance>(null);
@@ -44,23 +53,48 @@ export default function Skola() {
           {s.widget === 'vaga' ? <Vaga lang={lang} /> : s.widget === 'razvoj' ? <Razvoj lang={lang} /> : s.widget === 'seceri' ? <Seceri lang={lang} /> : null}
         </View>
       ))}
-      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => go(k + 1)} /> : null}
+      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => go(k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => go(k + 1)} />}
       <View style={{ height: 8 }} />
     </View>
   );
 
   return (
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
-      <Row gap={10} style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
+      <View style={{ gap: 12, paddingBottom: 12 }}>
+      <Row gap={10} style={{ paddingHorizontal: 20 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/podrum'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <Label>{t('schoolTitle').toUpperCase()}</Label>
       </Row>
-      <View style={{ paddingHorizontal: 20, backgroundColor: C.bg }}>
-        <LessonTabs labels={LESSONS.map((x) => tr(x.title, lang))} index={idx} pos={pos} onPick={go} />
+      {/* dnevni kviz: 5 pitanja iz Škole */}
+      <Pressable onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <H size={20}>{t('quizTitle')}</H>
+          <T size={12} color={C.muted}>{quizDone ? t('quizDoneToday', { n: quiz.score, s: quiz.streak }) : t('quizSub')}</T>
+        </View>
+        <T size={18} color={C.gold}>→</T>
+      </Pressable>
       </View>
-      <Pager width={width} index={idx} onIndex={setIdx} pages={LESSONS.map(page)} pos={pos} loop={false} />
+      <View style={{ paddingHorizontal: 20, backgroundColor: C.bg }}>
+        <LessonTabs labels={[...LESSONS.map((x) => tr(x.title, lang)), t('countriesTab'), t('grapesTab')]} index={idx} pos={pos} onPick={go} />
+      </View>
+      <Pager
+        width={width}
+        index={idx}
+        onIndex={setIdx}
+        pages={[
+          ...LESSONS.map(page),
+          <View key="drzave" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
+            <CountriesPage lang={lang} onGrape={(g) => { setGrapeFocus(g); go(LESSONS.length + 1); }} />
+          </View>,
+          <View key="sorte" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
+            <GrapesPage lang={lang} focus={grapeFocus} />
+          </View>
+        ]}
+        pos={pos}
+        loop={false}
+      />
     </BatonScroll>
   );
 }

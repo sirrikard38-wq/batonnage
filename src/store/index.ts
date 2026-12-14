@@ -6,6 +6,9 @@ import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
+import { yesterday } from '../logic/quiz';
+
+export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number };
 
 /**
  * Trajno spremanje koje ne usporava aplikaciju ni s jako puno recenzija:
@@ -229,6 +232,9 @@ type AppState = {
   deleteReview: (id: string) => void;
   /** Analiza se u bilo kojem trenutku prebaci u javnu ili privatnu. */
   setReviewPublic: (id: string, pub: boolean) => void;
+  /** Dnevni kviz: odgovori za danas, rezultat i niz dana zaredom. */
+  quiz: QuizState;
+  answerQuiz: (day: string, i: number, choice: number, correct: boolean, total: number) => void;
   /** Izgled ikone aplikacije: boja vina (bira se u Postavkama). */
   appIcon: WineType;
   setAppIcon: (t: WineType) => void;
@@ -462,6 +468,23 @@ export const useApp = create<AppState>()(
         set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)), myWines: withInfo(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, draftInfo(d)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
+      quiz: { day: '', answers: [], score: 0, streak: 0, lastDone: null, best: 0 },
+      answerQuiz: (day, i, choice, correct, total) => {
+        let q = get().quiz;
+        if (q.day !== day) q = { ...q, day, answers: [], score: 0 };
+        if (q.answers[i] !== undefined) return;
+        const answers = [...q.answers];
+        answers[i] = choice;
+        const score = q.score + (correct ? 1 : 0);
+        let { streak, lastDone, best } = q;
+        // svih 5 odgovoreno: niz dana raste ako je i jučer riješen
+        if (answers.filter((x) => x !== undefined).length === total && lastDone !== day) {
+          streak = lastDone === yesterday() ? streak + 1 : 1;
+          lastDone = day;
+          best = Math.max(best, streak);
+        }
+        set({ quiz: { day, answers, score, streak, lastDone, best } });
+      },
       appIcon: 'crno',
       setAppIcon: (appIcon) => set({ appIcon }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
@@ -494,7 +517,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ appIcon: s.appIcon, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ quiz: s.quiz, appIcon: s.appIcon, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

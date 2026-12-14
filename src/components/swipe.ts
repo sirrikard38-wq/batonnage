@@ -74,4 +74,4 @@ export function edgeBounce(dir: 1 | -1) {
 }
 
 /** Je li iznad kartica otvoren ekran (stranica vina, uređivanje analize, Škola) – tada kartice ne listaju. */
-export const stackedScreen = () => typeof window !== 'undefined' && /\/(vino|analiza|skola)(\/|$)/.test(window.location.pathname);
+export const stackedScreen = () => typeof window !== 'undefined' && /\/(vino|analiza|skola|kviz)(\/|$)/.test(window.location.pathname);

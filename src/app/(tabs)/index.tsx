@@ -9,6 +9,7 @@ import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
+import { today } from '../../logic/quiz';
 import { allReviews, allWines, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
@@ -27,6 +28,7 @@ export default function ReviewTab() {
   const myReviews = useApp((s) => s.myReviews);
   const [q, setQ] = useState('');
   const [mineOpen, setMineOpen] = useState(false);
+  const quizLeft = useApp((s) => s.quiz.lastDone !== today());
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);
   const openSeq = useApp((s) => s.openSeq);
@@ -48,7 +50,7 @@ export default function ReviewTab() {
     useCallback(() => {
       if (Platform.OS !== 'web' || !wid || !onTop) return;
       const marked = () => !!(window.history.state && (window.history.state as { __bat?: string }).__bat);
-      const stacked = () => /\/(vino|analiza|skola)(\/|$)/.test(window.location.pathname);
+      const stacked = () => /\/(vino|analiza|skola|kviz)(\/|$)/.test(window.location.pathname);
       let here = '';
       const onPop = () => {
         // natrag s našeg koraka (ista kartica, bez oznake) zatvara vino; natrag na drugu karticu ga ostavlja
@@ -79,6 +81,13 @@ export default function ReviewTab() {
             <Label>{t('continueReview').toUpperCase()}</Label>
             <H size={22}>{pending.name || t('newWine')}</H>
             <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
+          </TapRow>
+        ) : null}
+        {/* podsjetnik na dnevni kviz dok nije riješen */}
+        {quizLeft ? (
+          <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+            <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
+            <T size={16} color={C.gold}>→</T>
           </TapRow>
         ) : null}
         {/* natpis + ~40 točaka sa svake strane, na sredini */}
