@@ -75,3 +75,78 @@ export function edgeBounce(dir: 1 | -1) {
 
 /** Je li iznad kartica otvoren ekran (stranica vina, uređivanje analize, Škola) – tada kartice ne listaju. */
 export const stackedScreen = () => typeof window !== 'undefined' && /\/(vino|analiza|skola|kviz)(\/|$)/.test(window.location.pathname);
+
+export type Drag = {
+  /** smije li povlačenje početi (x0 = gdje je prst dotaknuo zaslon) */
+  canStart: (x0: number, width: number) => boolean;
+  /** prst se pomiče vodoravno (dx u px od početka) */
+  onMove: (dx: number, width: number) => void;
+  /** prst je pušten; vx = brzina u px/ms (pozitivno = udesno) */
+  onEnd: (dx: number, vx: number, width: number) => void;
+};
+
+/**
+ * Živo povlačenje (web): čim je pokret jasno vodoravan, prati prst i javlja pomak svaki pomak;
+ * okomito pomicanje stranice tada stane, a pri puštanju se javi i brzina.
+ */
+export function useDrag(drag: Drag) {
+  const fn = useRef(drag);
+  useEffect(() => {
+    fn.current = drag;
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    let s: { x: number; y: number; lock: 0 | 1 | -1; lx: number; lt: number; vx: number } | null = null;
+    const down = (e: TouchEvent) => {
+      s = null;
+      if (e.touches.length !== 1) return;
+      const p = e.touches[0];
+      if (ownsGesture(e.target) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
+      s = { x: p.clientX, y: p.clientY, lock: 0, lx: p.clientX, lt: performance.now(), vx: 0 };
+    };
+    const move = (e: TouchEvent) => {
+      if (!s) return;
+      if (e.touches.length !== 1) return cancel();
+      const p = e.touches[0];
+      const dx = p.clientX - s.x;
+      const dy = p.clientY - s.y;
+      if (s.lock === 0) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        s.lock = Math.abs(dx) > 1.2 * Math.abs(dy) ? 1 : -1;
+        if (s.lock === -1) return;
+      }
+      if (s.lock !== 1) return;
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      const dt = now - s.lt;
+      if (dt > 0) s.vx = 0.7 * ((p.clientX - s.lx) / dt) + 0.3 * s.vx;
+      s.lx = p.clientX;
+      s.lt = now;
+      fn.current.onMove(dx, window.innerWidth);
+    };
+    const up = (e: TouchEvent) => {
+      const st = s;
+      s = null;
+      if (!st || st.lock !== 1) return;
+      const p = e.changedTouches[0];
+      // ako je prst stao prije puštanja, brzina se ne računa
+      const vx = performance.now() - st.lt > 90 ? 0 : st.vx;
+      fn.current.onEnd(p.clientX - st.x, vx, window.innerWidth);
+    };
+    const cancel = () => {
+      const st = s;
+      s = null;
+      if (st && st.lock === 1) fn.current.onEnd(0, 0, window.innerWidth);
+    };
+    window.addEventListener('touchstart', down, { passive: true });
+    window.addEventListener('touchmove', move, { passive: false });
+    window.addEventListener('touchend', up, { passive: true });
+    window.addEventListener('touchcancel', cancel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', down);
+      window.removeEventListener('touchmove', move);
+      window.removeEventListener('touchend', up);
+      window.removeEventListener('touchcancel', cancel);
+    };
+  }, []);
+}
