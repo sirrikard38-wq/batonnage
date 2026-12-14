@@ -42,7 +42,8 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress }: Props
           <Text style={{ color: mix(ink, wine, 0.6 * smudge), textShadowColor: wine, textShadowRadius: 2.5 * smudge, textShadowOffset: { width: 0.6 * smudge, height: 1.2 * smudge } }}>{last}</Text>
         </Text>
         {/* čaša i boca desno od naziva (ne prelaze preko slova) */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: '100%', top: 0, bottom: 0, marginLeft: 9, justifyContent: 'center' }}>
+        {/* ikona je dio istog gumba: dodir na bocu/čašu radi isto što i dodir na naziv (veće područje za prst) */}
+        <View style={{ position: 'absolute', left: '100%', top: -6, bottom: -6, marginLeft: 3, paddingHorizontal: 6, justifyContent: 'center', cursor: 'pointer' } as object}>
           <Svg width={30} height={31} viewBox="-3 -10.5 30 34" style={{ overflow: 'visible' }}>
             <Defs>
               <ClipPath id={id}>
