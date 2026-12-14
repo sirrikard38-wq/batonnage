@@ -14,7 +14,7 @@ import { Dial } from './Dial';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
 import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
-import { SpillTitle } from './Spill';
+import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { useColourFade } from './useColourFade';
 import { isIOS, useSwipe } from './swipe';
@@ -64,7 +64,8 @@ type Props = {
 export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, mode, width, keepPhoto }: Props) {
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
-  const [info, setInfo] = useState<string | null>(null);
+  // ikona boce i čaše uz svaku stavku: faza 0–3 (u krug); opis je otvoren u fazama 1 i 3
+  const [stages, setStages] = useState<Record<string, PourStage>>({});
   const [adding, setAdding] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
@@ -103,8 +104,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
   const catalog = useApp((s) => s.catalog);
   const linkDraftWine = useApp((s) => s.linkDraftWine);
-  const seenItems = useApp((s) => s.seenItems);
-  const markSeen = useApp((s) => s.markSeen);
   const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
 
@@ -439,22 +438,18 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           return (
             <Tone key={item.key} d={itemD(idx)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              {/* naziv stavke centriran ispod naziva kategorije; čaša sa strane: dodir prolije vino (otvori objašnjenje), ponovni je podigne */}
-              <SpillTitle
+              {/* naziv stavke centriran ispod naziva kategorije; boca i čaša sa strane (četiri dodira u krug) */}
+              <PourTitle
                 label={tr(item.label, lang)}
-                open={info === item.key}
-                seen={seenItems.includes(item.key)}
+                stage={stages[item.key] || 0}
                 ink={pi.text}
                 wine={pi.sel}
-                onPress={() => {
-                  if (info !== item.key) markSeen(item.key);
-                  setInfo(info === item.key ? null : item.key);
-                }}
+                onPress={() => setStages((st) => ({ ...st, [item.key]: nextStage(st[item.key] || 0) }))}
               />
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
               {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
               {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
-              {info === item.key ? (
+              {stageOpen(stages[item.key] || 0) ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
                   <Pressable onPress={() => router.push({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>

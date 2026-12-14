@@ -214,12 +214,10 @@ type AppState = {
   setLang: (l: Lang) => void;
   setDefaultPublic: (p: boolean) => void;
   addWine: (w: Omit<Wine, 'id' | 'createdAt'>) => string;
-  startReview: (wineId: string, photo?: string | null) => void;
+  /** inline = analiza se otvara na kartici Analiza; inače kao zaseban ekran (natrag vraća odakle se došlo). */
+  startReview: (wineId: string, photo?: string | null, inline?: boolean) => void;
   /** Nova analiza vina kojeg još nema u popisu (podaci o vinu upisuju se u samoj analizi). */
-  startNewReview: (photo?: string | null, name?: string) => void;
-  /** Stavke analize čije je objašnjenje već otvarano (čaša uz naziv je tada prazna). */
-  seenItems: string[];
-  markSeen: (key: string) => void;
+  startNewReview: (photo?: string | null, name?: string, inline?: boolean) => void;
   /** Analiza novog vina se poveže s vinom iz baze (npr. prepoznatim s etikete). */
   linkDraftWine: (wineId: string) => void;
   setDraft: (patch: Partial<Draft>) => void;
@@ -365,7 +363,7 @@ export const useApp = create<AppState>()(
         set({ myWines: [...get().myWines, { ...w, id, createdAt: Date.now() }] });
         return id;
       },
-      startReview: (wineId, photo) => {
+      startReview: (wineId, photo, inline = true) => {
         const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
         const d = get().draft;
         // nova recenzija: čaša predodređena za vrstu vina odmah je odabrana
@@ -378,18 +376,14 @@ export const useApp = create<AppState>()(
           if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
           next.photo = photo;
         }
-        set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        set({ draft: next, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
-      seenItems: [],
-      markSeen: (key) => {
-        if (!get().seenItems.includes(key)) set({ seenItems: [...get().seenItems, key] });
-      },
-      startNewReview: (photo, name) => {
+      startNewReview: (photo, name, inline = true) => {
         const d = get().draft;
         // stara neiskorištena slika nacrta se briše (osim ako je to baš ova slika)
         if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
         const next: Draft = { ...emptyDraft(get().defaultPublic), level: d.level, wineId: NEW_WINE, type: 'bijelo', glass: defaultGlass('bijelo').id, info: name && name.trim() ? { name: name.trim() } : {}, photo: photo || null };
-        set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        set({ draft: next, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       linkDraftWine: (wineId) => {
         const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
@@ -466,7 +460,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ seenItems: s.seenItems, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
+      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
     }
   )
 );
@@ -489,6 +483,15 @@ export function allReviews(mine: Review[]): Review[] {
   if (!SHOW_DEMO) return mine;
   if (!reviewsCache || reviewsCache.mine !== mine) reviewsCache = { mine, all: [...mine, ...DEMO_REVIEWS] };
   return reviewsCache.all;
+}
+
+/** Vino analize u izradi: postojeće vino, ili za novo vino „vino” složeno od upisanih podataka. */
+export function draftWine(d: Draft, mine: Wine[], catalog: Wine[]): Wine | undefined {
+  if (d.wineId === NEW_WINE) {
+    const i = d.info || {};
+    return { id: NEW_WINE, name: i.name || '', producer: i.producer || '', sort: i.sort || '', region: i.region || '', type: i.type || d.type, createdAt: 0 };
+  }
+  return allWines(mine, catalog).find((x) => x.id === d.wineId);
 }
 
 /** Prosječna ocjena (0–5) svih analiza po vinu – samo analize koje imaju ocjenu. */

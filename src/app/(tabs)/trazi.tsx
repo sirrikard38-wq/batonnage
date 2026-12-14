@@ -231,7 +231,7 @@ export default function SearchTab() {
       {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(null, s.q); router.navigate('/'); }} />
+        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(null, s.q, false); router.push('/analiza/nova'); }} />
       </View>
     </BatonScroll>
   );

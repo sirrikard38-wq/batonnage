@@ -1,0 +1,62 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BatonScroll } from '../../components/BatonScroll';
+import { ReviewEditor } from '../../components/ReviewEditor';
+import { Btn, T } from '../../components/ui';
+import { useT } from '../../i18n';
+import { draftWine, useApp } from '../../store';
+import { C, MAX_W } from '../../theme';
+
+/**
+ * Nova analiza otvorena s nekog drugog mjesta (stranica vina, Traži, Skeniraj): zaseban ekran iznad tog mjesta,
+ * pa natrag (gumb, povlačenje s ruba) vraća točno odakle se došlo. Upisano ostaje kao nacrt.
+ */
+export default function NewAnalysis() {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, MAX_W);
+  const draft = useApp((s) => s.draft);
+  const setDraft = useApp((s) => s.setDraft);
+  const saveDraft = useApp((s) => s.saveDraft);
+  const myWines = useApp((s) => s.myWines);
+  const catalog = useApp((s) => s.catalog);
+  const openSeq = useApp((s) => s.openSeq);
+  const wine = draftWine(draft, myWines, catalog);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  if (!wine) {
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
+        <T>{t('wineNotFound')}</T>
+        <Btn label={t('back')} onPress={back} />
+      </View>
+    );
+  }
+  return (
+    <BatonScroll key={`nova:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
+      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+        <T size={18}>←</T>
+      </Pressable>
+      <ReviewEditor
+        key={openSeq}
+        wine={wine}
+        draft={draft}
+        onChange={setDraft}
+        mode="new"
+        width={width}
+        onExit={back}
+        onSave={(pub, rating) => {
+          setDraft({ public: pub, rating });
+          const r = saveDraft();
+          if (r.ok) {
+            // spremljeno: na stranicu vina (ako se došlo s nje, vrati se na nju – ne otvara se još jedna)
+            router.dismissTo({ pathname: '/vino/[id]', params: { id: r.wineId, saved: '1' } });
+            return null;
+          }
+          return r.missing;
+        }}
+      />
+    </BatonScroll>
+  );
+}

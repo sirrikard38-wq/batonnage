@@ -183,7 +183,7 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id); /* stranica vina se zatvara (ne ostaje skrivena u memoriji) */ router.dismissTo({ pathname: '/', params: { w: wine.id } }); }} />
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ router.push('/analiza/nova'); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>

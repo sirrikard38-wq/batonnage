@@ -7,8 +7,8 @@ import { Btn, H, Label, T, TapRow } from '../../components/ui';
 import { WineList } from '../../components/WineList';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
-import { NEW_WINE, Wine } from '../../logic/types';
-import { allReviews, allWines, useApp } from '../../store';
+import { NEW_WINE } from '../../logic/types';
+import { allReviews, allWines, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
 export default function ReviewTab() {
@@ -30,13 +30,8 @@ export default function ReviewTab() {
   const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
   const wines = allWines(myWines, catalog);
-  // analiza novog vina: „vino” se slaže iz podataka upisanih u analizi (pravo vino nastaje pri spremanju)
-  const newWine = useMemo<Wine | undefined>(() => {
-    if (draft.wineId !== NEW_WINE) return undefined;
-    const i = draft.info || {};
-    return { id: NEW_WINE, name: i.name || '', producer: i.producer || '', sort: i.sort || '', region: i.region || '', type: i.type || draft.type, createdAt: 0 };
-  }, [draft.wineId, draft.info, draft.type]);
-  const current = newWine || wines.find((x) => x.id === draft.wineId);
+  // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
+  const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
   const pending = !wine ? current : undefined;
   const open = (id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id));

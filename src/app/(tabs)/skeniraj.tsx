@@ -43,9 +43,9 @@ export default function ScanTab() {
   };
   const pick = (w: Wine) => {
     if (scanPhoto) {
-      startReview(w.id, scanPhoto);
+      startReview(w.id, scanPhoto, false);
       setMsg(null);
-      router.navigate({ pathname: '/', params: { w: w.id } });
+      router.push('/analiza/nova');
     } else {
       router.push({ pathname: '/vino/[id]', params: { id: w.id } });
     }
@@ -92,7 +92,7 @@ export default function ScanTab() {
       <WineList wines={allWines(myWines, catalog)} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pick} />
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 6 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto, q); setMsg(null); router.navigate('/'); }} />
+        <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto, q, false); setMsg(null); router.push('/analiza/nova'); }} />
       </View>
     </BatonScroll>
   );

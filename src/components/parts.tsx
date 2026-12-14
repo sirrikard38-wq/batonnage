@@ -249,6 +249,18 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
 }
 
 /** Ikone donje trake. */
+// lukovi vrtloga iz loga, smanjeni za ikonu 24 × 24
+const LOGO_ARCS = ([[10.6, 4.6, 200], [13.8, 6.4, 260], [17, 6.4, 320], [20.2, 4.6, 20]] as const)
+  .map(([yc, rx, a0]) => {
+    let d = '';
+    for (let k = 0; k <= 24; k++) {
+      const a = ((a0 + (300 * k) / 24) * Math.PI) / 180;
+      d += (k ? ' L' : 'M') + (12 + rx * Math.cos(a)).toFixed(2) + ' ' + (yc + 1.35 * Math.sin(a)).toFixed(2);
+    }
+    return d;
+  })
+  .join(' ');
+
 export function TabIcon({ name, color }: { name: string; color: string }) {
   const p = { stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' as const, fill: 'none' };
   return (
@@ -256,7 +268,8 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
       {name === 'index' ? <><Path d="M8 3h8l-1 7a3 3 0 0 1-6 0z" {...p} /><Path d="M12 13v6M8 21h8" {...p} /></> : null}
       {name === 'skeniraj' ? <><Path d="M3 8V4.5Q3 3 4.5 3H8M16 3h3.5Q21 3 21 4.5V8M21 16v3.5q0 1.5-1.5 1.5H16M8 21H4.5Q3 21 3 19.5V16" {...p} /><Path d="M8.5 7.5h7v9h-7z" {...p} /></> : null}
       {name === 'trazi' ? <><Circle cx={11} cy={11} r={7} {...p} /><Path d="M20 20l-3.5-3.5" {...p} /></> : null}
-      {name === 'podrum' ? <><Path d="M6 4 C3 9 3 15 6 20 H18 C21 15 21 9 18 4 Z" {...p} /><Path d="M4.6 9 H19.4 M4.6 15 H19.4" {...p} /></> : null}
+      {/* Podrum: ikona aplikacije – bâtonnage štap s vrtlogom (u crtama, kao ostale ikone) */}
+      {name === 'podrum' ? <><Circle cx={12} cy={2.6} r={1.5} fill={color} /><Path d="M12 4.2 V9.2" {...p} /><Path d={LOGO_ARCS} {...p} /></> : null}
     </Svg>
   );
 }
