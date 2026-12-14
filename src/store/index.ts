@@ -229,6 +229,9 @@ type AppState = {
   deleteReview: (id: string) => void;
   /** Analiza se u bilo kojem trenutku prebaci u javnu ili privatnu. */
   setReviewPublic: (id: string, pub: boolean) => void;
+  /** Izgled ikone aplikacije: boja vina (bira se u Postavkama). */
+  appIcon: WineType;
+  setAppIcon: (t: WineType) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
@@ -459,6 +462,8 @@ export const useApp = create<AppState>()(
         set({ myReviews: get().myReviews.map((x) => (x.id === id ? r : x)), myWines: withInfo(keepWine(get().myWines, get().catalog, r.wineId), r.wineId, draftInfo(d)) });
         return { ok: true, id: r.id, wineId: r.wineId };
       },
+      appIcon: 'crno',
+      setAppIcon: (appIcon) => set({ appIcon }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -489,7 +494,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ appIcon: s.appIcon, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

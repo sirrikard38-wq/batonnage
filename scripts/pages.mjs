@@ -9,7 +9,7 @@ const base = (process.env.EXPO_BASE_URL || '').replace(/\/$/, '');
 let html = readFileSync('dist/index.html', 'utf8');
 
 const head = [
-  '<meta name="description" content="Bâtonnage – vinski dnevnik i degustacijske recenzije.">',
+  '<meta name="description" content="Bâtonnage – vinski dnevnik i degustacijske analize.">',
   '<meta name="theme-color" content="#140B14">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',

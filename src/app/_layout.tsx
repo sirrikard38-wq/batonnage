@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { useAppIconLinks } from '../components/AppIcon';
 import { BurstLayer } from '../components/Burst';
 import { Splash } from '../components/Splash';
 import { useApp } from '../store';
@@ -111,6 +112,8 @@ export default function RootLayout() {
   const [loaded] = useFonts(NATIVE_FONTS);
   useWebFonts();
   useAutoUpdate();
+  // ikona aplikacije (kartica preglednika, početni zaslon) u boji odabranoj u Postavkama
+  useAppIconLinks(useApp((st) => st.appIcon));
   // baza vina se učitava u pozadini (dok traje uvod)
   useEffect(() => {
     useApp.getState().loadCatalog();
