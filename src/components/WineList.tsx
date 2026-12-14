@@ -4,8 +4,9 @@ import { WINE_TYPES } from '../data/form';
 import { wineColour } from '../data/glasses';
 import { useT, reviewsLabel } from '../i18n';
 import type { Review, Wine } from '../logic/types';
+import { avgRatings } from '../store';
 import { body, C } from '../theme';
-import { Chip, DemoTag, H, LiquidView, T, TapRow } from './ui';
+import { Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -26,6 +27,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
     reviews.forEach((r) => m.set(r.wineId, (m.get(r.wineId) || 0) + 1));
     return m;
   }, [reviews]);
+  const ratings = avgRatings(reviews);
   const nq = norm(q.trim());
   const list = useMemo(() => wines.filter((w) => matchesQuery(w, nq)), [wines, nq]);
   // popis se crta u obrocima; nova pretraga kreće od prvih 30
@@ -64,6 +66,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={19}>{w.name}</H>
                 {w.demo ? <DemoTag /> : null}
+                <RatingTag value={ratings.get(w.id)} />
               </View>
               <T size={12} color={C.muted}>{[w.producer, w.sort, w.region, type ? type[lang] : ''].filter(Boolean).join(' · ')}</T>
             </View>

@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
+import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SHOW_DEMO } from '../../data/seed';
-import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow } from '../../components/ui';
+import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
@@ -11,7 +12,7 @@ import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
 import type { Template } from '../../logic/types';
-import { allWines, BUILTIN_TEMPLATES, reviewsByWine, useApp } from '../../store';
+import { allWines, BUILTIN_TEMPLATES, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C } from '../../theme';
 
 export default function SearchTab() {
@@ -57,11 +58,18 @@ export default function SearchTab() {
 
   const wines = allWines(myWines, catalog);
   const byWine = useMemo(() => reviewsByWine(myReviews), [myReviews]);
+  const ratings = ratingsByWine(myReviews);
   // rezultati se crtaju u obrocima (s tisućama vina popis ne smije zapeti)
   const [shown, setShown] = useState(30);
   const [viewer, setViewer] = useState<{ uri: string; fallback?: string } | null>(null);
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
+  // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju naizmjence (kraći red prvi)
+  const tplRows = useMemo(() => {
+    const rows: Template[][] = [BUILTIN_TEMPLATES.slice(0, 10), BUILTIN_TEMPLATES.slice(10)];
+    myTemplates.forEach((tp) => (rows[0].length + 1 <= rows[1].length ? rows[0] : rows[1]).push(tp));
+    return rows;
+  }, [myTemplates]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
   const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null });
   const nq = norm(s.q.trim());
@@ -73,7 +81,7 @@ export default function SearchTab() {
   );
 
   return (
-    <ScrollView
+    <BatonScroll
       ref={scroller}
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
@@ -90,11 +98,18 @@ export default function SearchTab() {
 
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Chip small label={t('noTemplate')} on={s.tpl === null} onPress={() => setSearch({ tpl: null, active: [], vals: {}, modes: {} })} />
-          {[...BUILTIN_TEMPLATES, ...myTemplates].map((tp) => (
-            <Chip key={tp.id} small label={tplName(tp)} on={s.tpl === tp.id} onPress={() => setSearch({ tpl: tp.id, active: [...tp.active], vals: JSON.parse(JSON.stringify(tp.vals)), modes: { ...tp.modes } })} />
-          ))}
+        {/* predlošci u dva reda koji se pomiču zajedno; na kraju jedan „Spremi kao predložak” */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
+          <View style={{ gap: 8 }}>
+            {tplRows.map((row, ri) => (
+              <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>
+                {ri === 0 ? <Chip small label={t('noTemplate')} on={s.tpl === null} onPress={() => setSearch({ tpl: null, active: [], vals: {}, modes: {} })} /> : null}
+                {row.map((tp) => (
+                  <Chip key={tp.id} small label={tplName(tp)} on={s.tpl === tp.id} onPress={() => setSearch({ tpl: tp.id, active: [...tp.active], vals: JSON.parse(JSON.stringify(tp.vals)), modes: { ...tp.modes } })} />
+                ))}
+              </View>
+            ))}
+          </View>
           <Chip small dashed label={t('saveTemplate')} onPress={saveTemplate} />
         </ScrollView>
         {s.tpl && !s.tpl.startsWith('tpl-') ? (
@@ -196,6 +211,7 @@ export default function SearchTab() {
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={21}>{w.name}</H>
                 {w.demo ? <DemoTag /> : null}
+                <RatingTag value={ratings.get(w.id)} />
               </View>
               <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang] : ''}</T>
               {line ? <T size={12} color={C.gold}>{line}</T> : null}
@@ -217,6 +233,6 @@ export default function SearchTab() {
         <T size={13} color={C.muted}>{t('notFound')}</T>
         <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(null, s.q); router.navigate('/'); }} />
       </View>
-    </ScrollView>
+    </BatonScroll>
   );
 }

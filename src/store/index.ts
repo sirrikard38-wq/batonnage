@@ -155,7 +155,7 @@ export function validateDraft(d: Draft): SaveResult | null {
 export function draftFromReview(r: Review, type: WineType): Draft {
   return {
     wineId: r.wineId, type, year: String(r.year), alcohol: String(r.alcohol).replace('.', ','), price: r.price, priceExact: r.priceExact ? String(r.priceExact).replace('.', ',') : '', level: r.level,
-    glass: r.glass || null, photo: r.photo || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public
+    glass: r.glass || null, photo: r.photo || null, values: JSON.parse(JSON.stringify(r.values)), notes: r.notes, public: r.public, rating: r.rating ?? null
   };
 }
 
@@ -164,7 +164,7 @@ function toReview(d: Draft, base?: Review): Review {
   return {
     id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
     alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, priceExact: d.priceExact ? parseFloat(d.priceExact.replace(',', '.')) : undefined, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
-    values: d.values, notes: d.notes.trim(), public: d.public, createdAt: base?.createdAt || now, updatedAt: now
+    values: d.values, notes: d.notes.trim(), public: d.public, rating: typeof d.rating === 'number' ? d.rating : undefined, createdAt: base?.createdAt || now, updatedAt: now
   };
 }
 
@@ -173,7 +173,22 @@ export const BUILTIN_TEMPLATES: Template[] = [
   { id: 'tpl-lezanje', name: 'Za odležavanje|For ageing', builtin: true, active: ['struktura', 'sazr'], vals: { struktura: ['puno', 'robusna'], sazr: ['nekoliko', 'dugo'] }, modes: {} },
   { id: 'tpl-riba', name: 'Uz ribu|With fish', builtin: true, active: ['uskl'], vals: { uskl: ['riba'] }, modes: {} },
   { id: 'tpl-20', name: 'Do 20 €|Under €20', builtin: true, active: ['cijena'], vals: { cijena: ['p0', 'p1'] }, modes: {} },
-  { id: 'tpl-desert', name: 'Slatko uz desert|Sweet with dessert', builtin: true, active: ['seceri'], vals: { seceri: ['poluslatko', 'slatko'] }, modes: {} }
+  { id: 'tpl-desert', name: 'Slatko uz desert|Sweet with dessert', builtin: true, active: ['seceri'], vals: { seceri: ['poluslatko', 'slatko'] }, modes: {} },
+  { id: 'tpl-mineral', name: 'Mineralno bijelo|Mineral white', builtin: true, active: ['vrsta', 'mineral'], vals: { vrsta: ['bijelo'], mineral: ['mineralno', 'slankasto', 'izrazito'] }, modes: {} },
+  { id: 'tpl-meso', name: 'Uz crveno meso|With red meat', builtin: true, active: ['uskl'], vals: { uskl: ['crveno_meso'] }, modes: {} },
+  { id: 'tpl-divljac', name: 'Uz divljač|With game', builtin: true, active: ['uskl'], vals: { uskl: ['divljac'] }, modes: {} },
+  { id: 'tpl-sir', name: 'Uz sireve|With cheese', builtin: true, active: ['uskl'], vals: { uskl: ['zreli_sirevi'] }, modes: {} },
+  { id: 'tpl-skoljke', name: 'Uz školjke|With shellfish', builtin: true, active: ['uskl'], vals: { uskl: ['skoljke'] }, modes: {} },
+  { id: 'tpl-lagano-crno', name: 'Lagano crno|Light red', builtin: true, active: ['vrsta', 'struktura', 'tanini'], vals: { vrsta: ['crno'], struktura: ['lagana', 'srednje'], tanini: ['blagi', 'malo'] }, modes: {} },
+  { id: 'tpl-snazno-crno', name: 'Snažno crno|Bold red', builtin: true, active: ['vrsta', 'struktura', 'tanini'], vals: { vrsta: ['crno'], struktura: ['puno', 'robusna'], tanini: ['prilicno', 'izrazeni'] }, modes: {} },
+  { id: 'tpl-bacva', name: 'Iz bačve|Oak-aged', builtin: true, active: ['drvo'], vals: { drvo: ['srednje', 'jako'] }, modes: {} },
+  { id: 'tpl-bez-drva', name: 'Bez drva, svježe|Unoaked and fresh', builtin: true, active: ['drvo', 'svjezina'], vals: { drvo: ['bez'], svjezina: ['izrazena', 'visoka'] }, modes: {} },
+  { id: 'tpl-rose', name: 'Rosé za terasu|Rosé for the terrace', builtin: true, active: ['vrsta', 'svjezina'], vals: { vrsta: ['rose'], svjezina: ['izrazena', 'visoka'] }, modes: {} },
+  { id: 'tpl-aperitiv', name: 'Pjenušac za aperitiv|Sparkling aperitif', builtin: true, active: ['vrsta', 'seceri'], vals: { vrsta: ['pjenusavo'], seceri: ['pas_dose', 'extra_brut', 'brut'] }, modes: {} },
+  { id: 'tpl-spremno', name: 'Spremno za piti|Ready to drink', builtin: true, active: ['razvoj'], vals: { razvoj: ['spremno', 'zrelo'] }, modes: {} },
+  { id: 'tpl-kompleksno', name: 'Kompleksno|Complex', builtin: true, active: ['kompleksnost'], vals: { kompleksnost: ['kompleksno', 'vrlo_kompleksno'] }, modes: {} },
+  { id: 'tpl-aromaticno', name: 'Jako aromatično|Very aromatic', builtin: true, active: ['jakostM'], vals: { jakostM: ['izrazen', 'vrlo'] }, modes: {} },
+  { id: 'tpl-omjer', name: 'Izvrstan omjer cijene i kvalitete|Great value', builtin: true, active: ['omjer'], vals: { omjer: ['izvrstan'] }, modes: {} }
 ];
 
 type AppState = {
@@ -202,6 +217,9 @@ type AppState = {
   startReview: (wineId: string, photo?: string | null) => void;
   /** Nova analiza vina kojeg još nema u popisu (podaci o vinu upisuju se u samoj analizi). */
   startNewReview: (photo?: string | null, name?: string) => void;
+  /** Stavke analize čije je objašnjenje već otvarano (čaša uz naziv je tada prazna). */
+  seenItems: string[];
+  markSeen: (key: string) => void;
   /** Analiza novog vina se poveže s vinom iz baze (npr. prepoznatim s etikete). */
   linkDraftWine: (wineId: string) => void;
   setDraft: (patch: Partial<Draft>) => void;
@@ -362,6 +380,10 @@ export const useApp = create<AppState>()(
         }
         set({ draft: next, reviewOpen: true, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
+      seenItems: [],
+      markSeen: (key) => {
+        if (!get().seenItems.includes(key)) set({ seenItems: [...get().seenItems, key] });
+      },
       startNewReview: (photo, name) => {
         const d = get().draft;
         // stara neiskorištena slika nacrta se briše (osim ako je to baš ova slika)
@@ -444,7 +466,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
+      partialize: (s) => ({ seenItems: s.seenItems, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto })
     }
   )
 );
@@ -467,6 +489,27 @@ export function allReviews(mine: Review[]): Review[] {
   if (!SHOW_DEMO) return mine;
   if (!reviewsCache || reviewsCache.mine !== mine) reviewsCache = { mine, all: [...mine, ...DEMO_REVIEWS] };
   return reviewsCache.all;
+}
+
+/** Prosječna ocjena (0–5) svih analiza po vinu – samo analize koje imaju ocjenu. */
+const ratingCache = new WeakMap<Review[], Map<string, number>>();
+export function ratingsByWine(mine: Review[]): Map<string, number> {
+  return avgRatings(allReviews(mine));
+}
+/** Isto, za već složen popis svih analiza. */
+export function avgRatings(all: Review[]): Map<string, number> {
+  let m = ratingCache.get(all);
+  if (!m) {
+    const sum = new Map<string, [number, number]>();
+    for (const r of all) {
+      if (typeof r.rating !== 'number') continue;
+      const a = sum.get(r.wineId) || [0, 0];
+      sum.set(r.wineId, [a[0] + r.rating, a[1] + 1]);
+    }
+    m = new Map([...sum].map(([k, [t, n]]) => [k, Math.round((t / n) * 1000) / 1000]));
+    ratingCache.set(all, m);
+  }
+  return m;
 }
 
 /** Recenzije razvrstane po vinu (jednom za cijeli popis, ne za svako vino ispočetka). */

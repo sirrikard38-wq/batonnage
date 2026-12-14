@@ -36,6 +36,8 @@ export type Review = {
   values: Record<string, string[]>;
   notes: string;
   public: boolean;
+  /** Ocjena vina 0–5 (tri decimale). */
+  rating?: number;
   createdAt: number;
   updatedAt: number;
 };
@@ -63,6 +65,8 @@ export type Draft = {
   info?: WineInfo;
   /** Fotografija iz Skeniraj je već pročitana (ne čita se ponovno). */
   scanned?: boolean;
+  /** Ocjena 0–5 (bira se pri spremanju). */
+  rating?: number | null;
   values: Record<string, string[]>;
   notes: string;
   public: boolean;

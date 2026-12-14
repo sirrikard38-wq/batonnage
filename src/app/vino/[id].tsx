@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
@@ -8,12 +9,12 @@ import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
-import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow } from '../../components/ui';
+import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow, RatingTag } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT, reviewsLabel } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
-import { allWines, reviewsByWine, useApp } from '../../store';
+import { allWines, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C, MAX_W, paletteFor } from '../../theme';
 
 export default function WinePage() {
@@ -98,7 +99,7 @@ export default function WinePage() {
 
   return (
     <Tone wine={colour} d={1}>
-    <ScrollView key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
+    <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
@@ -112,7 +113,11 @@ export default function WinePage() {
             <Image source={{ uri: wine.img }} style={{ width: 150, height: 200, borderRadius: 12 }} resizeMode="contain" />
           </Pressable>
         ) : null}
-        <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
+        {/* naziv i pored njega prosječna ocjena svih analiza */}
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+          <H size={34}>{wine.name}</H>
+          <RatingTag value={ratingsByWine(myReviews).get(wine.id)} size={16} />
+        </View>
         {wine.demo ? <DemoTag /> : null}
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
@@ -191,7 +196,7 @@ export default function WinePage() {
           </TapRow>
         ))}
       </View>
-    </ScrollView>
+    </BatonScroll>
     </Tone>
   );
 }

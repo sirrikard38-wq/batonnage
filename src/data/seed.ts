@@ -84,7 +84,9 @@ function build(): { wines: Wine[]; reviews: Review[] } {
       const t = now - Math.floor(r() * 700) * 86400000;
       reviews.push({
         id: d.id + '-r' + k, wineId: d.id, mine: false, year: d.years[yi], alcohol: Math.round((d.alcohol + (r() - 0.5)) * 2) / 2,
-        price, level: 3, glass, values, notes: '', public: true, createdAt: t, updatedAt: t
+        price, level: 3, glass, values, notes: '', public: true, createdAt: t, updatedAt: t,
+        // izmišljena ocjena 0–5 oko „kakvoće” primjera (tri decimale)
+        rating: Math.round(Math.max(0, Math.min(5, 3.1 + (d.seed % 4) * 0.35 + (r() - 0.5) * 1.4)) * 1000) / 1000
       });
     }
   });

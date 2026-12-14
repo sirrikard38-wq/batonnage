@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Modal, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { router } from 'expo-router';
@@ -14,8 +14,10 @@ import { Dial } from './Dial';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
 import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
-import { Pour } from './Pour';
+import { SpillTitle } from './Spill';
+import { RatingShifter } from './RatingShifter';
 import { useColourFade } from './useColourFade';
+import { isIOS, useSwipe } from './swipe';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
@@ -47,9 +49,11 @@ type Props = {
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
   /** Spremi s odabranom vidljivošću; vraća popis polja koja nedostaju. */
-  onSave: (pub: boolean) => string[] | null;
+  onSave: (pub: boolean, rating: number) => string[] | null;
   onChangeWine?: () => void;
   onDelete?: () => void;
+  /** Izlaz iz analize povlačenjem s lijevog ruba (upisano ostaje kao nacrt). */
+  onExit?: () => void;
   mode: 'new' | 'edit';
   width: number;
   /** Slika spremljene recenzije (u uređivanju) – ne briše se dok se izmjene ne spreme. */
@@ -57,7 +61,7 @@ type Props = {
 };
 
 /** Obrazac recenzije: čaša, kotač kategorija i stavke s ponuđenim odgovorima. */
-export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, mode, width, keepPhoto }: Props) {
+export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, mode, width, keepPhoto }: Props) {
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   const [info, setInfo] = useState<string | null>(null);
@@ -79,6 +83,18 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [customErr, setCustomErr] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [infoText, setInfoText] = useState('');
+  // povlačenje prstom: druga kategorija (prst udesno = prethodna, ulijevo = sljedeća);
+  // s lijevog ruba udesno = van iz analize (na iPhoneu to radi sam preglednik)
+  const headRef = useRef<ViewInstance>(null);
+  useSwipe(({ dx, x0 }) => {
+    const node = headRef.current as unknown as HTMLElement | null;
+    if (!node || node.offsetParent === null) return;
+    if (x0 < 24) {
+      if (dx > 0 && onExit && !isIOS()) onExit();
+      return;
+    }
+    setCat((c) => (c + (dx < 0 ? 1 : -1) + 4) % 4);
+  });
   // kapljice / mjehurići na gumbima razina (brojač po gumbu) i njihove veličine
   const [lvFx, setLvFx] = useState([0, 0, 0]);
   const [lvSize, setLvSize] = useState([{ w: 0, h: 0 }, { w: 0, h: 0 }, { w: 0, h: 0 }]);
@@ -87,6 +103,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
   const catalog = useApp((s) => s.catalog);
   const linkDraftWine = useApp((s) => s.linkDraftWine);
+  const seenItems = useApp((s) => s.seenItems);
+  const markSeen = useApp((s) => s.markSeen);
   const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
 
@@ -234,9 +252,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setMissing(miss);
     if (!miss.length) setAsk(true);
   };
+  // ocjena se bira u prozoru za spremanje (obavezna); u uređivanju kreće od spremljene
+  const [rating, setRating] = useState<number | null>(typeof draft.rating === 'number' ? draft.rating : null);
   const finish = (pub: boolean) => {
+    if (rating === null) return;
     setAsk(false);
-    const miss = onSave(pub);
+    const miss = onSave(pub, rating);
     setMissing(miss || []);
   };
   // popis „nedostaje” se smanjuje kako se polja upisuju (ne čeka novi pokušaj spremanja)
@@ -418,14 +439,18 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           return (
             <Tone key={item.key} d={itemD(idx)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              {/* naziv stavke je centriran točno ispod naziva kategorije; ikona stoji sa strane i ne pomiče riječ */}
-              <Pressable onPress={() => setInfo(info === item.key ? null : item.key)} accessibilityRole="button" accessibilityState={{ expanded: info === item.key }} style={{ justifyContent: 'center', minHeight: 36, maxWidth: '76%' }}>
-                <H size={21} center>{tr(item.label, lang)}</H>
-                {/* boca: klik otvori objašnjenje (boca natoči u čašu), ponovni klik zatvori */}
-                <View style={{ position: 'absolute', left: '100%', top: 0, bottom: 0, marginLeft: 8, justifyContent: 'center' }}>
-                  <Pour open={info === item.key} ink={pi.text} wine={pi.sel} />
-                </View>
-              </Pressable>
+              {/* naziv stavke centriran ispod naziva kategorije; čaša sa strane: dodir prolije vino (otvori objašnjenje), ponovni je podigne */}
+              <SpillTitle
+                label={tr(item.label, lang)}
+                open={info === item.key}
+                seen={seenItems.includes(item.key)}
+                ink={pi.text}
+                wine={pi.sel}
+                onPress={() => {
+                  if (info !== item.key) markSeen(item.key);
+                  setInfo(info === item.key ? null : item.key);
+                }}
+              />
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
               {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
               {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
@@ -503,7 +528,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     <DripPolicyProvider value={POLICY[draft.level]}>
     <Tone wine={colour} d={1}>
       {/* vrh: „Spremi analizu”; ispod fotografija etikete lijevo, a desno podaci o vinu (svaki u svom retku) */}
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
+      <View ref={headRef} style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
         <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
@@ -724,10 +749,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         <Tone wine={colour} d={1}>
           <Pressable onPress={() => setAsk(false)} accessibilityLabel={t('cancel')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.74)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: C.line2, padding: 22, gap: 16 }}>
-              <H size={24} center>{t('savePrompt')}</H>
+              <H size={24} center>{t('ratePrompt')}</H>
+              <T size={12} color={C.muted} center>{t('rateHint')}</T>
+              <RatingShifter shape={shape} colour={colour} ink={pHead.text} accent={pHead.sel} value={rating} onChange={setRating} />
+              <T size={13} color={C.muted} center>{t('savePrompt')}</T>
               <Row gap={10}>
-                <Btn label={t('public')} onPress={() => finish(true)} style={{ flex: 1 }} />
-                <Btn label={t('private')} onPress={() => finish(false)} style={{ flex: 1 }} />
+                <Btn label={t('public')} onPress={() => finish(true)} disabled={rating === null} style={{ flex: 1 }} />
+                <Btn label={t('private')} onPress={() => finish(false)} disabled={rating === null} style={{ flex: 1 }} />
               </Row>
               <T size={12} color={C.muted} center>{t('privacyHint')}</T>
               <Btn label={t('cancel')} kind="ghost" onPress={() => setAsk(false)} />

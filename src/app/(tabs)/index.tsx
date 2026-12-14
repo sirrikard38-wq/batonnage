@@ -1,10 +1,11 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T, TapRow } from '../../components/ui';
 import { WineList } from '../../components/WineList';
+import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
 import { NEW_WINE, Wine } from '../../logic/types';
 import { allReviews, allWines, useApp } from '../../store';
@@ -73,7 +74,7 @@ export default function ReviewTab() {
 
   if (!wine) {
     return (
-      <ScrollView key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+      <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <Label>{t('newReview').toUpperCase()}</Label>
         <H size={32}>{t('chooseWine')}</H>
         {pending ? (
@@ -89,14 +90,14 @@ export default function ReviewTab() {
         <View style={{ height: 8 }} />
         {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
         <T size={11} color={C.dim} center>{t('offCredit')}</T>
-      </ScrollView>
+      </BatonScroll>
     );
   }
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
-    <ScrollView key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
+    <BatonScroll key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
       <ReviewEditor
         key={openSeq}
         wine={wine}
@@ -104,8 +105,10 @@ export default function ReviewTab() {
         onChange={setDraft}
         mode="new"
         width={width}
-        onSave={(pub) => {
-          setDraft({ public: pub });
+        // povlačenje s lijevog ruba: natrag na popis vina (nacrt ostaje; korak u povijesti se skine kao gumbom natrag)
+        onExit={() => (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat ? window.history.back() : setReviewOpen(false))}
+        onSave={(pub, rating) => {
+          setDraft({ public: pub, rating });
           const r = saveDraft();
           if (r.ok) {
             router.push({ pathname: '/vino/[id]', params: { id: r.wineId, saved: '1' } });
@@ -114,6 +117,6 @@ export default function ReviewTab() {
           return r.missing;
         }}
       />
-    </ScrollView>
+    </BatonScroll>
   );
 }

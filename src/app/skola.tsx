@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LessonTabs } from '../components/LessonTabs';
 import { makePosChannel, Pager } from '../components/parts';
@@ -8,6 +8,7 @@ import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
 import { Chip, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
+import { BatonScroll } from '../components/BatonScroll';
 import { useT } from '../i18n';
 import { C, MAX_W } from '../theme';
 
@@ -49,7 +50,7 @@ export default function Skola() {
   );
 
   return (
-    <ScrollView ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
+    <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <Row gap={10} style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/podrum'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
@@ -60,6 +61,6 @@ export default function Skola() {
         <LessonTabs labels={LESSONS.map((x) => tr(x.title, lang))} index={idx} pos={pos} onPick={go} />
       </View>
       <Pager width={width} index={idx} onIndex={setIdx} pages={LESSONS.map(page)} pos={pos} loop={false} />
-    </ScrollView>
+    </BatonScroll>
   );
 }

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T } from '../../components/ui';
+import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
 import type { Draft } from '../../logic/types';
 import { allWines, draftFromReview, useApp } from '../../store';
@@ -32,7 +33,7 @@ export default function EditReview() {
     );
   }
   return (
-    <ScrollView key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
+    <BatonScroll key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
       </Pressable>
@@ -42,9 +43,10 @@ export default function EditReview() {
         onChange={(p) => setDraft({ ...draft, ...p })}
         mode="edit"
         width={width}
+        onExit={back}
         keepPhoto={review.photo}
-        onSave={(pub) => {
-          const r = saveReview(review.id, { ...draft, public: pub });
+        onSave={(pub, rating) => {
+          const r = saveReview(review.id, { ...draft, public: pub, rating });
           if (r.ok) {
             back();
             return null;
@@ -56,6 +58,6 @@ export default function EditReview() {
           back();
         }}
       />
-    </ScrollView>
+    </BatonScroll>
   );
 }

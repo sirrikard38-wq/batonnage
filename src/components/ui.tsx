@@ -434,3 +434,9 @@ export function DemoTag() {
   const { t } = useT();
   return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: C.gold }]}>{t('demo').toUpperCase()}</Text>;
 }
+
+/** Prosječna ocjena vina pored naziva (0–5, tri decimale). */
+export function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
+  if (typeof value !== 'number') return null;
+  return <Text style={[body(700), { fontSize: size, color: C.gold }]}>{'Ø ' + value.toFixed(3).replace('.', ',')}</Text>;
+}

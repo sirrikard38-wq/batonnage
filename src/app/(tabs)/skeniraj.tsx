@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScanIcon } from '../../components/parts';
 import { Btn, Chip, H, Row, T } from '../../components/ui';
 import { WineList } from '../../components/WineList';
+import { BatonScroll } from '../../components/BatonScroll';
 import { useT } from '../../i18n';
 import type { Wine } from '../../logic/types';
 import { allReviews, allWines, useApp } from '../../store';
@@ -51,7 +52,7 @@ export default function ScanTab() {
   };
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+    <BatonScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <H size={34}>{t('scanTitle')}</H>
       {scanPhoto ? (
         <View style={{ flexDirection: 'row', gap: 14, padding: 12, borderRadius: 18, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, alignItems: 'center' }}>
@@ -93,6 +94,6 @@ export default function ScanTab() {
         <T size={13} color={C.muted}>{t('notFound')}</T>
         <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto, q); setMsg(null); router.navigate('/'); }} />
       </View>
-    </ScrollView>
+    </BatonScroll>
   );
 }

@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon } from '../../components/parts';
+import { edgeBounce, stackedScreen, useSwipe } from '../../components/swipe';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
@@ -26,6 +27,14 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const reviewOpen = useApp((s) => s.reviewOpen);
   const reviewing = cur?.name === 'index' && !!draft.wineId && reviewOpen;
   // aktivna kartica je odabrani element: uz vino koje se ocjenjuje u njegovoj boji
+  // povlačenje prstom: prst udesno = kartica lijevo, prst ulijevo = kartica desno; na kraju se sve odbije
+  // (dok je otvorena analiza, povlačenje mijenja njene kategorije – to radi sama analiza)
+  useSwipe(({ dx, x0, width }) => {
+    if (reviewing || stackedScreen() || x0 < 24 || x0 > width - 24) return;
+    const next = state.index + (dx < 0 ? 1 : -1);
+    if (next < 0 || next >= state.routes.length) return edgeBounce(dx > 0 ? 1 : -1);
+    navigateToTab(state.routes[next].key);
+  });
   const accent = useColourFade(paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText);
   return (
     <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
