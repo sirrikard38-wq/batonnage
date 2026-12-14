@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
 import { defaultGlass } from '../data/glasses';
-import { DEMO_REVIEWS, DEMO_WINES } from '../data/seed';
+import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, Review, SearchState, Template, uid, Wine } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
 
@@ -263,10 +263,12 @@ function migrateDemo(state: unknown): unknown {
   return add.length ? { ...s, myWines: [...mine, ...add] } : state;
 }
 
-/** Vino iz baze se pri spremanju recenzije prepiše u vlastita vina (ostaje dostupno i bez mreže). */
+/** Vino iz baze (ili primjer) se pri spremanju recenzije prepiše u vlastita vina (ostaje dostupno i bez mreže). */
 function keepWine(mine: Wine[], catalog: Wine[], id: string): Wine[] {
   if (mine.some((w) => w.id === id)) return mine;
-  const w = catalog.find((x) => x.id === id);
+  // i vino-primjer: korisnikova recenzija mora ostati i kad se primjeri uklone (docs/PRIMJERI.md)
+  const demo = DEMO_WINES.find((x) => x.id === id);
+  const w = catalog.find((x) => x.id === id) || (demo ? { ...demo, demo: false } : undefined);
   return w ? [w, ...mine] : mine;
 }
 
@@ -390,19 +392,23 @@ export const useApp = create<AppState>()(
 );
 
 // isti popis za isti ulaz (ne stvara se novi niz pri svakom crtanju – izračuni ostaju zapamćeni)
-// vlastita vina su prva, pa vina iz baze (bez onih koja su već prepisana u vlastita)
+// vlastita vina su prva, pa primjeri (privremeno, SHOW_DEMO), pa vina iz baze (bez onih koja su već prepisana u vlastita)
 let winesCache: { mine: Wine[]; catalog: Wine[]; all: Wine[] } | null = null;
 export function allWines(mine: Wine[], catalog: Wine[] = []): Wine[] {
   if (!winesCache || winesCache.mine !== mine || winesCache.catalog !== catalog) {
     const own = new Set(mine.map((w) => w.id));
-    winesCache = { mine, catalog, all: own.size ? [...mine, ...catalog.filter((w) => !own.has(w.id))] : [...mine, ...catalog] };
+    const demo = SHOW_DEMO ? DEMO_WINES.filter((w) => !own.has(w.id)) : [];
+    winesCache = { mine, catalog, all: [...mine, ...demo, ...(own.size ? catalog.filter((w) => !own.has(w.id)) : catalog)] };
   }
   return winesCache.all;
 }
 
-/** Sve recenzije (zasad samo vlastite – zajedničke dolaze s poslužiteljem). */
+/** Sve recenzije: vlastite + izmišljene recenzije primjera (privremeno, SHOW_DEMO; zajedničke dolaze s poslužiteljem). */
+let reviewsCache: { mine: Review[]; all: Review[] } | null = null;
 export function allReviews(mine: Review[]): Review[] {
-  return mine;
+  if (!SHOW_DEMO) return mine;
+  if (!reviewsCache || reviewsCache.mine !== mine) reviewsCache = { mine, all: [...mine, ...DEMO_REVIEWS] };
+  return reviewsCache.all;
 }
 
 /** Recenzije razvrstane po vinu (jednom za cijeli popis, ne za svako vino ispočetka). */

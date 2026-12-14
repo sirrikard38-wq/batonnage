@@ -5,7 +5,7 @@ import { wineColour } from '../data/glasses';
 import { useT } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { body, C } from '../theme';
-import { Chip, H, LiquidView, T, TapRow } from './ui';
+import { Chip, DemoTag, H, LiquidView, T, TapRow } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -63,6 +63,7 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={19}>{w.name}</H>
+                {w.demo ? <DemoTag /> : null}
               </View>
               <T size={12} color={C.muted}>{[w.producer, w.sort, w.region, type ? type[lang] : ''].filter(Boolean).join(' · ')}</T>
             </View>

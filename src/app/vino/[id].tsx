@@ -8,7 +8,7 @@ import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
 import { useColourFade } from '../../components/useColourFade';
-import { Btn, Chip, H, Row, T, Tone, TapRow } from '../../components/ui';
+import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT } from '../../i18n';
@@ -113,6 +113,7 @@ export default function WinePage() {
           </Pressable>
         ) : null}
         <H size={34} style={{ marginTop: 6 }}>{wine.name}</H>
+        {wine.demo ? <DemoTag /> : null}
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
         {wine.src === 'off' ? <T size={10.5} color={C.dim}>{t('offCredit')}</T> : null}

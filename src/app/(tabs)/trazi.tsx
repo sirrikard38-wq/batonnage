@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Btn, Chip, H, Label, Row, T, usePal, TapRow } from '../../components/ui';
+import { SHOW_DEMO } from '../../data/seed';
+import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
@@ -191,7 +192,10 @@ export default function SearchTab() {
         return (
           <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <H size={21}>{w.name}</H>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <H size={21}>{w.name}</H>
+                {w.demo ? <DemoTag /> : null}
+              </View>
               <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {n} {n === 1 ? t('reviewsOne') : t('reviews')}{price ? ' · ' + price[lang] : ''}</T>
               {line ? <T size={12} color={C.gold}>{line}</T> : null}
             </View>
@@ -207,6 +211,7 @@ export default function SearchTab() {
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={t('offCredit')} onClose={() => setViewer(null)} />
       {results.length > shown ? <Chip dashed label={t('showMore', { n: results.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
+      {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
         <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => router.push({ pathname: '/novo-vino', params: { name: s.q } })} />

@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { burst } from './Burst';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
+import { useT } from '../i18n';
 
 // Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
 // dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
@@ -189,6 +190,9 @@ const useSeed = () => {
   return useMemo(() => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 17, [id]);
 };
 
+// natpis gumba uvijek u jednom redu (Safari je znao prelomiti zadnje slovo, npr. „Maglićast / o”)
+const NOWRAP = (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as unknown as TextStyle;
+
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
@@ -236,8 +240,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /></View> : null}
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
-        <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
-        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }]}>{label}</Text>
+        <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
+        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
       </View>
     </Pressable>
   );
@@ -318,4 +322,10 @@ export function TapRow({ onPress, onPressIn, ...rest }: Omit<PressableProps, 'on
       }}
     />
   );
+}
+
+/** Mala zlatna oznaka „PRIMJER” uz izmišljena vina (privremeno, vidi docs/PRIMJERI.md). */
+export function DemoTag() {
+  const { t } = useT();
+  return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: C.gold }]}>{t('demo').toUpperCase()}</Text>;
 }

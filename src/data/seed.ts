@@ -1,4 +1,5 @@
-// Demo podaci: izmišljena vina i recenzije "drugih ljudi" da se vidi kako rade medijan i tražilica.
+// PRIMJERI (privremeno): izmišljena vina i recenzije "drugih ljudi" da se vidi kako rade medijan i tražilica.
+// Popis i uklanjanje: docs/PRIMJERI.md – za uklanjanje je dovoljno SHOW_DEMO = false.
 import { ITEMS, Item, optionsFor, PRICES, WineType } from './form';
 import { GLASSES } from './glasses';
 import type { Review, Wine } from '../logic/types';
@@ -93,3 +94,6 @@ function build(): { wines: Wine[]; reviews: Review[] } {
 const BUILT = build();
 export const DEMO_WINES: Wine[] = BUILT.wines;
 export const DEMO_REVIEWS: Review[] = BUILT.reviews;
+
+/** Prikazuju li se primjeri u aplikaciji (Traži, Nova recenzija, stranica vina). Za uklanjanje: false. */
+export const SHOW_DEMO = true;
