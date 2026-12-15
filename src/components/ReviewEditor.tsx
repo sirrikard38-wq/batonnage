@@ -56,6 +56,8 @@ type Props = {
   onDelete?: () => void;
   /** Izlaz iz analize povlačenjem s lijevog ruba (upisano ostaje kao nacrt). */
   onExit?: () => void;
+  /** Gumb ← pokraj „Spremi analizu” (za analizu otvorenu u kartici Analiza). */
+  backButton?: boolean;
   mode: 'new' | 'edit';
   width: number;
   /** Slika spremljene recenzije (u uređivanju) – ne briše se dok se izmjene ne spreme. */
@@ -63,7 +65,7 @@ type Props = {
 };
 
 /** Obrazac recenzije: čaša, kotač kategorija i stavke s ponuđenim odgovorima. */
-export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, mode, width, keepPhoto }: Props) {
+export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto }: Props) {
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   // ikona boce i čaše uz svaku stavku: faza 0–3 (u krug); opis je otvoren u fazama 1 i 3
@@ -559,7 +561,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       {/* vrh: „Spremi analizu”; ispod fotografija etikete lijevo, a desno podaci o vinu (svaki u svom retku) */}
       <View ref={headRef} style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
         {/* gumb je iznad ukrasa Andersenova slova: vitice i listovi prolaze iza njega */}
-        <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18, zIndex: 4 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 4 }}>
+          {backButton && onExit ? (
+            <Pressable onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.chipLine, backgroundColor: 'rgba(16,8,14,0.6)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Text style={[body(700), { fontSize: 18, color: pHead.text, marginTop: -2 }]}>←</Text>
+            </Pressable>
+          ) : null}
+          <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}

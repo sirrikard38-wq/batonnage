@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { router, useFocusEffect, usePathname } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T, TapRow } from '../../components/ui';
@@ -44,6 +44,40 @@ export default function ReviewTab() {
   const wine = reviewOpen ? current : undefined;
   const pending = !wine ? current : undefined;
   const open = (id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id));
+
+  // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
+  const wid = wine?.id;
+  // oznaka se postavlja tek kad i adresa u pregledniku pokazuje ovu karticu: pri zatvaranju npr. stranice vina
+  // usmjerivač je već ovdje, a preglednik se tek vraća korak natrag – ta bi „natrag” inače zatvorila vino
+  const path = usePathname();
+  const onTop = path === '/';
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web' || !wid || !onTop) return;
+      const marked = () => !!(window.history.state && (window.history.state as { __bat?: string }).__bat);
+      const stacked = () => /\/(vino|analiza|skola|kviz)(\/|$)/.test(window.location.pathname);
+      let here = '';
+      const onPop = () => {
+        // natrag s našeg koraka (ista kartica, bez oznake) zatvara vino; natrag na drugu karticu ga ostavlja
+        if (here && window.location.pathname === here && !marked()) setReviewOpen(false);
+      };
+      let tries = 0;
+      const arm = () => {
+        if (stacked() && tries++ < 20) return void (timer = setTimeout(arm, 50));
+        if (!marked()) window.history.pushState({ ...(window.history.state || {}), __bat: wid }, '', window.location.href);
+        here = window.location.pathname;
+        window.addEventListener('popstate', onPop);
+      };
+      let timer: ReturnType<typeof setTimeout> | null = setTimeout(arm, 0);
+      return () => {
+        if (timer) clearTimeout(timer);
+        window.removeEventListener('popstate', onPop);
+      };
+    }, [wid, onTop, setReviewOpen])
+  );
+
+
+  const exitReview = () => (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat ? window.history.back() : setReviewOpen(false));
 
   if (!wine) {
     return (
@@ -102,6 +136,9 @@ export default function ReviewTab() {
         onChange={setDraft}
         mode="new"
         width={width}
+        // natrag (povlačenje udesno na prvoj kategoriji, gumb ← ili natrag u pregledniku): na popis vina; nacrt ostaje
+        onExit={exitReview}
+        backButton
         onSave={(pub, rating) => {
           setDraft({ public: pub, rating });
           const r = saveDraft();

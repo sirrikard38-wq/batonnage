@@ -134,6 +134,14 @@ export function glasses(w: number, h: number, dpr: number, top: number): Scene {
   };
   const railBack = rail(top + 13, 15, true);
   const railFront = rail(top + 26, 16, false);
+  const [veil, vd] = layer(w, h * 0.6, dpr);
+  const vgr = vd.createLinearGradient(0, 0, 0, h * 0.6);
+  vgr.addColorStop(0, 'rgba(10,5,6,.15)');
+  vgr.addColorStop(0.25, 'rgba(10,5,6,.45)');
+  vgr.addColorStop(0.75, 'rgba(10,5,6,.35)');
+  vgr.addColorStop(1, 'rgba(10,5,6,0)');
+  vd.fillStyle = vgr;
+  vd.fillRect(0, 0, w, h * 0.6);
   const [shade, sd] = layer(w, h * 0.28, dpr);
   const fl = sd.createLinearGradient(0, 0, 0, h * 0.28);
   fl.addColorStop(0, 'rgba(0,0,0,0)');
@@ -154,7 +162,7 @@ export function glasses(w: number, h: number, dpr: number, top: number): Scene {
           g.translate(q.x, q.y);
           g.rotate(q.s.a);
           // prigušeno, da slova preko čaša ostanu čitljiva
-          g.globalAlpha = rw ? 0.7 : 0.4;
+          g.globalAlpha = rw ? 0.42 : 0.24;
           g.drawImage(q.sp.c, -q.sp.ox, -q.sp.oy, q.sp.gw, q.sp.gh);
           // dok čaša prolazi okomicu, rub joj blago zabljesne
           const glint = Math.exp(-Math.pow((q.s.a - down) / 0.05, 2)) * Math.min(1, Math.abs(q.s.v) * 6);
@@ -175,6 +183,8 @@ export function glasses(w: number, h: number, dpr: number, top: number): Scene {
       row(1);
       g.drawImage(railFront, 0, 0, w, top + 42);
       g.drawImage(shade, 0, h * 0.72, w, h * 0.28);
+      // tamna koprena preko gornjeg dijela, gdje su naslov, tražilica i predlošci – čaše se vide, slova se čitaju
+      g.drawImage(veil, 0, 0, w, h * 0.6);
     },
   };
 }
