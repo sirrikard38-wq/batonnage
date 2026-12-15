@@ -84,6 +84,9 @@ export function stopTilt() {
   target = 0;
 }
 
+/** Trenutni (već izglađeni) nagib u stupnjevima, bez pomicanja vremena – za one koji ga samo čitaju. */
+export const currentTilt = () => shown;
+
 /** Trenutni nagib, glatko (dt u sekundama). */
 export function readTilt(dt: number): number {
   shown += (target - shown) * Math.min(1, dt * 4);

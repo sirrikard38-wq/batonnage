@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
+import { Animated, Image, Modal, Platform, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { router, useIsFocused } from 'expo-router';
@@ -19,6 +19,7 @@ import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
 import { edgeBounce, isIOS, useSwipe } from './swipe';
+import { AndersenInitial, pickAndersen } from './Andersen';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
@@ -89,6 +90,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // Prije Vidnog (ili s lijevog ruba) je „natrag” samo ako je analizu otvorilo nešto drugo (npr. stranica vina);
   // inače, kao i iza Zaključnog, ekran se samo malo pomakne i vrati kao magnet. Na iPhoneu rub ostaje pregledniku.
   const headRef = useRef<ViewInstance>(null);
+  // Andersenovo prvo slovo: pri svakom otvaranju analize nasumično jedan od pet stilova
+  const [andersen] = useState(pickAndersen);
   const focused = useIsFocused();
   const live = useRef(focused);
   useEffect(() => {
@@ -390,6 +393,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     return list.filter((g) => normTxt(g).includes(q) && normTxt(g) !== q).slice(0, 8);
   };
   // podatak o vinu u vrhu: upisan = samo vrijednost; može se upisati = podcrtano (dok je prazno piše naziv polja)
+  // naziv vina s Andersenovim slovom (samo na webu i kad je naziv upisan)
+  const nameEditable = infoEditable('name');
+  const nameArt = (() => {
+    const full = infoVal('name').trim();
+    if (Platform.OS !== 'web' || !full) return null;
+    const first = Array.from(full)[0];
+    return { full, first, rest: full.slice(first.length), size: full.length <= 22 ? 25 : full.length <= 40 ? 21 : 18 };
+  })();
   const infoField = (k: InfoKey) => {
     const v = infoVal(k);
     const big = k === 'name';
@@ -439,7 +450,16 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 28, gap: 22, alignItems: 'center' }}>
         <Tone d={0.2}>
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+            {Platform.OS === 'web' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
+                <View style={{ marginBottom: 6, marginRight: 1 }}>
+                  <AndersenInitial letter={tr(CATEGORIES[c], lang).charAt(0)} st={andersen} size={40} replay={cat === c ? cat : -1} />
+                </View>
+                <H size={28}>{tr(CATEGORIES[c], lang).slice(1)}</H>
+              </View>
+            ) : (
+              <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+            )}
             <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })}</T>
           </View>
         </Tone>
@@ -538,7 +558,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     <Tone wine={colour} d={1}>
       {/* vrh: „Spremi analizu”; ispod fotografija etikete lijevo, a desno podaci o vinu (svaki u svom retku) */}
       <View ref={headRef} style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
-        <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+        {/* gumb je iznad ukrasa Andersenova slova: vitice i listovi prolaze iza njega */}
+        <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18, zIndex: 4 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
@@ -578,9 +599,27 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </View>
             ) : null}
           </View>
-          {/* podaci o vinu: naziv, vinarija, sorta, podrijetlo · vrsta, berba · alkohol, cijena */}
+          {/* podaci o vinu: naziv, vinarija, sorta, podrijetlo · vrsta, berba · alkohol, cijena;
+              upisani naziv ima Andersenovo gravirano prvo slovo, a ostatak je pisan (tiskana pisana slova) */}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 8 }}>
+          {nameArt ? (
+            <Pressable disabled={!nameEditable} onPress={() => openInfo('name')} accessibilityElementsHidden importantForAccessibility="no" style={{ paddingTop: 4 }}>
+              <AndersenInitial letter={nameArt.first} st={andersen} size={84} big />
+            </Pressable>
+          ) : null}
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-            {infoField('name')}
+            {nameArt ? (
+              <Text
+                onPress={nameEditable ? () => openInfo('name') : undefined}
+                accessibilityRole={nameEditable ? 'button' : 'header'}
+                accessibilityLabel={nameArt.full}
+                style={{ fontFamily: andersen.script, fontSize: Math.round(nameArt.size * andersen.ss), lineHeight: Math.round(nameArt.size * andersen.ss * 1.2), color: pHead.text, paddingTop: 8, textDecorationLine: nameEditable ? 'underline' : 'none', textDecorationColor: pFields.muted }}
+              >
+                {nameArt.rest}
+              </Text>
+            ) : (
+              infoField('name')
+            )}
             {infoField('producer')}
             {infoField('sort')}
             <Text style={[body(600), { fontSize: 15, lineHeight: 20, color: pHead.text }]}>
@@ -599,6 +638,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
               </Pressable>
             ) : null}
+          </View>
           </View>
         </View>
       </View>
