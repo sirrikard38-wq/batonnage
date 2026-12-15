@@ -1,0 +1,7 @@
+{
+  "name": "motion-webview",
+  "version": "1.0.0",
+  "description": "Web prikaz koji sam odobrava nagib mobitela (pokret i orijentaciju).",
+  "main": "index.ts",
+  "private": true
+}

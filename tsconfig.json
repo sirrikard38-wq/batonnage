@@ -2,5 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true
-  }
+  },
+  "exclude": [
+    "ios-shell",
+    "node_modules",
+    "dist",
+    "dist-single"
+  ]
 }

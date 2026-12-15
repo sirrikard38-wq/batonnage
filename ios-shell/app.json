@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Bâtonnage",
+    "slug": "batonnage-ios",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#140B14"
+    },
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.batonnage.ios",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Bâtonnage koristi kameru da slikaš etiketu vina uz svoju recenziju.",
+        "NSPhotoLibraryUsageDescription": "Bâtonnage koristi galeriju da odabereš sliku etikete za svoju recenziju.",
+        "NSMotionUsageDescription": "Bâtonnage koristi nagib mobitela za žive pozadine.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}
