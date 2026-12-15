@@ -175,6 +175,8 @@ export function podrum(w: number, h: number): Scene {
     }
     return n * rad * 2.1;
   };
+  // sve bačve su iste veličine
+  const RAD = 31;
   // raspored: stup, pa skupine bačava, pa opet stup…; na kraju razmak do početka (krug)
   let x = 0;
   x += pillar(x) + 22;
@@ -186,15 +188,15 @@ export function podrum(w: number, h: number): Scene {
       sinceP = 0;
       continue;
     }
-    if (kind < 0.24) x += stack(x, 2 + Math.floor(r() * 2), 2, 32);
-    else if (kind < 0.46) x += stack(x, 2 + Math.floor(r() * 2), 3, 29);
-    else if (kind < 0.7) x += pyramid(x, 3 + Math.floor(r() * 2), 30);
-    else x += bigRow(x, 2 + Math.floor(r() * 2), 44);
+    if (kind < 0.24) x += stack(x, 2 + Math.floor(r() * 2), 2, RAD);
+    else if (kind < 0.46) x += stack(x, 2 + Math.floor(r() * 2), 3, RAD);
+    else if (kind < 0.7) x += pyramid(x, 3 + Math.floor(r() * 2), RAD);
+    else x += bigRow(x, 3 + Math.floor(r() * 2), RAD);
     x += 18 + r() * 26;
     sinceP++;
   }
   pillar(PW - w * 0.4);
-  stack(PW - w * 0.4 + 56, 2, 2, 30);
+  stack(PW - w * 0.4 + 56, 2, 2, RAD);
 
   const [shade, sg] = layer(w, h, 1);
   // cijeli podrum malo prigušen, da slova na njemu budu čitljiva

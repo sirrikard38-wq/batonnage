@@ -106,7 +106,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   });
   useSwipe(({ dx, x0 }) => {
     const node = headRef.current as unknown as HTMLElement | null;
-    if (!live.current || !node || node.offsetParent === null) return;
+    if (!live.current || !node || node.offsetParent === null || node.closest('[aria-hidden="true"]')) return;
     const back = () => (onExit ? onExit() : edgeBounce(1));
     if (x0 < 24) {
       if (dx > 0 && !isIOS()) back();

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, T, TapRow } from '../../components/ui';
@@ -8,6 +8,7 @@ import { WineList } from '../../components/WineList';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
+import { LiquidPause } from '../../components/liquid';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
 import { today } from '../../logic/quiz';
@@ -19,7 +20,7 @@ const LABEL_RGB: Record<string, [number, number, number]> = { crno: [139, 35, 67
 const labelColour = (type?: string | null): [number, number, number] => LABEL_RGB[type || 'crno'] || LABEL_RGB.crno;
 
 export default function ReviewTab() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const draft = useApp((s) => s.draft);
@@ -38,12 +39,12 @@ export default function ReviewTab() {
   const reviewOpen = useApp((s) => s.reviewOpen);
   const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
-  const wines = allWines(myWines, catalog);
+  const wines = useMemo(() => allWines(myWines, catalog), [myWines, catalog]);
   // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
   const pending = !wine ? current : undefined;
-  const open = (id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id));
+  const open = useCallback((id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id)), [setReviewOpen, startReview]);
 
   // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
   const wid = wine?.id;
@@ -77,79 +78,129 @@ export default function ReviewTab() {
   );
 
 
-  const exitReview = () => (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat ? window.history.back() : setReviewOpen(false));
+  const exitReview = useCallback(() => (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat ? window.history.back() : setReviewOpen(false)), [setReviewOpen]);
+  const saveReview = useCallback(
+    (pub: boolean, rating?: number) => {
+      setDraft({ public: pub, rating });
+      const r = saveDraft();
+      if (r.ok) {
+        const to = { pathname: '/vino/[id]' as const, params: { id: r.wineId, saved: '1' } };
+        // korak „otvorena analiza” u povijesti se prvo makne, pa natrag sa stranice vina ide ravno na popis
+        if (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat) {
+          const go = () => {
+            window.removeEventListener('popstate', go);
+            setTimeout(() => router.push(to), 0);
+          };
+          window.addEventListener('popstate', go);
+          window.history.back();
+        } else router.push(to);
+        return null;
+      }
+      return r.missing;
+    },
+    [setDraft, saveDraft],
+  );
 
-  if (!wine) {
-    return (
-      <View style={{ flex: 1 }}>
-      {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom */}
-      <LiveBackground kind="etiketa" />
-      <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-        <Label>{t('newReview').toUpperCase()}</Label>
-        <H size={32}>{t('chooseWine')}</H>
-        {pending ? (
-          <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
-            <Label>{t('continueReview').toUpperCase()}</Label>
-            <H size={22}>{pending.name || t('newWine')}</H>
-            <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
-          </TapRow>
-        ) : null}
-        {/* podsjetnik na dnevni kviz dok nije riješen */}
-        {quizLeft ? (
-          <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
-            <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
-            <T size={16} color={C.gold}>→</T>
-          </TapRow>
-        ) : null}
-        {/* natpis + ~40 točaka sa svake strane, na sredini */}
-        <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => startNewReview(null, q)} />
-        {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
-        {myReviews.length ? (
-          <View style={{ gap: 12 }}>
-            <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
-              <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
-              <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
-            </Pressable>
-            {mineOpen ? <MyReviews /> : null}
-          </View>
-        ) : null}
-        <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={(x) => open(x.id)} />
-        <View style={{ height: 8 }} />
-        {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
-        <T size={11} color={C.dim} center>{t('offCredit')}</T>
-      </BatonScroll>
-      </View>
-    );
-  }
+  // zatvorena analiza se prvo samo sakrije (povratak na popis je odmah), a makne se tek kad je aplikacija mirna
+  const [linger, setLinger] = useState(false);
+  useEffect(() => {
+    if (wine) {
+      const id = setTimeout(() => setLinger(true), 0);
+      return () => clearTimeout(id);
+    }
+    if (!linger) return;
+    const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (Platform.OS === 'web' && w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setLinger(false), { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = setTimeout(() => setLinger(false), 800);
+    return () => clearTimeout(id);
+  }, [wine, linger]);
+  const editorWine = wine || (linger ? current : undefined);
+  // otvorena analiza (i ona koja se upravo zatvara, dok ne nestane): crta se iznova samo kad se nešto u njoj promijeni
+  const shown = !!wine;
+  const editor = useMemo(
+    () =>
+      editorWine ? (
+        <BatonScroll key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
+          <ReviewEditor
+            key={openSeq}
+            wine={editorWine}
+            draft={draft}
+            onChange={setDraft}
+            mode="new"
+            width={width}
+            // natrag (povlačenje udesno na prvoj kategoriji, gumb ← ili natrag u pregledniku): na popis vina; nacrt ostaje
+            onExit={exitReview}
+            backButton
+            onSave={saveReview}
+          />
+        </BatonScroll>
+      ) : null,
+    [editorWine, draft, openSeq, width, insets.top, setDraft, exitReview, saveReview],
+  );
+
+  const pickWine = useCallback((x: { id: string }) => open(x.id), [open]);
+  // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
+  // bez ponovnog slaganja cijelog popisa i pozadine
+  const chooser = useMemo(
+    () => (
+          <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+            <Label>{t('newReview').toUpperCase()}</Label>
+            <H size={32}>{t('chooseWine')}</H>
+            {pending ? (
+              <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
+                <Label>{t('continueReview').toUpperCase()}</Label>
+                <H size={22}>{pending.name || t('newWine')}</H>
+                <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
+              </TapRow>
+            ) : null}
+            {/* podsjetnik na dnevni kviz dok nije riješen */}
+            {quizLeft ? (
+              <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+                <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
+                <T size={16} color={C.gold}>→</T>
+              </TapRow>
+            ) : null}
+            {/* natpis + ~40 točaka sa svake strane, na sredini */}
+            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => startNewReview(null, q)} />
+            {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
+            {myReviews.length ? (
+              <View style={{ gap: 12 }}>
+                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+                  <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
+                  <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
+                </Pressable>
+                {mineOpen ? <MyReviews /> : null}
+              </View>
+            ) : null}
+            <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pickWine} />
+            <View style={{ height: 8 }} />
+            {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
+            <T size={11} color={C.dim} center>{t('offCredit')}</T>
+          </BatonScroll>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview],
+  );
+
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
     <View style={{ flex: 1 }}>
-    {/* etiketa u boji vina koje se ocjenjuje */}
-    <LiveBackground kind="etiketa" colour={labelColour(draft.type)} />
-    <BatonScroll key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
-      <ReviewEditor
-        key={openSeq}
-        wine={wine}
-        draft={draft}
-        onChange={setDraft}
-        mode="new"
-        width={width}
-        // natrag (povlačenje udesno na prvoj kategoriji, gumb ← ili natrag u pregledniku): na popis vina; nacrt ostaje
-        onExit={exitReview}
-        backButton
-        onSave={(pub, rating) => {
-          setDraft({ public: pub, rating });
-          const r = saveDraft();
-          if (r.ok) {
-            router.push({ pathname: '/vino/[id]', params: { id: r.wineId, saved: '1' } });
-            return null;
-          }
-          return r.missing;
-        }}
-      />
-    </BatonScroll>
+    {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom; dok se ocjenjuje vino, u boji tog vina */}
+    <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
+    {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
+    <View style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
+      <LiquidPause.Provider value={!!wine}>{chooser}</LiquidPause.Provider>
+    </View>
+    {editor ? (
+      <View style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>
+        <LiquidPause.Provider value={!shown}>{editor}</LiquidPause.Provider>
+      </View>
+    ) : null}
     </View>
   );
 }

@@ -52,11 +52,13 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const posNow = useRef(state.index);
   // zraka svjetla: glava ide iz sredine jedne ikone u sredinu druge, rep je sporo slijedi,
   // a kad ga sustigne, zraka nestane u odabranoj ikoni
-  const [beam] = useState(() => ({ x: new Animated.Value(0), w: new Animated.Value(0), hx: new Animated.Value(0), op: new Animated.Value(0), dot: new Animated.Value(0), flip: new Animated.Value(1) }));
+  const [beam] = useState(() => ({ x: new Animated.Value(0), w: new Animated.Value(0), hx: new Animated.Value(0), op: new Animated.Value(0), dot: new Animated.Value(0), flip: new Animated.Value(1), stretch: new Animated.Value(1) }));
   // kad kapljica stigne, na ikoni se raširi mali krug (kao kap koja padne u vino)
   const [ripple] = useState(() => ({ x: new Animated.Value(0), k: new Animated.Value(1) }));
   const traveled = useRef(false);
+  // kapljica: položaj (u karticama) i brzina; za odabirom klizi sporije, kao kap po staklu
   const tail = useRef(state.index);
+  const vel = useRef(0);
   const beamLoop = useRef(0);
   const tabWNow = useRef(0);
   const kickBeam = () => {
@@ -66,24 +68,33 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
       last = now;
       const head = posNow.current;
-      tail.current += (head - tail.current) * (1 - Math.exp(-dt / 0.2));
+      // opruga s malo prigušenja: kapljica krene, ubrza i mekano stane (oko pola sekunde po kartici)
+      const K = 30;
+      const C2 = 2 * Math.sqrt(K) * 0.92;
+      vel.current += (-K * (tail.current - head) - C2 * vel.current) * dt;
+      tail.current += vel.current * dt;
       const d = head - tail.current;
       const tw = tabWNow.current;
       if (tw) {
-        const xh = 8 + tw * (head + 0.5);
-        const xt = 8 + tw * (tail.current + 0.5);
-        beam.x.setValue(Math.min(xh, xt));
-        beam.w.setValue(Math.max(2, Math.abs(xh - xt)));
-        beam.hx.setValue(xh - 5);
-        beam.flip.setValue(d >= 0 ? 1 : -1);
-        const o = Math.min(1, Math.abs(d) * 5);
-        beam.op.setValue(o);
-        // glava zrake: svijetla točka koja se gasi brže od repa (bez sivih mrlja)
-        beam.dot.setValue(o * o * o);
+        const x = 8 + tw * (tail.current + 0.5);
+        const v = vel.current * tw;
+        const dir = v >= 0 ? 1 : -1;
+        // rep je kratak i duži što kapljica brže ide; glava se malo izduži u smjeru kretanja
+        const len = Math.min(30, Math.abs(v) * 0.05);
+        beam.w.setValue(Math.max(1, len));
+        beam.x.setValue(dir > 0 ? x - 4 - len : x + 4);
+        beam.hx.setValue(x - 5);
+        beam.flip.setValue(dir);
+        beam.stretch.setValue(1 + Math.min(0.5, Math.abs(v) / 900));
+        const o = Math.min(1, Math.abs(d) * 6 + Math.abs(vel.current) * 0.8);
+        // rep se gasi kako kapljica usporava (pri dolasku ostane samo glava, koja nestane u ikoni)
+        beam.op.setValue(o * Math.min(1, len / 14));
+        beam.dot.setValue(o);
       }
       if (Math.abs(d) > 0.3) traveled.current = true;
-      if (Math.abs(d) < 0.004) {
+      if (Math.abs(d) < 0.004 && Math.abs(vel.current) < 0.02) {
         tail.current = head;
+        vel.current = 0;
         beam.op.setValue(0);
         beam.dot.setValue(0);
         beamLoop.current = 0;
@@ -179,14 +190,24 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
           settle(from);
           return;
         }
-        navigateToTab(state.routes[to].key);
-        // tek kad React prebaci karticu, ekrani se vrate na mjesto
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            busy.current = null;
-            settle(idx.current);
-          }),
-        );
+        // skok preko kartice (npr. Analiza → Podrum) ide kroz karticu između, da povijest preglednika bude
+        // uvijek ista kao kod listanja: natrag s Podruma je Traži, s Traži je Analiza
+        const keys = state.routes.map((r) => r.key);
+        const go = (k: number) => {
+          navigateToTab(keys[k]);
+          if (k < to) {
+            requestAnimationFrame(() => requestAnimationFrame(() => go(k + 1)));
+            return;
+          }
+          // tek kad React prebaci karticu, ekrani se vrate na mjesto
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              busy.current = null;
+              settle(idx.current);
+            }),
+          );
+        };
+        go(to > from + 1 ? from + 1 : to);
       },
     );
   };
@@ -228,26 +249,25 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}
     >
-      {/* kapljica: putuje iz sredine jedne ikone u sredinu druge, s tankim repom; kad stigne, nestane u ikoni */}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 14, height: 6, width: beam.w, opacity: beam.op, transform: [{ translateX: beam.x }] }}>
+      {/* kapljica: klizi iz sredine jedne ikone u sredinu druge s kratkim repom iza sebe; kad stigne, nestane u ikoni */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 13, height: 8, width: beam.w, opacity: beam.op, transform: [{ translateX: beam.x }] }}>
         <Animated.View style={{ flex: 1, transform: [{ scaleX: beam.flip }] }}>
-          <Svg width="100%" height={6} viewBox="0 0 100 6" preserveAspectRatio="none">
+          <Svg width="100%" height={8} viewBox="0 0 100 8" preserveAspectRatio="none">
             <Defs>
               <LinearGradient id="tabbeam" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={accent} stopOpacity={0} />
-                <Stop offset="0.75" stopColor={accent} stopOpacity={0.55} />
-                <Stop offset="1" stopColor={accent} stopOpacity={0.95} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0.75} />
               </LinearGradient>
             </Defs>
-            <Path d="M0 3 L95 0.6 Q100 3 95 5.4 Z" fill="url(#tabbeam)" />
+            <Path d="M0 4 Q55 2.2 100 0.4 L100 7.6 Q55 5.8 0 4 Z" fill="url(#tabbeam)" />
           </Svg>
         </Animated.View>
       </Animated.View>
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', left: 0, top: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: accent, shadowColor: accent, shadowOpacity: 0.9, shadowRadius: 7, shadowOffset: { width: 0, height: 0 }, opacity: beam.dot, transform: [{ translateX: beam.hx }] }}
+        style={{ position: 'absolute', left: 0, top: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: accent, shadowColor: accent, shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 }, opacity: beam.dot, transform: [{ translateX: beam.hx }, { scaleX: beam.stretch }] }}
       >
-        <View style={{ position: 'absolute', left: 2, top: 2, width: 3, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,232,.85)' }} />
+        <View style={{ position: 'absolute', left: 2, top: 2, width: 3.5, height: 2.5, borderRadius: 2, backgroundColor: 'rgba(255,250,238,.9)' }} />
       </Animated.View>
       <Animated.View
         pointerEvents="none"
@@ -285,11 +305,18 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
               if (e.defaultPrevented) return;
               // ponovni dodir kartice Analiza dok je analiza otvorena: na popis vina (nacrt ostaje za „Nastavi”)
               if (on) {
-                if (reviewing) setReviewOpen(false);
+                // (ako je analiza dodala korak u povijest, vrati se tim korakom, da ne ostane prazan „natrag”)
+                if (reviewing) {
+                  if (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat) window.history.back();
+                  else setReviewOpen(false);
+                }
                 return;
               }
               if (Platform.OS === 'web' && !busy.current && scenes().length === n) finish(state.index, i, 0, window.innerWidth);
-              else navigateToTab(r.key);
+              else if (i > state.index + 1) {
+                navigateToTab(state.routes[state.index + 1].key);
+                requestAnimationFrame(() => requestAnimationFrame(() => navigateToTab(r.key)));
+              } else navigateToTab(r.key);
             }}
             style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 4 }}
           >

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 /** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. */
 export function blob(L: number, R: number, top: number, bot: number, t: number, amp: number, lead: number, capBreath = 0.07): string {
@@ -56,16 +56,21 @@ function loop(now: number) {
   raf = subs.size ? requestAnimationFrame(loop) : 0;
 }
 
-/** Vrijeme (s) za lagano njihanje; dok je `on` false ne troši ništa. */
+/** Skriveni dio aplikacije (npr. popis vina ispod otvorene analize): tekućine u njemu miruju. */
+export const LiquidPause = createContext(false);
+
+/** Vrijeme (s) za lagano njihanje; dok je `on` false (ili je dio skriven) ne troši ništa. */
 export function useLiquidClock(on: boolean): number {
   const [t, setT] = useState(0);
+  const paused = useContext(LiquidPause);
+  const run = on && !paused;
   useEffect(() => {
-    if (!on) return;
+    if (!run) return;
     subs.add(setT);
     if (!raf) raf = requestAnimationFrame(loop);
     return () => {
       subs.delete(setT);
     };
-  }, [on]);
+  }, [run]);
   return t;
 }

@@ -19,8 +19,8 @@ export function matchesQuery(w: { name: string; sort: string; producer: string; 
   return nq.split(/\s+/).every((t) => hay.includes(t));
 }
 
-/** Pretraga vina po nazivu, sorti ili proizvođaču + popis rezultata. */
-export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines: Wine[]; reviews: Review[]; q: string; onQ: (q: string) => void; onPick: (w: Wine) => void; autoFocus?: boolean }) {
+/** Pretraga vina po nazivu, sorti ili proizvođaču + popis rezultata (ne crta se iznova dok mu se ništa ne promijeni). */
+export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines: Wine[]; reviews: Review[]; q: string; onQ: (q: string) => void; onPick: (w: Wine) => void; autoFocus?: boolean }) {
   const { t, lang } = useT();
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -77,4 +77,4 @@ export function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines:
       {list.length > limit ? <Chip dashed label={t('showMore', { n: list.length - limit })} onPress={() => setMore({ q: nq, n: limit + 30 })} /> : null}
     </View>
   );
-}
+});

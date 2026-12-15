@@ -406,19 +406,27 @@ export function Divider() {
 // Preglednik (osobito Safari na iPhoneu) javlja „klik” tek nakon što se prst digne; ako se u međuvremenu
 // stranica pomakne (zatvori se tipkovnica, učita se popis…), klik padne na susjedni red. Zato se pamti
 // red s početka dodira i klik se predaje njemu.
-let armedRow: { fn: () => void; at: number } | null = null;
-export function TapRow({ onPress, onPressIn, ...rest }: Omit<PressableProps, 'onPress'> & { onPress: () => void }) {
+// Pamćenje vrijedi samo za dodir koji je upravo završio: ako se dodir pretvorio u pomicanje popisa (nema klika),
+// zapamćeni red se ne smije predati nekom kasnijem dodiru (inače bi se otvorio red iznad ili ispod).
+let armedRow: { fn: () => void; at: number; out: number } | null = null;
+export function TapRow({ onPress, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'onPress'> & { onPress: () => void }) {
   return (
     <Pressable
       {...rest}
       onPressIn={(e) => {
-        armedRow = { fn: onPress, at: Date.now() };
+        armedRow = { fn: onPress, at: Date.now(), out: 0 };
         onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        if (armedRow) armedRow.out = Date.now();
+        onPressOut?.(e);
       }}
       onPress={() => {
         const a = armedRow;
         armedRow = null;
-        if (a && Date.now() - a.at < 1500) a.fn();
+        const now = Date.now();
+        // klik stiže odmah nakon što se prst digne; stari (otkazani) dodir se ne računa
+        if (a && now - a.at < 1500 && (!a.out || now - a.out < 400)) a.fn();
         else onPress();
       }}
     />
