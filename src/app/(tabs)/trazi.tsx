@@ -20,6 +20,10 @@ import type { Template } from '../../logic/types';
 import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C } from '../../theme';
 
+// okviri na Traži su 10 % prozirni, da se kroz njih nazire pozadina s čašama (slova ostaju puna)
+const PANEL = C.panel + 'E6';
+const PANEL2 = C.panel2 + 'E6';
+
 export default function SearchTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
@@ -146,7 +150,7 @@ export default function SearchTab() {
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
       {/* skenirana etiketa koja još čeka analizu */}
       {scanPhoto ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: PANEL }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
           <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
@@ -230,7 +234,7 @@ export default function SearchTab() {
         <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (
-        <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: C.panel }}>
+        <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: PANEL }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
             {LEVELS.map((lv, i) => {
               const on = lvl === i + 1;
@@ -269,7 +273,7 @@ export default function SearchTab() {
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={21}>{w.name}</H>
