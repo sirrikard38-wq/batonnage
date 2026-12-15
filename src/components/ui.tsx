@@ -2,7 +2,6 @@ import React, { createContext, useContext, useEffect, useId, useMemo, useRef, us
 import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
-import { burst } from './Burst';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
@@ -346,7 +345,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, celebrate, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Poseban trenutak: kapljice vina po cijelom zaslonu. */ celebrate?: boolean; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
+export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
   // ispunjeni gumb je „tekući” kao odabrani odgovori; pri dodiru (uz zadanu šansu) iskoče kapljice
@@ -360,13 +359,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
   const liquid = primary && !!sz;
   return (
     <Pressable
-      onPress={(e) => {
-        if (celebrate && !disabled) {
-          // prasak kapljica iz mjesta dodira po cijelom zaslonu; ekran se otvori kad prasak već leti
-          burst(e.nativeEvent.pageX, e.nativeEvent.pageY, pal.sel);
-          if (onPress) setTimeout(onPress, 320);
-          return;
-        }
+      onPress={() => {
         // kad kapljice iskoče, radnja (npr. prijelaz na drugi ekran ili prozor) krene malo kasnije da se kapljice vide
         const fx: Fx = primary && !disabled ? (policy ? roll(policy) : Math.random() < drip ? 'drip' : null) : null;
         if (fx) {

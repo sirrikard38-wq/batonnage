@@ -28,7 +28,8 @@ function layer(w: number, h: number, dpr: number): [HTMLCanvasElement, CanvasRen
   return [c, g];
 }
 
-/** Vinska etiketa: boja prati vino koje se ocjenjuje. */
+/** Vinska etiketa: boja prati vino koje se ocjenjuje. Podloga, zrno i okvir crtaju se jednom (po boji),
+ *  loza dok raste, a poslije se crta samo kad se promijeni nagib (sjaj) – inače platno miruje. */
 function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }): Scene {
   const r = rnd(11);
   const [grain, gg] = layer(w, h, dpr);
@@ -36,76 +37,101 @@ function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }): S
     gg.fillStyle = `rgba(255,255,255,${r() * 0.035})`;
     gg.fillRect(r() * w, r() * h, 1, 1);
   }
+  const [base, bg] = layer(w, h, dpr);
+  let baseKey = '';
+  const paintBase = (c: RGB) => {
+    const grd = bg.createLinearGradient(0, 0, w, h);
+    grd.addColorStop(0, rgba(c, 1, 0.42));
+    grd.addColorStop(1, rgba(c, 1, 0.22));
+    bg.fillStyle = grd;
+    bg.fillRect(0, 0, w, h);
+    bg.drawImage(grain, 0, 0, w, h);
+    bg.strokeStyle = 'rgba(240,194,123,.35)';
+    bg.lineWidth = 1;
+    bg.strokeRect(10, 10, w - 20, h - 20);
+    bg.strokeRect(14, 14, w - 28, h - 28);
+  };
   const vinePath = new Path2D('M0 0 C40 10 60 40 90 50 S150 60 170 100 S190 160 230 170');
-  let age = 0;
-  return {
-    draw(g, _w, _h, t, tilt, dt) {
-      age += dt;
-      const c = colour.current;
-      const bg = g.createLinearGradient(0, 0, w, h);
-      bg.addColorStop(0, rgba(c, 1, 0.42));
-      bg.addColorStop(1, rgba(c, 1, 0.22));
-      g.fillStyle = bg;
-      g.fillRect(0, 0, w, h);
-      g.drawImage(grain, 0, 0, w, h);
-      g.strokeStyle = 'rgba(240,194,123,.35)';
-      g.lineWidth = 1;
-      g.strokeRect(10, 10, w - 20, h - 20);
-      g.strokeRect(14, 14, w - 28, h - 28);
-      // loza izraste jednom (oko 6 s), poslije se samo lagano njiše
-      const grow = Math.min(1, age / 6);
-      const vine = (x0: number, y0: number, dir: number, sc: number) => {
-        g.save();
-        g.translate(x0, y0);
-        g.scale(dir * sc, sc);
-        g.rotate(Math.sin(t * 0.7) * 0.04);
-        g.strokeStyle = 'rgba(240,194,123,.75)';
-        g.lineWidth = 1.6;
-        g.lineCap = 'round';
-        g.setLineDash([400]);
-        g.lineDashOffset = 400 * (1 - grow);
-        g.stroke(vinePath);
-        g.setLineDash([]);
-        const leaf = (x: number, y: number, rr: number, a: number, k: number) => {
-          if (grow < k) return;
-          const s2 = Math.min(1, (grow - k) * 4);
-          g.save();
-          g.translate(x, y);
-          g.rotate(a);
-          g.scale(s2, s2);
-          g.beginPath();
-          g.moveTo(0, 0);
-          g.bezierCurveTo(rr * 0.3, -rr * 0.9, rr * 1.2, -rr * 0.6, rr * 1.1, 0);
-          g.bezierCurveTo(rr * 1.2, rr * 0.6, rr * 0.3, rr * 0.9, 0, 0);
-          g.fillStyle = 'rgba(240,194,123,.16)';
-          g.fill();
-          g.stroke();
-          g.beginPath();
-          g.moveTo(0, 0);
-          g.lineTo(rr * 1.05, 0);
-          g.stroke();
-          g.restore();
-        };
-        leaf(60, 38, 16, -0.6, 0.2);
-        leaf(120, 58, 20, 0.5, 0.4);
-        leaf(168, 96, 18, -0.3, 0.6);
-        leaf(205, 160, 16, 0.9, 0.8);
-        if (grow > 0.5) {
-          g.beginPath();
-          for (let k = 0; k < 30; k++) {
-            const a = k * 0.45;
-            const rr = 2 + k * 0.5;
-            const x = 110 + Math.cos(a) * rr;
-            const y = 70 + Math.sin(a) * rr;
-            if (k) g.lineTo(x, y);
-            else g.moveTo(x, y);
-          }
-          g.stroke();
-        }
-        g.restore();
+  const [vines, vg] = layer(w, h, dpr);
+  const paintVines = (grow: number) => {
+    vg.clearRect(0, 0, w, h);
+    const vine = (x0: number, y0: number, dir: number, sc: number) => {
+      vg.save();
+      vg.translate(x0, y0);
+      vg.scale(dir * sc, sc);
+      vg.strokeStyle = 'rgba(240,194,123,.75)';
+      vg.lineWidth = 1.6;
+      vg.lineCap = 'round';
+      vg.setLineDash([400]);
+      vg.lineDashOffset = 400 * (1 - grow);
+      vg.stroke(vinePath);
+      vg.setLineDash([]);
+      const leaf = (x: number, y: number, rr: number, a: number, k: number) => {
+        if (grow < k) return;
+        const s2 = Math.min(1, (grow - k) * 4);
+        vg.save();
+        vg.translate(x, y);
+        vg.rotate(a);
+        vg.scale(s2, s2);
+        vg.beginPath();
+        vg.moveTo(0, 0);
+        vg.bezierCurveTo(rr * 0.3, -rr * 0.9, rr * 1.2, -rr * 0.6, rr * 1.1, 0);
+        vg.bezierCurveTo(rr * 1.2, rr * 0.6, rr * 0.3, rr * 0.9, 0, 0);
+        vg.fillStyle = 'rgba(240,194,123,.16)';
+        vg.fill();
+        vg.stroke();
+        vg.beginPath();
+        vg.moveTo(0, 0);
+        vg.lineTo(rr * 1.05, 0);
+        vg.stroke();
+        vg.restore();
       };
-      vine(18, 18, 1, 0.9);
-      vine(w - 18, h - 60, -1, 0.8);
+      leaf(60, 38, 16, -0.6, 0.2);
+      leaf(120, 58, 20, 0.5, 0.4);
+      leaf(168, 96, 18, -0.3, 0.6);
+      leaf(205, 160, 16, 0.9, 0.8);
+      if (grow > 0.5) {
+        vg.beginPath();
+        for (let k = 0; k < 30; k++) {
+          const a = k * 0.45;
+          const rr = 2 + k * 0.5;
+          const x = 110 + Math.cos(a) * rr;
+          const y = 70 + Math.sin(a) * rr;
+          if (k) vg.lineTo(x, y);
+          else vg.moveTo(x, y);
+        }
+        vg.stroke();
+      }
+      vg.restore();
+    };
+    vine(18, 18, 1, 0.9);
+    vine(w - 18, h - 60, -1, 0.8);
+  };
+  let age = 0;
+  let grown = false;
+  let lastTilt = 99;
+  return {
+    draw(g, _w, _h, _t, tilt, dt) {
+      age += dt;
+      let dirty = false;
+      const key = colour.current.join(',');
+      if (key !== baseKey) {
+        baseKey = key;
+        paintBase(colour.current);
+        dirty = true;
+      }
+      // loza izraste jednom (oko 6 s), poslije miruje
+      if (!grown) {
+        const grow = Math.min(1, age / 6);
+        paintVines(grow);
+        grown = grow >= 1;
+        dirty = true;
+      }
+      if (Math.abs(tilt - lastTilt) > 0.05) dirty = true;
+      if (!dirty) return;
+      lastTilt = tilt;
+      g.drawImage(base, 0, 0, w, h);
+      g.drawImage(vines, 0, 0, w, h);
       // zlatni sjaj koji klizi s nagibom
       const sx = w * (0.5 + tilt / 45);
       const sg = g.createLinearGradient(sx - 80, 0, sx + 80, h);
@@ -303,8 +329,30 @@ function glasses(w: number, h: number, dpr: number, top: number): Scene {
   for (let i = 0; i < nb; i++) gl.push({ x: (w * (i + 0.5)) / nb, y: top + 26, sp: back, s: { a: 0, v: 0 }, w: SWAY_W * (0.9 + r() * 0.2), ph: r() * 6, row: 0 });
   const nf = Math.max(4, Math.round(w / 74));
   for (let i = 0; i < nf; i++) gl.push({ x: (w * (i + 0.5)) / nf + (i % 2 ? 8 : -8), y: top + 40, sp: front, s: { a: 0, v: 0 }, w: SWAY_W * (0.9 + r() * 0.2), ph: r() * 6, row: 1 });
-  const bok = Array.from({ length: Math.round((w * h) / 9000) + 10 }, () => ({ x: r() * w, y: h * 0.22 + r() * h * 0.78, rad: 9 + r() * 34, warm: r() < 0.62, a: 0.05 + r() * 0.1, ph: r() * 6, v: 0.2 + r() * 0.5, z: r() }));
-  const rail = (g: CanvasRenderingContext2D, y: number, hh: number, dark: boolean) => {
+  // pozadina s mutnim svjetlima lokala: nacrtana jednom, malo šira da se s nagibom može pomaknuti
+  const PAD = 24;
+  const [backdrop, bd] = layer(w + PAD * 2, h, dpr);
+  const bgr = bd.createLinearGradient(0, 0, 0, h);
+  bgr.addColorStop(0, '#0c0705');
+  bgr.addColorStop(0.6, '#150b08');
+  bgr.addColorStop(1, '#1e100b');
+  bd.fillStyle = bgr;
+  bd.fillRect(0, 0, w + PAD * 2, h);
+  bd.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < Math.round((w * h) / 12000) + 10; i++) {
+    const rad = 9 + r() * 34;
+    bd.globalAlpha = 0.05 + r() * 0.1;
+    bd.drawImage(r() < 0.62 ? warm : wine, r() * (w + PAD * 2) - rad, h * 0.22 + r() * h * 0.78 - rad, rad * 2, rad * 2);
+  }
+  bd.globalAlpha = 1;
+  bd.globalCompositeOperation = 'source-over';
+  const rail = (top0: number, hh: number, dark: boolean) => {
+    const [c, g] = layer(w, top0 + hh, dpr);
+    const y = top0;
+    if (dark) {
+      g.fillStyle = '#0a0604';
+      g.fillRect(0, 0, w, top0 + 3);
+    }
     const rg = g.createLinearGradient(0, y, 0, y + hh);
     rg.addColorStop(0, dark ? '#1d1009' : '#3e2615');
     rg.addColorStop(0.6, dark ? '#130a06' : '#2b190e');
@@ -321,25 +369,20 @@ function glasses(w: number, h: number, dpr: number, top: number): Scene {
     }
     g.fillStyle = 'rgba(255,210,160,.14)';
     g.fillRect(0, y + hh - 1, w, 1);
+    return c;
   };
+  const railBack = rail(top + 13, 15, true);
+  const railFront = rail(top + 26, 16, false);
+  const [shade, sd] = layer(w, h * 0.28, dpr);
+  const fl = sd.createLinearGradient(0, 0, 0, h * 0.28);
+  fl.addColorStop(0, 'rgba(0,0,0,0)');
+  fl.addColorStop(1, 'rgba(0,0,0,.55)');
+  sd.fillStyle = fl;
+  sd.fillRect(0, 0, w, h * 0.28);
   return {
     draw(g, _w, _h, t, tilt, dt) {
-      const bg = g.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0c0705');
-      bg.addColorStop(0.6, '#150b08');
-      bg.addColorStop(1, '#1e100b');
-      g.fillStyle = bg;
-      g.fillRect(0, 0, w, h);
-      // mutna svjetla lokala iza čaša (dalja se pomiču manje)
-      g.globalCompositeOperation = 'lighter';
-      for (const b of bok) {
-        const x = b.x + Math.sin(t * b.v + b.ph) * 6 - tilt * (0.4 + b.z * 0.9);
-        const y = b.y + Math.cos(t * b.v * 0.7 + b.ph) * 4;
-        g.globalAlpha = b.a * (0.8 + 0.2 * Math.sin(t * 1.3 + b.ph));
-        g.drawImage(b.warm ? warm : wine, x - b.rad, y - b.rad, b.rad * 2, b.rad * 2);
-      }
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = 'source-over';
+      // svjetla lokala se s nagibom malo pomaknu (dalji plan)
+      g.drawImage(backdrop, -PAD - tilt * 0.6, 0, w + PAD * 2, h);
       // „dolje” u ravnini zaslona; čaše ga prate sporo (sway.ts), uz jedva primjetno lebdenje kad mobitel miruje
       const down = (-tilt * Math.PI) / 180;
       const row = (rw: number) => {
@@ -365,17 +408,11 @@ function glasses(w: number, h: number, dpr: number, top: number): Scene {
           g.restore();
         }
       };
-      g.fillStyle = '#0a0604';
-      g.fillRect(0, 0, w, top + 16);
       row(0);
-      rail(g, top + 13, 15, true);
+      g.drawImage(railBack, 0, 0, w, top + 28);
       row(1);
-      rail(g, top + 26, 16, false);
-      const fl = g.createLinearGradient(0, h * 0.72, 0, h);
-      fl.addColorStop(0, 'rgba(0,0,0,0)');
-      fl.addColorStop(1, 'rgba(0,0,0,.55)');
-      g.fillStyle = fl;
-      g.fillRect(0, h * 0.72, w, h * 0.28);
+      g.drawImage(railFront, 0, 0, w, top + 42);
+      g.drawImage(shade, 0, h * 0.72, w, h * 0.28);
     },
   };
 }
@@ -432,7 +469,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       if (Math.abs(rect.width - w) < 1 && Math.abs(rect.height - h) < 1 && scene) return;
       w = rect.width;
       h = rect.height;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // pozadine su mekane: dovoljna je manja razlučivost (čaše malo oštrije zbog tankih rubova)
+      const dpr = Math.min(kind === 'case' ? 1.5 : 1, window.devicePixelRatio || 1);
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -454,8 +492,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
       last = now;
       const tilt = readTilt(dt);
-      // ~30 sličica u sekundi je dovoljno za mirnu pozadinu i štedi bateriju
-      if (!scene || !live.current || document.hidden || now - drawn < 32) return;
+      // ~25 sličica u sekundi je dovoljno za mirnu pozadinu i štedi bateriju
+      if (!scene || !live.current || document.hidden || now - drawn < 39) return;
       const step = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
       drawn = now;
       scene.draw(g, w, h, now / 1000, tilt, step);

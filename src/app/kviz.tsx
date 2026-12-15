@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../components/BatonScroll';
+import { useSwipeBack } from '../components/useSwipeBack';
 import { Btn, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
@@ -12,6 +13,8 @@ import { body, C } from '../theme';
 
 /** Dnevni kviz: 5 pitanja iz Škole vina; nakon odgovora točan odgovor i razlog. */
 export default function Kviz() {
+  // povlačenje udesno: natrag
+  useSwipeBack();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const day = today();

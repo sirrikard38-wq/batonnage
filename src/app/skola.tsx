@@ -10,6 +10,7 @@ import { Chip, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
+import { useSwipeBack } from '../components/useSwipeBack';
 import { useT } from '../i18n';
 import { today } from '../logic/quiz';
 import { useApp } from '../store';
@@ -17,6 +18,8 @@ import { C, MAX_W } from '../theme';
 
 /** Škola vina: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
 export default function Skola() {
+  // povlačenje udesno (ili s prve stranice dalje): natrag
+  useSwipeBack();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);

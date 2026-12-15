@@ -42,6 +42,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // na kartici Analiza naglasak dobije nijansu boje vina koje se ocjenjuje
   const cur = state.routes[state.index];
   const reviewOpen = useApp((s) => s.reviewOpen);
+  const setReviewOpen = useApp((s) => s.setReviewOpen);
   const reviewing = cur?.name === 'index' && !!draft.wineId && reviewOpen;
   const accent = useColourFade(paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText);
   const n = state.routes.length;
@@ -237,7 +238,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
             accessibilityLabel={label}
             onPress={() => {
               const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
-              if (on || e.defaultPrevented) return;
+              if (e.defaultPrevented) return;
+              // ponovni dodir kartice Analiza dok je analiza otvorena: na popis vina (nacrt ostaje za „Nastavi”)
+              if (on) {
+                if (reviewing) setReviewOpen(false);
+                return;
+              }
               if (Platform.OS === 'web' && !busy.current && scenes().length === n) finish(state.index, i, 0, window.innerWidth);
               else navigateToTab(r.key);
             }}

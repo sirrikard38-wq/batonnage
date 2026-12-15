@@ -6,7 +6,6 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useAppIconLinks } from '../components/AppIcon';
-import { BurstLayer } from '../components/Burst';
 import { Splash } from '../components/Splash';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
@@ -126,7 +125,6 @@ export default function RootLayout() {
         <StatusBar style="light" />
         {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
       </View>
-      <BurstLayer />
       {intro ? <Splash gate={launchCheck} onDone={() => setIntro(false)} /> : null}
     </View>
   );

@@ -10,6 +10,7 @@ import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/pa
 import { StatRow } from '../../components/StatRow';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
+import { useSwipeBack } from '../../components/useSwipeBack';
 import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow, RatingTag } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
@@ -19,6 +20,8 @@ import { allWines, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C, MAX_W, paletteFor } from '../../theme';
 
 export default function WinePage() {
+  // povlačenje udesno: natrag na ono što je otvorilo vino
+  useSwipeBack();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);

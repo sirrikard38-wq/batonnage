@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
@@ -18,7 +18,7 @@ import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
-import { isIOS, useSwipe } from './swipe';
+import { edgeBounce, isIOS, useSwipe } from './swipe';
 import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
@@ -85,17 +85,28 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [customErr, setCustomErr] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [infoText, setInfoText] = useState('');
-  // povlačenje prstom: druga kategorija (prst udesno = prethodna, ulijevo = sljedeća);
-  // s lijevog ruba udesno = van iz analize (na iPhoneu to radi sam preglednik)
+  // povlačenje prstom: druga kategorija (prst udesno = prethodna, ulijevo = sljedeća).
+  // Prije Vidnog (ili s lijevog ruba) je „natrag” samo ako je analizu otvorilo nešto drugo (npr. stranica vina);
+  // inače, kao i iza Zaključnog, ekran se samo malo pomakne i vrati kao magnet. Na iPhoneu rub ostaje pregledniku.
   const headRef = useRef<ViewInstance>(null);
+  const focused = useIsFocused();
+  const live = useRef(focused);
+  useEffect(() => {
+    live.current = focused;
+  });
   useSwipe(({ dx, x0 }) => {
     const node = headRef.current as unknown as HTMLElement | null;
-    if (!node || node.offsetParent === null) return;
+    if (!live.current || !node || node.offsetParent === null) return;
+    const back = () => (onExit ? onExit() : edgeBounce(1));
     if (x0 < 24) {
-      if (dx > 0 && onExit && !isIOS()) onExit();
+      if (dx > 0 && !isIOS()) back();
       return;
     }
-    setCat((c) => (c + (dx < 0 ? 1 : -1) + 4) % 4);
+    if (dx < 0) {
+      if (cat < 3) setCat(cat + 1);
+      else edgeBounce(-1);
+    } else if (cat > 0) setCat(cat - 1);
+    else back();
   });
   // kapljice / mjehurići na gumbima razina (brojač po gumbu) i njihove veličine
   const [lvFx, setLvFx] = useState([0, 0, 0]);

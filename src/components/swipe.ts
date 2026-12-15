@@ -9,20 +9,27 @@ export type Swipe = { dx: number; dy: number; x0: number; width: number };
 /** Jesmo li u Safariju na iPhoneu/iPadu (tamo povlačenje s ruba sam preglednik koristi za „natrag”). */
 export const isIOS = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
+/** Najbliži element koji se sam vodoravno pomiče (popis predložaka, čaša, stranice kategorija). */
+function horizontalScroller(target: EventTarget | null): HTMLElement | null {
+  for (let el = target as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return el;
+  }
+  return null;
+}
+
 /** Dodir je počeo na nečemu što ima svoje vodoravno pomicanje ili upis – gesta se ne računa. */
 function ownsGesture(target: EventTarget | null): boolean {
-  let el = target as HTMLElement | null;
+  const el = target as HTMLElement | null;
   if (!el || !el.closest) return false;
   if (el.closest('input, textarea, [aria-modal="true"], [role="dialog"], [data-noswipe]')) return true;
-  for (; el && el !== document.body; el = el.parentElement) {
-    const ox = getComputedStyle(el).overflowX;
-    if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
-  }
-  return false;
+  return !!horizontalScroller(el);
 }
 
 /**
  * Prati povlačenje prstom; `onSwipe` dobije pomak kad je pokret jasno vodoravan (≥ 70 px, brz).
+ * Na vodoravnom popisu (npr. stranice kategorija) gesta pripada popisu, osim kad je popis već na kraju
+ * u smjeru prsta – tada se nastavlja ovdje (npr. natrag ili „magnet”).
  * Handler se čita iz reference, pa se ne mora pamtiti.
  */
 export function useSwipe(onSwipe: (s: Swipe) => void) {
@@ -32,14 +39,17 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
   });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    let start: { x: number; y: number; t: number; skip: boolean } | null = null;
+    let start: { x: number; y: number; t: number; skip: boolean; owner: HTMLElement | null; sl: number } | null = null;
     const down = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
         start = null;
         return;
       }
       const p = e.touches[0];
-      start = { x: p.clientX, y: p.clientY, t: Date.now(), skip: ownsGesture(e.target) };
+      const el = e.target as HTMLElement | null;
+      const blocked = !!el?.closest?.('input, textarea, [aria-modal="true"], [role="dialog"], [data-noswipe]');
+      const owner = blocked ? null : horizontalScroller(el);
+      start = { x: p.clientX, y: p.clientY, t: Date.now(), skip: blocked, owner, sl: owner ? owner.scrollLeft : 0 };
     };
     const up = (e: TouchEvent) => {
       const s = start;
@@ -49,6 +59,12 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
       const dx = p.clientX - s.x;
       const dy = p.clientY - s.y;
       if (Math.abs(dx) < 70 || Math.abs(dx) < 1.6 * Math.abs(dy) || Date.now() - s.t > 800) return;
+      if (s.owner) {
+        const max = s.owner.scrollWidth - s.owner.clientWidth;
+        const atStart = s.sl <= 1 && s.owner.scrollLeft <= 1;
+        const atEnd = s.sl >= max - 1 && s.owner.scrollLeft >= max - 1;
+        if (!((dx > 0 && atStart) || (dx < 0 && atEnd))) return;
+      }
       fn.current({ dx, dy, x0: s.x, width: window.innerWidth });
     };
     const cancel = () => {
