@@ -1,14 +1,16 @@
 // Žive pozadine kartica (web), crtane na platnu iza sadržaja:
 //  · Analiza – tamna, zrnata vinska etiketa: u kutovima izraste zlatna loza, a zlatni sjaj klizi s nagibom mobitela;
-//  · Podrum – kameni svod s nizovima bačava koje se pomiču s nagibom, svijeća koja treperi i prašina u njezinu svjetlu.
+//  · Podrum – kameni svod s nizovima bačava koje se pomiču s nagibom, svijeća koja treperi i prašina u njezinu svjetlu;
+//  · Traži – prazne čaše vise sa stalka iznad šanka i sporo, kao kroz gustu tekućinu, njišu se prema stvarnom „dolje”.
 // Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
 import { useIsFocused } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { stepSway, SWAY_W } from '../logic/sway';
 import { askTilt, readTilt, startTilt, stopTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
 
-export type BgKind = 'etiketa' | 'podrum';
+export type BgKind = 'etiketa' | 'podrum' | 'case';
 type RGB = [number, number, number];
 type Scene = { draw: (g: CanvasRenderingContext2D, w: number, h: number, t: number, tilt: number, dt: number) => void };
 
@@ -217,8 +219,169 @@ function podrum(w: number, h: number, dpr: number): Scene {
   };
 }
 
-/** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu). */
-export function LiveBackground({ kind, colour = [139, 35, 67] }: { kind: BgKind; colour?: RGB }) {
+/** Jedna prazna čaša koja visi naopako (ishodište = sredina stope u utoru stalka). */
+function drawGlass(g: CanvasRenderingContext2D) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.ellipse(0, 0, 26, 4.5, 0, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(255,255,255,.05)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,246,236,.5)';
+  g.lineWidth = 1;
+  g.stroke();
+  const sg = g.createLinearGradient(-2, 0, 2, 0);
+  sg.addColorStop(0, 'rgba(255,250,240,.55)');
+  sg.addColorStop(0.5, 'rgba(255,250,240,.12)');
+  sg.addColorStop(1, 'rgba(255,250,240,.35)');
+  g.fillStyle = sg;
+  g.fillRect(-1.8, 4, 3.6, 60);
+  const bowl = new Path2D('M-3 64C-14 66 -38 84 -38 112C-38 136 -33 152 -31 160L31 160C33 152 38 136 38 112C38 84 14 66 3 64Z');
+  const fg = g.createLinearGradient(-38, 0, 38, 0);
+  fg.addColorStop(0, 'rgba(255,255,255,.1)');
+  fg.addColorStop(0.35, 'rgba(255,255,255,.02)');
+  fg.addColorStop(0.75, 'rgba(255,255,255,.015)');
+  fg.addColorStop(1, 'rgba(255,255,255,.06)');
+  g.fillStyle = fg;
+  g.fill(bowl);
+  g.strokeStyle = 'rgba(255,244,232,.22)';
+  g.stroke(bowl);
+  g.strokeStyle = 'rgba(255,246,236,.68)';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(-3, 64);
+  g.bezierCurveTo(-14, 66, -38, 84, -38, 112);
+  g.bezierCurveTo(-38, 136, -33, 152, -31, 160);
+  g.stroke();
+  const streak = (a: string, wd: number, pts: number[]) => {
+    g.strokeStyle = a;
+    g.lineWidth = wd;
+    g.beginPath();
+    g.moveTo(pts[0], pts[1]);
+    g.bezierCurveTo(pts[2], pts[3], pts[4], pts[5], pts[6], pts[7]);
+    g.stroke();
+  };
+  streak('rgba(255,255,255,.5)', 2.4, [-30, 98, -32, 114, -30, 134, -26, 148]);
+  streak('rgba(255,255,255,.28)', 1.4, [-22, 82, -25, 88, -26, 94, -26, 100]);
+  streak('rgba(255,255,255,.18)', 1.4, [31, 104, 33, 118, 32, 132, 29, 144]);
+  g.beginPath();
+  g.ellipse(0, 160, 31, 4.6, 0, 0, Math.PI * 2);
+  g.strokeStyle = 'rgba(255,248,238,.62)';
+  g.lineWidth = 1.1;
+  g.stroke();
+}
+
+/** Traži: čaše na stalku iznad šanka, iza njih mutna topla svjetla lokala. */
+function glasses(w: number, h: number, dpr: number, top: number): Scene {
+  const r = rnd(5);
+  const sprite = (sc: number) => {
+    const gw = 96 * sc;
+    const gh = 176 * sc;
+    const [c, g] = layer(gw, gh, dpr);
+    g.translate(gw / 2, 7 * sc);
+    g.scale(sc, sc);
+    drawGlass(g);
+    return { c, gw, gh, ox: gw / 2, oy: 7 * sc, sc };
+  };
+  const bokehSprite = (rgb: string) => {
+    const [c, g] = layer(64, 64, dpr);
+    const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, `rgba(${rgb},1)`);
+    rg.addColorStop(0.72, `rgba(${rgb},.65)`);
+    rg.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  const warm = bokehSprite('255,186,110');
+  const wine = bokehSprite('139,35,67');
+  const back = sprite(0.5);
+  const front = sprite(0.74);
+  type Glass = { x: number; y: number; sp: ReturnType<typeof sprite>; s: { a: number; v: number }; w: number; ph: number; row: number };
+  const gl: Glass[] = [];
+  const nb = Math.max(5, Math.round(w / 48));
+  for (let i = 0; i < nb; i++) gl.push({ x: (w * (i + 0.5)) / nb, y: top + 26, sp: back, s: { a: 0, v: 0 }, w: SWAY_W * (0.9 + r() * 0.2), ph: r() * 6, row: 0 });
+  const nf = Math.max(4, Math.round(w / 74));
+  for (let i = 0; i < nf; i++) gl.push({ x: (w * (i + 0.5)) / nf + (i % 2 ? 8 : -8), y: top + 40, sp: front, s: { a: 0, v: 0 }, w: SWAY_W * (0.9 + r() * 0.2), ph: r() * 6, row: 1 });
+  const bok = Array.from({ length: Math.round((w * h) / 9000) + 10 }, () => ({ x: r() * w, y: h * 0.22 + r() * h * 0.78, rad: 9 + r() * 34, warm: r() < 0.62, a: 0.05 + r() * 0.1, ph: r() * 6, v: 0.2 + r() * 0.5, z: r() }));
+  const rail = (g: CanvasRenderingContext2D, y: number, hh: number, dark: boolean) => {
+    const rg = g.createLinearGradient(0, y, 0, y + hh);
+    rg.addColorStop(0, dark ? '#1d1009' : '#3e2615');
+    rg.addColorStop(0.6, dark ? '#130a06' : '#2b190e');
+    rg.addColorStop(1, '#0b0604');
+    g.fillStyle = rg;
+    g.fillRect(0, y, w, hh);
+    g.strokeStyle = 'rgba(255,210,160,.06)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      g.moveTo(0, y + 3 + k * 4);
+      g.bezierCurveTo(w * 0.3, y + 2 + k * 4, w * 0.7, y + 5 + k * 4, w, y + 3 + k * 4);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,210,160,.14)';
+    g.fillRect(0, y + hh - 1, w, 1);
+  };
+  return {
+    draw(g, _w, _h, t, tilt, dt) {
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#0c0705');
+      bg.addColorStop(0.6, '#150b08');
+      bg.addColorStop(1, '#1e100b');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      // mutna svjetla lokala iza čaša (dalja se pomiču manje)
+      g.globalCompositeOperation = 'lighter';
+      for (const b of bok) {
+        const x = b.x + Math.sin(t * b.v + b.ph) * 6 - tilt * (0.4 + b.z * 0.9);
+        const y = b.y + Math.cos(t * b.v * 0.7 + b.ph) * 4;
+        g.globalAlpha = b.a * (0.8 + 0.2 * Math.sin(t * 1.3 + b.ph));
+        g.drawImage(b.warm ? warm : wine, x - b.rad, y - b.rad, b.rad * 2, b.rad * 2);
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+      // „dolje” u ravnini zaslona; čaše ga prate sporo (sway.ts), uz jedva primjetno lebdenje kad mobitel miruje
+      const down = (-tilt * Math.PI) / 180;
+      const row = (rw: number) => {
+        for (const q of gl) {
+          if (q.row !== rw) continue;
+          stepSway(q.s, down + 0.012 * Math.sin(t * 0.6 + q.ph), dt, q.w);
+          g.save();
+          g.translate(q.x, q.y);
+          g.rotate(q.s.a);
+          g.globalAlpha = rw ? 1 : 0.55;
+          g.drawImage(q.sp.c, -q.sp.ox, -q.sp.oy, q.sp.gw, q.sp.gh);
+          // dok čaša prolazi okomicu, rub joj blago zabljesne
+          const glint = Math.exp(-Math.pow((q.s.a - down) / 0.05, 2)) * Math.min(1, Math.abs(q.s.v) * 6);
+          if (glint > 0.03) {
+            const sc = q.sp.sc;
+            g.globalCompositeOperation = 'lighter';
+            const rg = g.createRadialGradient(-24 * sc, 160 * sc, 0, -24 * sc, 160 * sc, 12 * sc);
+            rg.addColorStop(0, `rgba(255,250,235,${0.9 * glint})`);
+            rg.addColorStop(1, 'rgba(255,250,235,0)');
+            g.fillStyle = rg;
+            g.fillRect(-36 * sc, 148 * sc, 24 * sc, 24 * sc);
+          }
+          g.restore();
+        }
+      };
+      g.fillStyle = '#0a0604';
+      g.fillRect(0, 0, w, top + 16);
+      row(0);
+      rail(g, top + 13, 15, true);
+      row(1);
+      rail(g, top + 26, 16, false);
+      const fl = g.createLinearGradient(0, h * 0.72, 0, h);
+      fl.addColorStop(0, 'rgba(0,0,0,0)');
+      fl.addColorStop(1, 'rgba(0,0,0,.55)');
+      g.fillStyle = fl;
+      g.fillRect(0, h * 0.72, w, h * 0.28);
+    },
+  };
+}
+
+/** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
+export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind: BgKind; colour?: RGB; top?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
   const tiltOn = useApp((s) => s.tiltBg);
@@ -273,7 +436,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67] }: { kind: BgKind;
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col) : podrum(w, h, dpr);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col) : kind === 'case' ? glasses(w, h, dpr, top) : podrum(w, h, dpr);
       if (still) scene.draw(g, w, h, 6, 0, 6);
     };
     const ro = new ResizeObserver(size);
@@ -303,7 +466,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67] }: { kind: BgKind;
       ro.disconnect();
       cv.remove();
     };
-  }, [kind]);
+  }, [kind, top]);
 
   return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
 }

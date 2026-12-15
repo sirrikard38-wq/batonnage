@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
+import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SHOW_DEMO } from '../../data/seed';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
@@ -123,6 +124,9 @@ export default function SearchTab() {
   );
 
   return (
+    <View style={{ flex: 1 }}>
+    {/* živa pozadina: čaše na stalku koje se sporo njišu s nagibom mobitela */}
+    <LiveBackground kind="case" top={insets.top} />
     <BatonScroll
       ref={scroller}
       keyboardShouldPersistTaps="handled"
@@ -293,5 +297,6 @@ export default function SearchTab() {
         <Btn label={t('addWine')} kind="ghost" celebrate onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, s.q, false); setScanMsg(null); router.push('/analiza/nova'); }} />
       </View>
     </BatonScroll>
+    </View>
   );
 }

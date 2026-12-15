@@ -8,9 +8,22 @@ let target = 0;
 let shown = 0;
 let listening = false;
 
+// Kut stvarnog „dolje” u ravnini zaslona (stupnjevi, + = prema desnom rubu), iz nagiba naprijed-natrag (beta)
+// i lijevo-desno (gamma). Tako radi i kad se mobitel drži uspravno, gdje sama gamma zavarava.
+// Kad mobitel leži na stolu, „dolje” nema smjera u ravnini zaslona, pa se pozadina vrati u mirni položaj.
 const onOrient = (e: DeviceOrientationEvent) => {
-  if (e.gamma == null) return;
-  target = Math.max(-30, Math.min(30, e.gamma));
+  if (e.gamma == null || e.beta == null) return;
+  const b = (e.beta * Math.PI) / 180;
+  const g = (e.gamma * Math.PI) / 180;
+  const x = Math.sin(g) * Math.cos(b);
+  const y = Math.sin(b);
+  if (y <= 0.05) {
+    target = 0;
+    return;
+  }
+  const ang = (Math.atan2(x, y) * 180) / Math.PI;
+  const k = Math.min(1, Math.hypot(x, y) / 0.35);
+  target = Math.max(-30, Math.min(30, ang)) * k;
 };
 
 /** Treba li ovaj preglednik dopuštenje za nagib: samo iPhone/iPad stvarno pitaju (Chrome ima istu funkciju, ali ne pita). */
