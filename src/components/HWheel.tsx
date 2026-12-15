@@ -4,13 +4,14 @@ import { body, C } from '../theme';
 
 // Vodoravni kotačić (kao na budilici, samo lijevo-desno): vrijednost u sredini je odabrana.
 
-const IW = 86;
+const IW0 = 86;
 const snapWeb = (Platform.OS === 'web' ? { scrollSnapType: 'x mandatory', overscrollBehavior: 'contain' } : {}) as unknown as ViewStyle;
 const snapItem = (Platform.OS === 'web' ? { scrollSnapAlign: 'center' } : {}) as unknown as ViewStyle;
 
 export type HItem = { value: string; big: string; small: string };
 
-export function HWheel({ items, value, onPick, width, color, accent, label }: { items: HItem[]; value: string; onPick: (v: string) => void; width: number; color: string; accent: string; label: string }) {
+export function HWheel({ items, value, onPick, width, color, accent, label, itemWidth, fontSize = 20 }: { items: HItem[]; value: string; onPick: (v: string) => void; width: number; color: string; accent: string; label: string; itemWidth?: number; fontSize?: number }) {
+  const IW = itemWidth || IW0;
   const ref = useRef<ScrollViewInstance>(null);
   const [x] = useState(() => new Animated.Value(0));
   const lastX = useRef(0);
@@ -26,7 +27,7 @@ export function HWheel({ items, value, onPick, width, color, accent, label }: { 
     go();
     const raf = requestAnimationFrame(go);
     return () => cancelAnimationFrame(raf);
-  }, [idx]);
+  }, [idx, IW]);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
@@ -79,8 +80,8 @@ export function HWheel({ items, value, onPick, width, color, accent, label }: { 
               style={[{ width: IW, height: 64, alignItems: 'center', justifyContent: 'center' }, snapItem]}
             >
               <Animated.View style={{ alignItems: 'center', opacity, transform: [{ perspective: 300 }, { rotateY }, { scale }] }}>
-                <Text style={[body(700), { fontSize: 20, color: it.value === value ? accent : color }]}>{it.big}</Text>
-                <Text style={[body(600), { fontSize: 10, color: C.muted }]}>{it.small}</Text>
+                <Text numberOfLines={1} style={[body(700), { fontSize, color: it.value === value ? accent : color }]}>{it.big}</Text>
+                {it.small ? <Text style={[body(600), { fontSize: 10, color: C.muted }]}>{it.small}</Text> : null}
               </Animated.View>
             </Pressable>
           );

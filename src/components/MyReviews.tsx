@@ -122,11 +122,13 @@ export function MyReviews() {
           ))}
         </ScrollView>
       </View>
-      {/* filteri */}
+      {/* filteri: gumb se pokaže tek kad ima po čemu filtrirati (inače bi otvorio prazan okvir) */}
+      {FILTERS.some(([k]) => options[k].length > 1) || nSel ? (
       <Row gap={6} wrap>
         <Chip small dashed={!nSel} on={nSel > 0} label={t('filters') + (nSel ? ` · ${nSel}` : '') + (open ? ' ▴' : ' ▾')} onPress={() => setOpen(!open)} />
         {nSel ? <Chip small label={t('clearFilters')} onPress={() => setSel({})} /> : null}
       </Row>
+      ) : null}
       {open ? (
         <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
           {FILTERS.filter(([k]) => options[k].length > 1 || sel[k]?.length).map(([k, l]) => (

@@ -10,12 +10,14 @@ import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
 import { askTilt, tiltInfo, tiltNeedsPermission } from '../../logic/tilt';
-import { AppIconArt, ICON_TYPES } from '../../components/AppIcon';
-import { WINE_TYPES } from '../../data/form';
 import { Btn, Chip, H, Row, T } from '../../components/ui';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
+
+// u kotačiću valuta euro je u sredini, ostale su lijevo i desno od njega
+const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
+const WHEEL_CURRENCIES = [...CURRENCIES].sort((a, b) => WHEEL_ORDER.indexOf(a.code) - WHEEL_ORDER.indexOf(b.code));
 
 export default function CellarTab() {
   const { t, lang } = useT();
@@ -25,8 +27,6 @@ export default function CellarTab() {
   const defaultPublic = useApp((s) => s.defaultPublic);
   const setDefaultPublic = useApp((s) => s.setDefaultPublic);
   const resetAll = useApp((s) => s.resetAll);
-  const appIcon = useApp((s) => s.appIcon);
-  const setAppIcon = useApp((s) => s.setAppIcon);
   const [confirm, setConfirm] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const tiltPref = useApp((s) => s.tiltPref);
@@ -107,7 +107,7 @@ export default function CellarTab() {
           {settingsOpen && tiltShown ? <TiltStatus /> : null}
         </View>
         <HWheel
-          items={CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
+          items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}
           onPick={(v) => setCurrencyCode(v as CurrencyCode)}
           width={Math.min(320, width - 72)}
@@ -115,41 +115,8 @@ export default function CellarTab() {
           accent={C.gold}
           label={t('currency')}
         />
-        {/* ikona aplikacije: boja vina, s pregledom (u aplikaciji animirana, na početnom zaslonu mirna) */}
-        <View style={{ gap: 10, paddingTop: 4 }}>
-          <Row gap={8} wrap style={{ rowGap: 8 }}>
-            {ICON_TYPES.map((tp) => {
-              const on = appIcon === tp;
-              return (
-                <Pressable key={tp} onPress={() => setAppIcon(tp)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t('appIconTitle')}: ${WINE_TYPES.find((w) => w.id === tp)?.[lang]}`} style={{ alignItems: 'center', gap: 4, padding: 5, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.gold : 'transparent' }}>
-                  <AppIconArt type={tp} size={44} />
-                  <T size={11} color={on ? C.gold : C.muted} w={on ? 700 : 500}>{WINE_TYPES.find((w) => w.id === tp)?.[lang]}</T>
-                </Pressable>
-              );
-            })}
-          </Row>
-          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-            <View style={{ alignItems: 'center', gap: 6 }}>
-              <AppIconArt type={appIcon} size={96} animate />
-              <T size={11} color={C.muted}>{t('appIconInApp')}</T>
-            </View>
-            <View style={{ flex: 1, minWidth: 180, gap: 6, alignItems: 'center' }}>
-              {/* početni zaslon mobitela: sive zamjenske ikone i naša */}
-              <View style={{ width: '100%', borderRadius: 18, padding: 12, backgroundColor: '#2C2A3A', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
-                  <View key={k} style={{ width: '23%', alignItems: 'center', gap: 3 }}>
-                    {k === 5 ? <AppIconArt type={appIcon} size={40} radius={22} /> : <View style={{ width: 40, height: 40, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.14)' }} />}
-                    <T size={8} color="#EDE8F0">{k === 5 ? 'Bâtonnage' : ' '}</T>
-                  </View>
-                ))}
-              </View>
-              <T size={11} color={C.muted}>{t('appIconHome')}</T>
-            </View>
-          </View>
-          <T size={11} color={C.dim}>{t('appIconNote')}</T>
-        </View>
-        <T size={12} color={C.muted}>{t('offCredit')}</T>
-        <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
+        <T size={12} color={C.muted} center style={{ maxWidth: 320 }}>{t('offCredit')}</T>
+        <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </PourOut>
     </BatonScroll>
     </View>

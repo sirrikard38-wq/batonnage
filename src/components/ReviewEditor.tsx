@@ -20,7 +20,8 @@ import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
 import { edgeBounce, isIOS, useSwipe } from './swipe';
 import { AndersenInitial, pickAndersen } from './Andersen';
-import { Wheel, WHEEL_ITEM_H, WheelItem } from './Wheel';
+import { WheelItem } from './Wheel';
+import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
 
@@ -81,7 +82,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   useEffect(() => {
     draftRef.current = draft;
   });
-  const [openWheel, setOpenWheel] = useState<string | null>(null);
+  // nova analiza novog vina kreće s otvorenim upisom naziva
+  const [openWheel, setOpenWheel] = useState<string | null>(() => (draft.wineId === NEW_WINE && !draftInfo(draft).name ? 'name' : null));
+  const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // nakon upisa ili odabira sam se otvori idući podatak koji nedostaje
+  const [advance, setAdvance] = useState(false);
   const [pos] = useState(makePosChannel);
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [customText, setCustomText] = useState('');
@@ -386,8 +391,26 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     if (blocked) return setInfoErr(t('badWords', { w: blocked }));
     setInfoField(k, v);
     closeWheel();
+    setAdvance(true);
   };
   const infoKey = (INFO_FIELDS as readonly string[]).includes(openWheel || '') ? (openWheel as InfoKey) : null;
+  useEffect(() => {
+    if (!advance) return;
+    // tek kad se upisano spremi u nacrt (sljedeća sličica)
+    const id = setTimeout(() => {
+      setAdvance(false);
+      const order = ['name', 'producer', 'sort', 'region', 'year', 'alcohol', 'price'];
+      const next = order.find((k) => liveMissing.includes(k));
+      if (!next) return;
+      if ((INFO_FIELDS as readonly string[]).includes(next)) openInfo(next as InfoKey);
+      else setOpenWheel(next);
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advance, draft]);
+  useEffect(() => () => {
+    if (wheelTimer.current) clearTimeout(wheelTimer.current);
+  }, []);
   const suggestions = (k: InfoKey): string[] => {
     const q = normTxt(infoText.trim());
     if (q.length < 2 || (k !== 'sort' && k !== 'region')) return [];
@@ -465,6 +488,17 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <T size={12} color={C.muted}>{t('filled', { n: perCat[c].done, m: perCat[c].n })}</T>
           </View>
         </Tone>
+        {/* novo vino: vrsta (crno, bijelo…) se bira prva u Vidnom; odabrana piše u vrhu uz podrijetlo */}
+        {c === 0 && infoEditable('type') ? (
+          <Tone d={itemD(0)}>
+            <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+              <H size={22} center>{t('wineType')}</H>
+              <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => setInfoField('type', wt.id)} />)}
+              </Row>
+            </View>
+          </Tone>
+        ) : null}
         {its.map((item, idx) => {
           const pi = P(itemD(idx));
           const chosen = draft.values[item.key] || [];
@@ -626,7 +660,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               >
                 {nameArt.rest}
               </Text>
-            ) : (
+            ) : openWheel === 'name' && !infoVal('name') ? null : (
               infoField('name')
             )}
             {infoField('producer')}
@@ -667,7 +701,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       {/* upis podatka o vinu (naziv, vinarija, sorta, podrijetlo) ili odabir vrste */}
       {infoKey ? (
         <View style={{ alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, gap: 8 }}>
-          <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{infoTitle(infoKey).toUpperCase()}</T>
+          {infoKey === 'type' ? <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{infoTitle(infoKey).toUpperCase()}</T> : null}
           {infoKey === 'type' ? (
             <Row wrap center gap={6} style={{ rowGap: 8 }}>
               {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => { setInfoField('type', wt.id); closeWheel(); }} />)}
@@ -681,10 +715,10 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 autoFocus
                 returnKeyType="done"
                 placeholder={infoTitle(infoKey)}
-                placeholderTextColor={C.dim}
+                placeholderTextColor={pFields.muted + '99'}
                 accessibilityLabel={infoTitle(infoKey)}
                 onSubmitEditing={() => commitInfo(infoKey)}
-                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderRadius: 10, borderWidth: 1, borderColor: infoErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 16, textAlign: 'center', backgroundColor: C.panel, paddingHorizontal: 10 }]}
+                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10 }]}
               />
               {suggestions(infoKey).length ? (
                 <Row wrap center gap={6} style={{ rowGap: 8 }}>
@@ -703,29 +737,30 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           {((w) => (
             <View style={{ alignItems: 'center', gap: 6 }}>
               <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{w.title.toUpperCase()}</T>
-                {/* kotačić s istaknutim srednjim redom */}
-                  <View>
-                    <View pointerEvents="none" style={{ position: 'absolute', left: -4, right: -4, top: 2 * WHEEL_ITEM_H, height: WHEEL_ITEM_H, borderRadius: 10, backgroundColor: C.panel2, borderWidth: 1, borderColor: w.index >= 0 ? pFields.sel : C.line2 }} />
-                    <Wheel
-                      items={w.items}
-                      index={w.index}
-                      start={w.start}
-                      onPick={(i, tapped) => {
-                        w.pick(i);
-                        // dodir na vrijednost zatvara kotačić (osim „Unesi sam”, gdje se otvara upis)
-                        if (tapped && i !== w.items.length - 1) closeWheel();
-                      }}
-                      // zavrćen kotač koji 2 s stoji na istoj vrijednosti sam se potvrdi i zatvori
-                      onRest={(i) => { if (i !== w.items.length - 1) closeWheel(); }}
-                      width={w.width}
-                      label={w.title}
-                      color={pFields.text}
-                      fontSize={w.key === 'price' ? 15 : 18}
-                    />
-                  </View>
+                {/* kotačić lijevo-desno (kao valuta): vrijednost u sredini; kad stane, nakon trena se zatvori i otvori iduće što nedostaje */}
+                <HWheel
+                  items={w.items.map((it, i) => ({ value: String(i), big: it.label, small: '' }))}
+                  value={String(w.index >= 0 ? w.index : w.start)}
+                  onPick={(v) => {
+                    const i = Number(v);
+                    w.pick(i);
+                    if (wheelTimer.current) clearTimeout(wheelTimer.current);
+                    if (i === w.items.length - 1) return;
+                    wheelTimer.current = setTimeout(() => {
+                      closeWheel();
+                      setAdvance(true);
+                    }, 1300);
+                  }}
+                  width={Math.min(340, width - 40)}
+                  itemWidth={w.key === 'price' ? 104 : 86}
+                  fontSize={w.key === 'price' ? 15 : 19}
+                  color={pFields.text}
+                  accent={pFields.selText}
+                  label={w.title}
+                />
                 {customFor === w.key ? (
                   // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
-                  <View style={{ alignItems: 'center', gap: 6, marginTop: 8 - 2 * WHEEL_ITEM_H }}>
+                  <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
                     <TextInput
                       value={customText}
                       onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
@@ -736,10 +771,10 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       placeholder={w.ph}
                       placeholderTextColor={C.dim}
                       accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
-                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else closeWheel(); }}
+                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }}
                       style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: C.panel, padding: 0 }]}
                     />
-                    <Chip small on label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else closeWheel(); }} />
+                    <Chip small on label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }} />
                   </View>
                 ) : null}
             </View>

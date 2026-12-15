@@ -276,9 +276,25 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
 /** Vadičep (ikona postavki): drška u obliku slova T i spirala; pri otvaranju se dvaput zavrne, nagne i poskoči. */
 export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: number; color?: string; open?: boolean }) {
   const k = useLit(open, 900);
+  // dok su postavke otvorene, spirala se vrlo polako vrti
+  const [spin, setSpin] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let raf = 0;
+    let last = 0;
+    const step = (now: number) => {
+      raf = requestAnimationFrame(step);
+      if (now - last < 50) return;
+      const dt = last ? (now - last) / 1000 : 0;
+      last = now;
+      setSpin((v) => v + dt * 0.9);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [open]);
   // pri otvaranju se spirala uvrće (zrcali se dva puta) i cijeli vadičep se digne ~pola centimetra,
   // kao da izvlači čep; pri zatvaranju se vrati dolje
-  const sx = Math.cos(k * Math.PI * 4);
+  const sx = Math.cos(k * Math.PI * 4 + (open ? spin : 0));
   const rise = -19 * (k * k * (3 - 2 * k));
   let d = 'M24 20';
   for (let i = 0; i < 8; i++) {
@@ -316,8 +332,8 @@ export function PourOut({ open, colour, children: kids }: { open: boolean; colou
   return (
     <View style={{ alignItems: 'center' }}>
       {/* mlaz vina iz vadičepa */}
-      <Animated.View style={{ width: 3, borderRadius: 2, backgroundColor: colour, opacity: k.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.9, 0.35] }), height: k.interpolate({ inputRange: [0, step], outputRange: [0, 18], extrapolate: 'clamp' }) }} />
-      <View style={{ gap: 14, alignSelf: 'stretch', alignItems: 'center' }}>
+      <Animated.View style={{ width: 3, borderRadius: 2, backgroundColor: colour, opacity: k.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.9, 0.35] }), height: k.interpolate({ inputRange: [0, step], outputRange: [0, 34], extrapolate: 'clamp' }) }} />
+      <View style={{ gap: 24, alignSelf: 'stretch', alignItems: 'center', paddingTop: 6 }}>
         {children.map((c, i) => {
           const a = step * (i + 0.6);
           const b = Math.min(1, a + step * 1.6);
