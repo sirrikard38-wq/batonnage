@@ -8,6 +8,8 @@ import { Corkscrew, LogoMark, PourOut } from '../../components/parts';
 import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
+import { LiveBackground } from '../../components/LiveBackground';
+import { askTilt, tiltNeedsPermission } from '../../logic/tilt';
 import { AppIconArt, ICON_TYPES } from '../../components/AppIcon';
 import { WINE_TYPES } from '../../data/form';
 import { Btn, Chip, H, Row, T } from '../../components/ui';
@@ -27,12 +29,19 @@ export default function CellarTab() {
   const setAppIcon = useApp((s) => s.setAppIcon);
   const [confirm, setConfirm] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const tiltBg = useApp((s) => s.tiltBg);
+  const setTiltBg = useApp((s) => s.setTiltBg);
+  const [tiltDenied, setTiltDenied] = useState(false);
+  const tiltShown = tiltBg === true || (tiltBg === null && !tiltNeedsPermission());
   const currencyCode = useApp((s) => s.currency);
   const setCurrencyCode = useApp((s) => s.setCurrencyCode);
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const list = myReviews;
 
   return (
+    <View style={{ flex: 1 }}>
+    {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
+    <LiveBackground kind="podrum" />
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <Row gap={12}>
         <LogoMark size={34} />
@@ -75,6 +84,26 @@ export default function CellarTab() {
           <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
           <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
         </Row>
+        {/* nagib mobitela za žive pozadine (iPhone pita za dopuštenje na ovaj dodir) */}
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <T size={12} color={C.muted}>{t('tiltBg')}</T>
+          <Row gap={8} wrap center>
+            <Chip
+              small
+              label={t('tiltOn')}
+              on={tiltShown}
+              onPress={() => {
+                setTiltDenied(false);
+                void askTilt().then((ok) => {
+                  setTiltBg(ok);
+                  setTiltDenied(!ok);
+                });
+              }}
+            />
+            <Chip small label={t('tiltOff')} on={!tiltShown} onPress={() => setTiltBg(false)} />
+          </Row>
+          {tiltDenied ? <T size={11} color={C.dim} center>{t('tiltDenied')}</T> : null}
+        </View>
         <HWheel
           items={CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}
@@ -121,5 +150,6 @@ export default function CellarTab() {
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </PourOut>
     </BatonScroll>
+    </View>
   );
 }

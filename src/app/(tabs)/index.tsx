@@ -7,11 +7,16 @@ import { Btn, H, Label, T, TapRow } from '../../components/ui';
 import { WineList } from '../../components/WineList';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
+import { LiveBackground } from '../../components/LiveBackground';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
 import { today } from '../../logic/quiz';
 import { allReviews, allWines, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
+
+/** Boja etikete u pozadini prema vrsti vina (kao na ikoni aplikacije). */
+const LABEL_RGB: Record<string, [number, number, number]> = { crno: [139, 35, 67], bijelo: [176, 138, 52], rose: [184, 82, 96], pjenusavo: [168, 140, 70], desertno: [181, 110, 40] };
+const labelColour = (type?: string | null): [number, number, number] => LABEL_RGB[type || 'crno'] || LABEL_RGB.crno;
 
 export default function ReviewTab() {
   const { t } = useT();
@@ -73,6 +78,9 @@ export default function ReviewTab() {
 
   if (!wine) {
     return (
+      <View style={{ flex: 1 }}>
+      {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom */}
+      <LiveBackground kind="etiketa" />
       <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
         <Label>{t('newReview').toUpperCase()}</Label>
         <H size={32}>{t('chooseWine')}</H>
@@ -107,12 +115,16 @@ export default function ReviewTab() {
         {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
         <T size={11} color={C.dim} center>{t('offCredit')}</T>
       </BatonScroll>
+      </View>
     );
   }
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
+    <View style={{ flex: 1 }}>
+    {/* etiketa u boji vina koje se ocjenjuje */}
+    <LiveBackground kind="etiketa" colour={labelColour(draft.type)} />
     <BatonScroll key={`open:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}>
       <ReviewEditor
         key={openSeq}
@@ -134,5 +146,6 @@ export default function ReviewTab() {
         }}
       />
     </BatonScroll>
+    </View>
   );
 }
