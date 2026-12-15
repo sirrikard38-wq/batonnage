@@ -8,22 +8,19 @@ let target = 0;
 let shown = 0;
 let listening = false;
 
-// Kut stvarnog „dolje” u ravnini zaslona (stupnjevi, + = prema desnom rubu), iz nagiba naprijed-natrag (beta)
-// i lijevo-desno (gamma). Tako radi i kad se mobitel drži uspravno, gdje sama gamma zavarava.
-// Kad mobitel leži na stolu, „dolje” nema smjera u ravnini zaslona, pa se pozadina vrati u mirni položaj.
+// Nagib lijevo-desno: dok se mobitel drži u ruci (ili leži), to je nagib oko duže osi (gamma) – naginjanje
+// naprijed-natrag (beta) ga ne mijenja. Kad je mobitel gotovo uspravan, gamma zavarava, pa se tada uzima
+// zakret oko osi kroz zaslon (smjer stvarnog „dolje” u ravnini zaslona). Između se ta dva glatko pretapaju.
 const onOrient = (e: DeviceOrientationEvent) => {
   if (e.gamma == null || e.beta == null) return;
   const b = (e.beta * Math.PI) / 180;
   const g = (e.gamma * Math.PI) / 180;
   const x = Math.sin(g) * Math.cos(b);
   const y = Math.sin(b);
-  if (y <= 0.05) {
-    target = 0;
-    return;
-  }
-  const ang = (Math.atan2(x, y) * 180) / Math.PI;
-  const k = Math.min(1, Math.hypot(x, y) / 0.35);
-  target = Math.max(-30, Math.min(30, ang)) * k;
+  const roll = (Math.atan2(x, Math.max(1e-4, y)) * 180) / Math.PI;
+  const up = Math.min(1, Math.max(0, (Math.abs(e.beta) - 55) / 25));
+  const k = up * up * (3 - 2 * up);
+  target = Math.max(-30, Math.min(30, (1 - k) * e.gamma + k * roll));
 };
 
 /** Treba li ovaj preglednik dopuštenje za nagib: samo iPhone/iPad stvarno pitaju (Chrome ima istu funkciju, ali ne pita). */
@@ -55,6 +52,28 @@ export async function askTilt(): Promise<boolean> {
   }
   startTilt();
   return true;
+}
+
+let armed = false;
+/**
+ * iPhone/iPad: zatraži dopuštenje za nagib na prvi dodir bilo gdje u aplikaciji (preglednik ga dopušta
+ * samo iz dodira). Ishod se javlja jednom; drugdje nagib odmah radi bez pitanja.
+ */
+export function armTiltPrompt(done: (ok: boolean) => void) {
+  if (typeof window === 'undefined') return;
+  if (!tiltNeedsPermission()) {
+    startTilt();
+    return;
+  }
+  if (armed || listening) return;
+  armed = true;
+  const once = () => {
+    window.removeEventListener('touchend', once, true);
+    window.removeEventListener('click', once, true);
+    void askTilt().then(done);
+  };
+  window.addEventListener('touchend', once, true);
+  window.addEventListener('click', once, true);
 }
 
 /** Prestani slušati i vrati pozadinu u mirni položaj. */

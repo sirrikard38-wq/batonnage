@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
 import { isIOS, stackedScreen, useDrag } from '../../components/swipe';
 import { wineColour } from '../../data/glasses';
@@ -50,9 +50,50 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // položaj svjetla u traci (0 = prva kartica, 1 = druga …); između kartica je razlomak
   const [pos] = useState(() => new Animated.Value(state.index));
   const posNow = useRef(state.index);
+  // zraka svjetla: glava ide iz sredine jedne ikone u sredinu druge, rep je sporo slijedi,
+  // a kad ga sustigne, zraka nestane u odabranoj ikoni
+  const [beam] = useState(() => ({ x: new Animated.Value(0), w: new Animated.Value(0), hx: new Animated.Value(0), op: new Animated.Value(0), dot: new Animated.Value(0), flip: new Animated.Value(1) }));
+  const tail = useRef(state.index);
+  const beamLoop = useRef(0);
+  const tabWNow = useRef(0);
+  const kickBeam = () => {
+    if (beamLoop.current) return;
+    let last = 0;
+    const step = (now: number) => {
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+      last = now;
+      const head = posNow.current;
+      tail.current += (head - tail.current) * (1 - Math.exp(-dt / 0.2));
+      const d = head - tail.current;
+      const tw = tabWNow.current;
+      if (tw) {
+        const xh = 8 + tw * (head + 0.5);
+        const xt = 8 + tw * (tail.current + 0.5);
+        beam.x.setValue(Math.min(xh, xt));
+        beam.w.setValue(Math.max(2, Math.abs(xh - xt)));
+        beam.hx.setValue(xh - 3);
+        beam.flip.setValue(d >= 0 ? 1 : -1);
+        const o = Math.min(1, Math.abs(d) * 5);
+        beam.op.setValue(o);
+        // glava zrake: svijetla točka koja se gasi brže od repa (bez sivih mrlja)
+        beam.dot.setValue(o * o * o);
+      }
+      if (Math.abs(d) < 0.004) {
+        tail.current = head;
+        beam.op.setValue(0);
+        beam.dot.setValue(0);
+        beamLoop.current = 0;
+        return;
+      }
+      beamLoop.current = requestAnimationFrame(step);
+    };
+    beamLoop.current = requestAnimationFrame(step);
+  };
+  useEffect(() => () => cancelAnimationFrame(beamLoop.current), []);
   const setPos = (v: number) => {
     posNow.current = v;
     pos.setValue(v);
+    kickBeam();
   };
   const bar = useRef<React.ComponentRef<typeof View>>(null);
   const busy = useRef<null | (() => void)>(null);
@@ -167,15 +208,8 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   });
 
   const tabW = w ? (w - 16) / n : 0;
-  const steps = state.routes.map((_, i) => i);
-  // zraka se na putu između kartica izduži i stanji, kao kap tekućine koja teče
-  const stretch = pos.interpolate({
-    inputRange: steps.flatMap((i) => (i < n - 1 ? [i, i + 0.5] : [i])),
-    outputRange: steps.flatMap((i) => (i < n - 1 ? [1, 1.9] : [1])),
-  });
-  const glowOp = pos.interpolate({
-    inputRange: steps.flatMap((i) => (i < n - 1 ? [i, i + 0.5] : [i])),
-    outputRange: steps.flatMap((i) => (i < n - 1 ? [1, 0.45] : [1])),
+  useEffect(() => {
+    tabWNow.current = tabW;
   });
 
   return (
@@ -184,42 +218,25 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}
     >
-      {tabW ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{ position: 'absolute', top: -1, left: 8, width: tabW, height: 58, transform: [{ translateX: Animated.multiply(pos, tabW) }] }}
-        >
-          {/* sjaj ispod zrake */}
-          <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 58, opacity: glowOp }}>
-            <Svg width={tabW} height={58}>
-              <Defs>
-                <RadialGradient id="tabglow" cx="50%" cy="0%" rx="50%" ry="100%" fx="50%" fy="0%">
-                  <Stop offset="0" stopColor={accent} stopOpacity={0.22} />
-                  <Stop offset="1" stopColor={accent} stopOpacity={0} />
-                </RadialGradient>
-              </Defs>
-              <Rect x={0} y={0} width={tabW} height={58} fill="url(#tabglow)" />
-            </Svg>
-          </Animated.View>
-          {/* tanka zraka svjetlosti/tekućine */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: tabW * 0.3,
-              width: tabW * 0.4,
-              height: 2,
-              borderRadius: 2,
-              backgroundColor: accent,
-              shadowColor: accent,
-              shadowOpacity: 0.9,
-              shadowRadius: 6,
-              shadowOffset: { width: 0, height: 0 },
-              transform: [{ scaleX: stretch }],
-            }}
-          />
+      {/* zraka svjetla (vidi se samo dok putuje od ikone do ikone) */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 16, height: 2, width: beam.w, opacity: beam.op, transform: [{ translateX: beam.x }] }}>
+        <Animated.View style={{ flex: 1, transform: [{ scaleX: beam.flip }] }}>
+          <Svg width="100%" height={2} viewBox="0 0 100 2" preserveAspectRatio="none">
+            <Defs>
+              <LinearGradient id="tabbeam" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={accent} stopOpacity={0} />
+                <Stop offset="0.7" stopColor={accent} stopOpacity={0.7} />
+                <Stop offset="1" stopColor="#FFF4DA" stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect x={0} y={0} width={100} height={2} fill="url(#tabbeam)" />
+          </Svg>
         </Animated.View>
-      ) : null}
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: 0, top: 14, width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFF6E0', shadowColor: accent, shadowOpacity: 1, shadowRadius: 9, shadowOffset: { width: 0, height: 0 }, opacity: beam.dot, transform: [{ translateX: beam.hx }] }}
+      />
       {state.routes.map((r, i) => {
         const on = state.index === i;
         const lit = pos.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
