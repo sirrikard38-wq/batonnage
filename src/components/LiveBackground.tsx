@@ -7,7 +7,7 @@
 import { useIsFocused } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { armTiltPrompt, readRoll, readTilt, startTilt, stopTilt, tiltNeedsPermission } from '../logic/tilt';
+import { armTiltPrompt, readRoll, readTilt, startTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
 import { glasses } from './bg/case';
 import { RGB, Scene, TextBox } from './bg/common';
@@ -80,7 +80,6 @@ function textProbe(host: HTMLElement) {
 export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind: BgKind; colour?: RGB; top?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
-  const tiltOn = useApp((s) => s.tiltPref);
   const setTiltPref = useApp((s) => s.setTiltPref);
   const col = useRef<RGB>(colour);
   const live = useRef(focused);
@@ -89,16 +88,12 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
     live.current = focused;
   });
 
-  // nagib: bez pitanja gdje se smije; iPhone pita na prvi dodir (osim ako je nagib isključen u postavkama)
+  // nagib je uvijek uključen: bez pitanja gdje se smije; iPhone pita na prvi dodir, a dopuštenje se pamti
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    if (tiltOn === false) {
-      stopTilt();
-      return;
-    }
     if (!tiltNeedsPermission()) startTilt();
     else armTiltPrompt((ok) => setTiltPref(ok));
-  }, [tiltOn, setTiltPref]);
+  }, [setTiltPref]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;

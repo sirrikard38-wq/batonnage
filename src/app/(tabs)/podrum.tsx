@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,6 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { askTilt, tiltInfo, tiltNeedsPermission } from '../../logic/tilt';
 import { Btn, Chip, H, Row, T } from '../../components/ui';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
@@ -29,10 +28,6 @@ export default function CellarTab() {
   const resetAll = useApp((s) => s.resetAll);
   const [confirm, setConfirm] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const tiltPref = useApp((s) => s.tiltPref);
-  const setTiltPref = useApp((s) => s.setTiltPref);
-  const [tiltDenied, setTiltDenied] = useState(false);
-  const tiltShown = tiltPref === true || (tiltPref === null && !tiltNeedsPermission());
   const currencyCode = useApp((s) => s.currency);
   const setCurrencyCode = useApp((s) => s.setCurrencyCode);
   const width = Math.min(useWindowDimensions().width, MAX_W);
@@ -84,28 +79,6 @@ export default function CellarTab() {
           <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
           <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
         </Row>
-        {/* nagib mobitela za žive pozadine (iPhone pita za dopuštenje na ovaj dodir) */}
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <T size={12} color={C.muted}>{t('tiltBg')}</T>
-          <Row gap={8} wrap center>
-            <Chip
-              small
-              label={t('tiltOn')}
-              on={tiltShown}
-              onPress={() => {
-                setTiltDenied(false);
-                void askTilt().then((ok) => {
-                  setTiltPref(ok);
-                  setTiltDenied(!ok);
-                });
-              }}
-            />
-            <Chip small label={t('tiltOff')} on={!tiltShown} onPress={() => setTiltPref(false)} />
-          </Row>
-          {tiltDenied ? <T size={11} color={C.dim} center>{t('tiltDenied')}</T> : null}
-          {/* živo stanje nagiba: vidi se stižu li podaci sa senzora */}
-          {settingsOpen && tiltShown ? <TiltStatus /> : null}
-        </View>
         <HWheel
           items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}
@@ -121,22 +94,4 @@ export default function CellarTab() {
     </BatonScroll>
     </View>
   );
-}
-
-/** Živi prikaz nagiba u postavkama (osvježava se nekoliko puta u sekundi). */
-function TiltStatus() {
-  const { t } = useT();
-  const [info, setInfo] = useState(tiltInfo);
-  useEffect(() => {
-    const id = setInterval(() => setInfo(tiltInfo()), 300);
-    return () => clearInterval(id);
-  }, []);
-  const msg = info.live
-    ? t('tiltLive', { r: info.roll, l: info.lat })
-    : info.embedded
-      ? t('tiltEmbedded')
-      : info.needs && !info.granted
-        ? t('tiltAsk')
-        : t('tiltNone');
-  return <T size={11} color={info.live ? C.gold : C.dim} center style={{ maxWidth: 300 }}>{msg}</T>;
 }
