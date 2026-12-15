@@ -309,6 +309,8 @@ export default function TabsLayout() {
   return (
     <Tabs
       detachInactiveScreens={false}
+      // natrag s kartice vodi na karticu lijevo od nje (Podrum → Traži → Analiza), ne odmah na prvu
+      backBehavior="order"
       screenOptions={{ headerShown: false, lazy: false, sceneStyle: { backgroundColor: C.bg } }}
       tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}
     >

@@ -420,6 +420,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // podatak o vinu u vrhu: upisan = samo vrijednost; može se upisati = podcrtano (dok je prazno piše naziv polja)
   // naziv vina s Andersenovim slovom (samo na webu i kad je naziv upisan)
   const nameEditable = infoEditable('name');
+  // ostatak naziva stoji na dnu velikog slova: prvi redak ima istu osnovnu crtu kao slovo
+  const [initialH, setInitialH] = useState(0);
+  const nameTop = (fs: number) => (initialH ? Math.max(0, Math.round(4 + initialH - (fs * 1.2 - fs) / 2 - fs * 0.8)) : 8);
   const nameArt = (() => {
     const full = infoVal('name').trim();
     if (Platform.OS !== 'web' || !full) return null;
@@ -647,7 +650,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 8 }}>
           {nameArt ? (
             <Pressable disabled={!nameEditable} onPress={() => openInfo('name')} accessibilityElementsHidden importantForAccessibility="no" style={{ paddingTop: 4 }}>
-              <AndersenInitial letter={nameArt.first} st={andersen} size={84} big />
+              <AndersenInitial letter={nameArt.first} st={andersen} size={62} big onHeight={setInitialH} />
             </Pressable>
           ) : null}
           <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
@@ -656,7 +659,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 onPress={nameEditable ? () => openInfo('name') : undefined}
                 accessibilityRole={nameEditable ? 'button' : 'header'}
                 accessibilityLabel={nameArt.full}
-                style={{ fontFamily: andersen.script, fontSize: Math.round(nameArt.size * andersen.ss), lineHeight: Math.round(nameArt.size * andersen.ss * 1.2), color: pHead.text, paddingTop: 8, textDecorationLine: nameEditable ? 'underline' : 'none', textDecorationColor: pFields.muted }}
+                style={{ fontFamily: andersen.script, fontSize: Math.round(nameArt.size * andersen.ss), lineHeight: Math.round(nameArt.size * andersen.ss * 1.2), color: pHead.text, paddingTop: nameTop(nameArt.size * andersen.ss), textDecorationLine: nameEditable ? 'underline' : 'none', textDecorationColor: pFields.muted }}
               >
                 {nameArt.rest}
               </Text>
@@ -718,7 +721,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 placeholderTextColor={pFields.muted + '99'}
                 accessibilityLabel={infoTitle(infoKey)}
                 onSubmitEditing={() => commitInfo(infoKey)}
-                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10 }]}
+                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
               />
               {suggestions(infoKey).length ? (
                 <Row wrap center gap={6} style={{ rowGap: 8 }}>

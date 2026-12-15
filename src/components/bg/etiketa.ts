@@ -1,4 +1,5 @@
-// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza samo u dva kuta.
+// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza u kutovima i uz lijevi rub, s grančicama.
+// Kad se sadržaj skrola, loza lagano zaostaje (paralaksa) i malo se zanjiše u smjeru pokreta, pa se smiri.
 // Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
 // izblijede ili se otkinu i lagano padnu; mali grozdići zrno po zrno narastu i nakon nekog vremena nestanu.
 // Listić ili grozdić koji se nađe pod slovima izblijedi, da tekst ostane čitljiv.
@@ -6,8 +7,8 @@ import { layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
-type Leaf = { x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
-type Bunch = { x: number; y: number; n: number; life: Life; cover: number };
+type Leaf = { ci: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
+type Bunch = { ci: number; x: number; y: number; n: number; life: Life; cover: number };
 
 // faze: 0 skriven, 1 raste, 2 stoji, 3 nestaje (blijedi), 4 pada
 const GROW = 3.2;
@@ -35,8 +36,33 @@ const along = (u: number) => {
   const s = SEGS[i];
   return cubic(s[0], s[1], s[2], s[3], u * 3 - i);
 };
+// tanke grančice koje se odvajaju od loze, s listićem na vrhu (u koordinatama loze)
+const TWIG_AT: [number, number][] = [
+  [0.2, -1],
+  [0.36, 1],
+  [0.58, -1],
+  [0.7, 1],
+  [0.94, -1],
+];
+const TWIGS = new Path2D();
+const TWIG_TIPS: [number, number, number][] = [];
+for (const [u, side] of TWIG_AT) {
+  const [x, y, a] = along(u);
+  const b = a + side * 1.05;
+  const L = 24;
+  const ex = x + Math.cos(b) * L;
+  const ey = y + Math.sin(b) * L;
+  TWIGS.moveTo(x, y);
+  TWIGS.quadraticCurveTo(x + Math.cos(b - side * 0.5) * L * 0.6, y + Math.sin(b - side * 0.5) * L * 0.6, ex, ey);
+  // mala vitica na pola grančice
+  const mx = x + Math.cos(b) * L * 0.55;
+  const my = y + Math.sin(b) * L * 0.55;
+  TWIGS.moveTo(mx, my);
+  TWIGS.bezierCurveTo(mx + Math.cos(b + side) * 7, my + Math.sin(b + side) * 7, mx + Math.cos(b + side * 2) * 6, my + Math.sin(b + side * 2) * 6, mx + Math.cos(b + side * 2.6) * 3, my + Math.sin(b + side * 2.6) * 3);
+  TWIG_TIPS.push([ex, ey, b]);
+}
 
-export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[]): Scene {
+export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[], scroll: () => number = () => 0): Scene {
   const r = rnd(11);
   const [grain, gg] = layer(w, h, dpr);
   for (let k = 0; k < w * h * 0.08; k++) {
@@ -66,30 +92,47 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   shg.fillStyle = shGrad;
   shg.fillRect(0, 0, 160, 8);
 
-  // dvije loze: gore lijevo i dolje desno (zrcaljena), kao prvi put
+  // loze: gore lijevo i dolje desno (zrcaljena), kao prvi put, i jedna manja uz lijevi rub na sredini
   const corners = [
     { x0: 18, y0: 18, dir: 1, sc: 0.9 },
     { x0: w - 18, y0: h - 60, dir: -1, sc: 0.8 },
+    { x0: 18, y0: h * 0.5, dir: 1, sc: 0.6 },
   ];
   const toScreen = (c: (typeof corners)[number], p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.sc * p[1]];
+  // pomak loze za skrolanje: odmak (paralaksa) i lagani nagib dok se skrola, pa se smiri
+  const off = corners.map(() => ({ dy: 0, rot: 0 }));
+  const place = (ci: number, x: number, y: number): Pt => {
+    const c = corners[ci];
+    const o = off[ci];
+    const dx = x - c.x0;
+    const dy = y - c.y0;
+    const cs = Math.cos(o.rot * c.dir);
+    const sn = Math.sin(o.rot * c.dir);
+    return [c.x0 + dx * cs - dy * sn, c.y0 + o.dy + dx * sn + dy * cs];
+  };
   const life = (): Life => ({ phase: 0, t: -(2 + r() * 14), dur: 0 });
   const leaves: Leaf[] = [];
   const bunches: Bunch[] = [];
-  for (const c of corners) {
+  corners.forEach((c, ci) => {
     [0.14, 0.27, 0.4, 0.52, 0.64, 0.76, 0.88].forEach((u, i) => {
       const [x, y, ang] = along(u);
       const side = i % 2 ? 1 : -1;
       const [sx, sy] = toScreen(c, [x, y]);
       const a = c.dir > 0 ? ang + side * 0.9 : Math.PI - ang - side * 0.9;
-      leaves.push({ x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
+      leaves.push({ ci, x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
     });
+    // listić na vrhu svake grančice (malo manji)
+    for (const [x, y, b] of TWIG_TIPS) {
+      const [sx, sy] = toScreen(c, [x, y]);
+      leaves.push({ ci, x: sx, y: sy, a: c.dir > 0 ? b : Math.PI - b, r: (8 + r() * 5) * c.sc, life: life(), fall: null, cover: 0 });
+    }
     // grozdići vise s loze na dva mjesta
     [0.47, 0.83].forEach((u) => {
       const [x, y] = along(u);
       const [sx, sy] = toScreen(c, [x, y + 6]);
-      bunches.push({ x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
+      bunches.push({ ci, x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
     });
-  }
+  });
   // na početku su svi listići odmah tu (ne kreće prazno), a grozdići se tek pojave
   leaves.forEach((l, i) => {
     if (i % 3 !== 2) l.life = { phase: 2, t: 0, dur: 6 + r() * 16 };
@@ -131,10 +174,23 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     g.restore();
   };
   let age = 0;
+  let lastScroll = scroll();
+  let lean = 0;
 
   return {
     draw(g, _w, _h, t, tilt, dt) {
       age += dt;
+      // skrolanje: loza zaostaje za sadržajem (do ~50 px) i dok se skrola, lagano se zanjiše u smjeru pokreta
+      const sc = scroll();
+      const vel = (sc - lastScroll) / Math.max(dt, 0.016);
+      lastScroll = sc;
+      const kS = 1 - Math.exp(-dt / 0.3);
+      lean += (Math.max(-0.07, Math.min(0.07, vel * 0.00005)) - lean) * kS;
+      off.forEach((o, ci) => {
+        const depth = ci === 2 ? 0.08 : 0.05;
+        o.dy += (Math.max(-50, Math.min(50, -sc * depth)) - o.dy) * kS;
+        o.rot = lean * (ci === 1 ? -1 : 1);
+      });
       const key = colour.current.join(',');
       if (key !== baseKey) {
         baseKey = key;
@@ -146,9 +202,10 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       // loza (stabljika i vitica) – na početku polako izraste, poslije se jedva primjetno njiše
       const grow = Math.min(1, age / 4);
       g.lineCap = 'round';
-      for (const c of corners) {
+      corners.forEach((c, ci) => {
         g.save();
-        g.translate(c.x0, c.y0);
+        g.translate(c.x0, c.y0 + off[ci].dy);
+        g.rotate(off[ci].rot * c.dir);
         g.scale(c.dir * c.sc, c.sc);
         g.rotate(Math.sin(t * 0.35 + c.dir) * 0.02);
         g.strokeStyle = 'rgba(240,194,123,.5)';
@@ -157,6 +214,14 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         g.lineDashOffset = 400 * (1 - grow);
         g.stroke(VINE);
         g.setLineDash([]);
+        if (grow > 0.7) {
+          g.globalAlpha = Math.min(1, (grow - 0.7) / 0.3);
+          g.lineWidth = 1;
+          g.strokeStyle = 'rgba(240,194,123,.42)';
+          g.stroke(TWIGS);
+          g.globalAlpha = 1;
+          g.strokeStyle = 'rgba(240,194,123,.5)';
+        }
         if (grow > 0.5) {
           g.lineWidth = 1.1;
           g.beginPath();
@@ -171,17 +236,16 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
           g.stroke();
         }
         g.restore();
-      }
+      });
       if (grow < 1) return void g.drawImage(sheen, w * (0.5 + tilt / 45) - 80, 0, 160, h);
       // listići: rastu, stoje, pa izblijede ili se otkinu i polako padnu
       for (const l of leaves) {
         step(l.life, dt, true);
         const L = l.life;
-        if (L.phase === 4 && !l.fall) l.fall = { x: l.x, y: l.y, a: l.a, v: 6 + r() * 6 };
+        let [x, y] = place(l.ci, l.x, l.y);
+        if (L.phase === 4 && !l.fall) l.fall = { x, y, a: l.a, v: 6 + r() * 6 };
         if (L.phase !== 4) l.fall = null;
-        let x = l.x;
-        let y = l.y;
-        let a = l.a + Math.sin(t * 0.8 + l.x) * 0.06;
+        let a = l.a + Math.sin(t * 0.8 + l.x) * 0.06 + off[l.ci].rot * corners[l.ci].dir;
         let alpha = 1;
         let sc = 1;
         if (L.phase === 0) continue;
@@ -205,13 +269,14 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         if (L.phase === 0) continue;
         const shown = L.phase === 1 ? Math.ceil((L.t / GROW) * b.n) : b.n;
         const alpha = L.phase === 3 ? 1 - L.t / FADE : 1;
-        b.cover += ((covered(b.x, b.y + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
+        const [bx, by] = place(b.ci, b.x, b.y);
+        b.cover += ((covered(bx, by + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
         const al = alpha * (1 - 0.75 * b.cover);
         let n = 0;
         for (let row = 0; row < 4 && n < shown; row++)
           for (let i = 0; i < 4 - row && n < shown; i++, n++) {
-            const gx = b.x + (i - (3 - row) / 2) * 5;
-            const gy = b.y + row * 4.4;
+            const gx = bx + (i - (3 - row) / 2) * 5;
+            const gy = by + row * 4.4;
             g.beginPath();
             g.arc(gx, gy, 2.3, 0, Math.PI * 2);
             g.fillStyle = `rgba(240,194,123,${0.22 * al})`;

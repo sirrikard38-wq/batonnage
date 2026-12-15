@@ -66,10 +66,15 @@ function play(e: Engraved) {
  * Gravirano slovo. `big` = naziv vina (bogat ukras), inače mali ukras za naslov kategorije.
  * `replay` – svaka promjena ponovo iscrta slovo (npr. kad kategorija dođe na red).
  */
-export function AndersenInitial({ letter, st, size, big, replay, color }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onHeight }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  // visina slova (bez ukrasa), da se ostatak naziva može postaviti na njegovo dno
+  const hRef = useRef(onHeight);
+  useEffect(() => {
+    hRef.current = onHeight;
+  });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let gone = false;
@@ -84,6 +89,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color }: { lett
       TILTERS.add(e.tilt);
       e.tilt(lastTilt === 9 ? 0 : lastTilt);
       setBox({ w: e.W, h: e.H });
+      hRef.current?.(e.H);
       play(e);
     };
     // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)

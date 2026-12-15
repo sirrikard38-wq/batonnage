@@ -33,9 +33,14 @@ function textProbe(host: HTMLElement) {
   let boxes: TextBox[] = [];
   let at = -1e9;
   let dirty = true;
-  const onScroll = () => {
+  // koliko je sadržaj odskrolan (najveći pomični dio kartice) – loza na to lagano reagira
+  let scrolled = 0;
+  const onScroll = (e: Event) => {
     dirty = true;
+    const t = e.target as HTMLElement | null;
+    if (t && typeof t.scrollTop === 'number' && t.clientHeight > base0() * 0.5 && t.scrollHeight > t.clientHeight + 20) scrolled = t.scrollTop;
   };
+  const base0 = () => host.clientHeight || 1;
   root.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const range = document.createRange();
   const read = () => {
@@ -68,7 +73,7 @@ function textProbe(host: HTMLElement) {
     boxes = out;
     return boxes;
   };
-  return { read, stop: () => root.removeEventListener('scroll', onScroll, { capture: true }) };
+  return { read, scroll: () => scrolled, stop: () => root.removeEventListener('scroll', onScroll, { capture: true }) };
 }
 
 /** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
@@ -123,7 +128,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : [])) : kind === 'case' ? glasses(w, h, dpr, top) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? glasses(w, h, dpr, top) : podrum(w, h);
       if (still) scene.draw(g, w, h, 6, 0, 6);
     };
     const ro = new ResizeObserver(size);
