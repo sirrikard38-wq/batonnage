@@ -7,7 +7,7 @@
 import { useIsFocused } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { armTiltPrompt, readTilt, startTilt, stopTilt, tiltNeedsPermission } from '../logic/tilt';
+import { armTiltPrompt, readRoll, readTilt, startTilt, stopTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
 import { glasses } from './bg/case';
 import { RGB, Scene, TextBox } from './bg/common';
@@ -16,14 +16,14 @@ import { podrum } from './bg/podrum';
 
 export type BgKind = 'etiketa' | 'podrum' | 'case';
 
-// tamni mekani obrub slova koja stoje izravno na pozadini (gumbi i kartice imaju svoju podlogu)
+// tamni mekani obrub (i blaga tamna sjena oko) svih slova na pozadini, osim na punim zlatnim gumbima i odabranim odgovorima
 let haloCss = false;
 function ensureHalo() {
   if (haloCss || typeof document === 'undefined') return;
   haloCss = true;
   const st = document.createElement('style');
   st.textContent =
-    '[data-halo] [dir="auto"]:not([role="button"]):not([role="button"] *){text-shadow:0 1px 3px rgba(8,2,6,.9),0 0 10px rgba(8,2,6,.65)}';
+    '[data-halo] [dir="auto"]:not([data-solid] *){text-shadow:0 1px 2px rgba(6,1,4,.95),0 0 8px rgba(6,1,4,.85),0 0 18px rgba(6,1,4,.6)}';
   document.head.appendChild(st);
 }
 
@@ -137,13 +137,11 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
     };
     if (still) return stop;
     let id = 0;
-    let last = 0;
     let drawn = 0;
     const frame = (now: number) => {
       id = requestAnimationFrame(frame);
-      const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
-      last = now;
-      const tilt = readTilt(dt);
+      // Podrum se vozi okretanjem mobitela kao volana; ostale pozadine prate nagib lijevo-desno
+      const tilt = kind === 'podrum' ? readRoll() : readTilt();
       // ~25 sličica u sekundi (etiketa ~20) je dovoljno za mirnu pozadinu i štedi bateriju
       if (!scene || !live.current || document.hidden || now - drawn < (kind === 'etiketa' ? 49 : 39)) return;
       const step = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;

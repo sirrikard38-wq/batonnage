@@ -71,7 +71,7 @@ export default function CellarTab() {
       <MyReviews />
 
       {/* postavke: samo vadičep; dodir rasklopi redove s odgovorima (pitanja su jasna iz odgovora) */}
-      <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: settingsOpen ? C.gold : C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.panel2 : 'transparent' })}>
+      <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, width: 64, height: 64, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1 })}>
         <Corkscrew size={44} open={settingsOpen} />
       </Pressable>
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}

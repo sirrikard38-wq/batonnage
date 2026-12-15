@@ -319,6 +319,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       accessibilityLabel={accessibilityLabel || label}
+      {...({ dataSet: k > 0.5 ? { solid: '1' } : {} } as object)}
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
         paddingHorizontal: small ? 11 : 12,
@@ -326,7 +327,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
         borderColor: !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
-        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : 'transparent',
+        // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine
+        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
@@ -377,9 +379,10 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...({ dataSet: primary ? { solid: '1' } : {} } as object)}
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary && !liquid ? pal.sel : 'transparent', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
+        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : 'rgba(16,8,14,0.6)', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}

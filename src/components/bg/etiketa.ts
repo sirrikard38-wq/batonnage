@@ -1,64 +1,40 @@
-// Analiza: tamna, zrnata vinska etiketa sa živom zlatnom lozom.
-// Loza raste uz rubove i dvaput prelazi zaslon; dok se popis pomiče, njezini čvorovi i listovi glatko se
-// izmiču slovima i provlače između redaka. Ako nema kamo (ili se pomiče prebrzo), smiju prijeći preko teksta,
-// ali tada izblijede da slova ostanu čitljiva. Listovi trepere, a lozom povremeno proputuje zlatni odsjaj.
+// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza samo u dva kuta.
+// Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
+// izblijede ili se otkinu i lagano padnu; mali grozdići zrno po zrno narastu i nakon nekog vremena nestanu.
+// Listić ili grozdić koji se nađe pod slovima izblijedi, da tekst ostane čitljiv.
 import { layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
-type Node = { ax: number; ay: number; x: number; y: number; leaf: number; side: number; ph: number; covered: number };
-type Vine = { nodes: Node[]; start: number };
+type Pt = [number, number];
+type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
+type Leaf = { x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
+type Bunch = { x: number; y: number; n: number; life: Life; cover: number };
 
-const BAND = 48;
-/** Pravokutnici teksta po vodoravnim trakama, da svaki čvor gleda samo tekst u svojoj blizini. */
-function binBoxes(boxes: TextBox[], h: number): TextBox[][] {
-  const bands: TextBox[][] = Array.from({ length: Math.ceil(h / BAND) + 2 }, () => []);
-  for (const b of boxes) {
-    const i0 = Math.max(0, Math.floor(b.t / BAND));
-    const i1 = Math.min(bands.length - 1, Math.floor(b.b / BAND));
-    for (let i = i0; i <= i1; i++) bands[i].push(b);
-  }
-  return bands;
-}
-function near(bands: TextBox[][], y: number, R: number): TextBox[] {
-  const i0 = Math.max(0, Math.floor((y - R) / BAND));
-  const i1 = Math.min(bands.length - 1, Math.floor((y + R) / BAND));
-  if (i0 === i1) return bands[i0] || [];
-  const out: TextBox[] = [];
-  for (let i = i0; i <= i1; i++) for (const b of bands[i]) out.push(b);
-  return out;
-}
-/** Ako točka (polumjera R) pada na tekst, najkraći izlaz van; inače null. */
-function pushOut(x: number, y: number, R: number, boxes: TextBox[]): [number, number] | null {
-  for (const b of boxes) {
-    if (x < b.l - R || x > b.r + R || y < b.t - R || y > b.b + R) continue;
-    const left = b.l - R - x;
-    const right = b.r + R - x;
-    const up = b.t - R - y;
-    const down = b.b + R - y;
-    const mx = Math.abs(left) < Math.abs(right) ? left : right;
-    const my = Math.abs(up) < Math.abs(down) ? up : down;
-    return Math.abs(mx) < Math.abs(my) ? [x + mx, y] : [x, y + my];
-  }
-  return null;
-}
+// faze: 0 skriven, 1 raste, 2 stoji, 3 nestaje (blijedi), 4 pada
+const GROW = 3.2;
+const FADE = 2.6;
+const FALL = 6;
 
-/** Točka na glatkoj krivulji kroz čvorove (Catmull-Rom), za u od 0 do broja čvorova − 1. */
-function at(ns: Node[], u: number): [number, number, number] {
-  const i = Math.max(0, Math.min(ns.length - 2, Math.floor(u)));
-  const f = Math.min(1, u - i);
-  const p0 = ns[Math.max(0, i - 1)];
-  const p1 = ns[i];
-  const p2 = ns[i + 1];
-  const p3 = ns[Math.min(ns.length - 1, i + 2)];
-  const c = (a: number, b: number, cc: number, d: number) => {
-    const t2 = f * f;
-    const t3 = t2 * f;
-    return 0.5 * (2 * b + (-a + cc) * f + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3);
-  };
-  const x = c(p0.x, p1.x, p2.x, p3.x);
-  const y = c(p0.y, p1.y, p2.y, p3.y);
-  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-  return [x, y, ang];
+/** Točka i smjer na krivulji loze (kubne Bezierove dionice). */
+function cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): [number, number, number] {
+  const u = 1 - t;
+  const x = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0];
+  const y = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1];
+  const dx = 3 * u * u * (p1[0] - p0[0]) + 6 * u * t * (p2[0] - p1[0]) + 3 * t * t * (p3[0] - p2[0]);
+  const dy = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1]);
+  return [x, y, Math.atan2(dy, dx)];
 }
+// loza kao prvi put: M0 0 C40 10 60 40 90 50 S150 60 170 100 S190 160 230 170
+const SEGS: [Pt, Pt, Pt, Pt][] = [
+  [[0, 0], [40, 10], [60, 40], [90, 50]],
+  [[90, 50], [120, 60], [150, 60], [170, 100]],
+  [[170, 100], [190, 140], [190, 160], [230, 170]],
+];
+const VINE = new Path2D('M0 0 C40 10 60 40 90 50 S150 60 170 100 S190 160 230 170');
+const along = (u: number) => {
+  const i = Math.min(2, Math.floor(u * 3));
+  const s = SEGS[i];
+  return cubic(s[0], s[1], s[2], s[3], u * 3 - i);
+};
 
 export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[]): Scene {
   const r = rnd(11);
@@ -67,7 +43,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     gg.fillStyle = `rgba(255,255,255,${r() * 0.03})`;
     gg.fillRect(r() * w, r() * h, 1, 1);
   }
-  // podloga je tamnija nego prije, da slova više dođu do izražaja; crta se jednom po boji vina
+  // podloga je tamna, da slova dođu do izražaja; crta se jednom po boji vina
   const [base, bg] = layer(w, h, dpr);
   let baseKey = '';
   const paintBase = (c: RGB) => {
@@ -82,36 +58,78 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     bg.strokeRect(10, 10, w - 20, h - 20);
     bg.strokeRect(14, 14, w - 28, h - 28);
   };
-
-  // loze: uz lijevi i desni rub odozgo prema dolje i dvije koje prelaze zaslon (provlače se između redaka)
-  const vines: Vine[] = [];
-  const make = (pts: [number, number][], start: number) =>
-    vines.push({ nodes: pts.map(([x, y], i) => ({ ax: x, ay: y, x, y, leaf: i % 2 ? 9 + r() * 6 : 0, side: i % 4 < 2 ? 1 : -1, ph: r() * 6.28, covered: 0 })), start });
-  const step = 44;
-  const left: [number, number][] = [];
-  for (let y = 22; y < h - 8; y += step) left.push([17 + 8 * Math.sin(y * 0.03), y]);
-  const right: [number, number][] = [];
-  for (let y = 40; y < h - 8; y += step) right.push([w - 17 - 8 * Math.sin(y * 0.033 + 1), y]);
-  const cross = (y0: number, y1: number, flip: boolean) => {
-    const a: [number, number][] = [];
-    for (let x = 22; x < w - 12; x += 38) {
-      const k = (x - 22) / Math.max(1, w - 34);
-      a.push([flip ? w - x : x, y0 + (y1 - y0) * k + 14 * Math.sin(k * 6.3)]);
-    }
-    return a;
-  };
-  make(left, 0);
-  make(right, 0.35);
-  make(cross(h * 0.31, h * 0.37, false), 0.8);
-  make(cross(h * 0.66, h * 0.6, true), 1.2);
   const [sheen, shg] = layer(160, 8, 1);
   const shGrad = shg.createLinearGradient(0, 0, 160, 0);
   shGrad.addColorStop(0, 'rgba(255,230,180,0)');
-  shGrad.addColorStop(0.5, 'rgba(255,230,180,.07)');
+  shGrad.addColorStop(0.5, 'rgba(255,230,180,.05)');
   shGrad.addColorStop(1, 'rgba(255,230,180,0)');
   shg.fillStyle = shGrad;
   shg.fillRect(0, 0, 160, 8);
-  const GROW = 2.6; // sekunde: loza brzo izraste
+
+  // dvije loze: gore lijevo i dolje desno (zrcaljena), kao prvi put
+  const corners = [
+    { x0: 18, y0: 18, dir: 1, sc: 0.9 },
+    { x0: w - 18, y0: h - 60, dir: -1, sc: 0.8 },
+  ];
+  const toScreen = (c: (typeof corners)[number], p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.sc * p[1]];
+  const life = (): Life => ({ phase: 0, t: -(2 + r() * 14), dur: 0 });
+  const leaves: Leaf[] = [];
+  const bunches: Bunch[] = [];
+  for (const c of corners) {
+    [0.14, 0.27, 0.4, 0.52, 0.64, 0.76, 0.88].forEach((u, i) => {
+      const [x, y, ang] = along(u);
+      const side = i % 2 ? 1 : -1;
+      const [sx, sy] = toScreen(c, [x, y]);
+      const a = c.dir > 0 ? ang + side * 0.9 : Math.PI - ang - side * 0.9;
+      leaves.push({ x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
+    });
+    // grozdići vise s loze na dva mjesta
+    [0.47, 0.83].forEach((u) => {
+      const [x, y] = along(u);
+      const [sx, sy] = toScreen(c, [x, y + 6]);
+      bunches.push({ x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
+    });
+  }
+  // na početku su svi listići odmah tu (ne kreće prazno), a grozdići se tek pojave
+  leaves.forEach((l, i) => {
+    if (i % 3 !== 2) l.life = { phase: 2, t: 0, dur: 6 + r() * 16 };
+  });
+  /** Životni ciklus: rast, stajanje (dugo), pa nestajanje ili pad, odmor; sve sporo. */
+  const step = (L: Life, dt: number, canFall: boolean) => {
+    L.t += dt;
+    if (L.phase === 0 && L.t >= 0) L.phase = 1;
+    else if (L.phase === 1 && L.t >= GROW) {
+      L.phase = 2;
+      L.t = 0;
+      L.dur = 12 + r() * 20;
+    } else if (L.phase === 2 && L.t >= L.dur) {
+      L.phase = canFall && r() < 0.5 ? 4 : 3;
+      L.t = 0;
+    } else if ((L.phase === 3 && L.t >= FADE) || (L.phase === 4 && L.t >= FALL)) {
+      L.phase = 0;
+      L.t = -(6 + r() * 14);
+    }
+  };
+  const covered = (x: number, y: number, R: number, boxes: TextBox[]) => boxes.some((b) => x > b.l - R && x < b.r + R && y > b.t - R && y < b.b + R);
+  const drawLeaf = (g: CanvasRenderingContext2D, x: number, y: number, a: number, rr: number, alpha: number) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(rr * 0.3, -rr * 0.9, rr * 1.2, -rr * 0.6, rr * 1.1, 0);
+    g.bezierCurveTo(rr * 1.2, rr * 0.6, rr * 0.3, rr * 0.9, 0, 0);
+    g.fillStyle = `rgba(240,194,123,${0.13 * alpha})`;
+    g.fill();
+    g.strokeStyle = `rgba(240,194,123,${0.55 * alpha})`;
+    g.lineWidth = 1.1;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(rr * 1.05, 0);
+    g.stroke();
+    g.restore();
+  };
   let age = 0;
 
   return {
@@ -123,118 +141,85 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         paintBase(colour.current);
       }
       g.drawImage(base, 0, 0, w, h);
-
-      // čvorovi loze se glatko izmiču tekstu (oko 0,2 s), uz lagano disanje loze
-      const bands = binBoxes(texts(), h);
-      const k = 1 - Math.exp(-dt / 0.2);
-      for (const v of vines)
-        for (const n of v.nodes) {
-          let tx = n.ax + Math.sin(t * 0.6 + n.ph) * 3;
-          let ty = n.ay + Math.cos(t * 0.5 + n.ph) * 2;
-          const R = (n.leaf || 3) + 7;
-          for (let it = 0; it < 4; it++) {
-            const out = pushOut(tx, ty, R, near(bands, ty, R + 40));
-            if (!out) break;
-            tx = out[0];
-            ty = out[1];
-          }
-          const dx = tx - n.ax;
-          const dy = ty - n.ay;
-          const d = Math.hypot(dx, dy);
-          if (d > 72) {
-            tx = n.ax + (dx / d) * 72;
-            ty = n.ay + (dy / d) * 72;
-          }
-          const hit = !!pushOut(tx, ty, R * 0.55, near(bands, ty, R + 40));
-          n.x += (tx - n.x) * k;
-          n.y += (ty - n.y) * k;
-          n.covered += ((hit ? 1 : 0) - n.covered) * k;
-        }
-
+      const boxes = texts();
+      const k = 1 - Math.exp(-dt / 0.35);
+      // loza (stabljika i vitica) – na početku polako izraste, poslije se jedva primjetno njiše
+      const grow = Math.min(1, age / 4);
       g.lineCap = 'round';
-      g.lineJoin = 'round';
-      for (const v of vines) {
-        const grow = Math.max(0, Math.min(1, (age - v.start) / GROW));
-        if (grow <= 0) continue;
-        const ns = v.nodes;
-        const upto = grow * (ns.length - 1);
-        // stabljika: jedan potez po razini prozirnosti (preko teksta je blijeđa)
-        let lvl = -1;
-        g.lineWidth = 1.5;
-        for (let u = 0; u < upto; u += 0.25) {
-          const u2 = Math.min(upto, u + 0.25);
-          const cov = ns[Math.min(ns.length - 1, Math.round(u))].covered;
-          const L = Math.round(cov * 3);
-          const [x1, y1] = at(ns, u);
-          if (L !== lvl) {
-            if (lvl >= 0) g.stroke();
-            lvl = L;
-            g.strokeStyle = `rgba(240,194,123,${0.72 * (1 - 0.65 * (L / 3))})`;
-            g.beginPath();
-            g.moveTo(x1, y1);
-          }
-          const [x2, y2] = at(ns, u2);
-          g.lineTo(x2, y2);
-        }
-        if (lvl >= 0) g.stroke();
-        // listovi trepere na vjetru; svaki iskoči kad do njega dođe loza
-        ns.forEach((n, i) => {
-          if (!n.leaf || i > upto) return;
-          const sc = Math.min(1, (upto - i) * 1.6 + 0.05);
-          const [, , ang] = at(ns, Math.min(i, ns.length - 1.001));
-          const a = ang + n.side * 1.15 + Math.sin(t * 1.8 + n.ph) * 0.22;
-          const flip = 0.75 + 0.25 * Math.cos(t * 0.9 + n.ph * 2);
-          const alpha = 1 - 0.65 * n.covered;
-          const rr = n.leaf * sc;
-          g.save();
-          g.translate(n.x, n.y);
-          g.rotate(a);
-          g.scale(1, flip);
-          g.beginPath();
-          g.moveTo(0, 0);
-          g.bezierCurveTo(rr * 0.3, -rr * 0.9, rr * 1.2, -rr * 0.6, rr * 1.1, 0);
-          g.bezierCurveTo(rr * 1.2, rr * 0.6, rr * 0.3, rr * 0.9, 0, 0);
-          g.fillStyle = `rgba(240,194,123,${0.22 * alpha})`;
-          g.fill();
-          g.strokeStyle = `rgba(240,194,123,${0.8 * alpha})`;
+      for (const c of corners) {
+        g.save();
+        g.translate(c.x0, c.y0);
+        g.scale(c.dir * c.sc, c.sc);
+        g.rotate(Math.sin(t * 0.35 + c.dir) * 0.02);
+        g.strokeStyle = 'rgba(240,194,123,.5)';
+        g.lineWidth = 1.6;
+        g.setLineDash([400]);
+        g.lineDashOffset = 400 * (1 - grow);
+        g.stroke(VINE);
+        g.setLineDash([]);
+        if (grow > 0.5) {
           g.lineWidth = 1.1;
-          g.stroke();
           g.beginPath();
-          g.moveTo(0, 0);
-          g.lineTo(rr * 1.05, 0);
-          g.stroke();
-          g.restore();
-        });
-        // vitica (spirala) na svakom petom čvoru
-        ns.forEach((n, i) => {
-          if (i % 5 !== 3 || i > upto - 0.5) return;
-          const alpha = 0.6 * (1 - 0.65 * n.covered);
-          g.strokeStyle = `rgba(240,194,123,${alpha})`;
-          g.lineWidth = 1;
-          g.beginPath();
-          for (let q = 0; q < 22; q++) {
-            const a = q * 0.5 + n.ph;
-            const rr = 7 - q * 0.28;
-            const x = n.x - n.side * 8 + Math.cos(a) * rr;
-            const y = n.y + Math.sin(a) * rr;
+          for (let q = 0; q < 30; q++) {
+            const a = q * 0.45;
+            const rr = 2 + q * 0.5;
+            const x = 110 + Math.cos(a) * rr;
+            const y = 70 + Math.sin(a) * rr;
             if (q) g.lineTo(x, y);
             else g.moveTo(x, y);
           }
           g.stroke();
-        });
-        // zlatni odsjaj putuje lozom
-        if (grow >= 1) {
-          const u = ((t * 1.4 + v.start * 5) % (ns.length + 6)) - 3;
-          if (u > 0 && u < ns.length - 1) {
-            const [x, y] = at(ns, u);
-            const cov = ns[Math.round(u)].covered;
-            const rg = g.createRadialGradient(x, y, 0, x, y, 12);
-            rg.addColorStop(0, `rgba(255,236,190,${0.55 * (1 - 0.7 * cov)})`);
-            rg.addColorStop(1, 'rgba(255,236,190,0)');
-            g.fillStyle = rg;
-            g.fillRect(x - 12, y - 12, 24, 24);
-          }
         }
+        g.restore();
+      }
+      if (grow < 1) return void g.drawImage(sheen, w * (0.5 + tilt / 45) - 80, 0, 160, h);
+      // listići: rastu, stoje, pa izblijede ili se otkinu i polako padnu
+      for (const l of leaves) {
+        step(l.life, dt, true);
+        const L = l.life;
+        if (L.phase === 4 && !l.fall) l.fall = { x: l.x, y: l.y, a: l.a, v: 6 + r() * 6 };
+        if (L.phase !== 4) l.fall = null;
+        let x = l.x;
+        let y = l.y;
+        let a = l.a + Math.sin(t * 0.8 + l.x) * 0.06;
+        let alpha = 1;
+        let sc = 1;
+        if (L.phase === 0) continue;
+        if (L.phase === 1) sc = Math.max(0.05, L.t / GROW);
+        if (L.phase === 3) alpha = 1 - L.t / FADE;
+        if (L.phase === 4 && l.fall) {
+          const f = l.fall;
+          const q = L.t / FALL;
+          x = f.x + Math.sin(L.t * 0.9) * 10;
+          y = f.y + f.v * L.t + 4 * L.t * L.t * 0.5;
+          a = f.a + L.t * 0.5;
+          alpha = 1 - q * q;
+        }
+        l.cover += ((covered(x, y, l.r, boxes) ? 1 : 0) - l.cover) * k;
+        drawLeaf(g, x, y, a, l.r * sc, alpha * (1 - 0.75 * l.cover));
+      }
+      // grozdići: zrno po zrno narastu, stoje, pa izblijede
+      for (const b of bunches) {
+        step(b.life, dt, false);
+        const L = b.life;
+        if (L.phase === 0) continue;
+        const shown = L.phase === 1 ? Math.ceil((L.t / GROW) * b.n) : b.n;
+        const alpha = L.phase === 3 ? 1 - L.t / FADE : 1;
+        b.cover += ((covered(b.x, b.y + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
+        const al = alpha * (1 - 0.75 * b.cover);
+        let n = 0;
+        for (let row = 0; row < 4 && n < shown; row++)
+          for (let i = 0; i < 4 - row && n < shown; i++, n++) {
+            const gx = b.x + (i - (3 - row) / 2) * 5;
+            const gy = b.y + row * 4.4;
+            g.beginPath();
+            g.arc(gx, gy, 2.3, 0, Math.PI * 2);
+            g.fillStyle = `rgba(240,194,123,${0.22 * al})`;
+            g.fill();
+            g.strokeStyle = `rgba(240,194,123,${0.6 * al})`;
+            g.lineWidth = 0.9;
+            g.stroke();
+          }
       }
       // zlatni sjaj koji klizi s nagibom (unaprijed nacrtana traka)
       g.drawImage(sheen, w * (0.5 + tilt / 45) - 80, 0, 160, h);

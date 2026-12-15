@@ -1,6 +1,6 @@
 // Podrum: dugačak kameni podrum (oko 10 ekrana) s bačvama naslaganima po dvije, po tri, u piramide
-// i u velike redove, između njih stupovi sa svijećama i police s bocama. Nagib mobitela lijevo-desno
-// (naprijed-natrag se ne računa) vozi kroz podrum, polako kao kroz gustu tekućinu, i to ukrug:
+// i u velike redove, između njih stupovi sa svijećama i police s bocama.
+// Okret mobitela kao volana (samo ta os) vozi kroz podrum, polako i glatko, i to ukrug:
 // na kraju zida opet je njegov početak. Stražnji zid sa svodovima ide sporije (dubina).
 import { layer, rnd, Scene } from './common';
 
@@ -239,6 +239,9 @@ export function podrum(w: number, h: number): Scene {
   stack(PW - w * 0.4 + 56, 2, 2, 30);
 
   const [shade, sg] = layer(w, h, 1);
+  // cijeli podrum malo prigušen, da slova na njemu budu čitljiva
+  sg.fillStyle = 'rgba(0,0,0,.22)';
+  sg.fillRect(0, 0, w, h);
   const vg = sg.createRadialGradient(w * 0.5, h * 0.55, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,.6)');
@@ -257,10 +260,12 @@ export function podrum(w: number, h: number): Scene {
   const dust = Array.from({ length: 40 }, () => ({ x: r() * w, y: r() * h, v: 2 + r() * 4, p: r() * 6 }));
   return {
     draw(g, _w, _h, t, tilt, dt) {
-      // nagib lijevo-desno vozi kroz podrum (do pola ekrana u sekundi), a brzina se mijenja polako
-      const lat = Math.abs(tilt) < 2 ? 0 : (tilt - Math.sign(tilt) * 2) / 28;
-      const target = lat * w * 0.5;
-      vel += (target - vel) * (1 - Math.exp(-dt / 0.6));
+      // okret mobitela kao volana vozi kroz podrum: mali okret (do 8°) ništa, pa sve brže, najviše trećina
+      // ekrana u sekundi; brzina se mijenja polako i glatko
+      const DEAD = 8;
+      const a = Math.abs(tilt) <= DEAD ? 0 : Math.min(1, (Math.abs(tilt) - DEAD) / 30);
+      const target = Math.sign(tilt) * a * a * w * 0.32;
+      vel += (target - vel) * (1 - Math.exp(-dt / 0.9));
       off = (((off + vel * dt) % PW) + PW) % PW;
       slice(g, wall, WW, off * WK);
       slice(g, front, PW, off);
@@ -273,7 +278,7 @@ export function podrum(w: number, h: number): Scene {
         if (cx < -160 || cx > w + 160) continue;
         const f = 0.85 + Math.sin(t * 9 + c.ph) * 0.06 + Math.sin(t * 23 + c.ph) * 0.04;
         const lg = g.createRadialGradient(cx, c.y, 2, cx, c.y, 170);
-        lg.addColorStop(0, `rgba(255,180,100,${0.34 * f})`);
+        lg.addColorStop(0, `rgba(255,180,100,${0.26 * f})`);
         lg.addColorStop(0.45, `rgba(255,140,70,${0.08 * f})`);
         lg.addColorStop(1, 'rgba(0,0,0,0)');
         g.fillStyle = lg;

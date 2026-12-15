@@ -6,11 +6,17 @@ type OrientationCtor = { requestPermission?: () => Promise<'granted' | 'denied'>
 
 let target = 0;
 let shown = 0;
+let rollTarget = 0;
+let rollShown = 0;
+let lastAt = 0;
 let listening = false;
 
 // Nagib lijevo-desno: dok se mobitel drži u ruci (ili leži), to je nagib oko duže osi (gamma) – naginjanje
 // naprijed-natrag (beta) ga ne mijenja. Kad je mobitel gotovo uspravan, gamma zavarava, pa se tada uzima
 // zakret oko osi kroz zaslon (smjer stvarnog „dolje” u ravnini zaslona). Između se ta dva glatko pretapaju.
+// „Volan” (roll): samo zakret oko osi kroz zaslon, kao kad se mobitel okreće kao volan dok se drži normalno
+// (donji brid paralelan s podom = 0). Naginjanje naprijed-natrag i oko duže osi ga ne mijenjaju; kad mobitel
+// leži (gotovo vodoravno), volan nema smisla pa je 0.
 const onOrient = (e: DeviceOrientationEvent) => {
   if (e.gamma == null || e.beta == null) return;
   const b = (e.beta * Math.PI) / 180;
@@ -21,7 +27,18 @@ const onOrient = (e: DeviceOrientationEvent) => {
   const up = Math.min(1, Math.max(0, (Math.abs(e.beta) - 55) / 25));
   const k = up * up * (3 - 2 * up);
   target = Math.max(-30, Math.min(30, (1 - k) * e.gamma + k * roll));
+  const held = Math.min(1, Math.max(0, (e.beta - 15) / 20));
+  rollTarget = Math.max(-45, Math.min(45, roll)) * held * held * (3 - 2 * held);
 };
+
+// izglađivanje ide po stvarnom vremenu, pa je jednako bez obzira na to koliko ga dijelova aplikacije čita
+function advance() {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const dt = lastAt ? Math.min(0.1, (now - lastAt) / 1000) : 0.016;
+  lastAt = now;
+  shown += (target - shown) * Math.min(1, dt * 4);
+  rollShown += (rollTarget - rollShown) * Math.min(1, dt * 3);
+}
 
 /** Treba li ovaj preglednik dopuštenje za nagib: samo iPhone/iPad stvarno pitaju (Chrome ima istu funkciju, ali ne pita). */
 export function tiltNeedsPermission(): boolean {
@@ -82,13 +99,20 @@ export function stopTilt() {
   listening = false;
   window.removeEventListener('deviceorientation', onOrient);
   target = 0;
+  rollTarget = 0;
 }
 
 /** Trenutni (već izglađeni) nagib u stupnjevima, bez pomicanja vremena – za one koji ga samo čitaju. */
 export const currentTilt = () => shown;
 
-/** Trenutni nagib, glatko (dt u sekundama). */
-export function readTilt(dt: number): number {
-  shown += (target - shown) * Math.min(1, dt * 4);
+/** Nagib lijevo-desno, glatko (stupnjevi, ±30). */
+export function readTilt(): number {
+  advance();
   return shown;
+}
+
+/** Okret mobitela kao volana, glatko (stupnjevi, ±45; + = udesno). */
+export function readRoll(): number {
+  advance();
+  return rollShown;
 }

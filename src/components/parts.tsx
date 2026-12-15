@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
@@ -276,23 +276,23 @@ export function TabIcon({ name, color }: { name: string; color: string }) {
 /** Vadičep (ikona postavki): drška u obliku slova T i spirala; pri otvaranju se dvaput zavrne, nagne i poskoči. */
 export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: number; color?: string; open?: boolean }) {
   const k = useLit(open, 900);
-  // spirala se „okreće” (zrcali) dva puta; cijeli vadičep se pri tome nagne i lagano poskoči
+  // pri otvaranju se spirala uvrće (zrcali se dva puta) i cijeli vadičep se digne ~pola centimetra,
+  // kao da izvlači čep; pri zatvaranju se vrati dolje
   const sx = Math.cos(k * Math.PI * 4);
-  const tilt = Math.sin(k * Math.PI) * 18;
-  const hop = -Math.sin(k * Math.PI) * 4;
+  const rise = -19 * (k * k * (3 - 2 * k));
   let d = 'M24 20';
   for (let i = 0; i < 8; i++) {
     const y = 20 + i * 3.3;
     d += ` Q${(24 + (i % 2 ? -7 : 7) * sx).toFixed(2)} ${(y + 1.65).toFixed(2)} 24 ${(y + 3.3).toFixed(2)}`;
   }
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48">
-      <G transform={`translate(0 ${hop.toFixed(2)}) rotate(${tilt.toFixed(1)} 24 24)`}>
+    <View style={{ transform: [{ translateY: rise }] }}>
+      <Svg width={size} height={size} viewBox="0 0 48 48">
         <Path d="M8 9 Q24 3 40 9" stroke={color} strokeWidth={4.5} strokeLinecap="round" fill="none" />
         <Path d="M24 8 V20" stroke={color} strokeWidth={3} strokeLinecap="round" />
         <Path d={d} stroke={color} strokeWidth={2.4} strokeLinecap="round" fill="none" />
-      </G>
-    </Svg>
+      </Svg>
+    </View>
   );
 }
 

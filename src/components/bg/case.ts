@@ -102,7 +102,7 @@ export function glasses(w: number, h: number, dpr: number, top: number): Scene {
   bd.globalCompositeOperation = 'lighter';
   for (let i = 0; i < Math.round((w * h) / 12000) + 10; i++) {
     const rad = 9 + r() * 34;
-    bd.globalAlpha = 0.05 + r() * 0.1;
+    bd.globalAlpha = 0.035 + r() * 0.07;
     bd.drawImage(r() < 0.62 ? warm : wine, r() * (w + PAD * 2) - rad, h * 0.22 + r() * h * 0.78 - rad, rad * 2, rad * 2);
   }
   bd.globalAlpha = 1;
@@ -153,7 +153,8 @@ export function glasses(w: number, h: number, dpr: number, top: number): Scene {
           g.save();
           g.translate(q.x, q.y);
           g.rotate(q.s.a);
-          g.globalAlpha = rw ? 1 : 0.55;
+          // prigušeno, da slova preko čaša ostanu čitljiva
+          g.globalAlpha = rw ? 0.7 : 0.4;
           g.drawImage(q.sp.c, -q.sp.ox, -q.sp.oy, q.sp.gw, q.sp.gh);
           // dok čaša prolazi okomicu, rub joj blago zabljesne
           const glint = Math.exp(-Math.pow((q.s.a - down) / 0.05, 2)) * Math.min(1, Math.abs(q.s.v) * 6);
