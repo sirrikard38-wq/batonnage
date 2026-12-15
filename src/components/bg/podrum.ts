@@ -1,5 +1,5 @@
 // Podrum: dugačak kameni podrum (oko 10 ekrana) s bačvama naslaganima po dvije, po tri, u piramide
-// i u velike redove, između njih stupovi sa svijećama i police s bocama.
+// i u velike redove, između njih stupovi sa svijećama – samo bačve, bez natpisa i bez boca.
 // Okret mobitela kao volana (samo ta os) vozi kroz podrum, polako i glatko, i to ukrug:
 // na kraju zida opet je njegov početak. Stražnji zid sa svodovima ide sporije (dubina).
 import { layer, rnd, Scene } from './common';
@@ -7,7 +7,7 @@ import { layer, rnd, Scene } from './common';
 type Candle = { x: number; y: number; ph: number };
 
 /** Glava bačve gledana sprijeda (bačva leži na boku). */
-function barrel(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number, tone: number, mark: string | null) {
+function barrel(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number, tone: number) {
   // sjena na podu ili bačvi ispod
   g.fillStyle = 'rgba(0,0,0,.35)';
   g.beginPath();
@@ -60,17 +60,6 @@ function barrel(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number
   g.beginPath();
   g.arc(cx, cy + rad * 0.38, rad * 0.08, 0, Math.PI * 2);
   g.fill();
-  // natpis kredom (vino, godina)
-  if (mark) {
-    g.save();
-    g.translate(cx, cy - rad * 0.12);
-    g.rotate(-0.06);
-    g.font = `${Math.round(rad * 0.36)}px Georgia, serif`;
-    g.textAlign = 'center';
-    g.fillStyle = 'rgba(235,228,214,.55)';
-    g.fillText(mark, 0, 0);
-    g.restore();
-  }
 }
 
 export function podrum(w: number, h: number): Scene {
@@ -78,7 +67,6 @@ export function podrum(w: number, h: number): Scene {
   // jedan krug podruma: 10 ekrana (na vrlo širokim zaslonima manje, da platno ne bude preveliko)
   const PW = Math.round(Math.min(w * 10, 9000));
   const floor = Math.round(h * 0.9);
-  const marks = ['2019', 'PM 21', 'T 3', '2016', 'Graš.', '№ 7', 'Pošip', '2020', 'B 12', 'Teran'];
 
   // --- stražnji zid: svodovi i kamen (ide sporije od bačava) ---
   const WK = 0.6;
@@ -124,7 +112,7 @@ export function podrum(w: number, h: number): Scene {
     }
   }
 
-  // --- prednji plan: bačve, stupovi sa svijećama, police s bocama ---
+  // --- prednji plan: bačve i stupovi sa svijećama ---
   const [front, fg] = layer(PW, h, 1);
   // pod
   const fl = fg.createLinearGradient(0, floor, 0, h);
@@ -140,7 +128,6 @@ export function podrum(w: number, h: number): Scene {
     fg.stroke();
   }
   const candles: Candle[] = [];
-  const mark = () => (r() < 0.32 ? marks[Math.floor(r() * marks.length)] : null);
   const tone = () => 0.82 + r() * 0.36;
   const pillar = (x: number) => {
     const pw = 34;
@@ -171,12 +158,12 @@ export function podrum(w: number, h: number): Scene {
       // drvena greda ispod svakog reda
       fg.fillStyle = '#24170f';
       fg.fillRect(x - 4, floor - j * rad * 2 * 0.98 - 5, cols * rad * 2.04 + 8, 5);
-      for (let i = 0; i < cols; i++) barrel(fg, x + rad + i * rad * 2.04, floor - rad - 5 - j * rad * 2 * 0.98, rad, tone(), mark());
+      for (let i = 0; i < cols; i++) barrel(fg, x + rad + i * rad * 2.04, floor - rad - 5 - j * rad * 2 * 0.98, rad, tone());
     }
     return cols * rad * 2.04;
   };
   const pyramid = (x: number, base: number, rad: number) => {
-    for (let k = 0; k < base; k++) for (let i = 0; i < base - k; i++) barrel(fg, x + rad + k * rad + i * rad * 2.02, floor - rad - k * rad * 1.74, rad, tone(), mark());
+    for (let k = 0; k < base; k++) for (let i = 0; i < base - k; i++) barrel(fg, x + rad + k * rad + i * rad * 2.02, floor - rad - k * rad * 1.74, rad, tone());
     return base * rad * 2.02;
   };
   const bigRow = (x: number, n: number, rad: number) => {
@@ -184,39 +171,11 @@ export function podrum(w: number, h: number): Scene {
       const cx = x + rad + i * rad * 2.1;
       fg.fillStyle = '#2a1a10';
       fg.fillRect(cx - rad * 0.7, floor - 10, rad * 1.4, 10);
-      barrel(fg, cx, floor - rad - 8, rad, tone(), mark());
+      barrel(fg, cx, floor - rad - 8, rad, tone());
     }
     return n * rad * 2.1;
   };
-  const rack = (x: number, cols: number) => {
-    const cell = 26;
-    const rows = Math.max(5, Math.floor((floor - h * 0.3) / cell));
-    const top = floor - rows * cell;
-    fg.fillStyle = '#1f140d';
-    fg.fillRect(x, top - 6, cols * cell + 6, rows * cell + 6);
-    for (let j = 0; j < rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const bx = x + 3 + i * cell + cell / 2;
-        const by = top + j * cell + cell / 2;
-        fg.strokeStyle = 'rgba(0,0,0,.6)';
-        fg.strokeRect(bx - cell / 2, by - cell / 2, cell, cell);
-        // dno boce
-        const bg2 = fg.createRadialGradient(bx - 2, by - 2, 1, bx, by, 9);
-        bg2.addColorStop(0, '#2f4a30');
-        bg2.addColorStop(1, '#0b130c');
-        fg.fillStyle = bg2;
-        fg.beginPath();
-        fg.arc(bx, by, 9, 0, Math.PI * 2);
-        fg.fill();
-        fg.fillStyle = 'rgba(255,240,210,.35)';
-        fg.beginPath();
-        fg.arc(bx - 3, by - 3, 1.6, 0, Math.PI * 2);
-        fg.fill();
-      }
-    return cols * cell + 6;
-  };
-
-  // raspored: stup, pa skupine bačava i polica, pa opet stup…; na kraju razmak do početka (krug)
+  // raspored: stup, pa skupine bačava, pa opet stup…; na kraju razmak do početka (krug)
   let x = 0;
   x += pillar(x) + 22;
   let sinceP = 0;
@@ -230,8 +189,7 @@ export function podrum(w: number, h: number): Scene {
     if (kind < 0.24) x += stack(x, 2 + Math.floor(r() * 2), 2, 32);
     else if (kind < 0.46) x += stack(x, 2 + Math.floor(r() * 2), 3, 29);
     else if (kind < 0.7) x += pyramid(x, 3 + Math.floor(r() * 2), 30);
-    else if (kind < 0.86) x += bigRow(x, 2 + Math.floor(r() * 2), 44);
-    else x += rack(x, 3 + Math.floor(r() * 2));
+    else x += bigRow(x, 2 + Math.floor(r() * 2), 44);
     x += 18 + r() * 26;
     sinceP++;
   }

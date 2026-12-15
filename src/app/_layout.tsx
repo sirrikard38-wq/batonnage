@@ -4,9 +4,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { Splash } from '../components/Splash';
+import { useT } from '../i18n';
+import { onTiltProblem, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
@@ -109,6 +112,24 @@ function useWebFonts() {
   }, []);
 }
 
+/** Kratka poruka (jednom po otvaranju) kad iPhone ne da nagib, s uputom kako to popraviti. */
+function TiltNotice() {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const [p, setP] = useState<TiltProblem>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => onTiltProblem(setP), []);
+  if (!p || seen) return null;
+  return (
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 14, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: C.gold, backgroundColor: 'rgba(24,12,22,.96)' }}>
+      <Text style={{ color: C.text, fontFamily: 'Manrope', fontSize: 14, lineHeight: 20 }}>{t(p === 'denied' ? 'tiltDenied' : 'tiltSilent')}</Text>
+      <Pressable onPress={() => setSeen(true)} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, backgroundColor: C.gold }}>
+        <Text style={{ color: '#2a1606', fontFamily: 'Manrope', fontWeight: '700', fontSize: 14 }}>{t('tiltOk')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts(NATIVE_FONTS);
   useWebFonts();
@@ -127,7 +148,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
       </View>
-      {intro ? <Splash gate={launchCheck} onDone={() => setIntro(false)} /> : null}
+      {intro ? <Splash gate={launchCheck} onDone={() => setIntro(false)} /> : <TiltNotice />}
     </View>
   );
 }

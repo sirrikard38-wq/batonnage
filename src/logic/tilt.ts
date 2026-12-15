@@ -20,9 +20,31 @@ let listening = false;
 let orientAt = 0;
 let motionAt = 0;
 let granted = false;
+
+/** Što ne valja s nagibom (za kratku poruku korisniku): iPhone ga je zabranio ili ga je dopustio, a podaci ne stižu. */
+export type TiltProblem = 'denied' | 'silent' | null;
+let problem: TiltProblem = null;
+const listeners = new Set<(p: TiltProblem) => void>();
+function setProblem(p: TiltProblem) {
+  if (problem === p) return;
+  problem = p;
+  listeners.forEach((f) => f(p));
+}
+/** Prati poteškoće s nagibom; vraća funkciju za odjavu. */
+export function onTiltProblem(f: (p: TiltProblem) => void) {
+  listeners.add(f);
+  if (problem) f(problem);
+  return () => void listeners.delete(f);
+}
+// čim stignu prvi podaci, nagib sigurno radi
+function alive() {
+  if (!granted) granted = true;
+  if (problem) setProblem(null);
+}
 const onOrient = (e: DeviceOrientationEvent) => {
   if (e.gamma == null || e.beta == null) return;
   orientAt = Date.now();
+  alive();
   const b = (e.beta * Math.PI) / 180;
   const g = (e.gamma * Math.PI) / 180;
   const x = Math.sin(g) * Math.cos(b);
@@ -41,6 +63,7 @@ const onMotion = (e: DeviceMotionEvent) => {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null || a.y == null) return;
   motionAt = Date.now();
+  alive();
   if (Date.now() - orientAt < 1500) return;
   let ax = a.x;
   let ay = a.y;
@@ -108,31 +131,59 @@ export async function askTilt(): Promise<boolean> {
 }
 
 let armed = false;
+/** iPhone: kakvu je odluku o nagibu već donio za ovu stranicu (bez pitanja; bez dodira iPhone ne pita, samo odgovori ako zna). */
+async function decided(): Promise<'granted' | 'denied' | null> {
+  const ctor = typeof DeviceOrientationEvent === 'undefined' ? null : (DeviceOrientationEvent as unknown as OrientationCtor);
+  if (!ctor?.requestPermission) return null;
+  try {
+    return await ctor.requestPermission();
+  } catch {
+    return null; // još nije odlučeno: pitat će se na prvi dodir
+  }
+}
 /**
- * iPhone/iPad: zatraži dopuštenje za nagib na prvi dodir bilo gdje u aplikaciji (preglednik ga dopušta
- * samo iz dodira). Ishod se javlja jednom; drugdje nagib odmah radi bez pitanja.
+ * Nagib za žive pozadine: senzori se slušaju odmah. iPhone/iPad prvo kažu je li nagib već dopušten
+ * (tada radi bez ikakvog pitanja); ako nije, pita se na prvi dodir bilo gdje u aplikaciji (preglednik
+ * dopušta pitanje samo iz dodira). Ako iPhone odbije ili dopusti, a podaci ne stižu, javlja se poteškoća.
  */
 export function armTiltPrompt(done: (ok: boolean) => void) {
   if (typeof window === 'undefined') return;
-  if (!tiltNeedsPermission()) {
-    startTilt();
-    return;
-  }
-  if (armed || granted) return;
+  startTilt();
+  if (!tiltNeedsPermission() || armed || granted) return;
   armed = true;
   let tries = 0;
+  let settled = false;
+  const stop = () => {
+    window.removeEventListener('touchend', once, true);
+    window.removeEventListener('click', once, true);
+  };
+  const ok = () => {
+    if (settled) return;
+    settled = true;
+    granted = true;
+    stop();
+    done(true);
+    // dopušteno, a nakon nekoliko sekundi još nema podataka – reci korisniku
+    setTimeout(() => {
+      if (!orientAt && !motionAt) setProblem('silent');
+    }, 4000);
+  };
   const once = () => {
-    void askTilt().then((ok) => {
+    if (settled) return;
+    void askTilt().then((yes) => {
       tries++;
-      if (ok || tries >= 3) {
-        window.removeEventListener('touchend', once, true);
-        window.removeEventListener('click', once, true);
+      if (yes) ok();
+      else if (tries >= 2) {
+        stop();
+        setProblem('denied');
       }
-      if (ok) done(true);
     });
   };
   window.addEventListener('touchend', once, true);
   window.addEventListener('click', once, true);
+  void decided().then((d) => {
+    if (d === 'granted') ok();
+  });
 }
 
 /** Prestani slušati i vrati pozadinu u mirni položaj. */
