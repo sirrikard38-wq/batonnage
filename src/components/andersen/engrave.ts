@@ -7,6 +7,21 @@ export type AndersenStyle = { id: AndersenId; cap: string; cw: number; script: s
 type Pt = [number, number];
 export type Anim = { delay: number; dur: number; prep?: () => void; apply: (k: number, end?: boolean) => void };
 export type Engraved = { svg: SVGSVGElement; W: number; H: number; anims: Anim[]; tilt: (t: number) => void };
+/** Izgled „prazne čaše”: slovo i ukrasi samo kao crte, bez punjenja; `v` je jedna od deset vrsta obrisa. */
+export type OutlineLook = { v: number; white?: boolean };
+/** Deset vrsta obrisa: naziv, opis, debljina crte slova (udio veličine) i debljina crta ukrasa (puta osnovna). */
+export const OUTLINES: { name: string; about: string; sw: number; orn: number }[] = [
+  { name: 'Tanka crta', about: 'Jedna tanka crta, kao rub tankostijene čaše.', sw: 0.012, orn: 1 },
+  { name: 'Debela crta', about: 'Jedna puna, debela crta – jasno i mirno, kao rub čaše za degustaciju.', sw: 0.034, orn: 2.2 },
+  { name: 'Dvostruka crta', about: 'Dvije usporedne crte s prazninom između, kao debelo staklo dna boce.', sw: 0.05, orn: 1.4 },
+  { name: 'Staklo s odsjajem', about: 'Obris i kratak odsjaj s unutarnje strane, kao svjetlo na praznoj čaši.', sw: 0.018, orn: 1.3 },
+  { name: 'Suze vina', about: 'Obris i nekoliko tankih „suza” koje se slijevaju niz unutarnju stijenku.', sw: 0.016, orn: 1.2 },
+  { name: 'Točkice', about: 'Obris od gustih točkica, kao punktirana gravura.', sw: 0.03, orn: 1.2 },
+  { name: 'Gravirana sjena', about: 'Obris, a uz jedan rub iznutra kose crte – sjena bez ijedne pune plohe.', sw: 0.015, orn: 1.3 },
+  { name: 'Dvostruki obris s pomakom', about: 'Obris i blijeđi drugi obris malo pomaknut, kao debljina stakla.', sw: 0.018, orn: 1.3 },
+  { name: 'Blagi sjaj', about: 'Obris s mekim sjajem oko crte, kao svjetlo kroz staklo.', sw: 0.02, orn: 1.5 },
+  { name: 'Koncentrične crte', about: 'Tri crte koje prate oblik slova prema unutra, kao drvorez – sredina ostaje prazna.', sw: 0.012, orn: 1.6 },
+];
 
 const NS = 'http://www.w3.org/2000/svg';
 const DARK = '#2b0a12';
@@ -122,7 +137,7 @@ function measure(letter: string, font: string, weight: number, size: number) {
 
 let UID = 0;
 /** Napravi gravirano slovo: `big` je za naziv vina (bogat ukras), inače mali ukras za naslov kategorije. */
-export function engrave(letter: string, st: AndersenStyle, size: number, big: boolean): Engraved {
+export function engrave(letter: string, st: AndersenStyle, size: number, big: boolean, look?: OutlineLook): Engraved {
   const uid = 'ae' + ++UID;
   const mm = measure(letter, st.cap, st.cw, size);
   const W = Math.max(6, mm.l + mm.r);
@@ -138,10 +153,16 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
   const cxm = W / 2;
   const cym = H / 2;
   const gold = el('linearGradient', { id: uid + 'g', gradientUnits: 'userSpaceOnUse', x1: f2(cxm - S), y1: f2(cym - S * 0.4), x2: f2(cxm + S), y2: f2(cym + S * 0.4) }, defs);
-  ([[0, '#a77a3c'], [0.36, '#dcb06a'], [0.47, '#f6dfa8'], [0.5, '#fff6d6'], [0.53, '#f6dfa8'], [0.64, '#dcb06a'], [1, '#a77a3c']] as [number, string][]).forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, gold));
+  const stops: [number, string][] = look?.white
+    ? [[0, '#bdb4aa'], [0.36, '#e6ded4'], [0.47, '#f7f2ea'], [0.5, '#ffffff'], [0.53, '#f7f2ea'], [0.64, '#e6ded4'], [1, '#bdb4aa']]
+    : [[0, '#a77a3c'], [0.36, '#dcb06a'], [0.47, '#f6dfa8'], [0.5, '#fff6d6'], [0.53, '#f6dfa8'], [0.64, '#dcb06a'], [1, '#a77a3c']];
+  stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, gold));
   const G = `url(#${uid}g)`;
   const sp = Math.max(1.15, size * 0.021);
-  const lw = Math.max(0.45, size * 0.0075);
+  const OL = look ? OUTLINES[Math.max(0, Math.min(OUTLINES.length - 1, look.v - 1))] : null;
+  const lw = Math.max(0.45, size * 0.0075) * (OL ? OL.orn : 1);
+  // u obrisu ukrasi nemaju punjenje ni šrafuru
+  const FILL = OL ? 'none' : DARK;
   const font = { x: f2(mm.l), y: f2(mm.asc), 'font-size': size, 'font-family': st.cap.replace(/"/g, "'"), 'font-weight': st.cw };
   const D = (ms: number) => ms * (big ? 1 : 0.6);
   const T = (ms: number) => ms * (big ? 1 : 0.7);
@@ -195,36 +216,131 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
     return hg;
   };
 
-  // vinjeta iza velikog slova: vodoravne crte koje se mekano gube (kao drvorez), bez okvira
-  if (big) {
-    const rg = el('radialGradient', { id: uid + 'v', cx: 0.5, cy: 0.5, r: 0.5 }, defs);
-    ([[0, 1], [0.55, 0.7], [1, 0]] as Pt[]).forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }, rg));
-    const mk = el('mask', { id: uid + 'vm', maskUnits: 'userSpaceOnUse', x: f2(-W), y: f2(-H), width: f2(W * 3), height: f2(H * 3) }, defs);
-    el('ellipse', { cx: f2(cxm + 0.1 * h), cy: f2(cym), rx: f2(W * 0.55 + 0.3 * h), ry: f2(h * 0.72), fill: `url(#${uid}v)` }, mk);
-    const vg = el('g', { mask: `url(#${uid}vm)`, opacity: 0.42 }, backG);
-    for (let y = -0.72 * h + cym; y < cym + 0.74 * h; y += sp * 1.55) line(vg, -0.1 * h, y, W * 1.5 + 0.4 * h, y, sp * 0.32);
-    fade(vg, 0, 700, 0.42);
+  // „prazna čaša”: slovo samo od crta, sredina ostaje prozirna
+  function outlineLetter(v: number, swk: number) {
+    const sw = Math.max(0.7, size * swk);
+    const area = { maskUnits: 'userSpaceOnUse', x: f2(-W), y: f2(-H), width: f2(W * 3), height: f2(H * 3) };
+    const txt = (parent: Element, attrs: Record<string, string | number>) => {
+      const e = el('text', { ...font, ...attrs }, parent);
+      e.textContent = letter;
+      return e;
+    };
+    const DL = size * 7;
+    const drawText = (node: SVGElement, delay = 0, dur = big ? 1100 : 750) =>
+      anims.push({ delay: D(delay), dur: T(dur), prep: () => void (node.style.strokeDasharray = `${DL} ${DL}`), apply: (k, end) => void (node.style.strokeDashoffset = String(end ? 0 : DL * (1 - easeInOut(k)))) });
+    const plain = (w: number, attrs: Record<string, string | number> = {}) => txt(letterG, { fill: 'none', stroke: G, 'stroke-width': f2(w), 'stroke-linejoin': 'round', ...attrs });
+    const inside = () => {
+      const lc = el('clipPath', { id: uid + 'L' }, defs);
+      txt(lc, {});
+      return el('g', { 'clip-path': `url(#${uid}L)` }, letterG);
+    };
+    if (v === 3 || v === 10) {
+      // crte izrezane maskom: debela crta s izrezanom sredinom (dvostruka) ili više crta prema unutra
+      const mk = el('mask', { id: uid + 'm', ...area }, defs);
+      if (v === 10) {
+        // unutarnje crte (samo unutar slova), od najdublje prema rubu, pa rub
+        const lc = el('clipPath', { id: uid + 'L' }, defs);
+        txt(lc, {});
+        const gin = el('g', { 'clip-path': `url(#${uid}L)` }, mk);
+        [[sw * 8.8, sw * 8.0], [sw * 4.6, sw * 3.8]].forEach(([wo, wi]) => {
+          txt(gin, { fill: 'none', stroke: '#fff', 'stroke-width': f2(wo), 'stroke-linejoin': 'round' });
+          txt(gin, { fill: 'none', stroke: '#000', 'stroke-width': f2(wi), 'stroke-linejoin': 'round' });
+        });
+        txt(mk, { fill: 'none', stroke: '#fff', 'stroke-width': f2(sw), 'stroke-linejoin': 'round' });
+      } else {
+        txt(mk, { fill: 'none', stroke: '#fff', 'stroke-width': f2(sw), 'stroke-linejoin': 'round' });
+        txt(mk, { fill: 'none', stroke: '#000', 'stroke-width': f2(sw * 0.42), 'stroke-linejoin': 'round' });
+      }
+      const g = el('g', { mask: `url(#${uid}m)` }, letterG);
+      el('rect', { x: f2(-W), y: f2(-H), width: f2(W * 3), height: f2(H * 3), fill: G }, g);
+      fade(g, 0, big ? 1100 : 750);
+      return;
+    }
+    if (v === 6) {
+      const dots = plain(sw, { 'stroke-dasharray': `0 ${f2(sw * 1.9)}`, 'stroke-linecap': 'round' });
+      fade(dots, 0, big ? 1000 : 700);
+      return;
+    }
+    if (v === 9) {
+      const fl = el('filter', { id: uid + 'b', x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+      el('feGaussianBlur', { stdDeviation: f2(Math.max(1, size * 0.025)) }, fl);
+      const glow = plain(sw * 2.2, { filter: `url(#${uid}b)`, opacity: 0.55 });
+      fade(glow, big ? 700 : 400, 700, 0.55);
+    }
+    if (v === 8) {
+      const d = size * 0.045;
+      const back = plain(sw * 0.55, { transform: `translate(${f2(d)} ${f2(d)})`, opacity: 0.45 });
+      drawText(back, 300);
+    }
+    const ol = plain(sw);
+    drawText(ol);
+    if (v === 4) {
+      // odsjaj: kratka zaobljena crta uz lijevu unutarnju stranu i jedna točkica
+      const g = inside();
+      const x = W * 0.3;
+      const p = el('path', { d: `M${f2(x)} ${f2(H * 0.18)}C${f2(x - W * 0.06)} ${f2(H * 0.32)} ${f2(x - W * 0.06)} ${f2(H * 0.46)} ${f2(x - W * 0.02)} ${f2(H * 0.58)}`, fill: 'none', stroke: G, 'stroke-width': f2(sw * 1.4), 'stroke-linecap': 'round', opacity: 0.8 }, g);
+      draw(p, 900, 500);
+      const q = el('circle', { cx: f2(x - W * 0.01), cy: f2(H * 0.7), r: f2(sw * 0.8), fill: G, opacity: 0.8 }, g);
+      fade(q, 1300, 300, 0.8);
+    }
+    if (v === 5) {
+      // suze: tanke crte niz unutarnju stijenku, svaka završi kapljicom (samo obris)
+      const g = inside();
+      for (let i = 0; i < 6; i++) {
+        const x = W * (0.12 + i * 0.15);
+        const len = H * (0.28 + ((i * 37) % 5) * 0.08);
+        const y0 = H * 0.04;
+        const p = el('path', { d: `M${f2(x)} ${f2(y0)}L${f2(x)} ${f2(y0 + len)}`, stroke: G, 'stroke-width': f2(sw * 0.45), 'stroke-linecap': 'round', fill: 'none', opacity: 0.75 }, g);
+        draw(p, 900 + i * 120, 900);
+        const c = el('circle', { cx: f2(x), cy: f2(y0 + len + sw * 1.2), r: f2(sw * 1.1), fill: 'none', stroke: G, 'stroke-width': f2(sw * 0.5), opacity: 0.75 }, g);
+        fade(c, 1700 + i * 120, 300, 0.75);
+      }
+    }
+    if (v === 7) {
+      // sjena iznutra uz desni i donji rub: kose crte samo u tankom pojasu (slovo minus slovo pomaknuto gore-lijevo)
+      const d = size * 0.07;
+      const mk = el('mask', { id: uid + 'sm', ...area }, defs);
+      txt(mk, { fill: '#fff' });
+      txt(mk, { fill: '#000', transform: `translate(${f2(-d)} ${f2(-d)})` });
+      const g = el('g', { mask: `url(#${uid}sm)` }, letterG);
+      const h2 = hatch(g, '', -2, -2, W + 2, H + 2, Math.PI / 4, sp * 1.1, sp * 0.4);
+      h2.removeAttribute('clip-path');
+      fade(h2, 900, 600);
+    }
   }
-  // sjena slova (pomaknuta, dijagonalna šrafura), tamna podloga slova, vodoravna šrafura i obris
-  const d = size * 0.05;
-  const sc = el('clipPath', { id: uid + 'S' }, defs);
-  el('text', { ...font, transform: `translate(${f2(d)} ${f2(d)})` }, sc).textContent = letter;
-  const sh = hatch(letterG, `url(#${uid}S)`, -2, -2, W + d + 2, H + d + 2, Math.PI / 4, sp * 0.8, sp * 0.36, '#b98a45');
-  fade(sh, big ? 900 : 500, 500);
-  el('text', { ...font, fill: DARK }, letterG).textContent = letter;
-  const lc = el('clipPath', { id: uid + 'L' }, defs);
-  el('text', font, lc).textContent = letter;
-  const hg = el('g', { 'clip-path': `url(#${uid}L)` }, letterG);
-  let n = 0;
-  for (let y = sp * 0.5; y < H + 1; y += sp) {
-    const ln = line(hg, -2, y, W + 2, y, sp * (0.2 + 0.5 * (y / H)));
-    draw(ln, n * (big ? 22 : 14), big ? 260 : 180);
-    n++;
+  if (OL && look) outlineLetter(look.v, OL.sw);
+  else {
+    // vinjeta iza velikog slova: vodoravne crte koje se mekano gube (kao drvorez), bez okvira
+    if (big) {
+      const rg = el('radialGradient', { id: uid + 'v', cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+      ([[0, 1], [0.55, 0.7], [1, 0]] as Pt[]).forEach(([o, a]) => el('stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }, rg));
+      const mk = el('mask', { id: uid + 'vm', maskUnits: 'userSpaceOnUse', x: f2(-W), y: f2(-H), width: f2(W * 3), height: f2(H * 3) }, defs);
+      el('ellipse', { cx: f2(cxm + 0.1 * h), cy: f2(cym), rx: f2(W * 0.55 + 0.3 * h), ry: f2(h * 0.72), fill: `url(#${uid}v)` }, mk);
+      const vg = el('g', { mask: `url(#${uid}vm)`, opacity: 0.42 }, backG);
+      for (let y = -0.72 * h + cym; y < cym + 0.74 * h; y += sp * 1.55) line(vg, -0.1 * h, y, W * 1.5 + 0.4 * h, y, sp * 0.32);
+      fade(vg, 0, 700, 0.42);
+    }
+    // sjena slova (pomaknuta, dijagonalna šrafura), tamna podloga slova, vodoravna šrafura i obris
+    const d = size * 0.05;
+    const sc = el('clipPath', { id: uid + 'S' }, defs);
+    el('text', { ...font, transform: `translate(${f2(d)} ${f2(d)})` }, sc).textContent = letter;
+    const sh = hatch(letterG, `url(#${uid}S)`, -2, -2, W + d + 2, H + d + 2, Math.PI / 4, sp * 0.8, sp * 0.36, '#b98a45');
+    fade(sh, big ? 900 : 500, 500);
+    el('text', { ...font, fill: DARK }, letterG).textContent = letter;
+    const lc = el('clipPath', { id: uid + 'L' }, defs);
+    el('text', font, lc).textContent = letter;
+    const hg = el('g', { 'clip-path': `url(#${uid}L)` }, letterG);
+    let n = 0;
+    for (let y = sp * 0.5; y < H + 1; y += sp) {
+      const ln = line(hg, -2, y, W + 2, y, sp * (0.2 + 0.5 * (y / H)));
+      draw(ln, n * (big ? 22 : 14), big ? 260 : 180);
+      n++;
+    }
+    const ol = el('text', { ...font, fill: 'none', stroke: G, 'stroke-width': f2(Math.max(0.6, size * 0.013)) }, letterG);
+    ol.textContent = letter;
+    const DL = size * 7;
+    anims.push({ delay: 0, dur: T(big ? 1000 : 700), prep: () => void (ol.style.strokeDasharray = `${DL} ${DL}`), apply: (k, end) => void (ol.style.strokeDashoffset = String(end ? 0 : DL * (1 - easeInOut(k)))) });
   }
-  const ol = el('text', { ...font, fill: 'none', stroke: G, 'stroke-width': f2(Math.max(0.6, size * 0.013)) }, letterG);
-  ol.textContent = letter;
-  const DL = size * 7;
-  anims.push({ delay: 0, dur: T(big ? 1000 : 700), prep: () => void (ol.style.strokeDasharray = `${DL} ${DL}`), apply: (k, end) => void (ol.style.strokeDashoffset = String(end ? 0 : DL * (1 - easeInOut(k)))) });
 
   /* --- gravirani dijelovi ukrasa --- */
   const stem = (g: Element, pts: Pt[], wd: number, delay: number, dur = 900) => {
@@ -247,9 +363,9 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
     const o = el('g', { transform: `translate(${f2(x)} ${f2(y)}) rotate(${f2(rot)})` }, g);
     const i = el('g', null, o);
     const dd = shape(s);
-    el('path', { d: dd, fill: DARK, stroke: G, 'stroke-width': f2(lw), 'stroke-linejoin': 'round' }, i);
+    el('path', { d: dd, fill: FILL, stroke: G, 'stroke-width': f2(lw), 'stroke-linejoin': 'round' }, i);
     const half = el('g', { 'clip-path': clip(dd) }, i);
-    hatch(half, clip(`M0 ${f2(s * 0.2)}L${f2(s)} ${f2(s * 0.2)}L${f2(s)} ${f2(-s * 1.2)}L0 ${f2(-s * 1.2)}Z`), -s, -s * 1.1, s, s * 0.2, hAng, Math.max(1, s * 0.07), lw * 0.7);
+    if (!OL) hatch(half, clip(`M0 ${f2(s * 0.2)}L${f2(s)} ${f2(s * 0.2)}L${f2(s)} ${f2(-s * 1.2)}L0 ${f2(-s * 1.2)}Z`), -s, -s * 1.1, s, s * 0.2, hAng, Math.max(1, s * 0.07), lw * 0.7);
     line(i, 0, 0, 0, -s * 0.9, lw * 0.9);
     [0.3, 0.5, 0.7].forEach((t) => line(i, 0, -s * t, -s * 0.2, -s * (t + 0.14), lw * 0.6));
     pop(i, delay, 480);
@@ -257,9 +373,9 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
   const grape = (g: Element, x: number, y: number, r: number, delay: number) => {
     const o = el('g', { transform: `translate(${f2(x)} ${f2(y)})` }, g);
     const i = el('g', null, o);
-    el('circle', { r: f2(r), fill: DARK, stroke: G, 'stroke-width': f2(lw) }, i);
-    hatch(el('g', { 'clip-path': clip(`M${f2(-r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(-r)} 0Z`) }, i), clip(`M${f2(-r * 0.2)} ${f2(r * 1.2)}L${f2(r * 1.2)} ${f2(-r * 0.2)}L${f2(r * 1.2)} ${f2(r * 1.2)}Z`), -r, -r, r, r, -Math.PI / 4, Math.max(0.9, r * 0.28), lw * 0.6);
-    el('circle', { cx: f2(-r * 0.38), cy: f2(-r * 0.38), r: f2(r * 0.18), fill: '#fff3d0' }, i);
+    el('circle', { r: f2(r), fill: FILL, stroke: G, 'stroke-width': f2(lw) }, i);
+    if (!OL) hatch(el('g', { 'clip-path': clip(`M${f2(-r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(r)} 0A${f2(r)} ${f2(r)} 0 1 0 ${f2(-r)} 0Z`) }, i), clip(`M${f2(-r * 0.2)} ${f2(r * 1.2)}L${f2(r * 1.2)} ${f2(-r * 0.2)}L${f2(r * 1.2)} ${f2(r * 1.2)}Z`), -r, -r, r, r, -Math.PI / 4, Math.max(0.9, r * 0.28), lw * 0.6);
+    if (!OL) el('circle', { cx: f2(-r * 0.38), cy: f2(-r * 0.38), r: f2(r * 0.18), fill: '#fff3d0' }, i);
     pop(i, delay, 360);
   };
   const cluster = (g: Element, x: number, y: number, r: number, rows: number[], delay: number) => {
@@ -280,7 +396,7 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
       const px = Math.cos(a) * s * 0.42;
       const py = Math.sin(a) * s * 0.42;
       const pd = `M0 0C${f2(px * 0.2 - py * 0.9)} ${f2(py * 0.2 + px * 0.9)} ${f2(px * 1.6 - py * 0.5)} ${f2(py * 1.6 + px * 0.5)} ${f2(px * 1.5)} ${f2(py * 1.5)}C${f2(px * 1.6 + py * 0.5)} ${f2(py * 1.6 - px * 0.5)} ${f2(px * 0.2 + py * 0.9)} ${f2(py * 0.2 - px * 0.9)} 0 0Z`;
-      el('path', { d: pd, fill: DARK, stroke: G, 'stroke-width': f2(lw) }, i);
+      el('path', { d: pd, fill: FILL, stroke: G, 'stroke-width': f2(lw) }, i);
       line(i, px * 0.35, py * 0.35, px * 0.9, py * 0.9, lw * 0.5);
     }
     const sp2: Pt[] = [];
@@ -297,28 +413,30 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
     const i = el('g', null, o);
     line(i, 0, 0, 0, s * 0.22, lw);
     const nut = `M${f2(-s * 0.3)} ${f2(s * 0.45)}C${f2(-s * 0.32)} ${f2(s * 0.95)} ${f2(-s * 0.05)} ${f2(s * 1.12)} 0 ${f2(s * 1.16)}C${f2(s * 0.05)} ${f2(s * 1.12)} ${f2(s * 0.32)} ${f2(s * 0.95)} ${f2(s * 0.3)} ${f2(s * 0.45)}Z`;
-    el('path', { d: nut, fill: DARK, stroke: G, 'stroke-width': f2(lw) }, i);
-    hatch(el('g', { 'clip-path': clip(nut) }, i), clip(`M0 0L${f2(s)} 0L${f2(s)} ${f2(s * 1.3)}L0 ${f2(s * 1.3)}Z`), -s * 0.4, s * 0.4, s * 0.4, s * 1.2, Math.PI / 2, Math.max(0.9, s * 0.07), lw * 0.6);
+    el('path', { d: nut, fill: FILL, stroke: G, 'stroke-width': f2(lw) }, i);
+    if (!OL) hatch(el('g', { 'clip-path': clip(nut) }, i), clip(`M0 0L${f2(s)} 0L${f2(s)} ${f2(s * 1.3)}L0 ${f2(s * 1.3)}Z`), -s * 0.4, s * 0.4, s * 0.4, s * 1.2, Math.PI / 2, Math.max(0.9, s * 0.07), lw * 0.6);
     const cup = `M${f2(-s * 0.36)} ${f2(s * 0.5)}C${f2(-s * 0.4)} ${f2(s * 0.2)} ${f2(-s * 0.2)} ${f2(s * 0.18)} 0 ${f2(s * 0.18)}C${f2(s * 0.2)} ${f2(s * 0.18)} ${f2(s * 0.4)} ${f2(s * 0.2)} ${f2(s * 0.36)} ${f2(s * 0.5)}Z`;
-    el('path', { d: cup, fill: DARK, stroke: G, 'stroke-width': f2(lw) }, i);
+    el('path', { d: cup, fill: FILL, stroke: G, 'stroke-width': f2(lw) }, i);
     const cc = clip(cup);
-    hatch(el('g', null, i), cc, -s * 0.4, s * 0.15, s * 0.4, s * 0.55, Math.PI / 4, Math.max(1, s * 0.09), lw * 0.55);
-    hatch(el('g', null, i), cc, -s * 0.4, s * 0.15, s * 0.4, s * 0.55, -Math.PI / 4, Math.max(1, s * 0.09), lw * 0.55);
+    if (!OL) {
+      hatch(el('g', null, i), cc, -s * 0.4, s * 0.15, s * 0.4, s * 0.55, Math.PI / 4, Math.max(1, s * 0.09), lw * 0.55);
+      hatch(el('g', null, i), cc, -s * 0.4, s * 0.15, s * 0.4, s * 0.55, -Math.PI / 4, Math.max(1, s * 0.09), lw * 0.55);
+    }
     pop(i, delay, 460);
   };
   const bell = (g: Element, x: number, y: number, rot: number, s: number, delay: number) => {
     const o = el('g', { transform: `translate(${f2(x)} ${f2(y)}) rotate(${f2(rot)})` }, g);
     const i = el('g', null, o);
     const bd = bellD(s);
-    el('path', { d: bd, fill: DARK, stroke: G, 'stroke-width': f2(lw) }, i);
-    hatch(el('g', { 'clip-path': clip(bd) }, i), clip(`M0 0L${f2(s)} 0L${f2(s)} ${f2(s * 1.1)}L0 ${f2(s * 1.1)}Z`), -s * 0.5, 0, s * 0.5, s * 1.05, Math.PI / 2, Math.max(0.9, s * 0.08), lw * 0.6);
+    el('path', { d: bd, fill: FILL, stroke: G, 'stroke-width': f2(lw) }, i);
+    if (!OL) hatch(el('g', { 'clip-path': clip(bd) }, i), clip(`M0 0L${f2(s)} 0L${f2(s)} ${f2(s * 1.1)}L0 ${f2(s * 1.1)}Z`), -s * 0.5, 0, s * 0.5, s * 1.05, Math.PI / 2, Math.max(0.9, s * 0.08), lw * 0.6);
     pop(i, delay, 460);
   };
   const thorns = (g: Element, pts: Pt[], every: number, s: number) => {
     for (let t = 0.12; t < 0.95; t += every) {
       const p = at(pts, t);
       const a = p.a + ((Math.round(t * 20) % 2 ? 1 : -1) * Math.PI) / 2.4;
-      el('path', { d: `M${f2(p.x + Math.cos(p.a) * s * 0.4)} ${f2(p.y + Math.sin(p.a) * s * 0.4)}L${f2(p.x + Math.cos(a) * s)} ${f2(p.y + Math.sin(a) * s)}L${f2(p.x - Math.cos(p.a) * s * 0.4)} ${f2(p.y - Math.sin(p.a) * s * 0.4)}Z`, fill: G }, g);
+      el('path', { d: `M${f2(p.x + Math.cos(p.a) * s * 0.4)} ${f2(p.y + Math.sin(p.a) * s * 0.4)}L${f2(p.x + Math.cos(a) * s)} ${f2(p.y + Math.sin(a) * s)}L${f2(p.x - Math.cos(p.a) * s * 0.4)} ${f2(p.y - Math.sin(p.a) * s * 0.4)}Z`, fill: OL ? 'none' : G, stroke: OL ? G : 'none', 'stroke-width': f2(lw * 0.8), 'stroke-linejoin': 'round' }, g);
     }
   };
 
