@@ -3,7 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { currentTilt } from '../logic/tilt';
-import { Anim, AndersenStyle, engrave, Engraved } from './andersen/engrave';
+import { Anim, AndersenStyle, engrave, Engraved, OutlineLook } from './andersen/engrave';
+
+// odabrani izgled: „prazna čaša” – slovo i ukrasi kao dvostruka zlatna crta, bez punjenja
+const LOOK: OutlineLook = { v: 3 };
 
 export type { AndersenStyle };
 
@@ -82,7 +85,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
     const build = () => {
       const el = host.current as unknown as HTMLElement | null;
       if (gone || !el) return;
-      const e = engrave(letter, st, size, !!big);
+      const e = engrave(letter, st, size, !!big, LOOK);
       el.innerHTML = '';
       el.appendChild(e.svg);
       eng.current = e;

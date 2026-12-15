@@ -1,5 +1,5 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
@@ -141,6 +141,18 @@ export default function ReviewTab() {
     [editorWine, draft, openSeq, width, insets.top, setDraft, exitReview, saveReview],
   );
 
+  // skriveni dio se ne može ni fokusirati (npr. strelicama na tipkovnici iPhonea): preglednik ga preskače
+  const listBox = useRef<React.ComponentRef<typeof View>>(null);
+  const editorBox = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const set = (r: React.RefObject<React.ComponentRef<typeof View> | null>, off: boolean) => {
+      const el = r.current as unknown as HTMLElement | null;
+      if (el) el.toggleAttribute('inert', off);
+    };
+    set(listBox, shown);
+    set(editorBox, !shown);
+  });
   const pickWine = useCallback((x: { id: string }) => open(x.id), [open]);
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
@@ -193,11 +205,11 @@ export default function ReviewTab() {
     {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom; dok se ocjenjuje vino, u boji tog vina */}
     <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
-    <View style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
+    <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <LiquidPause.Provider value={!!wine}>{chooser}</LiquidPause.Provider>
     </View>
     {editor ? (
-      <View style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>
+      <View ref={editorBox} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>
         <LiquidPause.Provider value={!shown}>{editor}</LiquidPause.Provider>
       </View>
     ) : null}
