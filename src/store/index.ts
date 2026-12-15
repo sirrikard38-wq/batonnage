@@ -243,8 +243,8 @@ type AppState = {
   appIcon: WineType;
   setAppIcon: (t: WineType) => void;
   /** Žive pozadine prate nagib mobitela: null = nije birano (iPhone tada ne pita), true/false = izbor u postavkama. */
-  tiltBg: boolean | null;
-  setTiltBg: (on: boolean) => void;
+  tiltPref: boolean | null;
+  setTiltPref: (on: boolean) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
@@ -499,8 +499,8 @@ export const useApp = create<AppState>()(
       },
       appIcon: 'crno',
       setAppIcon: (appIcon) => set({ appIcon }),
-      tiltBg: null,
-      setTiltBg: (tiltBg) => set({ tiltBg }),
+      tiltPref: null,
+      setTiltPref: (tiltPref) => set({ tiltPref }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -531,7 +531,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltBg: s.tiltBg, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

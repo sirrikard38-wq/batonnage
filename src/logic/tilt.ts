@@ -17,8 +17,12 @@ let listening = false;
 // „Volan” (roll): samo zakret oko osi kroz zaslon, kao kad se mobitel okreće kao volan dok se drži normalno
 // (donji brid paralelan s podom = 0). Naginjanje naprijed-natrag i oko duže osi ga ne mijenjaju; kad mobitel
 // leži (gotovo vodoravno), volan nema smisla pa je 0.
+let orientAt = 0;
+let motionAt = 0;
+let granted = false;
 const onOrient = (e: DeviceOrientationEvent) => {
   if (e.gamma == null || e.beta == null) return;
+  orientAt = Date.now();
   const b = (e.beta * Math.PI) / 180;
   const g = (e.gamma * Math.PI) / 180;
   const x = Math.sin(g) * Math.cos(b);
@@ -30,6 +34,36 @@ const onOrient = (e: DeviceOrientationEvent) => {
   const held = Math.min(1, Math.max(0, (e.beta - 15) / 20));
   rollTarget = Math.max(-45, Math.min(45, roll)) * held * held * (3 - 2 * held);
 };
+
+// Rezerva: ako preglednik ne šalje orijentaciju, smjer gore se čita iz ubrzanja s gravitacijom.
+// (iPhone i Android imaju suprotne predznake – mobitel se drži vrhom prema gore, pa se to izjednači.)
+const onMotion = (e: DeviceMotionEvent) => {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null || a.y == null) return;
+  motionAt = Date.now();
+  if (Date.now() - orientAt < 1500) return;
+  let ax = a.x;
+  let ay = a.y;
+  const az = a.z ?? 0;
+  if (ay < 0) {
+    ax = -ax;
+    ay = -ay;
+  }
+  const m = Math.hypot(ax, ay, az) || 9.81;
+  const roll = (Math.atan2(-ax, Math.max(1e-3, ay)) * 180) / Math.PI;
+  const held = Math.min(1, Math.max(0, (ay / m - 0.26) / 0.32));
+  const hs = held * held * (3 - 2 * held);
+  rollTarget = Math.max(-45, Math.min(45, roll)) * hs;
+  target = Math.max(-30, Math.min(30, (Math.asin(Math.max(-1, Math.min(1, -ax / m))) * 180) / Math.PI));
+};
+
+/** Stanje nagiba za postavke: stižu li podaci, odakle i koliki su. */
+export function tiltInfo() {
+  const now = Date.now();
+  const live = now - orientAt < 1500 || now - motionAt < 1500;
+  const embedded = typeof window !== 'undefined' && window.self !== window.top;
+  return { live, listening, granted, embedded, needs: tiltNeedsPermission(), roll: Math.round(rollShown), lat: Math.round(shown) };
+}
 
 // izglađivanje ide po stvarnom vremenu, pa je jednako bez obzira na to koliko ga dijelova aplikacije čita
 function advance() {
@@ -53,6 +87,7 @@ export function startTilt() {
   if (listening || typeof window === 'undefined') return;
   listening = true;
   window.addEventListener('deviceorientation', onOrient);
+  window.addEventListener('devicemotion', onMotion);
 }
 
 /** Zatraži dopuštenje (mora se zvati iz dodira) i počni slušati. */
@@ -62,11 +97,12 @@ export async function askTilt(): Promise<boolean> {
     startTilt();
     return true;
   }
-  try {
-    if ((await ctor.requestPermission()) !== 'granted') return false;
-  } catch {
-    return false;
-  }
+  // iPhone: dopuštenje za orijentaciju i za kretanje traži se istim dodirom (obično je to jedno pitanje)
+  const motion = typeof DeviceMotionEvent === 'undefined' ? null : (DeviceMotionEvent as unknown as OrientationCtor);
+  const asks = [ctor.requestPermission(), motion?.requestPermission ? motion.requestPermission() : Promise.resolve('denied' as const)];
+  const res = await Promise.all(asks.map((p) => p.catch(() => 'denied' as const)));
+  if (!res.includes('granted')) return false;
+  granted = true;
   startTilt();
   return true;
 }
@@ -82,12 +118,18 @@ export function armTiltPrompt(done: (ok: boolean) => void) {
     startTilt();
     return;
   }
-  if (armed || listening) return;
+  if (armed || granted) return;
   armed = true;
+  let tries = 0;
   const once = () => {
-    window.removeEventListener('touchend', once, true);
-    window.removeEventListener('click', once, true);
-    void askTilt().then(done);
+    void askTilt().then((ok) => {
+      tries++;
+      if (ok || tries >= 3) {
+        window.removeEventListener('touchend', once, true);
+        window.removeEventListener('click', once, true);
+      }
+      if (ok) done(true);
+    });
   };
   window.addEventListener('touchend', once, true);
   window.addEventListener('click', once, true);
@@ -98,6 +140,7 @@ export function stopTilt() {
   if (!listening || typeof window === 'undefined') return;
   listening = false;
   window.removeEventListener('deviceorientation', onOrient);
+  window.removeEventListener('devicemotion', onMotion);
   target = 0;
   rollTarget = 0;
 }

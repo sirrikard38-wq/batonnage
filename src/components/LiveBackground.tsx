@@ -75,8 +75,8 @@ function textProbe(host: HTMLElement) {
 export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind: BgKind; colour?: RGB; top?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
-  const tiltOn = useApp((s) => s.tiltBg);
-  const setTiltBg = useApp((s) => s.setTiltBg);
+  const tiltOn = useApp((s) => s.tiltPref);
+  const setTiltPref = useApp((s) => s.setTiltPref);
   const col = useRef<RGB>(colour);
   const live = useRef(focused);
   useEffect(() => {
@@ -92,8 +92,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       return;
     }
     if (!tiltNeedsPermission()) startTilt();
-    else armTiltPrompt((ok) => setTiltBg(ok));
-  }, [tiltOn, setTiltBg]);
+    else armTiltPrompt((ok) => setTiltPref(ok));
+  }, [tiltOn, setTiltPref]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
