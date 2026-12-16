@@ -1,5 +1,7 @@
-// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza u kutovima i uz lijevi rub, s grančicama.
-// Kad se sadržaj skrola, loza lagano zaostaje (paralaksa) i malo se zanjiše u smjeru pokreta, pa se smiri.
+// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza gore desno, dolje desno i uz lijevi
+// rub, s grančicama (gornja je desno, da ne prelazi preko naslova). Kad se sadržaj skrola, loza lagano zaostaje
+// (paralaksa), a grane se povijaju u smjeru pomicanja kao na povjetarcu: prvo bliže korijenu, pa prema vrhu, i
+// nakon kratkog njihanja se smire.
 // Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
 // izblijede ili se otkinu i lagano padnu; mali grozdići zrno po zrno narastu i nakon nekog vremena nestanu.
 // Listić ili grozdić koji se nađe pod slovima izblijedi, da tekst ostane čitljiv.
@@ -7,8 +9,8 @@ import { layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
-type Leaf = { ci: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
-type Bunch = { ci: number; x: number; y: number; n: number; life: Life; cover: number };
+type Leaf = { ci: number; u: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
+type Bunch = { ci: number; u: number; x: number; y: number; n: number; life: Life; cover: number };
 
 // faze: 0 skriven, 1 raste, 2 stoji, 3 nestaje (blijedi), 4 pada
 const GROW = 3.2;
@@ -30,7 +32,6 @@ const SEGS: [Pt, Pt, Pt, Pt][] = [
   [[90, 50], [120, 60], [150, 60], [170, 100]],
   [[170, 100], [190, 140], [190, 160], [230, 170]],
 ];
-const VINE = new Path2D('M0 0 C40 10 60 40 90 50 S150 60 170 100 S190 160 230 170');
 const along = (u: number) => {
   const i = Math.min(2, Math.floor(u * 3));
   const s = SEGS[i];
@@ -44,22 +45,31 @@ const TWIG_AT: [number, number][] = [
   [0.7, 1],
   [0.94, -1],
 ];
-const TWIGS = new Path2D();
-const TWIG_TIPS: [number, number, number][] = [];
+// grančice: točke u koordinatama loze; povijaju se s vjetrom (vrh grančice malo više od dna)
+type Twig = { u: number; x: number; y: number; c: Pt; e: Pt; m: Pt; t1: Pt; t2: Pt; t3: Pt };
+const TWIG_LIST: Twig[] = [];
+const TWIG_TIPS: [number, number, number, number][] = [];
 for (const [u, side] of TWIG_AT) {
   const [x, y, a] = along(u);
   const b = a + side * 1.05;
   const L = 24;
   const ex = x + Math.cos(b) * L;
   const ey = y + Math.sin(b) * L;
-  TWIGS.moveTo(x, y);
-  TWIGS.quadraticCurveTo(x + Math.cos(b - side * 0.5) * L * 0.6, y + Math.sin(b - side * 0.5) * L * 0.6, ex, ey);
   // mala vitica na pola grančice
   const mx = x + Math.cos(b) * L * 0.55;
   const my = y + Math.sin(b) * L * 0.55;
-  TWIGS.moveTo(mx, my);
-  TWIGS.bezierCurveTo(mx + Math.cos(b + side) * 7, my + Math.sin(b + side) * 7, mx + Math.cos(b + side * 2) * 6, my + Math.sin(b + side * 2) * 6, mx + Math.cos(b + side * 2.6) * 3, my + Math.sin(b + side * 2.6) * 3);
-  TWIG_TIPS.push([ex, ey, b]);
+  TWIG_LIST.push({
+    u,
+    x,
+    y,
+    c: [x + Math.cos(b - side * 0.5) * L * 0.6, y + Math.sin(b - side * 0.5) * L * 0.6],
+    e: [ex, ey],
+    m: [mx, my],
+    t1: [mx + Math.cos(b + side) * 7, my + Math.sin(b + side) * 7],
+    t2: [mx + Math.cos(b + side * 2) * 6, my + Math.sin(b + side * 2) * 6],
+    t3: [mx + Math.cos(b + side * 2.6) * 3, my + Math.sin(b + side * 2.6) * 3],
+  });
+  TWIG_TIPS.push([ex, ey, b, u]);
 }
 
 export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[], scroll: () => number = () => 0): Scene {
@@ -92,23 +102,58 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   shg.fillStyle = shGrad;
   shg.fillRect(0, 0, 160, 8);
 
-  // loze: gore lijevo i dolje desno (zrcaljena), kao prvi put, i jedna manja uz lijevi rub na sredini
+  // loze: gore desno (zrcalno, da ne prelazi preko naslova), dolje desno i jedna manja uz lijevi rub na sredini
   const corners = [
-    { x0: 18, y0: 18, dir: 1, sc: 0.9 },
+    { x0: w - 18, y0: 18, dir: -1, sc: 0.9 },
     { x0: w - 18, y0: h - 60, dir: -1, sc: 0.8 },
     { x0: 18, y0: h * 0.5, dir: 1, sc: 0.6 },
   ];
   const toScreen = (c: (typeof corners)[number], p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.sc * p[1]];
-  // pomak loze za skrolanje: odmak (paralaksa) i lagani nagib dok se skrola, pa se smiri
-  const off = corners.map(() => ({ dy: 0, rot: 0 }));
-  const place = (ci: number, x: number, y: number): Pt => {
-    const c = corners[ci];
-    const o = off[ci];
-    const dx = x - c.x0;
-    const dy = y - c.y0;
-    const cs = Math.cos(o.rot * c.dir);
-    const sn = Math.sin(o.rot * c.dir);
-    return [c.x0 + dx * cs - dy * sn, c.y0 + o.dy + dx * sn + dy * cs];
+  // pomak loze za skrolanje: odmak (paralaksa) koji polako sustiže sadržaj
+  const off = corners.map(() => ({ dy: 0 }));
+  // povjetarac: grane se povijaju u smjeru skrolanja; vjetar je opruga (malo se zanjiše pa smiri), a vrh
+  // grane ga osjeti malo kasnije od dna – kao da val prolazi granom
+  const BREEZE = 14;
+  let wind = 0;
+  let windV = 0;
+  const hist: { t: number; v: number }[] = [];
+  const windAt = (tt: number) => {
+    if (!hist.length) return 0;
+    if (tt <= hist[0].t) return hist[0].v;
+    for (let i = hist.length - 1; i > 0; i--) {
+      const a = hist[i - 1];
+      const b = hist[i];
+      if (tt >= a.t) return b.t > a.t ? a.v + ((b.v - a.v) * Math.min(1, (tt - a.t) / (b.t - a.t))) : b.v;
+    }
+    return hist[hist.length - 1].v;
+  };
+  let now = 0;
+  /** Povijanje (px na zaslonu, + = dolje) na mjestu u (0 korijen … 1 vrh) loze ci. */
+  const bend = (ci: number, u: number) => windAt(now - u * 0.35 - ci * 0.06) * Math.pow(Math.max(0, u), 1.4);
+  const place = (ci: number, u: number, x: number, y: number): Pt => [x, y + off[ci].dy + bend(ci, u)];
+  /** Loza ci kao krivulja, povijena vjetrom (koordinate loze). */
+  const vinePath = (ci: number, sc: number) => {
+    const p = new Path2D();
+    SEGS.forEach((seg, i) => {
+      const q = seg.map((pt, k) => [pt[0], pt[1] + bend(ci, (i + k / 3) / 3) / sc] as Pt);
+      if (i === 0) p.moveTo(q[0][0], q[0][1]);
+      p.bezierCurveTo(q[1][0], q[1][1], q[2][0], q[2][1], q[3][0], q[3][1]);
+    });
+    return p;
+  };
+  /** Grančice loze ci, povijene vjetrom (vrh grančice ide malo više). */
+  const twigPath = (ci: number, sc: number) => {
+    const p = new Path2D();
+    for (const tw of TWIG_LIST) {
+      const d0 = bend(ci, tw.u) / sc;
+      const d1 = bend(ci, Math.min(1.2, tw.u + 0.12)) / sc;
+      const dm = (d0 + d1) / 2;
+      p.moveTo(tw.x, tw.y + d0);
+      p.quadraticCurveTo(tw.c[0], tw.c[1] + dm, tw.e[0], tw.e[1] + d1);
+      p.moveTo(tw.m[0], tw.m[1] + dm);
+      p.bezierCurveTo(tw.t1[0], tw.t1[1] + dm, tw.t2[0], tw.t2[1] + dm, tw.t3[0], tw.t3[1] + dm);
+    }
+    return p;
   };
   const life = (): Life => ({ phase: 0, t: -(2 + r() * 14), dur: 0 });
   const leaves: Leaf[] = [];
@@ -119,18 +164,18 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       const side = i % 2 ? 1 : -1;
       const [sx, sy] = toScreen(c, [x, y]);
       const a = c.dir > 0 ? ang + side * 0.9 : Math.PI - ang - side * 0.9;
-      leaves.push({ ci, x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
+      leaves.push({ ci, u, x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
     });
     // listić na vrhu svake grančice (malo manji)
-    for (const [x, y, b] of TWIG_TIPS) {
+    for (const [x, y, b, u] of TWIG_TIPS) {
       const [sx, sy] = toScreen(c, [x, y]);
-      leaves.push({ ci, x: sx, y: sy, a: c.dir > 0 ? b : Math.PI - b, r: (8 + r() * 5) * c.sc, life: life(), fall: null, cover: 0 });
+      leaves.push({ ci, u: Math.min(1.2, u + 0.12), x: sx, y: sy, a: c.dir > 0 ? b : Math.PI - b, r: (8 + r() * 5) * c.sc, life: life(), fall: null, cover: 0 });
     }
     // grozdići vise s loze na dva mjesta
     [0.47, 0.83].forEach((u) => {
       const [x, y] = along(u);
       const [sx, sy] = toScreen(c, [x, y + 6]);
-      bunches.push({ ci, x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
+      bunches.push({ ci, u, x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
     });
   });
   // na početku su svi listići odmah tu (ne kreće prazno), a grozdići se tek pojave
@@ -175,21 +220,29 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   };
   let age = 0;
   let lastScroll = scroll();
-  let lean = 0;
 
   return {
     draw(g, _w, _h, t, tilt, dt) {
       age += dt;
-      // skrolanje: loza zaostaje za sadržajem (do ~50 px) i dok se skrola, lagano se zanjiše u smjeru pokreta
+      now = t;
+      // skrolanje: loza zaostaje za sadržajem (do ~50 px), a grane se povijaju u smjeru pomicanja
       const sc = scroll();
-      const vel = (sc - lastScroll) / Math.max(dt, 0.016);
+      let ds = sc - lastScroll;
       lastScroll = sc;
+      // skok (druga stranica, povratak na vrh) nije pokret prstom
+      if (Math.abs(ds) > 400) ds = 0;
+      const vel = dt > 0 ? ds / Math.max(dt, 0.016) : 0;
+      // sadržaj ide gore (skrola se dolje) → grane se povinu prema gore, i obratno
+      const target = Math.max(-1, Math.min(1, -vel / 2200)) * BREEZE;
+      const h1 = Math.min(dt, 0.05);
+      windV += (32 * (target - wind) - 7 * windV) * h1;
+      wind += windV * h1;
+      hist.push({ t, v: wind });
+      while (hist.length > 2 && t - hist[0].t > 1) hist.shift();
       const kS = 1 - Math.exp(-dt / 0.3);
-      lean += (Math.max(-0.07, Math.min(0.07, vel * 0.00005)) - lean) * kS;
       off.forEach((o, ci) => {
         const depth = ci === 2 ? 0.08 : 0.05;
         o.dy += (Math.max(-50, Math.min(50, -sc * depth)) - o.dy) * kS;
-        o.rot = lean * (ci === 1 ? -1 : 1);
       });
       const key = colour.current.join(',');
       if (key !== baseKey) {
@@ -205,31 +258,32 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       corners.forEach((c, ci) => {
         g.save();
         g.translate(c.x0, c.y0 + off[ci].dy);
-        g.rotate(off[ci].rot * c.dir);
         g.scale(c.dir * c.sc, c.sc);
         g.rotate(Math.sin(t * 0.35 + c.dir) * 0.02);
         g.strokeStyle = 'rgba(240,194,123,.5)';
         g.lineWidth = 1.6;
         g.setLineDash([400]);
         g.lineDashOffset = 400 * (1 - grow);
-        g.stroke(VINE);
+        g.stroke(vinePath(ci, c.sc));
         g.setLineDash([]);
         if (grow > 0.7) {
           g.globalAlpha = Math.min(1, (grow - 0.7) / 0.3);
           g.lineWidth = 1;
           g.strokeStyle = 'rgba(240,194,123,.42)';
-          g.stroke(TWIGS);
+          g.stroke(twigPath(ci, c.sc));
           g.globalAlpha = 1;
           g.strokeStyle = 'rgba(240,194,123,.5)';
         }
         if (grow > 0.5) {
+          // vitica (spirala) uz lozu – povija se zajedno s njom
+          const tb = bend(ci, 0.5) / c.sc;
           g.lineWidth = 1.1;
           g.beginPath();
           for (let q = 0; q < 30; q++) {
             const a = q * 0.45;
             const rr = 2 + q * 0.5;
             const x = 110 + Math.cos(a) * rr;
-            const y = 70 + Math.sin(a) * rr;
+            const y = 70 + tb + Math.sin(a) * rr;
             if (q) g.lineTo(x, y);
             else g.moveTo(x, y);
           }
@@ -242,10 +296,11 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       for (const l of leaves) {
         step(l.life, dt, true);
         const L = l.life;
-        let [x, y] = place(l.ci, l.x, l.y);
+        let [x, y] = place(l.ci, l.u, l.x, l.y);
         if (L.phase === 4 && !l.fall) l.fall = { x, y, a: l.a, v: 6 + r() * 6 };
         if (L.phase !== 4) l.fall = null;
-        let a = l.a + Math.sin(t * 0.8 + l.x) * 0.06 + off[l.ci].rot * corners[l.ci].dir;
+        // listić se na vjetru malo zakrene
+        let a = l.a + Math.sin(t * 0.8 + l.x) * 0.06 + (bend(l.ci, l.u) / BREEZE) * 0.3 * corners[l.ci].dir;
         let alpha = 1;
         let sc = 1;
         if (L.phase === 0) continue;
@@ -269,13 +324,15 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         if (L.phase === 0) continue;
         const shown = L.phase === 1 ? Math.ceil((L.t / GROW) * b.n) : b.n;
         const alpha = L.phase === 3 ? 1 - L.t / FADE : 1;
-        const [bx, by] = place(b.ci, b.x, b.y);
+        const [bx, by] = place(b.ci, b.u, b.x, b.y);
         b.cover += ((covered(bx, by + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
         const al = alpha * (1 - 0.75 * b.cover);
+        // grozdić se na vjetru malo zanjiše (donja zrna više)
+        const swing = (bend(b.ci, b.u + 0.1) - bend(b.ci, b.u)) * 0.8;
         let n = 0;
         for (let row = 0; row < 4 && n < shown; row++)
           for (let i = 0; i < 4 - row && n < shown; i++, n++) {
-            const gx = bx + (i - (3 - row) / 2) * 5;
+            const gx = bx + (i - (3 - row) / 2) * 5 + swing * row * 0.5;
             const gy = by + row * 4.4;
             g.beginPath();
             g.arc(gx, gy, 2.3, 0, Math.PI * 2);

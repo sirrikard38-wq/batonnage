@@ -142,12 +142,13 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : podrum(w, h);
       // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
+      // (korak 0 = priprema: scena se pokaže, a ništa se ne pokreće – npr. čaša nacrtana crtom čeka dolazak)
       if (still) paint(6000, 0, 6);
       else {
         const now = performance.now();
-        paint(now, kind === 'podrum' ? readRoll() : readTilt(), 0.016);
+        paint(now, kind === 'podrum' ? readRoll() : readTilt(), 0);
         drawn = now;
       }
     };

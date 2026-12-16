@@ -147,10 +147,19 @@ type Variant = 'mirno' | 'valovi' | 'miris' | 'talog' | 'crta';
 const VARIANTS: Variant[] = ['mirno', 'valovi', 'miris', 'talog', 'crta'];
 const KINDS: GlassKind[] = ['bordeaux', 'burgundy', 'bijelo', 'flute', 'coupe', 'desert'];
 /** Koliko je čaša puna (udio visine posude) – vitke čaše više, široke manje. */
-const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.7, desert: 0.5 };
+// (plitka coupe je punjena manje, inače bi vino već kod malog nagiba bilo uz rub)
+const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.42, desert: 0.5 };
 
-/** Jedna velika čaša odabranog oblika, vina i dodatka. */
-function oneGlass(w: number, h: number, dpr: number): Scene {
+// čaša nacrtana jednom crtom: koliko traje crtanje i punjenje (s), i nakon koliko odsutnosti se crta ponovno
+const LINE_S = 4;
+const FILL_S = 3;
+const AWAY_S = 10;
+
+/**
+ * Jedna velika čaša odabranog oblika, vina i dodatka. `instant`: stranica otvorena iznad kartica –
+ * čaša je odmah nacrtana (bez crtanja crtom).
+ */
+function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
   const st = session();
   const v = st.variant;
   const kind = st.kind;
@@ -164,6 +173,9 @@ function oneGlass(w: number, h: number, dpr: number): Scene {
   const withFizz = st.style.fizz;
   const sediment = Array.from({ length: 80 }, () => ({ x: (r() - 0.5) * 16, y: p.wine.shape.bowlY - 3 - r() * 6, vx: 0, vy: 0 }));
   let lastAng = 0;
+  // crtanje crtom počinje kad se dođe na Traži, i ponovno samo nakon više od 10 s odsutnosti
+  let drawStart: number | null = null;
+  let lastSeen = -Infinity;
   return {
     draw(g, _w, _h, t, _tilt, dt) {
       const rollDeg = readFullRoll();
@@ -171,14 +183,20 @@ function oneGlass(w: number, h: number, dpr: number): Scene {
       g.drawImage(F.base, 0, 0, w, h);
       const wine = p.wine;
       if (v === 'crta') {
-        // čaša se nacrta jednom crtom, napuni, pa izblijedi i kreće ispočetka
-        const T = (t % 24) / 24;
-        const draw = Math.min(1, T / 0.22);
-        const fill = Math.max(0, Math.min(1, (T - 0.22) / 0.2));
+        // čaša se nacrta jednom crtom i napuni kad se dođe na Traži, pa ostane; ponovno se crta samo ako se
+        // na Traži vrati nakon više od 10 s (sličica s dt = 0 je priprema prije prvog dolaska, bez crtanja)
+        let elapsed: number;
+        if (instant || dt >= 1) elapsed = LINE_S + FILL_S;
+        else if (dt === 0) elapsed = drawStart === null ? 0 : t - drawStart;
+        else {
+          if (drawStart === null || t - lastSeen > AWAY_S) drawStart = t;
+          lastSeen = t;
+          elapsed = t - drawStart;
+        }
+        const draw = Math.min(1, elapsed / LINE_S);
+        const fill = Math.max(0, Math.min(1, (elapsed - LINE_S) / FILL_S));
         setLevel(wine, LEVEL[kind] * fill);
-        const fade = T > 0.9 ? 1 - (T - 0.9) / 0.1 : 1;
         g.save();
-        g.globalAlpha = fade;
         g.translate(p.fx, p.fy);
         g.scale(p.S, p.S);
         if (fill > 0) drawWine(g, wine, st.style.fill, st.style.edge, t, 0.4, p.S);
@@ -283,7 +301,7 @@ function session(): Session {
   return current;
 }
 
-/** Pozadina za Traži: čaša odabrana za ovo otvaranje aplikacije. */
-export function traziScene(w: number, h: number, dpr: number): Scene {
-  return oneGlass(w, h, dpr);
+/** Pozadina za Traži: čaša odabrana za ovo otvaranje aplikacije (`instant` za stranice otvorene iznad kartica). */
+export function traziScene(w: number, h: number, dpr: number, instant = false): Scene {
+  return oneGlass(w, h, dpr, instant);
 }
