@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
@@ -9,6 +9,7 @@ import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
 import { useApp } from '../../store';
+import { setBgMoving } from '../../components/bgState';
 import { body, C, paletteFor } from '../../theme';
 
 const LABELS: Record<string, Key> = { index: 'tabReview', trazi: 'tabSearch', podrum: 'tabCellar' };
@@ -20,6 +21,19 @@ type BarProps = {
 };
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+
+// kapljica u traci: širina i CSS animacije (rastezanje na putu, „spljošti” se kad stigne; krug na dolasku)
+const DROP_W = 28;
+let dropCss = false;
+function ensureDropCss() {
+  if (dropCss || typeof document === 'undefined') return;
+  dropCss = true;
+  const st = document.createElement('style');
+  st.textContent =
+    '@keyframes bt-drop-stretch{0%{transform:scaleX(calc(var(--dir,1)*1)) scaleY(1)}35%{transform:scaleX(calc(var(--dir,1)*1.7)) scaleY(.86)}78%{transform:scaleX(calc(var(--dir,1)*1.15)) scaleY(.96)}100%{transform:scaleX(calc(var(--dir,1)*.82)) scaleY(1.12)}}' +
+    '@keyframes bt-drop-ripple{0%{transform:scale(.4);opacity:.75}100%{transform:scale(1.8);opacity:0}}';
+  document.head.appendChild(st);
+}
 
 /** Kratka animacija vrijednosti 0→1 kroz requestAnimationFrame; vraća funkciju za prekid. */
 function tween(ms: number, frame: (k: number) => void, done: () => void) {
@@ -50,71 +64,72 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // položaj svjetla u traci (0 = prva kartica, 1 = druga …); između kartica je razlomak
   const [pos] = useState(() => new Animated.Value(state.index));
   const posNow = useRef(state.index);
-  // zraka svjetla: glava ide iz sredine jedne ikone u sredinu druge, rep je sporo slijedi,
-  // a kad ga sustigne, zraka nestane u odabranoj ikoni
-  const [beam] = useState(() => ({ x: new Animated.Value(0), w: new Animated.Value(0), hx: new Animated.Value(0), op: new Animated.Value(0), dot: new Animated.Value(0), flip: new Animated.Value(1), stretch: new Animated.Value(1) }));
-  // kad kapljica stigne, na ikoni se raširi mali krug (kao kap koja padne u vino)
-  const [ripple] = useState(() => ({ x: new Animated.Value(0), k: new Animated.Value(1) }));
-  const traveled = useRef(false);
-  // kapljica: položaj (u karticama) i brzina; za odabirom klizi sporije, kao kap po staklu
-  const tail = useRef(state.index);
-  const vel = useRef(0);
-  const beamLoop = useRef(0);
+  // kapljica: glatko putuje od ikone do ikone; vodi je preglednik sam (CSS prijelaz), pa se ne trza ni
+  // kad aplikacija u tom trenutku mijenja karticu. Kad stigne, nestane u ikoni uz mali krug na „vinu”.
   const tabWNow = useRef(0);
-  const kickBeam = () => {
-    if (beamLoop.current) return;
-    let last = 0;
-    const step = (now: number) => {
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
-      last = now;
-      const head = posNow.current;
-      // opruga s malo prigušenja: kapljica krene, ubrza i mekano stane (oko pola sekunde po kartici)
-      const K = 30;
-      const C2 = 2 * Math.sqrt(K) * 0.92;
-      vel.current += (-K * (tail.current - head) - C2 * vel.current) * dt;
-      tail.current += vel.current * dt;
-      const d = head - tail.current;
-      const tw = tabWNow.current;
-      if (tw) {
-        const x = 8 + tw * (tail.current + 0.5);
-        const v = vel.current * tw;
-        const dir = v >= 0 ? 1 : -1;
-        // rep je kratak i duži što kapljica brže ide; glava se malo izduži u smjeru kretanja
-        const len = Math.min(30, Math.abs(v) * 0.05);
-        beam.w.setValue(Math.max(1, len));
-        beam.x.setValue(dir > 0 ? x - 4 - len : x + 4);
-        beam.hx.setValue(x - 5);
-        beam.flip.setValue(dir);
-        beam.stretch.setValue(1 + Math.min(0.5, Math.abs(v) / 900));
-        const o = Math.min(1, Math.abs(d) * 6 + Math.abs(vel.current) * 0.8);
-        // rep se gasi kako kapljica usporava (pri dolasku ostane samo glava, koja nestane u ikoni)
-        beam.op.setValue(o * Math.min(1, len / 14));
-        beam.dot.setValue(o);
-      }
-      if (Math.abs(d) > 0.3) traveled.current = true;
-      if (Math.abs(d) < 0.004 && Math.abs(vel.current) < 0.02) {
-        tail.current = head;
-        vel.current = 0;
-        beam.op.setValue(0);
-        beam.dot.setValue(0);
-        beamLoop.current = 0;
-        if (traveled.current && tw && Math.abs(head - Math.round(head)) < 0.01) {
-          traveled.current = false;
-          ripple.x.setValue(8 + tw * (head + 0.5) - 11);
-          ripple.k.setValue(0);
-          Animated.timing(ripple.k, { toValue: 1, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
-        }
-        return;
-      }
-      beamLoop.current = requestAnimationFrame(step);
-    };
-    beamLoop.current = requestAnimationFrame(step);
+  const dropRef = useRef<React.ComponentRef<typeof View>>(null);
+  const shapeRef = useRef<React.ComponentRef<typeof View>>(null);
+  const rippleRef = useRef<React.ComponentRef<typeof View>>(null);
+  const dropAt = (p: number) => 8 + tabWNow.current * (p + 0.5) - DROP_W / 2;
+  const dropEl = () => dropRef.current as unknown as HTMLElement | null;
+  /** Kapljica prati prst (bez prijelaza). */
+  const dropFollow = (p: number, from: number) => {
+    const el = dropEl();
+    if (!el || !tabWNow.current) return;
+    ensureDropCss();
+    el.style.transition = 'none';
+    const dir = p >= from ? 1 : -1;
+    el.style.transform = `translate3d(${dropAt(p)}px,0,0)`;
+    el.style.opacity = String(Math.min(1, Math.abs(p - from) * 5));
+    const sh = shapeRef.current as unknown as HTMLElement | null;
+    if (sh) {
+      sh.style.animation = 'none';
+      sh.style.transform = `scaleX(${dir * 1.25})`;
+    }
   };
-  useEffect(() => () => cancelAnimationFrame(beamLoop.current), []);
+  /** Kapljica otputuje do kartice `to` i tamo nestane. */
+  const dropTo = (to: number) => {
+    const el = dropEl();
+    const tw = tabWNow.current;
+    if (!el || !tw) return;
+    ensureDropCss();
+    // trenutni položaj (i usred prethodnog puta)
+    const m = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+    const x0 = m.m41 || dropAt(idx.current);
+    const x1 = dropAt(to);
+    const dist = Math.abs(x1 - x0) / tw;
+    if (dist < 0.05) return;
+    const ms = Math.round(400 + 200 * Math.min(2, dist));
+    const dir = x1 >= x0 ? 1 : -1;
+    el.style.transition = 'none';
+    el.style.transform = `translate3d(${x0}px,0,0)`;
+    el.style.opacity = '1';
+    const sh = shapeRef.current as unknown as HTMLElement | null;
+    if (sh) {
+      sh.style.transform = '';
+      sh.style.animation = 'none';
+      sh.style.setProperty('--dir', String(dir));
+    }
+    void el.offsetWidth; // novi početak prijelaza
+    el.style.transition = `transform ${ms}ms cubic-bezier(.55,.05,.25,1), opacity 260ms ease ${ms - 160}ms`;
+    el.style.transform = `translate3d(${x1}px,0,0)`;
+    el.style.opacity = '0';
+    if (sh) sh.style.animation = `bt-drop-stretch ${ms}ms cubic-bezier(.4,0,.2,1) both`;
+    const rp = rippleRef.current as unknown as HTMLElement | null;
+    if (rp) {
+      rp.style.animation = 'none';
+      rp.style.left = `${8 + tw * (to + 0.5) - 11}px`;
+      void rp.offsetWidth;
+      rp.style.animation = `bt-drop-ripple 620ms ease-out ${ms - 120}ms forwards`;
+    }
+  };
+  // osvijetljene inačice ikona: na webu se prozirnost mijenja izravno (bez Reacta, pa prijelaz ništa ne koči)
+  const litEls = useRef<(HTMLElement | null)[]>([]);
+  const litOf = (v: number, i: number) => String(Math.max(0, 1 - Math.abs(v - i)));
   const setPos = (v: number) => {
     posNow.current = v;
-    pos.setValue(v);
-    kickBeam();
+    if (Platform.OS === 'web') litEls.current.forEach((el, i) => el && (el.style.opacity = litOf(v, i)));
+    else pos.setValue(v);
   };
   const bar = useRef<React.ComponentRef<typeof View>>(null);
   const busy = useRef<null | (() => void)>(null);
@@ -144,9 +159,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       s.style.transform = '';
       s.style.visibility = k === i ? '' : 'hidden';
     });
+    setBgMoving(false);
   };
   /** Ekrani na pomaku dx: odabrani prati prst, susjed (ako ga ima) dolazi s ruba. */
   const place = (from: number, to: number | null, dx: number, width: number) => {
+    // dok se lista, crtaju se i pozadine kartica koje ulaze na ekran
+    setBgMoving(true);
     scenes().forEach((s, k) => {
       if (k === from) {
         s.style.visibility = '';
@@ -164,6 +182,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     settle(state.index);
     const from = posNow.current;
     if (Math.abs(from - state.index) < 0.01) return;
+    dropTo(state.index);
     busy.current = tween(280, (k) => setPos(from + (state.index - from) * k), () => (busy.current = null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.index]);
@@ -177,6 +196,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     const p0 = posNow.current;
     const other = to !== from ? to : dx < 0 ? from + 1 : from - 1;
     const neighbour = other >= 0 && other < n ? other : null;
+    dropTo(to);
     busy.current = tween(
       ms,
       (k) => {
@@ -224,10 +244,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
         const r = Math.sign(dx) * Math.min(70, Math.abs(dx) * 0.3);
         place(from, null, r, width);
         setPos(from - r / width);
+        dropFollow(from - r / width, from);
         return;
       }
       place(from, to, dx, width);
       setPos(from - dx / width);
+      dropFollow(from - dx / width, from);
     },
     onEnd: (dx, vx, width) => {
       const from = state.index;
@@ -249,44 +271,30 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}
     >
-      {/* kapljica: klizi iz sredine jedne ikone u sredinu druge s kratkim repom iza sebe; kad stigne, nestane u ikoni */}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 13, height: 8, width: beam.w, opacity: beam.op, transform: [{ translateX: beam.x }] }}>
-        <Animated.View style={{ flex: 1, transform: [{ scaleX: beam.flip }] }}>
-          <Svg width="100%" height={8} viewBox="0 0 100 8" preserveAspectRatio="none">
+      {/* kapljica (okrugla glava, tanak rep) – putuje od ikone do ikone iznad svega u traci; kad stigne, nestane uz mali krug */}
+      <View ref={dropRef} pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 11, width: DROP_W, height: 12, opacity: 0, zIndex: 3 }, Platform.OS === 'web' ? ({ willChange: 'transform, opacity' } as object) : null]}>
+        <View ref={shapeRef} style={[{ width: DROP_W, height: 12 }, Platform.OS === 'web' ? ({ transformOrigin: '72% 50%' } as object) : null]}>
+          <Svg width={DROP_W} height={12} viewBox="0 0 28 12">
             <Defs>
-              <LinearGradient id="tabbeam" x1="0" y1="0" x2="1" y2="0">
+              <LinearGradient id="tabdrop" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={accent} stopOpacity={0} />
-                <Stop offset="1" stopColor={accent} stopOpacity={0.75} />
+                <Stop offset="0.55" stopColor={accent} stopOpacity={0.55} />
+                <Stop offset="1" stopColor={accent} stopOpacity={1} />
               </LinearGradient>
             </Defs>
-            <Path d="M0 4 Q55 2.2 100 0.4 L100 7.6 Q55 5.8 0 4 Z" fill="url(#tabbeam)" />
+            <Path d="M0.5 6 C7 5.4 12 1.6 18.5 1.1 A4.9 4.9 0 1 1 18.5 10.9 C12 10.4 7 6.6 0.5 6 Z" fill="url(#tabdrop)" />
+            <Path d="M17.2 3.6 Q19.4 2.4 21.4 3.4" stroke="rgba(255,250,238,.85)" strokeWidth={1.2} strokeLinecap="round" fill="none" />
           </Svg>
-        </Animated.View>
-      </Animated.View>
-      <Animated.View
+        </View>
+      </View>
+      <View
+        ref={rippleRef}
         pointerEvents="none"
-        style={{ position: 'absolute', left: 0, top: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: accent, shadowColor: accent, shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 }, opacity: beam.dot, transform: [{ translateX: beam.hx }, { scaleX: beam.stretch }] }}
-      >
-        <View style={{ position: 'absolute', left: 2, top: 2, width: 3.5, height: 2.5, borderRadius: 2, backgroundColor: 'rgba(255,250,238,.9)' }} />
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 6,
-          width: 22,
-          height: 22,
-          borderRadius: 11,
-          borderWidth: 1.5,
-          borderColor: accent,
-          opacity: ripple.k.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-          transform: [{ translateX: ripple.x }, { scale: ripple.k.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.7] }) }],
-        }}
+        style={{ position: 'absolute', left: 0, top: 6, width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: accent, opacity: 0, zIndex: 3 }}
       />
       {state.routes.map((r, i) => {
         const on = state.index === i;
-        const lit = pos.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
+        const lit = Platform.OS === 'web' ? undefined : pos.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
         const label = t(LABELS[r.name] || 'tabReview').toUpperCase();
         const face = (col: string) => (
           <>
@@ -322,9 +330,23 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
           >
             {face(C.dim)}
             {/* osvijetljena inačica preko prigušene – jača kako svjetlo dolazi */}
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.bg, opacity: lit }}>
-              {face(accent)}
-            </Animated.View>
+            {Platform.OS === 'web' ? (
+              <View
+                ref={(el) => {
+                  const h = el as unknown as HTMLElement | null;
+                  litEls.current[i] = h;
+                  if (h) h.style.opacity = litOf(posNow.current, i);
+                }}
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.bg }}
+              >
+                {face(accent)}
+              </View>
+            ) : (
+              <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.bg, opacity: lit }}>
+                {face(accent)}
+              </Animated.View>
+            )}
           </Pressable>
         );
       })}

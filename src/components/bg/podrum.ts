@@ -215,6 +215,15 @@ export function podrum(w: number, h: number): Scene {
     if (first < w) g.drawImage(img, 0, 0, w - first, h, first, 0, w - first, h);
   };
 
+  // svjetlo svijeće (radijalni prijelaz) nacrtano jednom
+  const [glow, gl] = layer(340, 340, 1);
+  const lg = gl.createRadialGradient(170, 170, 2, 170, 170, 170);
+  lg.addColorStop(0, 'rgba(255,180,100,.26)');
+  lg.addColorStop(0.45, 'rgba(255,140,70,.08)');
+  lg.addColorStop(1, 'rgba(0,0,0,0)');
+  gl.fillStyle = lg;
+  gl.fillRect(0, 0, 340, 340);
+
   let off = PW * 0.02;
   let vel = 0;
   const dust = Array.from({ length: 40 }, () => ({ x: r() * w, y: r() * h, v: 2 + r() * 4, p: r() * 6 }));
@@ -237,12 +246,10 @@ export function podrum(w: number, h: number): Scene {
         if (cx > PW - w) cx -= PW;
         if (cx < -160 || cx > w + 160) continue;
         const f = 0.85 + Math.sin(t * 9 + c.ph) * 0.06 + Math.sin(t * 23 + c.ph) * 0.04;
-        const lg = g.createRadialGradient(cx, c.y, 2, cx, c.y, 170);
-        lg.addColorStop(0, `rgba(255,180,100,${0.26 * f})`);
-        lg.addColorStop(0.45, `rgba(255,140,70,${0.08 * f})`);
-        lg.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = lg;
-        g.fillRect(cx - 170, c.y - 170, 340, 340);
+        // toplo svjetlo je jednom nacrtani krug; svaku sličicu samo se ponovi (jeftino)
+        g.globalAlpha = f;
+        g.drawImage(glow, cx - 170, c.y - 170, 340, 340);
+        g.globalAlpha = 1;
         g.fillStyle = `rgba(255,212,130,${0.9 * f})`;
         g.beginPath();
         g.ellipse(cx, c.y - 5, 2.6 * f, 6 * f, 0, 0, Math.PI * 2);

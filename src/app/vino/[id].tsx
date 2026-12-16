@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
+import { PageBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
@@ -107,6 +108,8 @@ export default function WinePage() {
   };
 
   return (
+    // ista čaša kao u Traži, puno tamnija – recenzija dolazi do izražaja
+    <PageBackground kind="case">
     <Tone wine={colour} d={1}>
     <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
@@ -213,5 +216,6 @@ export default function WinePage() {
       </View>
     </BatonScroll>
     </Tone>
+    </PageBackground>
   );
 }

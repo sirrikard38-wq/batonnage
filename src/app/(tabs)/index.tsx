@@ -1,5 +1,5 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
@@ -9,7 +9,8 @@ import { WineList } from '../../components/WineList';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
-import { LiquidPause } from '../../components/liquid';
+import { FocusPause } from '../../components/FocusPause';
+import { WeekPoints } from '../../components/WeekPoints';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
 import { today } from '../../logic/quiz';
@@ -20,7 +21,7 @@ import { C, MAX_W } from '../../theme';
 const LABEL_RGB: Record<string, [number, number, number]> = { crno: [139, 35, 67], bijelo: [176, 138, 52], rose: [184, 82, 96], pjenusavo: [168, 140, 70], desertno: [181, 110, 40] };
 const labelColour = (type?: string | null): [number, number, number] => LABEL_RGB[type || 'crno'] || LABEL_RGB.crno;
 
-export default function ReviewTab() {
+function ReviewTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
@@ -163,9 +164,13 @@ export default function ReviewTab() {
     () => (
           <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
             {/* desno gore: ispuna okvira uključena/isključena (čaša i boca) */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -12, zIndex: 5 }}>
               <Label>{t('newReview').toUpperCase()}</Label>
-              <BoxesToggle />
+              {/* desni kut: bodovi iz kviza ovaj tjedan i prekidač okvira */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <WeekPoints />
+                <BoxesToggle />
+              </View>
             </View>
             <H size={32}>{t('chooseWine')}</H>
             {pending ? (
@@ -214,14 +219,18 @@ export default function ReviewTab() {
     <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
-      <LiquidPause.Provider value={!!wine}>{chooser}</LiquidPause.Provider>
+      <FocusPause hidden={!!wine}>{chooser}</FocusPause>
     </View>
     {editor ? (
       <View ref={editorBox} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>
-        <LiquidPause.Provider value={!shown}>{editor}</LiquidPause.Provider>
+        <FocusPause hidden={!shown}>{editor}</FocusPause>
       </View>
     ) : null}
     </View>
     </PlainCtx.Provider>
   );
 }
+
+// navigacija pri svakoj promjeni kartice preda novi opis rute; ekran ga ne koristi (sve čita iz kuka),
+// pa se zbog toga ne slaže iznova – listanje kartica ostaje glatko
+export default memo(ReviewTab, () => true);

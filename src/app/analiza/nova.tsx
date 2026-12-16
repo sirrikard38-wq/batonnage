@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../../components/BatonScroll';
+import { PageBackground } from '../../components/LiveBackground';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -34,6 +35,8 @@ export default function NewAnalysis() {
     );
   }
   return (
+    // ista pozadina kao Traži (odakle se dolazi), puno tamnija
+    <PageBackground kind="case">
     <BatonScroll key={`nova:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
@@ -58,5 +61,6 @@ export default function NewAnalysis() {
         }}
       />
     </BatonScroll>
+    </PageBackground>
   );
 }

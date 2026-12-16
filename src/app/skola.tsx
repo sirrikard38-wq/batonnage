@@ -10,6 +10,7 @@ import { Chip, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
+import { PageBackground } from '../components/LiveBackground';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { useT } from '../i18n';
 import { today } from '../logic/quiz';
@@ -62,6 +63,8 @@ export default function Skola() {
   );
 
   return (
+    // Škola vina i kviz: tema Podruma, puno tamnija
+    <PageBackground kind="podrum">
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <View style={{ gap: 12, paddingBottom: 12 }}>
       <Row gap={10} style={{ paddingHorizontal: 20 }}>
@@ -79,7 +82,8 @@ export default function Skola() {
         <T size={18} color={C.gold}>→</T>
       </Pressable>
       </View>
-      <View style={{ paddingHorizontal: 20, backgroundColor: C.bg }}>
+      {/* zalijepljena traka s lekcijama: malo prozirna, da se pozadina naslućuje, a sadržaj ispod nje ne smeta */}
+      <View style={{ paddingHorizontal: 20, backgroundColor: 'rgba(20,11,20,.9)' }}>
         <LessonTabs labels={[...LESSONS.map((x) => tr(x.title, lang)), t('countriesTab'), t('grapesTab')]} index={idx} pos={pos} onPick={go} />
       </View>
       <Pager
@@ -99,5 +103,6 @@ export default function Skola() {
         loop={false}
       />
     </BatonScroll>
+    </PageBackground>
   );
 }

@@ -3,11 +3,12 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../components/BatonScroll';
+import { PageBackground } from '../components/LiveBackground';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { Btn, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
-import { dailyQuiz, today } from '../logic/quiz';
+import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
 import { body, C } from '../theme';
 
@@ -32,6 +33,8 @@ export default function Kviz() {
   const answered = chosen !== undefined && chosen !== null;
 
   return (
+    // Škola vina i kviz: tema Podruma, puno tamnija
+    <PageBackground kind="podrum">
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>
       <Row gap={10}>
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
@@ -84,6 +87,7 @@ export default function Kviz() {
         <View style={{ gap: 12, alignItems: 'center', paddingTop: 12 }}>
           <H size={30} center>{t('quizResult', { n: quiz.score, m: qs.length })}</H>
           <T size={14} color={C.gold} center>{t('quizStreak', { s: quiz.streak, b: quiz.best })}</T>
+          <T size={13} color={C.text2} center>{t('weekPoints')}: {weekPoints(quiz)}</T>
           <T size={13} color={C.muted} center>{t('quizComeBack')}</T>
           {/* pregled današnjih pitanja */}
           <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 8 }}>
@@ -97,5 +101,6 @@ export default function Kviz() {
         </View>
       )}
     </BatonScroll>
+    </PageBackground>
   );
 }

@@ -122,6 +122,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [lvFx, setLvFx] = useState([0, 0, 0]);
   const [lvSize, setLvSize] = useState([{ w: 0, h: 0 }, { w: 0, h: 0 }, { w: 0, h: 0 }]);
   const [infoErr, setInfoErr] = useState<string | null>(null);
+  // naziv se pri početku nove analize samo pokaže (crta s „Naziv”), bez tipkovnice: korisnik bira upis ili
+  // etiketu. Tipkovnica se otvori tek na dodir polja (ili kad se nakon upisa sam otvori idući podatak).
+  const [infoFocus, setInfoFocus] = useState(false);
+  // širina upisanog teksta i visina polja: crta raste s tekstom, a dug tekst se prelama (uvijek se vidi cijeli)
+  const [infoW, setInfoW] = useState(0);
+  const [infoH, setInfoH] = useState(0);
   // vino prepoznato s etikete (iz baze) – „Nije to vino?” vraća na podatke pročitane s etikete
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
   const catalog = useApp((s) => s.catalog);
@@ -383,6 +389,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setCustomErr(null);
     setInfoText(k === 'type' ? '' : infoVal(k));
     setInfoErr(null);
+    setInfoFocus(true);
   };
   const commitInfo = (k: InfoKey, value?: string) => {
     const v = (value ?? infoText).trim();
@@ -394,6 +401,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setAdvance(true);
   };
   const infoKey = (INFO_FIELDS as readonly string[]).includes(openWheel || '') ? (openWheel as InfoKey) : null;
+  const infoLineMax = Math.min(560, width - 40);
+  const infoLineW = Math.min(infoLineMax, Math.max(Math.round(width / 3), infoW + 28));
   useEffect(() => {
     if (!advance) return;
     // tek kad se upisano spremi u nacrt (sljedeća sličica)
@@ -711,17 +720,30 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             </Row>
           ) : (
             <>
+              {/* nevidljiva mjerila: koliko je širok upisani tekst (ili natpis polja) i koliko je visok kad se prelomi */}
+              <View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: 0, top: 0, width: infoLineMax, height: 0, overflow: 'hidden', opacity: 0 }}>
+                <Text numberOfLines={1} onLayout={(e) => setInfoW(Math.ceil(e.nativeEvent.layout.width))} style={[body(600), { fontSize: 18, alignSelf: 'flex-start' }]}>
+                  {infoText || infoTitle(infoKey)}
+                </Text>
+                <Text onLayout={(e) => setInfoH(Math.ceil(e.nativeEvent.layout.height))} style={[body(600), { fontSize: 18, lineHeight: 24, width: infoLineW - 22, textAlign: 'center' }]}>
+                  {infoText || ' '}
+                </Text>
+              </View>
               <TextInput
                 value={infoText}
-                onChangeText={(v) => { setInfoText(v); setInfoErr(null); }}
+                onChangeText={(v) => { setInfoText(v.replace(/\n/g, ' ')); setInfoErr(null); }}
                 maxLength={60}
-                autoFocus
+                autoFocus={infoFocus}
+                multiline
+                numberOfLines={1}
+                blurOnSubmit
                 returnKeyType="done"
                 placeholder={infoTitle(infoKey)}
                 placeholderTextColor={pFields.muted + '99'}
                 accessibilityLabel={infoTitle(infoKey)}
                 onSubmitEditing={() => commitInfo(infoKey)}
-                style={[body(600), { width: '100%', maxWidth: 340, height: 42, borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+                // crta: trećina širine zaslona u sredini; s duljim tekstom se produlji, a preko širine se tekst prelama
+                style={[body(600), { width: infoLineW, height: Math.max(42, infoH + 18), borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, lineHeight: 24, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10, paddingVertical: 9 }, Platform.OS === 'web' ? ({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' } as object) : null]}
               />
               {suggestions(infoKey).length ? (
                 <Row wrap center gap={6} style={{ rowGap: 8 }}>

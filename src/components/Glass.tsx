@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { GlassShape, halfWidthAt, heightForVolume } from '../data/glasses';
 import { C } from '../theme';
+import { FAST, onFrames } from './frameClock';
 
 /** Vrijeme (s) i razina tekućine koja se glatko približava cilju; ~30 osvježavanja u sekundi. */
 function useGlassMotion(level: number, active: boolean): { t: number; lv: number } {
@@ -12,21 +13,14 @@ function useGlassMotion(level: number, active: boolean): { t: number; lv: number
   }, [level]);
   useEffect(() => {
     if (!active) return;
-    let raf = 0;
-    let last = 0;
-    const loop = (ts: number) => {
-      if (ts - last > 33) {
-        last = ts;
-        setM((p) => {
-          let lv = p.lv + (target.current - p.lv) * 0.14;
-          if (Math.abs(target.current - lv) < 0.002) lv = target.current;
-          return { t: ts / 1000, lv };
-        });
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    // u zajedničkom ritmu s pozadinom (iste sličice)
+    return onFrames(FAST, (ts) =>
+      setM((p) => {
+        let lv = p.lv + (target.current - p.lv) * 0.14;
+        if (Math.abs(target.current - lv) < 0.002) lv = target.current;
+        return { t: ts / 1000, lv };
+      }),
+    );
   }, [active]);
   return active ? m : { t: 0, lv: level };
 }

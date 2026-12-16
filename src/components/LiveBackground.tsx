@@ -1,6 +1,6 @@
 // Žive pozadine kartica (web), crtane na platnu iza sadržaja:
 //  · Analiza – tamna vinska etiketa sa živom zlatnom lozom koja se izmiče slovima (bg/etiketa.ts);
-//  · Traži – pri svakom otvaranju jedna od 13 tema s čašama i vinom, nasumično (bg/trazi.ts);
+//  · Traži – velika čaša s vinom koje se preljeva s nagibom; oblik, vino i dodatak nasumično (bg/trazi.ts);
 //  · Podrum – dugačak podrum s bačvama kroz koji se putuje naginjanjem lijevo-desno (bg/podrum.ts).
 // Slova na pozadini dobiju tamni mekani obrub, pa se dobro čitaju, a pozadina ostaje jasna.
 // Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
@@ -10,6 +10,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { armTiltPrompt, readRoll, readTilt, startTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
 import { traziScene } from './bg/trazi';
+import { bgState } from './bgState';
+import { FAST, onFrames } from './frameClock';
 import { RGB, Scene, TextBox } from './bg/common';
 import { etiketa } from './bg/etiketa';
 import { podrum } from './bg/podrum';
@@ -45,7 +47,8 @@ function textProbe(host: HTMLElement) {
   const range = document.createRange();
   const read = () => {
     const now = performance.now();
-    if (now - at < (dirty ? 90 : 600)) return boxes;
+    // dok se skrola, ~7 puta u sekundi; inače rijetko (čitanje položaja teksta ne smije trzati crtanje)
+    if (now - at < (dirty ? 140 : 2500)) return boxes;
     at = now;
     dirty = false;
     const base = host.getBoundingClientRect();
@@ -78,7 +81,10 @@ function textProbe(host: HTMLElement) {
 }
 
 /** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
-export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind: BgKind; colour?: RGB; top?: number }) {
+/** Koliko se koja pozadina zatamni, da se tekst preko nje čita (0 = nimalo). */
+const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.32 };
+
+export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
   const setTiltPref = useApp((s) => s.setTiltPref);
@@ -110,7 +116,19 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
     if (!g) return;
     const probe = kind === 'etiketa' ? textProbe(el) : null;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const shade = `rgba(8,4,6,${dim ?? DIM[kind]})`;
     let scene: Scene | null = null;
+    let drawn = 0;
+    /** Jedna sličica: scena, pa zatamnjenje preko nje. */
+    const paint = (now: number, tilt: number, step: number) => {
+      if (!scene) return;
+      scene.draw(g, w, h, now / 1000, tilt, step);
+      g.fillStyle = shade;
+      g.fillRect(0, 0, w, h);
+      // za mjerenje glatkoće (samo kad ga test uključi)
+      const stats = (window as unknown as { __bgStats?: Record<string, number> }).__bgStats;
+      if (stats) stats[kind] = (stats[kind] || 0) + 1;
+    };
     let w = 0;
     let h = 0;
     const size = () => {
@@ -124,8 +142,14 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, top) : podrum(w, h);
-      if (still) scene.draw(g, w, h, 6, 0, 6);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr) : podrum(w, h);
+      // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
+      if (still) paint(6000, 0, 6);
+      else {
+        const now = performance.now();
+        paint(now, kind === 'podrum' ? readRoll() : readTilt(), 0.016);
+        drawn = now;
+      }
     };
     const ro = new ResizeObserver(size);
     ro.observe(el);
@@ -137,24 +161,37 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       el.parentElement?.removeAttribute('data-halo');
     };
     if (still) return stop;
-    let id = 0;
-    let drawn = 0;
-    const frame = (now: number) => {
-      id = requestAnimationFrame(frame);
+    // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak)
+    const off = onFrames(FAST, (now) => {
       // Podrum se vozi okretanjem mobitela kao volana; ostale pozadine prate nagib lijevo-desno
       const tilt = kind === 'podrum' ? readRoll() : readTilt();
-      // ~25 sličica u sekundi (etiketa ~20) je dovoljno za mirnu pozadinu i štedi bateriju
-      if (!scene || !live.current || document.hidden || now - drawn < (kind === 'etiketa' ? 49 : 39)) return;
-      const step = drawn ? Math.min(0.1, (now - drawn) / 1000) : 0.016;
+      // dok kartice klize, pozadine miruju (svaka je već nacrtana) – klizanje dobije cijelu sličicu
+      if (!scene || !live.current || bgState.moving || document.hidden) return;
+      const step = drawn ? Math.min(0.08, (now - drawn) / 1000) : 0.016;
       drawn = now;
-      scene.draw(g, w, h, now / 1000, tilt, step);
-    };
-    id = requestAnimationFrame(frame);
+      paint(now, tilt, step);
+    });
     return () => {
-      cancelAnimationFrame(id);
+      off();
       stop();
     };
-  }, [kind, top]);
+  }, [kind, top, dim]);
 
   return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+}
+
+/** Koliko su zatamnjene pozadine stranica otvorenih iznad kartica (tekst je tamo glavni). */
+const PAGE_DIM: Record<BgKind, number> = { etiketa: 0.5, podrum: 0.55, case: 0.6 };
+
+/**
+ * Stranica otvorena iznad kartica (vino, analiza, Škola, kviz): ista živa pozadina kao kartica iz koje
+ * se dolazi, samo puno tamnija – da recenzija i tekst dođu do izražaja.
+ */
+export function PageBackground({ kind, children }: { kind: BgKind; children: React.ReactNode }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <LiveBackground kind={kind} dim={PAGE_DIM[kind]} />
+      {children}
+    </View>
+  );
 }

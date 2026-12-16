@@ -9,7 +9,7 @@ import { deleteAllPhotos, deletePhoto } from './photos';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 
-export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number };
+export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
 /**
  * Trajno spremanje koje ne usporava aplikaciju ni s jako puno recenzija:
@@ -491,6 +491,13 @@ export const useApp = create<AppState>()(
         const answers = [...q.answers];
         answers[i] = choice;
         const score = q.score + (correct ? 1 : 0);
+        // bodovi: broj točnih odgovora po danu (čuva se zadnjih ~2 mjeseca)
+        let daily = q.daily || {};
+        if (correct) {
+          daily = { ...daily, [day]: (daily[day] || 0) + 1 };
+          const keys = Object.keys(daily).sort();
+          if (keys.length > 70) for (const k of keys.slice(0, keys.length - 70)) delete daily[k];
+        }
         let { streak, lastDone, best } = q;
         // svih 5 odgovoreno: niz dana raste ako je i jučer riješen
         if (answers.filter((x) => x !== undefined).length === total && lastDone !== day) {
@@ -498,7 +505,7 @@ export const useApp = create<AppState>()(
           lastDone = day;
           best = Math.max(best, streak);
         }
-        set({ quiz: { day, answers, score, streak, lastDone, best } });
+        set({ quiz: { day, answers, score, streak, lastDone, best, daily } });
       },
       appIcon: 'crno',
       setAppIcon: (appIcon) => set({ appIcon }),

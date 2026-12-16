@@ -27,7 +27,9 @@ html = html
   .replace('<html lang="en">', '<html lang="hr">')
   .replace(/<link rel="icon"[^>]*>/, '')
   .replace('</title>', '</title>\n    ' + head)
-  .replace('html,\n      body {\n        height: 100%;\n      }', 'html,\n      body {\n        height: 100%;\n        background: #0D070D;\n      }');
+  .replace('html,\n      body {\n        height: 100%;\n      }', 'html,\n      body {\n        height: 100%;\n        background: #0D070D;\n        overflow-x: hidden;\n      }\n      html {\n        -webkit-text-size-adjust: 100%;\n        text-size-adjust: 100%;\n      }')
+  // iPhone se nakon okretanja u vodoravno i natrag ne smije sam povećati (stranica bi bježala u stranu)
+  .replace(/<meta name="viewport" content="[^"]*"\s*\/?>/, '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no" />');
 
 writeFileSync('dist/index.html', html);
 copyFileSync('dist/index.html', 'dist/404.html');

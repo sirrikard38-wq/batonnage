@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
@@ -312,11 +312,56 @@ export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: 
   );
 }
 
+// viseća kapljica: vrlo polako se rastegne i vrati (gusto kao med) – nikad ne padne
+let hangCss = false;
+function ensureHangCss() {
+  if (hangCss || typeof document === 'undefined') return;
+  hangCss = true;
+  const st = document.createElement('style');
+  st.textContent = '@keyframes bt-hang{0%,100%{transform:scale(1,1)}40%{transform:scale(.96,1.06)}65%{transform:scale(.985,1.025)}}';
+  document.head.appendChild(st);
+}
+
+/** Duga, gusta kapljica: tanak vrat od vrha (vadičepa) i okrugla kap na dnu. */
+function HangingDrop({ length, colour }: { length: number; colour: string }) {
+  const W = 18;
+  const cx = W / 2;
+  const R = 5.4;
+  const yb = length - R - 0.6;
+  const n0 = 1.5; // vrat uz vadičep
+  const n1 = 1.05; // najtanji dio vrata
+  const d =
+    `M${cx - n0} 0 C${cx - n0} ${length * 0.3} ${cx - n1} ${length * 0.42} ${cx - n1} ${length * 0.55}` +
+    ` C${cx - n1} ${yb - R * 1.7} ${cx - R} ${yb - R * 1.05} ${cx - R} ${yb}` +
+    ` A${R} ${R} 0 0 0 ${cx + R} ${yb}` +
+    ` C${cx + R} ${yb - R * 1.05} ${cx + n1} ${yb - R * 1.7} ${cx + n1} ${length * 0.55}` +
+    ` C${cx + n1} ${length * 0.42} ${cx + n0} ${length * 0.3} ${cx + n0} 0 Z`;
+  const web = Platform.OS === 'web';
+  if (web) ensureHangCss();
+  return (
+    <View style={[{ width: W, height: length }, web ? ({ transformOrigin: '50% 0', animation: 'bt-hang 4.2s ease-in-out infinite' } as object) : null]}>
+      <Svg width={W} height={length} viewBox={`0 0 ${W} ${length}`}>
+        <Defs>
+          <LinearGradient id="bt-hang-g" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={colour} stopOpacity={0.7} />
+            <Stop offset="0.7" stopColor={colour} stopOpacity={0.92} />
+            <Stop offset="1" stopColor={colour} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Path d={d} fill="url(#bt-hang-g)" />
+        {/* odsjaj na kapi */}
+        <Ellipse cx={cx - R * 0.38} cy={yb - R * 0.35} rx={1.3} ry={2} fill="rgba(255,250,238,.75)" />
+      </Svg>
+    </View>
+  );
+}
+
 /**
- * Postavke „iscure” iz vadičepa: tanki mlaz vina se spusti, a redovi se jedan za drugim izliju
- * (rastu iz točke ispod vadičepa, lagano se zanjišu i smire). Zatvaranje ide unatrag pa se sakrije.
+ * Postavke „iscure” iz vadičepa: iz vrha vadičepa se izduži duga, gusta kapljica koja visi (nikad ne padne)
+ * i dodiruje prvi redak, a redovi se jedan za drugim izliju (rastu iz točke ispod, lagano se zanjišu i smire).
+ * `lift` = koliko kapljica seže iznad (do vrha vadičepa). Zatvaranje ide unatrag pa se sakrije.
  */
-export function PourOut({ open, colour, children: kids }: { open: boolean; colour: string; children: React.ReactNode }) {
+export function PourOut({ open, colour, lift = 0, children: kids }: { open: boolean; colour: string; lift?: number; children: React.ReactNode }) {
   const children = React.Children.toArray(kids);
   const n = children.length;
   const [k] = useState(() => new Animated.Value(open ? 1 : 0));
@@ -329,11 +374,20 @@ export function PourOut({ open, colour, children: kids }: { open: boolean; colou
   }, [open, n, k]);
   if (!shown) return null;
   const step = 1 / (n + 1);
+  const length = lift + 12;
   return (
     <View style={{ alignItems: 'center' }}>
-      {/* mlaz vina iz vadičepa */}
-      <Animated.View style={{ width: 3, borderRadius: 2, backgroundColor: colour, opacity: k.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.9, 0.35] }), height: k.interpolate({ inputRange: [0, step], outputRange: [0, 34], extrapolate: 'clamp' }) }} />
-      <View style={{ gap: 24, alignSelf: 'stretch', alignItems: 'center', paddingTop: 6 }}>
+      {/* kapljica iz vadičepa: izduži se odozgo i ostane visjeti, kap na dnu dotiče prvi redak */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { marginTop: -lift, marginBottom: -7, height: length, zIndex: 2, opacity: k.interpolate({ inputRange: [0, 0.08], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scaleY: k.interpolate({ inputRange: [0, step * 1.4], outputRange: [0.04, 1], extrapolate: 'clamp' }) }] },
+          Platform.OS === 'web' ? ({ transformOrigin: '50% 0' } as object) : null,
+        ]}
+      >
+        <HangingDrop length={length} colour={colour} />
+      </Animated.View>
+      <View style={{ gap: 14, alignSelf: 'stretch', alignItems: 'center' }}>
         {children.map((c, i) => {
           const a = step * (i + 0.6);
           const b = Math.min(1, a + step * 1.6);
@@ -345,7 +399,7 @@ export function PourOut({ open, colour, children: kids }: { open: boolean; colou
                 alignItems: 'center',
                 opacity: k.interpolate({ inputRange: [a, b], outputRange: [0, 1], extrapolate: 'clamp' }),
                 transform: [
-                  { translateY: k.interpolate({ inputRange: [a, b], outputRange: [-24 - i * 10, 0], extrapolate: 'clamp' }) },
+                  { translateY: k.interpolate({ inputRange: [a, b], outputRange: [-18 - i * 8, 0], extrapolate: 'clamp' }) },
                   // kap se izduži pa razlije u redak
                   { scaleX: k.interpolate({ inputRange: [a, a + (b - a) * 0.5, b], outputRange: [0.15, 1.06, 1], extrapolate: 'clamp' }) },
                   { scaleY: k.interpolate({ inputRange: [a, a + (b - a) * 0.5, b], outputRange: [1.4, 0.94, 1], extrapolate: 'clamp' }) }

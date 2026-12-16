@@ -6,6 +6,7 @@ import { C, HEAD_FAMILY, MAX_W, mix } from '../theme';
 import { Glass } from './Glass';
 import type { PosChannel } from './parts';
 import { useLit, usePalAt } from './ui';
+import { onFrames, SLOW } from './frameClock';
 
 const SPANS: [number, number][] = [[-40, 40], [50, 130], [140, 220], [230, 310]];
 
@@ -101,17 +102,8 @@ function useTick(on: boolean): number {
   const [t, setT] = useState(0);
   useEffect(() => {
     if (!on) return;
-    let raf = 0;
-    let last = 0;
-    const step = (now: number) => {
-      if (now - last > 45) {
-        last = now;
-        setT(now / 1000);
-      }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    // u zajedničkom ritmu s ostalim živim dijelovima
+    return onFrames(SLOW, (now) => setT(now / 1000));
   }, [on]);
   return t;
 }

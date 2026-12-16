@@ -4,13 +4,16 @@
 // minuti, u nasumičnim trenucima (svaka minuta ima svoj raspored), dokle god je mobitel naopako.
 
 export type Pt = [number, number];
-export type GlassKind = 'bordeaux' | 'flute' | 'coupe';
+export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
 
 /** Oblik čaše (mjere u jedinicama čaše; ishodište = sredina stope, gore je negativno). */
 const SHAPES: Record<GlassKind, { rw: number; mw: number; bh: number; sl: number; fw: number }> = {
   bordeaux: { rw: 40, mw: 44, bh: 120, sl: 95, fw: 32 },
+  burgundy: { rw: 36, mw: 58, bh: 112, sl: 88, fw: 34 },
+  bijelo: { rw: 30, mw: 37, bh: 112, sl: 96, fw: 29 },
   flute: { rw: 16, mw: 20, bh: 150, sl: 70, fw: 26 },
-  coupe: { rw: 44, mw: 44, bh: 28, sl: 58, fw: 27 },
+  coupe: { rw: 54, mw: 54, bh: 38, sl: 96, fw: 32 },
+  desert: { rw: 24, mw: 31, bh: 72, sl: 62, fw: 24 },
 };
 
 function bez(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number, out: Pt[]) {

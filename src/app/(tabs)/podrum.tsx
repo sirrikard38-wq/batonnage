@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { FocusPause } from '../../components/FocusPause';
+import React, { memo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +20,7 @@ import { C, MAX_W } from '../../theme';
 const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
 const WHEEL_CURRENCIES = [...CURRENCIES].sort((a, b) => WHEEL_ORDER.indexOf(a.code) - WHEEL_ORDER.indexOf(b.code));
 
-export default function CellarTab() {
+function CellarTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const myReviews = useApp((s) => s.myReviews);
@@ -38,6 +39,8 @@ export default function CellarTab() {
   const plain = useApp((s) => s.traziPlain);
   return (
     <PlainCtx.Provider value={plain}>
+    {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
+    <FocusPause>
     <View style={{ flex: 1 }}>
     {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
     <LiveBackground kind="podrum" />
@@ -75,7 +78,8 @@ export default function CellarTab() {
         <Corkscrew size={44} open={settingsOpen} />
       </Pressable>
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
-      <PourOut open={settingsOpen} colour={C.gold}>
+      {/* kapljica seže do vrha podignutog vadičepa (razmak u popisu + prazan dio ispod njega) */}
+      <PourOut open={settingsOpen} colour={C.gold} lift={46}>
         <Row gap={8} wrap center>
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
@@ -98,6 +102,11 @@ export default function CellarTab() {
       </PourOut>
     </BatonScroll>
     </View>
+    </FocusPause>
     </PlainCtx.Provider>
   );
 }
+
+// navigacija pri svakoj promjeni kartice preda novi opis rute; ekran ga ne koristi (sve čita iz kuka),
+// pa se zbog toga ne slaže iznova – listanje kartica ostaje glatko
+export default memo(CellarTab, () => true);

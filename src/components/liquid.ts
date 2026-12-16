@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { onFrames, SLOW } from './frameClock';
 
 /** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. */
 export function blob(L: number, R: number, top: number, bot: number, t: number, amp: number, lead: number, capBreath = 0.07): string {
@@ -44,16 +45,12 @@ export function blob(L: number, R: number, top: number, bot: number, t: number, 
   );
 }
 
-// jedan zajednički sat za sve „tekuće” gumbe (~20 sličica u sekundi), radi samo dok ga netko treba
+// jedan zajednički sat za sve „tekuće” gumbe (~15 osvježavanja u sekundi, u istim sličicama kao
+// pozadine), radi samo dok ga netko treba
 const subs = new Set<(t: number) => void>();
-let raf = 0;
-let last = 0;
-function loop(now: number) {
-  if (now - last > 50) {
-    last = now;
-    subs.forEach((f) => f(now / 1000));
-  }
-  raf = subs.size ? requestAnimationFrame(loop) : 0;
+let stopClock: (() => void) | null = null;
+function tick(now: number) {
+  subs.forEach((f) => f(now / 1000));
 }
 
 /** Skriveni dio aplikacije (npr. popis vina ispod otvorene analize): tekućine u njemu miruju. */
@@ -67,9 +64,13 @@ export function useLiquidClock(on: boolean): number {
   useEffect(() => {
     if (!run) return;
     subs.add(setT);
-    if (!raf) raf = requestAnimationFrame(loop);
+    if (!stopClock) stopClock = onFrames(SLOW, tick);
     return () => {
       subs.delete(setT);
+      if (!subs.size && stopClock) {
+        stopClock();
+        stopClock = null;
+      }
     };
   }, [run]);
   return t;

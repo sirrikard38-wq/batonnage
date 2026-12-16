@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FocusPause } from '../../components/FocusPause';
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
@@ -25,7 +26,7 @@ import { body, C } from '../../theme';
 const PANEL = C.panel + 'E6';
 const PANEL2 = C.panel2 + 'E6';
 
-export default function SearchTab() {
+function SearchTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const s = useApp((x) => x.search);
@@ -132,6 +133,8 @@ export default function SearchTab() {
   const plain = useApp((st) => st.traziPlain);
   return (
     <PlainCtx.Provider value={plain}>
+    {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
+    <FocusPause>
     <View style={{ flex: 1 }}>
     {/* živa pozadina: pri svakom otvaranju aplikacije jedna od tema s čašama i vinom */}
     <LiveBackground kind="case" top={insets.top} />
@@ -307,6 +310,11 @@ export default function SearchTab() {
       </View>
     </BatonScroll>
     </View>
+    </FocusPause>
     </PlainCtx.Provider>
   );
 }
+
+// navigacija pri svakoj promjeni kartice preda novi opis rute; ekran ga ne koristi (sve čita iz kuka),
+// pa se zbog toga ne slaže iznova – listanje kartica ostaje glatko
+export default memo(SearchTab, () => true);

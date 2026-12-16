@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T } from '../../components/ui';
 import { BatonScroll } from '../../components/BatonScroll';
+import { PageBackground } from '../../components/LiveBackground';
 import { useT } from '../../i18n';
 import type { Draft } from '../../logic/types';
 import { allWines, draftFromReview, useApp } from '../../store';
@@ -33,6 +34,8 @@ export default function EditReview() {
     );
   }
   return (
+    // vlastita analiza: tema Podruma, puno tamnija
+    <PageBackground kind="podrum">
     <BatonScroll key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
@@ -59,5 +62,6 @@ export default function EditReview() {
         }}
       />
     </BatonScroll>
+    </PageBackground>
   );
 }

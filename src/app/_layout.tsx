@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
-import { onTiltProblem, TiltProblem } from '../logic/tilt';
+import { askTilt, onTiltProblem, tiltDecision, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
@@ -99,6 +99,59 @@ function useAutoUpdate() {
   }, []);
 }
 
+/**
+ * Okretanje mobitela (iPhone): nakon kratkog vodoravnog položaja i povratka stranica je znala ostati
+ * povećana ili pomaknuta u stranu. Zaslon se zato ne smije sam povećavati, slova se u vodoravnom
+ * položaju ne napuhuju, stranica nikad ne ide u stranu, a nakon okretanja se sve ponovno izmjeri.
+ */
+function useViewportGuard() {
+  useEffect(() => {
+    if (!isWeb) return;
+    let meta = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'viewport';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no';
+    const st = document.createElement('style');
+    st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body,#root{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none}';
+    document.head.appendChild(st);
+    // stranica uvijek na lijevom rubu
+    const fix = () => {
+      if (window.scrollX) window.scrollTo(0, window.scrollY);
+      if (document.documentElement.scrollLeft) document.documentElement.scrollLeft = 0;
+      if (document.body.scrollLeft) document.body.scrollLeft = 0;
+    };
+    // nakon okretanja iPhone mjere javlja u koracima: još dva mjerenja kad se zaslon smiri
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const onTurn = () => {
+      fix();
+      for (const ms of [350, 900]) {
+        timers.push(
+          setTimeout(() => {
+            fix();
+            window.dispatchEvent(new Event('resize'));
+          }, ms),
+        );
+      }
+    };
+    const so = (screen as Screen & { orientation?: EventTarget }).orientation;
+    window.addEventListener('orientationchange', onTurn);
+    so?.addEventListener?.('change', onTurn);
+    window.addEventListener('resize', fix);
+    window.visualViewport?.addEventListener('resize', fix);
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener('orientationchange', onTurn);
+      so?.removeEventListener?.('change', onTurn);
+      window.removeEventListener('resize', fix);
+      window.visualViewport?.removeEventListener('resize', fix);
+      st.remove();
+    };
+  }, []);
+}
+
 function useWebFonts() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('bt-fonts')) return;
@@ -130,10 +183,54 @@ function TiltNotice() {
   );
 }
 
+/**
+ * Odmah nakon naslova, pri svakom ulasku u aplikaciju: ako iPhone još nije dopustio nagib, kratko pitanje
+ * s gumbom „Dopusti” (iPhone smije pitati samo na dodir). Ako je već dopušteno, ništa se ne pokazuje.
+ */
+function TiltAsk() {
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let on = true;
+    void tiltDecision().then((d) => {
+      if (!on) return;
+      if (d === 'ask') setShow(true);
+      else if (d === 'granted') useApp.getState().setTiltPref(true);
+    });
+    return () => {
+      on = false;
+    };
+  }, []);
+  if (!show) return null;
+  // pitanje mora krenuti izravno iz dodira gumba (bez čekanja), inače ga iPhone ne pokaže
+  const allow = () => {
+    void askTilt().then((r) => {
+      if (r === 'nogesture') return; // iPhone nije pitao – kartica ostaje, može se dodirnuti ponovno
+      setShow(false);
+      useApp.getState().setTiltPref(r === 'granted');
+    });
+  };
+  return (
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 16, gap: 12, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: 'rgba(24,12,22,.97)' }}>
+      <Text style={{ color: C.text, fontFamily: 'Manrope', fontSize: 14, lineHeight: 20 }}>{t('tiltAsk')}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+        <Pressable onPress={() => setShow(false)} accessibilityRole="button" style={{ minHeight: 42, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: C.line }}>
+          <Text style={{ color: C.text2, fontFamily: 'Manrope', fontWeight: '600', fontSize: 14 }}>{t('tiltLater')}</Text>
+        </Pressable>
+        <Pressable onPress={allow} accessibilityRole="button" style={{ minHeight: 42, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 999, backgroundColor: C.gold }}>
+          <Text style={{ color: '#2a1606', fontFamily: 'Manrope', fontWeight: '700', fontSize: 14 }}>{t('tiltAllow')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts(NATIVE_FONTS);
   useWebFonts();
   useAutoUpdate();
+  useViewportGuard();
   // ikona aplikacije (kartica preglednika, početni zaslon) u boji odabranoj u Postavkama
   useAppIconLinks(useApp((st) => st.appIcon));
   // baza vina se učitava u pozadini (dok traje uvod)
@@ -148,7 +245,14 @@ export default function RootLayout() {
         <StatusBar style="light" />
         {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
       </View>
-      {intro ? <Splash gate={launchCheck} onDone={() => setIntro(false)} /> : <TiltNotice />}
+      {intro ? (
+        <Splash gate={launchCheck} onDone={() => setIntro(false)} />
+      ) : (
+        <>
+          <TiltAsk />
+          <TiltNotice />
+        </>
+      )}
     </View>
   );
 }
