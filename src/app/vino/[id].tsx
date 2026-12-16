@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
+import { openPage, pageBack } from '../../logic/nav';
 import { PageBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
@@ -114,7 +115,7 @@ export default function WinePage() {
     <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/trazi'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
             <T size={18}>←</T>
           </Pressable>
           {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
@@ -204,10 +205,10 @@ export default function WinePage() {
             <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
           </View>
         ) : null}
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanHere ? scanPhoto : null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ router.push('/analiza/nova'); }} />
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanHere ? scanPhoto : null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
-          <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+          <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
             {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={pFar.text} />}
             <View style={{ flex: 1 }}>
               <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>

@@ -103,13 +103,17 @@ export type Wine = {
   full: number;
   /** Koliko je vina iscurilo preko ruba, a još nije pretvoreno u kapljice (troši ga scena). */
   spilled: number;
+  /** Koliko su valovi trenutno smanjeni da ne prijeđu rub (1 = slobodni, 0 = potpuno ravno). */
+  wf: number;
+  /** Koliko jako valovi udaraju u rub (0 = nimalo) – pri jakom drmanju prelije se pokoja kap. */
+  slosh: number;
 };
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0 };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, wf: 1, slosh: 0 };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
@@ -158,8 +162,13 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
       const out = Math.min(w.amount - Math.max(cap, floor), w.full * 0.3 * h0);
       w.amount -= out;
       w.spilled += out;
-    } else if (ar < 0.35 && w.amount < w.full) {
-      // gotovo uspravno: čaša se polako ponovno napuni
+    } else if (w.slosh > 0.35 && w.amount > floor) {
+      // jako drmanje: valovi udaraju u rub i prelije se pokoja kap
+      const out = Math.min(w.amount - floor, w.full * 0.06 * w.slosh * h0);
+      w.amount -= out;
+      w.spilled += out;
+    } else if (ar < 0.35 && w.amount < w.full && w.slosh < 0.1) {
+      // gotovo uspravno i mirno: čaša se polako ponovno napuni
       w.amount = Math.min(w.full, w.amount + w.full * 0.07 * h0);
     }
   }
@@ -195,6 +204,11 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
       w.wv[i] *= 1 - 1.6 * h;
     }
     for (let i = 0; i < n; i++) w.wh[i] += w.wv[i] * h;
+  }
+  // i najjače drmanje daje samo razumno velike valove
+  for (let i = 0; i < n; i++) {
+    w.wh[i] = Math.max(-1.6, Math.min(1.6, w.wh[i]));
+    w.wv[i] = Math.max(-14, Math.min(14, w.wv[i]));
   }
   // gravitacija na zaslonu i položaj površine za zadanu količinu (raspolavljanjem)
   w.gx = Math.sin(w.ang.a);
@@ -242,6 +256,9 @@ const pathOf = (s: GlassShape) => {
   return p;
 };
 
+// radno polje za visine valova u jednoj sličici (da se ne stvara novo svaki put)
+const RAW = new Float32Array(128);
+
 /**
  * Nacrtaj vino (g je već pomaknut i skaliran na čašu). `fill`/`edge` su boje vina i površine;
  * `waveAmp` koliko su valovi vidljivi.
@@ -270,23 +287,45 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   // što je vino bliže rubu, to su valovi manji: uz sam rub površina je ravna i dotiče samo kut ruba
   const room = Math.max(0, Math.min(1, (w.crit.a - Math.abs(w.ang.a)) / 0.35));
   const calm = room * room * (3 - 2 * room);
-  // val se smije dići samo do crte ruba: što je površina na tom mjestu bliže rubu, val je niži i rubu se
-  // samo približava – vino zato najviše dotakne sam kut ruba i nikad nije „odrezano” duž ruba
+  for (let i = 0; i < n; i++) RAW[i] = (-w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8) * calm;
+  // Površina se nigdje u otvoru čaše ne smije dići iznad crte ruba – inače bi je rub „odrezao”. Zato se svi
+  // valovi zajedno smanje (isti oblik, samo niži) točno toliko da najviša točka ostane ispod ruba; i pri
+  // najjačem drmanju vino najviše dotakne rub u jednoj točki.
   const sa = Math.sin(w.ang.a);
   const ca = Math.cos(w.ang.a);
   const ox = w.gx * w.c;
   const oy = w.gy * w.c;
-  const y = (i: number) => {
-    let v = (-w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8) * calm;
-    const x = X(i);
-    if (ca > 0.05 && Math.abs(ox + x * ca) <= s.rw + 3) {
-      // koliko se površina ovdje smije dići (u smjeru stvarnog gore) prije crte ruba
-      const up = (oy - x * sa - s.rimY) / ca;
-      if (up <= 0.01) v = Math.max(v, -up);
-      else if (v < 0) v = -up * (1 - Math.exp(v / up));
+  const lim = s.rimY + 0.5;
+  const fits = (f: number) => {
+    for (let i = 0; i < n; i++) {
+      for (let q = 0; q < 3; q++) {
+        if (q && i === n - 1) break;
+        const u = q / 3;
+        const x = q ? X(i) + (X(i + 1) - X(i)) * u : X(i);
+        const v = (q ? RAW[i] + (RAW[i + 1] - RAW[i]) * u : RAW[i]) * f;
+        if (Math.abs(ox + x * ca + v * sa) > s.rw + 1) continue;
+        const base = oy - x * sa;
+        if (base + v * ca < lim && (base >= lim || v * ca < -1e-4)) return false;
+      }
     }
-    return v;
+    return true;
   };
+  let f = 1;
+  if (ca > 0.05 && !fits(1)) {
+    let lo = 0;
+    let hi = 1;
+    for (let it = 0; it < 9; it++) {
+      const m = (lo + hi) / 2;
+      if (fits(m)) lo = m;
+      else hi = m;
+    }
+    f = lo;
+  }
+  w.slosh = 1 - f;
+  // smanji odmah, a vrati postupno (da površina ne treperi)
+  w.wf = f < w.wf ? f : Math.min(f, w.wf + 0.05);
+  const wf = w.wf;
+  const y = (i: number) => RAW[i] * wf;
   g.beginPath();
   g.moveTo(x0, 4000);
   for (let i = 0; i < n; i++) g.lineTo(X(i), y(i));

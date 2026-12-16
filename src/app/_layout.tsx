@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
+import { appBack } from '../logic/nav';
+import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, onTiltProblem, tiltDecision, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
@@ -19,6 +21,9 @@ const NATIVE_FONTS = Platform.OS === 'web' ? {} : { DMSerifDisplay_400Regular, M
 
 const isWeb = Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined';
 const SKIP_INTRO = 'bt-skip-intro';
+
+// povijest preglednika pod nadzorom (mobitel): natrag nikad ne baca izvan aplikacije ni na stare unose
+if (isWeb) installNavGuard(appBack);
 
 /** Oznaka nove verzije ako postoji (null = nema nove ili nema mreže). */
 async function newerVersion(): Promise<string | null> {
@@ -48,7 +53,8 @@ function reloadTo(id: string, quiet: boolean) {
   document.body.appendChild(cover);
   const u = new URL(window.location.href);
   u.searchParams.set('v', id); // nova adresa zaobilazi spremljenu staru stranicu
-  window.location.replace(u.toString());
+  // nova stranica se učita na dnu povijesti (ispod nje ne ostaju unosi stare verzije – natrag ne može na njih)
+  void rewindToFloor().then(() => window.location.replace(u.toString()));
 }
 
 // Pri pokretanju: uvod ili ne? Nakon tihog prijelaza na novu verziju (aplikacija je već bila otvorena) – bez uvoda.

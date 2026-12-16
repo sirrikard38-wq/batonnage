@@ -82,6 +82,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   // podloga je tamna, da slova dođu do izražaja; crta se jednom po boji vina
   const [base, bg] = layer(w, h, dpr);
   let baseKey = '';
+  let mixCol: [number, number, number] | null = null;
   const paintBase = (c: RGB) => {
     const grd = bg.createLinearGradient(0, 0, w, h);
     grd.addColorStop(0, rgba(c, 1, 0.34));
@@ -244,10 +245,21 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         const depth = ci === 2 ? 0.08 : 0.05;
         o.dy += (Math.max(-50, Math.min(50, -sc * depth)) - o.dy) * kS;
       });
-      const key = colour.current.join(',');
+      // boja podloge se pri promjeni (npr. otvaranje analize u boji vina) glatko pretopi
+      const wantCol = colour.current;
+      if (!mixCol || dt === 0) mixCol = [wantCol[0], wantCol[1], wantCol[2]];
+      else {
+        const kc = 1 - Math.exp(-dt / 0.14);
+        for (let q = 0; q < 3; q++) {
+          const d = wantCol[q] - mixCol[q];
+          mixCol[q] = Math.abs(d) < 0.6 ? wantCol[q] : mixCol[q] + d * kc;
+        }
+      }
+      const rc: RGB = [Math.round(mixCol[0]), Math.round(mixCol[1]), Math.round(mixCol[2])];
+      const key = rc.join(',');
       if (key !== baseKey) {
         baseKey = key;
-        paintBase(colour.current);
+        paintBase(rc);
       }
       g.drawImage(base, 0, 0, w, h);
       const boxes = texts();

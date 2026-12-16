@@ -6,6 +6,9 @@ import { Platform } from 'react-native';
 
 export type Swipe = { dx: number; dy: number; x0: number; width: number };
 
+/** Širina ruba zaslona (px) koji na iPhoneu pripada pregledniku (njegova gesta natrag / naprijed). */
+export const EDGE = 30;
+
 /** Jesmo li u Safariju na iPhoneu/iPadu (tamo povlačenje s ruba sam preglednik koristi za „natrag”). */
 export const isIOS = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 

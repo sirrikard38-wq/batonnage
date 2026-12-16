@@ -1,15 +1,17 @@
+import { useIsFocused } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
-import { isIOS, stackedScreen, useDrag } from '../../components/swipe';
+import { EDGE, isIOS, stackedScreen, useDrag } from '../../components/swipe';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
 import { useApp } from '../../store';
 import { setBgMoving } from '../../components/bgState';
+import { animIn, clearAnim, nativeBackAnim, setTop } from '../../components/pageAnim';
 import { body, C, paletteFor } from '../../theme';
 
 const LABELS: Record<string, Key> = { index: 'tabReview', trazi: 'tabSearch', podrum: 'tabCellar' };
@@ -235,7 +237,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // povlačenje prstom: ekran prati prst, susjedna kartica ulazi s ruba, svjetlo u traci klizi razmjerno
   // (dok je otvorena analiza, povlačenje mijenja njene kategorije – to radi sama analiza)
   useDrag({
-    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 < 24 || x0 > width - 24)),
+    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 < EDGE || x0 > width - EDGE)),
     onMove: (dx, width) => {
       const from = state.index;
       const to = dx < 0 ? from + 1 : from - 1;
@@ -355,17 +357,34 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
 }
 
 export default function TabsLayout() {
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const focused = useIsFocused();
+  const was = useRef<boolean | null>(null);
+  // povratak na kartice sa stranice otvorene iznad njih: kartice glatko uđu slijeva
+  useLayoutEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (focused) {
+      setTop(el);
+      if (was.current === false) {
+        clearAnim(el);
+        if (!nativeBackAnim()) animIn(el, 'left');
+      }
+    }
+    was.current = focused;
+  }, [focused]);
   return (
-    <Tabs
-      detachInactiveScreens={false}
-      // natrag s kartice vodi na karticu lijevo od nje (Podrum → Traži → Analiza), ne odmah na prvu
-      backBehavior="order"
-      screenOptions={{ headerShown: false, lazy: false, sceneStyle: { backgroundColor: C.bg } }}
-      tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="trazi" />
-      <Tabs.Screen name="podrum" />
-    </Tabs>
+    <View ref={box} style={{ flex: 1 }}>
+      <Tabs
+        detachInactiveScreens={false}
+        // natrag s kartice vodi na karticu lijevo od nje (Podrum → Traži → Analiza), ne odmah na prvu
+        backBehavior="order"
+        screenOptions={{ headerShown: false, lazy: false, sceneStyle: { backgroundColor: C.bg } }}
+        tabBar={(p) => <TabBar {...(p as unknown as BarProps)} />}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="trazi" />
+        <Tabs.Screen name="podrum" />
+      </Tabs>
+    </View>
   );
 }

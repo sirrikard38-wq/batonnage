@@ -1,9 +1,11 @@
 // Povlačenje prstom na stranici otvorenoj iznad kartica (stranica vina, Škola, kviz):
-// udesno = natrag na ono što ju je otvorilo; ako natrag nema kamo (ili ulijevo), ekran se samo malo
-// pomakne i vrati na mjesto, kao magnet. Na iPhoneu povlačenje s ruba ostaje pregledniku.
-import { router, useIsFocused } from 'expo-router';
+// udesno = natrag na ono što ju je otvorilo (ako se nema kamo, na karticu kojoj stranica pripada); ulijevo se
+// ekran samo malo pomakne i vrati na mjesto, kao magnet. Na iPhoneu povlačenje s ruba ostaje pregledniku.
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { edgeBounce, isIOS, useSwipe } from './swipe';
+import { pageBack } from '../logic/nav';
+import { systemBackJustNow } from '../logic/navGuard';
+import { edgeBounce, EDGE, isIOS, useSwipe } from './swipe';
 
 export function useSwipeBack() {
   const focused = useIsFocused();
@@ -13,8 +15,9 @@ export function useSwipeBack() {
   });
   useSwipe(({ dx, x0 }) => {
     if (!live.current) return;
-    if (isIOS() && x0 < 24) return;
-    if (dx > 0 && router.canGoBack()) router.back();
-    else edgeBounce(dx > 0 ? 1 : -1);
+    // s ruba je na iPhoneu to gesta samog preglednika; ako je on već otišao natrag, ne ide se još jednom
+    if ((isIOS() && x0 < EDGE) || systemBackJustNow()) return;
+    if (dx > 0) pageBack();
+    else edgeBounce(-1);
   });
 }

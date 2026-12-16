@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
+import { openPage, pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { useT } from '../i18n';
 import { today } from '../logic/quiz';
@@ -68,13 +69,13 @@ export default function Skola() {
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <View style={{ gap: 12, paddingBottom: 12 }}>
       <Row gap={10} style={{ paddingHorizontal: 20 }}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/podrum'))} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <Label>{t('schoolTitle').toUpperCase()}</Label>
       </Row>
       {/* dnevni kviz: 5 pitanja iz Škole */}
-      <Pressable onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+      <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
         <View style={{ flex: 1, gap: 2 }}>
           <H size={20}>{t('quizTitle')}</H>
           <T size={12} color={C.muted}>{quizDone ? t('quizDoneToday', { n: quiz.score, s: quiz.streak }) : t('quizSub')}</T>

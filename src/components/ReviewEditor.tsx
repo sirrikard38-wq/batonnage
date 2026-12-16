@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Platform, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
-import { router, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
@@ -18,7 +18,9 @@ import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
-import { edgeBounce, isIOS, useSwipe } from './swipe';
+import { EDGE, edgeBounce, isIOS, useSwipe } from './swipe';
+import { systemBackJustNow } from '../logic/navGuard';
+import { openPage } from '../logic/nav';
 import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
@@ -107,8 +109,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   useSwipe(({ dx, x0 }) => {
     const node = headRef.current as unknown as HTMLElement | null;
     if (!live.current || !node || node.offsetParent === null || node.closest('[aria-hidden="true"]')) return;
-    const back = () => (onExit ? onExit() : edgeBounce(1));
-    if (x0 < 24) {
+    // (ako je preglednik već sam otišao natrag gestom s ruba, ne izlazi se još jednom)
+    const back = () => (systemBackJustNow() ? undefined : onExit ? onExit() : edgeBounce(1));
+    if (x0 < EDGE) {
       if (dx > 0 && !isIOS()) back();
       return;
     }
@@ -532,7 +535,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               {stageOpen(stages[item.key] || 0) ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
-                  <Pressable onPress={() => router.push({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
+                  <Pressable onPress={() => openPage({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
                     <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
                   </Pressable>
                 </View>

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T } from '../../components/ui';
 import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
+import { pageBack } from '../../logic/nav';
 import { useT } from '../../i18n';
 import type { Draft } from '../../logic/types';
 import { allWines, draftFromReview, useApp } from '../../store';
@@ -24,7 +25,7 @@ export default function EditReview() {
   const wine = review ? allWines(myWines, catalog).find((w) => w.id === review.wineId) : undefined;
   const [draft, setDraft] = useState<Draft | null>(review && wine ? draftFromReview(review, wine.type) : null);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/podrum'));
+  const back = pageBack;
   if (!review || !wine || !draft) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>

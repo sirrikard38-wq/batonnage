@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
+import { openPage } from '../../logic/nav';
 import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -63,7 +63,7 @@ function SearchTab() {
     if (hit) {
       setScanPhoto(res.id, hit.id);
       setScanMsg(null);
-      router.push({ pathname: '/vino/[id]', params: { id: hit.id } });
+      openPage({ pathname: '/vino/[id]', params: { id: hit.id } });
       return;
     }
     setScanPhoto(res.id, null);
@@ -280,7 +280,7 @@ function SearchTab() {
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+          <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={21}>{w.name}</H>
@@ -305,7 +305,7 @@ function SearchTab() {
       {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, s.q, false); setScanMsg(null); router.push('/analiza/nova'); }} />
+        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, s.q, false); setScanMsg(null); openPage('/analiza/nova'); }} />
       </View>
     </BatonScroll>
     </View>

@@ -5,12 +5,13 @@
 // Slova na pozadini dobiju tamni mekani obrub, pa se dobro čitaju, a pozadina ostaje jasna.
 // Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
 import { useIsFocused } from 'expo-router';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { armTiltPrompt, readRoll, readTilt, startTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
 import { traziScene } from './bg/trazi';
 import { bgState } from './bgState';
+import { animIn, clearAnim, nativeBackAnim, setTop } from './pageAnim';
 import { FAST, onFrames } from './frameClock';
 import { RGB, Scene, TextBox } from './bg/common';
 import { etiketa } from './bg/etiketa';
@@ -193,8 +194,24 @@ const PAGE_DIM: Record<BgKind, number> = { etiketa: 0.5, podrum: 0.55, case: 0.6
  * se dolazi, samo puno tamnija – da recenzija i tekst dođu do izražaja.
  */
 export function PageBackground({ kind, children }: { kind: BgKind; children: React.ReactNode }) {
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const focused = useIsFocused();
+  const was = useRef<boolean | null>(null);
+  // glatki ulazak: stranica doklizi zdesna kad se otvori, a slijeva kad se na nju vrati sa stranice iznad
+  useLayoutEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (focused) {
+      setTop(el);
+      if (was.current === null) animIn(el, 'right');
+      else if (was.current === false) {
+        clearAnim(el);
+        if (!nativeBackAnim()) animIn(el, 'left');
+      }
+    }
+    was.current = focused;
+  }, [focused]);
   return (
-    <View style={{ flex: 1 }}>
+    <View ref={box} style={{ flex: 1 }}>
       <LiveBackground kind={kind} dim={PAGE_DIM[kind]} />
       {children}
     </View>

@@ -4,6 +4,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
+import { pageBack } from '../../logic/nav';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -25,7 +26,7 @@ export default function NewAnalysis() {
   const catalog = useApp((s) => s.catalog);
   const openSeq = useApp((s) => s.openSeq);
   const wine = draftWine(draft, myWines, catalog);
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const back = pageBack;
   if (!wine) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>

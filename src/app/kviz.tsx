@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
+import { pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { Btn, H, Label, Row, T } from '../components/ui';
 import { tr } from '../data/form';
@@ -27,7 +27,7 @@ export default function Kviz() {
   // trenutno pitanje: prvo neodgovoreno (ili zadnje pogledano nakon odgovora)
   const [i, setI] = useState(Math.min(firstOpen, qs.length));
   const done = answers.filter((x) => x !== undefined && x !== null).length >= qs.length;
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/podrum'));
+  const back = pageBack;
   const q = qs[i];
   const chosen = q ? answers[i] : undefined;
   const answered = chosen !== undefined && chosen !== null;

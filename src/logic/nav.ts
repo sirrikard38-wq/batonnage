@@ -1,0 +1,33 @@
+// Što „natrag” znači u aplikaciji (isto za gestu s ruba, gumb natrag na mobitelu i povlačenje prstom):
+//  · otvorena stranica (vino, analiza, Škola, kviz) → tamo odakle se došlo; ako se nema kamo, na njenu karticu;
+//  · kartica → kartica lijevo od nje (Podrum → Traži → Analiza);
+//  · Analiza → nema natrag: ekran se samo malo pomakne i vrati, kao magnet.
+import { router } from 'expo-router';
+import { backFrom, leaveTop } from '../components/pageAnim';
+import { edgeBounce, stackedScreen } from '../components/swipe';
+
+/** Kartica kojoj pripada otvorena stranica (kad se nema kamo natrag, npr. nakon ponovnog učitavanja). */
+function homeOf(path: string): '/' | '/trazi' | '/podrum' {
+  if (/\/vino(\/|$)/.test(path)) return '/trazi';
+  if (/\/analiza\/nova(\/|$)/.test(path)) return '/';
+  return '/podrum';
+}
+
+/** Natrag bez animacije (kad je gestu već odradio preglednik). */
+export function appBack() {
+  if (router.canGoBack()) router.back();
+  else if (stackedScreen() && typeof window !== 'undefined') router.replace(homeOf(window.location.pathname));
+  else edgeBounce(1);
+}
+
+/** Natrag s otvorene stranice (gumb ←, povlačenje prstom): stranica prvo glatko izađe. */
+export function pageBack() {
+  if (!stackedScreen()) return appBack();
+  backFrom(appBack);
+}
+
+/** Otvori stranicu iznad trenutne: trenutna odmah počne izlaziti, nova uđe zdesna. */
+export function openPage(to: Parameters<typeof router.push>[0]) {
+  leaveTop();
+  router.push(to);
+}

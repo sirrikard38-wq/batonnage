@@ -1,5 +1,5 @@
-import { router, useFocusEffect, usePathname } from 'expo-router';
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, usePathname } from 'expo-router';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
@@ -10,6 +10,8 @@ import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
+import { openPage } from '../../logic/nav';
+import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
 import { WeekPoints } from '../../components/WeekPoints';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
@@ -46,7 +48,19 @@ function ReviewTab() {
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
   const pending = !wine ? current : undefined;
-  const open = useCallback((id: string) => (id === NEW_WINE ? setReviewOpen(true) : startReview(id)), [setReviewOpen, startReview]);
+  // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
+  const listBox = useRef<React.ComponentRef<typeof View>>(null);
+  const editorBox = useRef<React.ComponentRef<typeof View>>(null);
+  // čim se dodirne vino ili „Nova analiza”, popis počne blijedjeti – i dok se analiza još slaže
+  const leaveList = useCallback(() => animOut(listBox.current as unknown as HTMLElement | null, 'left', true), []);
+  const open = useCallback(
+    (id: string) => {
+      leaveList();
+      if (id === NEW_WINE) setReviewOpen(true);
+      else startReview(id);
+    },
+    [leaveList, setReviewOpen, startReview],
+  );
 
   // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
   const wid = wine?.id;
@@ -91,11 +105,11 @@ function ReviewTab() {
         if (Platform.OS === 'web' && (window.history.state as { __bat?: string } | null)?.__bat) {
           const go = () => {
             window.removeEventListener('popstate', go);
-            setTimeout(() => router.push(to), 0);
+            setTimeout(() => openPage(to), 0);
           };
           window.addEventListener('popstate', go);
           window.history.back();
-        } else router.push(to);
+        } else openPage(to);
         return null;
       }
       return r.missing;
@@ -113,8 +127,15 @@ function ReviewTab() {
     if (!linger) return;
     const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (Platform.OS === 'web' && w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => setLinger(false), { timeout: 2000 });
-      return () => w.cancelIdleCallback?.(id);
+      // (prvo neka analiza glatko izblijedi, pa se tek onda makne)
+      let idle = 0;
+      const wait = setTimeout(() => {
+        idle = w.requestIdleCallback!(() => setLinger(false), { timeout: 2000 });
+      }, 320);
+      return () => {
+        clearTimeout(wait);
+        if (idle) w.cancelIdleCallback?.(idle);
+      };
     }
     const id = setTimeout(() => setLinger(false), 800);
     return () => clearTimeout(id);
@@ -144,8 +165,31 @@ function ReviewTab() {
   );
 
   // skriveni dio se ne može ni fokusirati (npr. strelicama na tipkovnici iPhonea): preglednik ga preskače
-  const listBox = useRef<React.ComponentRef<typeof View>>(null);
-  const editorBox = useRef<React.ComponentRef<typeof View>>(null);
+  // glatki prijelaz popis ↔ analiza: analiza doklizi zdesna dok popis blijedi; natrag obratno
+  const seenShown = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const list = listBox.current as unknown as HTMLElement | null;
+    const ed = editorBox.current as unknown as HTMLElement | null;
+    const first = seenShown.current === null;
+    const changed = seenShown.current !== shown;
+    seenShown.current = shown;
+    if (first || !changed) return;
+    if (nativeBackAnim()) {
+      // iPhone je natrag odradio svojom gestom i animacijom
+      clearAnim(list);
+      clearAnim(ed);
+      return;
+    }
+    if (shown) {
+      // (popis već blijedi od dodira; ako ne, sad)
+      if (!list?.getAnimations?.().some((a) => a.id === 'bt-page')) animOut(list, 'left', true);
+      animIn(ed, 'right');
+    } else {
+      animIn(list, 'left');
+      animOut(ed, 'right', true, 190);
+    }
+  }, [shown]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const set = (r: React.RefObject<React.ComponentRef<typeof View> | null>, off: boolean) => {
@@ -182,13 +226,13 @@ function ReviewTab() {
             ) : null}
             {/* podsjetnik na dnevni kviz dok nije riješen */}
             {quizLeft ? (
-              <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
                 <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
                 <T size={16} color={C.gold}>→</T>
               </TapRow>
             ) : null}
             {/* natpis + ~40 točaka sa svake strane, na sredini */}
-            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => startNewReview(null, q)} />
+            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { leaveList(); startNewReview(null, q); }} />
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
@@ -206,7 +250,7 @@ function ReviewTab() {
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview, plain],
+    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview, plain, leaveList],
   );
 
 
