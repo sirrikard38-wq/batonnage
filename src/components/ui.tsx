@@ -143,7 +143,7 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
  */
 export type DripPolicy = { drop: number; bubble: number };
 const DripCtx = createContext<DripPolicy | null>(null);
-/** Dio ekrana bez okvira: neodabrane oznake su samo tekst (npr. Traži kad se isključe okviri). */
+/** Dio ekrana bez ispune: neodabrane oznake su samo obrub i tekst (npr. Traži kad se isključe okviri). */
 export const PlainCtx = createContext(false);
 export const DripPolicyProvider = DripCtx.Provider;
 type Fx = 'drip' | 'bubble' | null;
@@ -329,8 +329,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: plain && k <= 0 ? 'transparent' : !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
-        // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (osim bez okvira)
+        borderColor: !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
+        // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (bez ispune: samo obrub)
         backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
         justifyContent: 'center',
