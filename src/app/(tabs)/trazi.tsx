@@ -9,7 +9,8 @@ import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
-import { Btn, Chip, DemoTag, H, Label, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
+import { Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
+import { GlassBottleMark } from '../../components/Spill';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
@@ -127,9 +128,13 @@ export default function SearchTab() {
     [wines, nq, needsProfile, byWine, s.active, s.vals, s.modes]
   );
 
+  // prekidač okvira (čaša i boca u kutu): bez okvira ostaje samo tekst preko pozadine
+  const plain = useApp((st) => st.traziPlain);
+  const setPlain = useApp((st) => st.setTraziPlain);
   return (
+    <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
-    {/* živa pozadina: čaše na stalku koje se sporo njišu s nagibom mobitela */}
+    {/* živa pozadina: pri svakom otvaranju aplikacije jedna od tema s čašama i vinom */}
     <LiveBackground kind="case" top={insets.top} />
     <BatonScroll
       ref={scroller}
@@ -142,7 +147,10 @@ export default function SearchTab() {
     >
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <H size={34}>{t('searchTitle')}</H>
+        <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
+        <Pressable onPress={() => setPlain(!plain)} accessibilityRole="switch" accessibilityState={{ checked: !plain }} accessibilityLabel={t('traziBoxes')} hitSlop={8} style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 0.9 })}>
+          <GlassBottleMark ink={pal.text} wine={pal.sel} full={!plain} size={24} />
+        </Pressable>
         <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} accessibilityState={{ busy }} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>
@@ -150,7 +158,7 @@ export default function SearchTab() {
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
       {/* skenirana etiketa koja još čeka analizu */}
       {scanPhoto ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: PANEL }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: plain ? 'transparent' : C.line, backgroundColor: plain ? 'transparent' : PANEL }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
           <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
@@ -234,7 +242,7 @@ export default function SearchTab() {
         <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (
-        <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: PANEL }}>
+        <View style={{ gap: 12, padding: 12, borderRadius: 16, backgroundColor: plain ? 'transparent' : PANEL }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
             {LEVELS.map((lv, i) => {
               const on = lvl === i + 1;
@@ -273,7 +281,7 @@ export default function SearchTab() {
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+          <TapRow key={w.id} onPress={() => router.push({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? 'transparent' : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={21}>{w.name}</H>
@@ -302,5 +310,6 @@ export default function SearchTab() {
       </View>
     </BatonScroll>
     </View>
+    </PlainCtx.Provider>
   );
 }

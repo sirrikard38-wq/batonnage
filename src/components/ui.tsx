@@ -143,6 +143,8 @@ function useDrip(fire: number, w: number, h: number, mode: 'drip' | 'splash'): D
  */
 export type DripPolicy = { drop: number; bubble: number };
 const DripCtx = createContext<DripPolicy | null>(null);
+/** Dio ekrana bez okvira: neodabrane oznake su samo tekst (npr. Traži kad se isključe okviri). */
+export const PlainCtx = createContext(false);
 export const DripPolicyProvider = DripCtx.Provider;
 type Fx = 'drip' | 'bubble' | null;
 function roll(p: DripPolicy): Fx {
@@ -297,6 +299,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   const seed = useSeed();
   // pri odabiru kapne par kapljica (15 % šanse; u analizi prema razini, Profesionalac ponekad dobije mjehuriće)
   const policy = useContext(DripCtx);
+  const plain = useContext(PlainCtx);
   const [fire, setFire] = useState(0);
   const [bfire, setBfire] = useState(0);
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, 'drip');
@@ -326,9 +329,9 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
-        // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine
-        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : 'rgba(16,8,14,0.6)',
+        borderColor: plain && k <= 0 ? 'transparent' : !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
+        // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (osim bez okvira)
+        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,

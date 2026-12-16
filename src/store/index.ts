@@ -245,6 +245,9 @@ type AppState = {
   /** Žive pozadine prate nagib mobitela: null = nije birano (iPhone tada ne pita), true/false = izbor u postavkama. */
   tiltPref: boolean | null;
   setTiltPref: (on: boolean) => void;
+  /** Traži bez okvira (samo tekst preko pozadine). */
+  traziPlain: boolean;
+  setTraziPlain: (on: boolean) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
@@ -501,6 +504,8 @@ export const useApp = create<AppState>()(
       setAppIcon: (appIcon) => set({ appIcon }),
       tiltPref: null,
       setTiltPref: (tiltPref) => set({ tiltPref }),
+      traziPlain: false,
+      setTraziPlain: (traziPlain) => set({ traziPlain }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -531,7 +536,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

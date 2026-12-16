@@ -77,3 +77,28 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
     </Pressable>
   );
 }
+
+/** Mala mirna ikona čaše i boce (kao uz naziv stavke); `full` = vino u čaši. */
+export function GlassBottleMark({ ink, wine, full = true, size = 26 }: { ink: string; wine: string; full?: boolean; size?: number }) {
+  const id = 'gb' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <Svg width={size} height={size * (31 / 30)} viewBox="-3 -10.5 30 34">
+      <Defs>
+        <ClipPath id={id}>
+          <Path d={BOWL} />
+        </ClipPath>
+      </Defs>
+      <G transform="translate(-3 3) scale(0.85)">
+        {full ? (
+          <G clipPath={`url(#${id})`}>
+            <Path d="M3 8 Q7.5 6.8 12 8 T21 8 V16 H3Z" fill={wine} />
+          </G>
+        ) : null}
+        <Path d={BOWL} fill="none" stroke={ink} strokeWidth={1.4} />
+        <Path d={STEM} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
+      </G>
+      <Path d="M15 -6 H19 V0 C21 1.2 21 2.4 21 4 V12 H13 V4 C13 2.4 13 1.2 15 0Z" fill="#2B4A2E" stroke={ink} strokeWidth={1} />
+      <Rect x={15} y={-8} width={4} height={2.4} rx={0.6} fill="#F0C27B" />
+    </Svg>
+  );
+}
