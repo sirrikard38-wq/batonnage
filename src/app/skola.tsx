@@ -102,6 +102,8 @@ export default function Skola() {
         ]}
         pos={pos}
         loop={false}
+        // lekcije se slažu tek kad im se priđe (i ostaju složene) – otvaranje Škole je zato brzo
+        eager={false}
       />
     </BatonScroll>
     </PageBackground>

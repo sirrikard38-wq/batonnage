@@ -222,7 +222,9 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
           filled = true;
         }
       }
-      stepWine(wine, (rollDeg * Math.PI) / 180, dt, v === 'valovi' ? 1 : 0.3, fill >= 1 ? SPILL : 0);
+      // (kad se crta rjeđe, vino se računa u dva kraća koraka – kreće se jednako brzo i mirno)
+      const sub = dt > 0.045 ? 2 : 1;
+      for (let q = 0; q < sub; q++) stepWine(wine, (rollDeg * Math.PI) / 180, dt / sub, v === 'valovi' ? 1 : 0.3, fill >= 1 ? SPILL : 0);
       g.drawImage(F.base, 0, 0, w, h);
       if (v === 'crta') {
         g.save();

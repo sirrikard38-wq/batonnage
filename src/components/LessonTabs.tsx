@@ -3,7 +3,7 @@ import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollV
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { body, C } from '../theme';
 import type { PosChannel } from './parts';
-import { blob } from './liquid';
+import { blob, useLiquidClock } from './liquid';
 import { usePal } from './ui';
 
 const H = 34;
@@ -16,6 +16,12 @@ const DROP_LIFE = 0.7;
 
 type Drop = { x: number; y: number; vx: number; vy: number; r: number; age: number };
 type Frame = { L: number; R: number; t: number; v: number; tw: number; drops: Drop[] };
+
+/** Sama kapljica: lagano se njiše po zajedničkom satu tekućina (osvježava se samo ona, ne cijela traka naziva). */
+const TabsBlob = React.memo(function TabsBlob({ L, R, top, bot, amp, lead, fill }: { L: number; R: number; top: number; bot: number; amp: number; lead: number; fill: string }) {
+  const t = useLiquidClock(true);
+  return <Path d={blob(L, R, top, bot, t, amp, lead)} fill={fill} />;
+});
 
 /**
  * Nazivi kategorija s pozadinom od „tekućine” koja klizi razmjerno povlačenju stranica:
@@ -44,8 +50,11 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   const w = a ? a.w + (b.w - a.w) * f : 0;
   const ready = !!a;
 
+  // petlja tekućine radi samo dok se tekućina kreće; nova meta je ponovno pokrene
+  const kick = useRef<() => void>(() => {});
   useEffect(() => {
     tgt.current = ready ? { x, w } : null;
+    kick.current();
   }, [ready, x, w]);
 
   // redak naziva klizi istovremeno s pozadinom (odabrani naziv u sredini, koliko rubovi dopuštaju)
@@ -59,7 +68,6 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   useEffect(() => {
     let raf = 0;
     let last = 0;
-    let lastDraw = 0;
     const s = { L: NaN, R: NaN, vL: 0, vR: 0, drops: [] as Drop[] };
     // svaki prelazak (od mirovanja do mirovanja) jednom „baci novčić”: 50 % šanse za kapljice
     let moving = false;
@@ -73,10 +81,13 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     const LEAD = [700, 36] as const;
     const TRAIL = [180, 20] as const;
     const REST = [300, 14] as const;
+    let running = false;
     const step = (now: number) => {
-      raf = requestAnimationFrame(step);
       const tg = tgt.current;
-      if (!tg) return;
+      if (!tg) {
+        running = false;
+        return;
+      }
       const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
       last = now;
       const tL = tg.x;
@@ -133,14 +144,30 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
       }
       s.drops = s.drops.filter((d) => d.age < DROP_LIFE && d.y < TOTAL + 4);
       const busy = Math.abs(s.vL) + Math.abs(s.vR) > 2 || Math.abs(tL - s.L) + Math.abs(tR - s.R) > 0.3 || s.drops.length > 0;
-      // u mirovanju dovoljno ~20 sličica u sekundi za lagano njihanje
-      if (busy || now - lastDraw > 50) {
-        lastDraw = now;
+      if (busy) {
         setFr({ L: s.L, R: s.R, t: now / 1000, v: vC, tw: tg.w, drops: s.drops.map((d) => ({ ...d })) });
+        raf = requestAnimationFrame(step);
+      } else {
+        // stala je: zadnja sličica točno na mjestu, pa petlja miruje (lagano njihanje crta sama kapljica)
+        s.L = tL;
+        s.R = tR;
+        s.vL = s.vR = 0;
+        running = false;
+        last = 0;
+        setFr({ L: tL, R: tR, t: now / 1000, v: 0, tw: tg.w, drops: [] });
       }
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    kick.current = () => {
+      if (running) return;
+      running = true;
+      last = 0;
+      raf = requestAnimationFrame(step);
+    };
+    kick.current();
+    return () => {
+      cancelAnimationFrame(raf);
+      kick.current = () => {};
+    };
   }, []);
 
   const chip = (l: string, i: number, top: boolean) => (
@@ -190,7 +217,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     liquid = (
       <>
         <Svg pointerEvents="none" width={cw} height={TOTAL} style={{ position: 'absolute', top: 0, left: 0 }}>
-          <Path d={blob(fr.L, fr.R, PT + sq / 2, PT + H - sq / 2, fr.t, amp, lead)} fill={pal.sel} />
+          <TabsBlob L={fr.L} R={fr.R} top={PT + sq / 2} bot={PT + H - sq / 2} amp={amp} lead={lead} fill={pal.sel} />
           {fr.drops.filter((d) => d.age >= 0).map((d, k) => (
             <Circle key={k} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / DROP_LIFE) * 0.5)} fill={pal.sel} fillOpacity={Math.max(0, 1 - d.age / DROP_LIFE)} />
           ))}

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Modal, Platform, Pressable, Text, TextInput, View, ViewInstance } from 'react-native';
-import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
+import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
 import { lessonForItem } from '../data/skola';
@@ -25,7 +25,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, SlideChips } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, SlideChips, usePalAt } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -68,6 +68,103 @@ type Props = {
 };
 
 /** Obrazac recenzije: čaša, kotač kategorija i stavke s ponuđenim odgovorima. */
+const NO_VALUES: string[] = [];
+
+type ItemBlockProps = {
+  item: Item;
+  /** udaljenost od kotača (jačina boje slova) */
+  d: number;
+  lang: Lang;
+  type: WineType;
+  chosen: string[];
+  /** odabrane skupine aroma (samo za stavku „arome”) */
+  groups: string[];
+  stage: PourStage;
+  adding: boolean;
+  text: string;
+  wordErr: string | null;
+  onToggle: (item: Item, id: string) => void;
+  onStage: (key: string) => void;
+  onAdding: (key: string | null) => void;
+  onText: (v: string) => void;
+  onAddCustom: (item: Item) => void;
+};
+
+/**
+ * Jedna stavka analize (naslov, objašnjenje i odgovori). Slaže se iznova samo kad se promijeni baš ona
+ * (odabrani odgovor, otvoreno objašnjenje…), a ne pri svakom dodiru bilo gdje u analizi ili promjeni kategorije.
+ */
+const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, groups, stage, adding, text, wordErr, onToggle, onStage, onAdding, onText, onAddCustom }: ItemBlockProps) {
+  const { t } = useT();
+  const pi = usePalAt(d);
+  const opts = useMemo(() => (item.key === 'arome' ? aromasForGroups(groups, chosen) : optionsFor(item, type)), [item, groups, chosen, type]);
+  const customs = chosen.filter((x) => x.startsWith('x:'));
+  return (
+            <Tone d={d}>
+            <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+              {/* naziv stavke centriran ispod naziva kategorije; boca i čaša sa strane (četiri dodira u krug) */}
+              <PourTitle
+                label={tr(item.label, lang)}
+                stage={stage}
+                ink={pi.text}
+                wine={pi.sel}
+                onPress={() => onStage(item.key)}
+              />
+              {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
+              {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
+              {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
+              {stageOpen(stage) ? (
+                <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+                  <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
+                  <Pressable onPress={() => openPage({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
+                    <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
+                  </Pressable>
+                </View>
+              ) : null}
+              {item.key === 'arome'
+                ? // arome složene po podskupinama (agrumi, svježe voće, cvijeće…)
+                  AROMA_SUBS.filter((sg) => opts.some((op) => op.sub === sg.id)).map((sg) => (
+                    <View key={sg.id} style={{ alignItems: 'center', gap: 6, width: '100%' }}>
+                      <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.4, color: pi.muted, marginTop: 4 }]}>{tr(sg, lang).toUpperCase()}</Text>
+                      <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                        {opts.filter((op) => op.sub === sg.id).map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => onToggle(item, op.id)} />)}
+                      </Row>
+                    </View>
+                  ))
+                : null}
+              {item.multi || item.custom ? (
+              <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => onToggle(item, op.id)} />)}
+                {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => onToggle(item, cv)} />)}
+                {item.custom && !adding ? <Chip small label={t('ownAnswer')} dashed onPress={() => onAdding(item.key)} /> : null}
+              </Row>
+              ) : (
+                // jedan odgovor: ispuna klizne od starog do novog odgovora, kroz sve između
+                <SlideChips small center items={opts.map((op) => ({ id: op.id, label: op[lang] }))} value={chosen[0]} onPick={(id) => onToggle(item, id)} />
+              )}
+              {adding ? (
+                <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
+                  <TextInput
+                    value={text}
+                    onChangeText={onText}
+                    maxLength={40}
+                    placeholder={t('ownPlaceholder')}
+                    placeholderTextColor={C.dim}
+                    autoFocus
+                    onSubmitEditing={() => onAddCustom(item)}
+                    style={[body(500), { flex: 1, height: 42, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: C.panel }]}
+                  />
+                  <Btn label={t('add')} onPress={() => onAddCustom(item)} style={{ minHeight: 42 }} />
+                </Row>
+              ) : null}
+              {adding && wordErr ? (
+                <T size={12} color={C.danger} center>{wordErr}</T>
+              ) : null}
+            </View>
+            </Tone>
+  );
+});
+
 export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto }: Props) {
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
@@ -237,23 +334,39 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setPhotoMsg(null);
   };
 
-  const toggle = (item: Item, id: string) => {
-    const cur = draft.values[item.key] || [];
+  // zabranjene riječi (prostote, mržnja) u bilješkama ili vlastitim odgovorima: ne sprema se
+  const [wordErr, setWordErr] = useState<string | null>(null);
+  // rukovatelji stavki su stalni (čitaju najnovije stanje iz referenci), pa se neizmijenjene stavke ne slažu iznova
+  const latest = useRef({ onChange, text, t });
+  useEffect(() => {
+    latest.current = { onChange, text, t };
+  });
+  const toggle = useCallback((item: Item, id: string) => {
+    const values = draftRef.current.values;
+    const cur = values[item.key] || [];
     const next = item.multi ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : cur[0] === id ? [] : [id];
-    onChange({ values: { ...draft.values, [item.key]: next } });
-  };
-  const addCustom = (item: Item) => {
-    const v = text.trim();
+    latest.current.onChange({ values: { ...values, [item.key]: next } });
+  }, []);
+  const addCustom = useCallback((item: Item) => {
+    const v = latest.current.text.trim();
     const blocked = findBlocked(v);
-    setWordErr(blocked ? t('badWords', { w: blocked }) : null);
+    setWordErr(blocked ? latest.current.t('badWords', { w: blocked }) : null);
     if (blocked) return;
-    const cur = draft.values[item.key] || [];
+    const values = draftRef.current.values;
+    const cur = values[item.key] || [];
     const id = 'x:' + v;
     // isti vlastiti odgovor dvaput se ne dodaje; kod „jednog odgovora” vlastiti odgovor zamjenjuje odabrani
-    if (v && !cur.includes(id)) onChange({ values: { ...draft.values, [item.key]: item.multi ? [...cur, id] : [id] } });
+    if (v && !cur.includes(id)) latest.current.onChange({ values: { ...values, [item.key]: item.multi ? [...cur, id] : [id] } });
     setAdding(null);
     setText('');
-  };
+  }, []);
+  const stageNext = useCallback((key: string) => setStages((st) => ({ ...st, [key]: nextStage(st[key] || 0) })), []);
+  const startAdding = useCallback((key: string | null) => {
+    setAdding(key);
+    setText('');
+  }, []);
+  const grupe = draft.values.grupe;
+  const aromaGroups = useMemo(() => (grupe || []).filter((g) => !g.startsWith('x:')), [grupe]);
   // Spremi: prvo provjera obaveznih polja, pa prozor „Javno ili Privatno”
   const [ask, setAsk] = useState(false);
   // brojke uz razine: koliko stavki ima svaka razina (pojave se na dodir, ~3 s, pa nestanu)
@@ -271,8 +384,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       Animated.timing(countsFade, { toValue: 0, duration: 500, useNativeDriver: false }).start();
     }, 250 + 2000);
   };
-  // zabranjene riječi (prostote, mržnja) u bilješkama ili vlastitim odgovorima: ne sprema se
-  const [wordErr, setWordErr] = useState<string | null>(null);
   const save = () => {
     const blocked = findBlockedIn(draft.notes, ...Object.values(draft.values).flat().filter((v) => v.startsWith('x:')).map((v) => v.slice(2)));
     setWordErr(blocked ? t('badWords', { w: blocked }) : null);
@@ -512,77 +623,26 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             </View>
           </Tone>
         ) : null}
-        {its.map((item, idx) => {
-          const pi = P(itemD(idx));
-          const chosen = draft.values[item.key] || [];
-          const groups = (draft.values.grupe || []).filter((g) => !g.startsWith('x:'));
-          const opts = item.key === 'arome' ? aromasForGroups(groups, chosen) : optionsFor(item, type);
-          const customs = chosen.filter((x) => x.startsWith('x:'));
-          return (
-            <Tone key={item.key} d={itemD(idx)}>
-            <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              {/* naziv stavke centriran ispod naziva kategorije; boca i čaša sa strane (četiri dodira u krug) */}
-              <PourTitle
-                label={tr(item.label, lang)}
-                stage={stages[item.key] || 0}
-                ink={pi.text}
-                wine={pi.sel}
-                onPress={() => setStages((st) => ({ ...st, [item.key]: nextStage(st[item.key] || 0) }))}
-              />
-              {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
-              {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
-              {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
-              {stageOpen(stages[item.key] || 0) ? (
-                <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
-                  <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
-                  <Pressable onPress={() => openPage({ pathname: '/skola', params: { t: lessonForItem(item.key, item.cat) } })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
-                    <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
-                  </Pressable>
-                </View>
-              ) : null}
-              {item.key === 'arome'
-                ? // arome složene po podskupinama (agrumi, svježe voće, cvijeće…)
-                  AROMA_SUBS.filter((sg) => opts.some((op) => op.sub === sg.id)).map((sg) => (
-                    <View key={sg.id} style={{ alignItems: 'center', gap: 6, width: '100%' }}>
-                      <Text style={[body(700), { fontSize: 10.5, letterSpacing: 1.4, color: pi.muted, marginTop: 4 }]}>{tr(sg, lang).toUpperCase()}</Text>
-                      <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                        {opts.filter((op) => op.sub === sg.id).map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
-                      </Row>
-                    </View>
-                  ))
-                : null}
-              {item.multi || item.custom ? (
-              <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
-                {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
-                {item.custom && adding !== item.key ? <Chip small label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
-              </Row>
-              ) : (
-                // jedan odgovor: ispuna klizne od starog do novog odgovora, kroz sve između
-                <SlideChips small center items={opts.map((op) => ({ id: op.id, label: op[lang] }))} value={chosen[0]} onPick={(id) => toggle(item, id)} />
-              )}
-              {adding === item.key ? (
-                <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
-                  <TextInput
-                    value={text}
-                    onChangeText={setText}
-                    maxLength={40}
-                    placeholder={t('ownPlaceholder')}
-                    placeholderTextColor={C.dim}
-                    autoFocus
-                    onSubmitEditing={() => addCustom(item)}
-                    style={[body(500), { flex: 1, height: 42, borderRadius: 999, borderWidth: 1, borderColor: C.chipLine, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: C.panel }]}
-                  />
-                  <Btn label={t('add')} onPress={() => addCustom(item)} style={{ minHeight: 42 }} />
-                </Row>
-              ) : null}
-              {adding === item.key && wordErr ? (
-                <T size={12} color={C.danger} center>{wordErr}</T>
-              ) : null}
-            </View>
-            </Tone>
-          );
-        })}
+        {its.map((item, idx) => (
+          <ItemBlock
+            key={item.key}
+            item={item}
+            d={itemD(idx)}
+            lang={lang}
+            type={type}
+            chosen={draft.values[item.key] || NO_VALUES}
+            groups={item.key === 'arome' ? aromaGroups : NO_VALUES}
+            stage={stages[item.key] || 0}
+            adding={adding === item.key}
+            text={adding === item.key ? text : ''}
+            wordErr={adding === item.key ? wordErr : null}
+            onToggle={toggle}
+            onStage={stageNext}
+            onAdding={startAdding}
+            onText={setText}
+            onAddCustom={addCustom}
+          />
+        ))}
         {c === 3 ? (
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>

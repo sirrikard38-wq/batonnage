@@ -12,7 +12,7 @@ import { useApp } from '../store';
 import { traziScene } from './bg/trazi';
 import { bgState } from './bgState';
 import { animIn, clearAnim, nativeBackAnim, setTop } from './pageAnim';
-import { FAST, onFrames } from './frameClock';
+import { FAST, onFrames, SLOW } from './frameClock';
 import { RGB, Scene, TextBox } from './bg/common';
 import { etiketa } from './bg/etiketa';
 import { podrum } from './bg/podrum';
@@ -167,8 +167,9 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
       if (halo) el.parentElement?.removeAttribute('data-halo');
     };
     if (still) return stop;
-    // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak)
-    const off = onFrames(FAST, (now) => {
+    // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak);
+    // zatamnjena pozadina otvorene stranice upola rjeđe – tamo je glavno čitanje i skrolanje
+    const off = onFrames(dim !== undefined ? SLOW : FAST, (now) => {
       // Podrum se vozi okretanjem mobitela kao volana; ostale pozadine prate nagib lijevo-desno
       const tilt = kind === 'podrum' ? readRoll() : readTilt();
       // dok kartice klize, pozadine miruju (svaka je već nacrtana) – klizanje dobije cijelu sličicu

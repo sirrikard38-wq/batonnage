@@ -2,7 +2,7 @@
 // Svaka se osvježava u istoj sličici kao i ostale, pa između njih ostaju sasvim mirne sličice –
 // preglednik ne mora svaku sličicu ponovno slagati i iscrtavati stranicu, i listanje ostaje glatko.
 
-type Sub = { ms: number; fn: (now: number) => void };
+type Sub = { ms: number; fn: (now: number, slow: boolean) => void };
 const subs = new Set<Sub>();
 let raf = 0;
 let frame = 0;
@@ -20,13 +20,14 @@ function loop(now: number) {
   subs.forEach((s) => {
     // svaka n-ta sličica: brojevi su višekratnici jedni drugih (2, 4 …), pa se osvježavanja poklapaju
     const every = Math.max(1, Math.round(s.ms / period));
-    if (frame % every === 0) s.fn(now);
+    // drugi podatak: je li ovo ujedno i sličica sporog ritma (tko miruje, može raditi samo u njima)
+    if (frame % every === 0) s.fn(now, frame % Math.max(1, Math.round(SLOW / period)) === 0);
   });
   raf = subs.size ? requestAnimationFrame(loop) : 0;
 }
 
 /** Zovi `fn` otprilike svakih `ms` milisekundi, uvijek u zajedničkim sličicama; vraća odjavu. */
-export function onFrames(ms: number, fn: (now: number) => void): () => void {
+export function onFrames(ms: number, fn: (now: number, slow: boolean) => void): () => void {
   const s: Sub = { ms, fn };
   subs.add(s);
   if (!raf && typeof requestAnimationFrame !== 'undefined') {

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
@@ -304,6 +304,37 @@ type ChipProps = {
   onSize?: (l: { x: number; y: number; width: number; height: number }) => void;
 };
 
+// Web: širinu gumba drži nevidljivi podebljani natpis iz CSS-a (odabir ne mijenja veličinu gumba ni pomiče redak),
+// pa gumbu treba samo jedan natpis. Kad se učitaju fontovi, veličine se izmjere iznova.
+let chipCss = false;
+function ensureChipCss() {
+  if (chipCss || typeof document === 'undefined') return;
+  chipCss = true;
+  const st = document.createElement('style');
+  st.textContent = '[data-bold]::after{content:attr(data-bold);display:block;font-weight:700;height:0;visibility:hidden;overflow:hidden;pointer-events:none;user-select:none}';
+  document.head.appendChild(st);
+}
+let fontsTick = 0;
+const fontSubs = new Set<() => void>();
+let fontsWatched = false;
+function watchFonts(f: () => void) {
+  fontSubs.add(f);
+  if (!fontsWatched && typeof document !== 'undefined' && document.fonts) {
+    fontsWatched = true;
+    const bump = () => {
+      fontsTick++;
+      fontSubs.forEach((g) => g());
+    };
+    document.fonts.addEventListener?.('loadingdone', bump);
+    void document.fonts.ready.then(bump);
+  }
+  return () => void fontSubs.delete(f);
+}
+/** Raste svaki put kad se učita neki font (tada se širine natpisa mijenjaju). */
+export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTick, () => 0);
+
+const WEB = Platform.OS === 'web';
+
 export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, ref, slid, onSize }: ChipProps) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
@@ -324,22 +355,48 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, re
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, 'drip');
   const bubbles = useBubbles(bfire, sz ? sz.w : 0, sz ? sz.h : 0);
   const liquid = !!sz;
+  // Web: veličina gumba mjeri se samo kad treba (odabran je ili iz njega kaplje), ne za svaki gumb na stranici –
+  // stotinu neodabranih odgovora tako ne košta ništa.
+  const own = useRef<React.ComponentRef<typeof View> | null>(null);
+  const fonts = useFontsTick();
+  const measure = useCallback(() => {
+    const el = own.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (w && h) setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
+  }, []);
+  const needs = lit || fire > 0 || bfire > 0;
+  useLayoutEffect(() => {
+    // mjerenje rasporeda prije iscrtavanja (ispuna mora odmah biti točne veličine)
+    if (WEB && needs) measure();
+  }, [needs, label, small, fonts, measure]);
+  if (WEB) ensureChipCss();
   return (
     <Pressable
-      ref={ref}
+      ref={(el) => {
+        own.current = el;
+        if (typeof ref === 'function') ref(el);
+        else if (ref) (ref as { current: React.ComponentRef<typeof View> | null }).current = el;
+      }}
       onPress={() => {
         if (on === false && !dashed) {
           const fx = policy ? roll(policy) : Math.random() < 0.15 ? 'drip' : null;
+          if (fx && WEB) measure();
           if (fx === 'drip') setFire((f) => f + 1);
           else if (fx === 'bubble') setBfire((f) => f + 1);
         }
         onPress?.();
       }}
-      onLayout={(e) => {
-        const { width: w, height: h } = e.nativeEvent.layout;
-        setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
-        onSize?.(e.nativeEvent.layout);
-      }}
+      onLayout={
+        WEB
+          ? undefined
+          : (e) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
+              onSize?.(e.nativeEvent.layout);
+            }
+      }
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       accessibilityLabel={accessibilityLabel || label}
@@ -361,12 +418,16 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, re
       })}
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
-      {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
-      <View>
-        <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
-        <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
-      </View>
+      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
+      {WEB ? (
+        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
+      ) : (
+        // širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak
+        <View>
+          <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
+          <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -418,6 +479,22 @@ const LEAD = [700, 36] as const;
 const TRAIL = [220, 22] as const;
 const REST = [300, 14] as const;
 
+/** Sami oblici tekućine kliznog izbora: lagano se njišu po zajedničkom satu (osvježavaju se samo oni). */
+const SlideBlobs = React.memo(function SlideBlobs({ segs, k, fill, speed, stretch, lead, seed }: { segs: { x: number; y: number; w: number; h: number; row: number }[]; k: number; fill: string; speed: number; stretch: number; lead: number; seed: number }) {
+  const t = useLiquidClock(k > 0) + seed;
+  return (
+    <>
+      {segs.map((g) => {
+        // uzak ostatak (istječe iz retka ili tek ulazi) se stisne u kap; rastegnuta tekućina se malo stanji
+        const hh = (g.w >= g.h ? g.h : g.h * (0.45 + 0.55 * (g.w / g.h))) - Math.min(4, stretch * 0.1);
+        const top = g.y + (g.h - hh) / 2;
+        const amp = 0.6 * Math.min(1, g.h / 24) + Math.min(1.8, speed / 280);
+        return <Path key={g.row} d={blob(g.x - 0.5, g.x + g.w + 0.5, top - 0.5, top + hh + 0.5, t, amp, lead, g.h < 16 ? 0.06 : 0.03)} fill={fill} fillOpacity={k} />;
+      })}
+    </>
+  );
+});
+
 /**
  * Tekućina kliznog izbora: jedna zlatna ispuna koja od starog odgovora klizne do novog (kroz sve između),
  * sa sjajem i tamnim slovima preko nje. Kad ništa nije odabrano, izblijedi; kad se odabere prvi put, upali se.
@@ -438,7 +515,6 @@ function SlideLiquid({ boxes, index, layoutKey, labels, small, join }: { boxes: 
   useEffect(() => {
     latest.current = track;
   });
-  const clock = useLiquidClock(k > 0);
 
   // odabran je drugi odgovor: tekućina klizne do njega (prvi odabir i promjena rasporeda samo je postave)
   useEffect(() => {
@@ -523,7 +599,6 @@ function SlideLiquid({ boxes, index, layoutKey, labels, small, join }: { boxes: 
   const pending = !sliding && index >= 0 && sel.from >= 0 && sel.from !== index && !(anim && anim.key === layoutKey && anim.to === index);
   const fr = sliding || (pending ? (anim && anim.key === layoutKey && anim.to === sel.from && !anim.done ? anim : rest(sel.from)) : rest(index >= 0 ? index : sel.from));
   if (!fr) return null;
-  const t = clock + seed;
   const speed = Math.abs(fr.v);
   const stretch = Math.max(0, fr.R - fr.L - fr.tw);
   const lead = Math.max(-0.2, Math.min(0.2, fr.v / 2600));
@@ -542,13 +617,7 @@ function SlideLiquid({ boxes, index, layoutKey, labels, small, join }: { boxes: 
         <View key={'g' + g.row} style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.h / 2, shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
       ))}
       <Svg pointerEvents="none" width={W} height={HH} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-        {segs.map((g) => {
-          // uzak ostatak (istječe iz retka ili tek ulazi) se stisne u kap; rastegnuta tekućina se malo stanji
-          const hh = (g.w >= g.h ? g.h : g.h * (0.45 + 0.55 * (g.w / g.h))) - Math.min(4, stretch * 0.1);
-          const top = g.y + (g.h - hh) / 2;
-          const amp = 0.6 * Math.min(1, g.h / 24) + Math.min(1.8, speed / 280);
-          return <Path key={g.row} d={blob(g.x - 0.5, g.x + g.w + 0.5, top - 0.5, top + hh + 0.5, t, amp, lead, g.h < 16 ? 0.06 : 0.03)} fill={pal.sel} fillOpacity={k} />;
-        })}
+        <SlideBlobs segs={segs} k={k} fill={pal.sel} speed={speed} stretch={stretch} lead={lead} seed={seed} />
       </Svg>
       {/* slova preko tekućine su tamna (drugi sloj natpisa, odrezan na tekućinu) */}
       {segs.map((g) => {
@@ -590,6 +659,8 @@ export function SlideChips({ items, value, onPick, small, center, gap = 6, rowGa
   // mjerenje rasporeda prije iscrtavanja (da odabrani odgovor ni na tren ne izgleda neodabrano)
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useLayoutEffect(measure);
+  // (učitani font mijenja širine natpisa: tada se sve iscrta i izmjeri iznova)
+  useFontsTick();
   const index = items.findIndex((it) => it.id === value);
   const labels = items.map((it) => it.label);
   return (

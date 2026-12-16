@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
@@ -6,6 +6,7 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
+import { LiquidPause } from './liquid';
 import { LiquidView, useLit, usePal } from './ui';
 
 /** Traka s čašama: naslov ČAŠA, ime odabrane čaše iznad nje i razmaknute čaše bez okvira. */
@@ -133,11 +134,47 @@ export function makePosChannel(): PosChannel {
   };
 }
 
-export function Pager({ width, index, onIndex, pages, pos, loop = true }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean }) {
+export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = true }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean; /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */ eager?: boolean }) {
   const n = pages.length;
   const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
   const ref = useRef<ScrollViewInstance>(null);
   const [heights, setHeights] = useState<number[]>([]);
+  const paused = useContext(LiquidPause);
+  // Mjesta (stranice i njihove kopije na krajevima kruga) koja su već složena. Odmah se složi samo trenutna
+  // stranica (otvaranje je zato brzo), odmah zatim – jedna po jedna – njene susjedne, a ostale dok aplikacija
+  // miruje. Jednom složena stranica ostaje.
+  const [mounted, setMounted] = useState<number[]>([]);
+  const total = loop ? n + 2 : n;
+  useEffect(() => {
+    const here = index + off;
+    const near = [here, here + 1, here - 1].filter((k) => k >= 0 && k < total);
+    // (u krugu: nakon povlačenja preko kraja tiho se skače na pravu zadnju / prvu stranicu – i ona je „susjedna”)
+    if (loop && index === 0) near.push(n);
+    if (loop && index === n - 1) near.push(1);
+    const all = eager ? [...near, ...Array.from({ length: total }, (_, k) => k)] : near;
+    const next = all.find((k) => !mounted.includes(k));
+    if (next === undefined) return;
+    if (next === here) {
+      // trenutna je već na ekranu (složena u ovom iscrtavanju): samo je zapamti
+      const id = setTimeout(() => setMounted((m) => (m.includes(next) ? m : [...m, next])), 0);
+      return () => clearTimeout(id);
+    }
+    const isNear = near.includes(next);
+    const w = typeof window !== 'undefined' ? (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }) : null;
+    let idle = 0;
+    const add = () => setMounted((m) => (m.includes(next) ? m : [...m, next]));
+    const wait = setTimeout(
+      () => {
+        if (w?.requestIdleCallback) idle = w.requestIdleCallback(add, { timeout: isNear ? 300 : 1500 });
+        else add();
+      },
+      isNear ? 120 : 400,
+    );
+    return () => {
+      clearTimeout(wait);
+      if (idle) w?.cancelIdleCallback?.(idle);
+    };
+  }, [index, off, loop, n, total, mounted, eager]);
   const shown = useRef(index);
   const busy = useRef(false);
   const lastX = useRef(0);
@@ -216,6 +253,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
   };
   if (!width) return null;
   const slots = loop ? [n - 1, ...pages.map((_, i) => i), 0] : pages.map((_, i) => i);
+  const isOn = (k: number) => k === index + off || mounted.includes(k);
   return (
     <ScrollView
       ref={ref}
@@ -241,7 +279,8 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true }: { widt
                 }
           }
         >
-          {pages[pi]}
+          {/* tekuće animacije žive samo na stranici koja se gleda */}
+          {isOn(k) ? <LiquidPause.Provider value={paused || k !== index + off}>{pages[pi]}</LiquidPause.Provider> : null}
         </View>
       ))}
     </ScrollView>

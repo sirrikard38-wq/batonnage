@@ -12,9 +12,14 @@ const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 /** Mala okrugla „kapljica” (tekući krug) za crteže. */
 const drop = (cx: number, cy: number, r: number, tt: number) => blob(cx - r, cx + r, cy - r, cy + r, tt, 0.3, 0, 0.08);
 
+/** Kapljica koja se sama lagano njiše (osvježava se samo ona, ne cijeli crtež oko nje). */
+const Drop = React.memo(function Drop({ cx, cy, r, phase = 0, fill }: { cx: number; cy: number; r: number; phase?: number; fill: string }) {
+  const tick = useLiquidClock(true);
+  return <Path d={drop(cx, cy, r, tick + phase)} fill={fill} />;
+});
+
 export function Vaga({ lang }: { lang: Lang }) {
   const pal = usePal();
-  const tick = useLiquidClock(true);
   const soft = [tx(lang, 'Šećeri', 'Sugar'), tx(lang, 'Alkohol', 'Alcohol'), tx(lang, 'Viši alkoholi', 'Glycerol')];
   const hard = [tx(lang, 'Kiselost', 'Acidity'), tx(lang, 'Tanini', 'Tannin'), tx(lang, 'Mineralnost', 'Minerality')];
   const [v, setV] = useState([1, 2, 1, 2, 1, 1]);
@@ -54,7 +59,7 @@ export function Vaga({ lang }: { lang: Lang }) {
               <Path d={`M${pan.x} ${pan.y} L${pan.x - 26} ${pan.y + 38} M${pan.x} ${pan.y} L${pan.x + 26} ${pan.y + 38}`} stroke={C.dim} strokeWidth={1.2} />
               <Path d={`M${pan.x - 32} ${pan.y + 38} Q${pan.x} ${pan.y + 56} ${pan.x + 32} ${pan.y + 38} Z`} fill={C.line2} stroke={pal.sel} strokeWidth={1.5} />
               {Array.from({ length: pan.n }).map((_, j) => (
-                <Path key={j} d={drop(pan.x - 20 + (j % 5) * 10, pan.y + 33 - Math.floor(j / 5) * 9, 4, tick + j * 1.3 + k * 5)} fill={k === 0 ? '#E8CF6A' : '#9B1B30'} />
+                <Drop key={j} cx={pan.x - 20 + (j % 5) * 10} cy={pan.y + 33 - Math.floor(j / 5) * 9} r={4} phase={j * 1.3 + k * 5} fill={k === 0 ? '#E8CF6A' : '#9B1B30'} />
               ))}
               <SvgText x={pan.x} y={pan.y + 66} fill={C.muted} fontSize={10} fontWeight="700" textAnchor="middle" fontFamily={body(700).fontFamily as string}>{pan.label}</SvgText>
             </G>
@@ -75,7 +80,6 @@ export function Vaga({ lang }: { lang: Lang }) {
 /** Krivulja razvoja vina: dodirni godinu i vidi u kojem je stupnju. */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
-  const tick = useLiquidClock(true);
   const [year, setYear] = useState(5);
   const W = 300;
   const H = 150;
@@ -97,7 +101,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
             <SvgText key={x} x={px(x)} y={H - 8} fill={x === year ? pal.selText : C.dim} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SvgText>
           ))}
           <Line x1={px(year)} y1={py(q(year))} x2={px(year)} y2={H - 22} stroke={pal.sel} strokeWidth={1} strokeDasharray="3 3" />
-          <Path d={drop(px(year), py(q(year)), 6, tick)} fill={pal.sel} />
+          <Drop cx={px(year)} cy={py(q(year))} r={6} fill={pal.sel} />
         </Svg>
       </View>
       <SlideChips small center gap={5} items={Array.from({ length: 10 }, (_, k) => ({ id: String(k + 1), label: String(k + 1) }))} value={String(year)} onPick={(id) => setYear(Number(id))} />

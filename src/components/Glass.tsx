@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { GlassShape, halfWidthAt, heightForVolume } from '../data/glasses';
 import { C } from '../theme';
@@ -54,26 +55,72 @@ type Props = {
 
 /** Čaša koja se puni po volumenu i u kojoj se vino lagano ljulja. */
 export function Glass({ shape, colour, level, width, height, ink = C.glassInk, animate = true, sparkling }: Props) {
-  const { t, lv } = useGlassMotion(level, animate);
-  const h = heightForVolume(shape, Math.max(0, Math.min(1, lv)));
+  const web = Platform.OS === 'web' && typeof document !== 'undefined';
+  // Na webu se ljuljanje, razina i mjehurići pomiču izravno na crtežu (bez ponovnog slaganja komponente
+  // 30 puta u sekundi – to je kočilo skrolanje i listanje). Drugdje se vodi stanjem, kao prije.
+  const { t, lv } = useGlassMotion(level, animate && !web);
   const span = shape.yBot - shape.yTop;
+  const cid = 'g' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const top = waveTop(shape.yTop);
+  const live = useRef({ lv: level, target: level });
+  useLayoutEffect(() => {
+    if (!web) return;
+    live.current.target = level;
+    const gO = document.getElementById(cid + 'o');
+    const gW = document.getElementById(cid + 'w');
+    const dots = BUBBLES.map((_, i) => document.getElementById(cid + 'b' + i));
+    if (!gO || !gW) return;
+    const st = live.current;
+    if (!animate) st.lv = st.target;
+    const apply = (ts: number, slow = true) => {
+      // dok se razina ne mijenja, dovoljan je sporiji ritam (lagano ljuljanje, u istim sličicama kao ostale tekućine)
+      if (!slow && st.lv === st.target) return;
+      const tt = animate ? ts / 1000 : 0;
+      let v = st.lv + (st.target - st.lv) * 0.14;
+      if (Math.abs(st.target - v) < 0.002) v = st.target;
+      st.lv = v;
+      const h = heightForVolume(shape, Math.max(0, Math.min(1, v)));
+      const off = h <= 0 ? span + 6 : (1 - h) * span;
+      gO.setAttribute('transform', `translate(0 ${off.toFixed(1)}) rotate(${(Math.sin(tt * 1.8) * 1.6).toFixed(2)} 60 ${shape.yTop})`);
+      gW.setAttribute('transform', `translate(${(-((tt * 21) % 60)).toFixed(1)} 0)`);
+      const fizz = !!sparkling && h > 0.04;
+      const surfaceY = shape.yBot - h * span;
+      BUBBLES.forEach(([px, speed, , phase], i) => {
+        const el = dots[i];
+        if (!el) return;
+        if (!fizz) return void el.setAttribute('fill-opacity', '0');
+        const q = (tt * speed + phase) % 1;
+        const y = shape.yBot - 2 - q * (shape.yBot - 2 - surfaceY);
+        const hh = (shape.yBot - y) / span;
+        el.setAttribute('cx', (60 + px * halfWidthAt(shape, hh) * 0.8 + Math.sin(tt * 3 + phase * 9) * 0.8).toFixed(1));
+        el.setAttribute('cy', y.toFixed(1));
+        el.setAttribute('fill-opacity', (0.85 * (1 - q * 0.6)).toFixed(2));
+        el.setAttribute('stroke-opacity', '0.4');
+      });
+    };
+    apply(performance.now());
+    if (!animate) return;
+    return onFrames(FAST, apply);
+  }, [web, cid, shape, span, animate, sparkling, level]);
+
+  // izvan weba: sve iz stanja (kao prije)
+  const h = heightForVolume(shape, Math.max(0, Math.min(1, lv)));
   const off = h <= 0 ? span + 6 : (1 - h) * span;
   const dx = -((t * 21) % 60);
   const tilt = Math.sin(t * 1.8) * 1.6;
-  const cid = 'g' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const top = waveTop(shape.yTop);
   const surfaceY = shape.yBot - h * span;
-  const bubbles = sparkling && h > 0.04
+  const bubbles = !web && sparkling && h > 0.04
     ? BUBBLES.map(([px, speed, r, phase]) => {
-        const p = (t * speed + phase) % 1;
-        const y = shape.yBot - 2 - p * (shape.yBot - 2 - surfaceY);
+        const q = (t * speed + phase) % 1;
+        const y = shape.yBot - 2 - q * (shape.yBot - 2 - surfaceY);
         const hh = (shape.yBot - y) / span;
         const x = 60 + px * halfWidthAt(shape, hh) * 0.8 + Math.sin(t * 3 + phase * 9) * 0.8;
-        return { x, y, r, o: 0.85 * (1 - p * 0.6) };
+        return { x, y, r, o: 0.85 * (1 - q * 0.6) };
       })
     : [];
   return (
-    <Svg width={width} height={height} viewBox="0 0 120 200">
+    // (vlastiti sloj: čaša se osvježava 30 puta u sekundi, a da se pritom ne crta iznova stranica oko nje)
+    <Svg width={width} height={height} viewBox="0 0 120 200" style={web && animate ? ({ willChange: 'transform' } as object) : undefined}>
       <Defs>
         <ClipPath id={cid}>
           <Path d={shape.inner} />
@@ -81,13 +128,16 @@ export function Glass({ shape, colour, level, width, height, ink = C.glassInk, a
       </Defs>
       <Path d={shape.inner} fill={ink} fillOpacity={0.03} />
       <G clipPath={`url(#${cid})`}>
-        <G transform={`translate(0 ${off.toFixed(1)}) rotate(${tilt.toFixed(2)} 60 ${shape.yTop})`}>
-          <G transform={`translate(${dx.toFixed(1)} 0)`}>
+        {/* na webu pomake postavlja petlja iznad (React ih ne dira); drugdje dolaze iz stanja */}
+        <G id={cid + 'o'} {...(web ? null : { transform: `translate(0 ${off.toFixed(1)}) rotate(${tilt.toFixed(2)} 60 ${shape.yTop})` })}>
+          <G id={cid + 'w'} {...(web ? null : { transform: `translate(${dx.toFixed(1)} 0)` })}>
             <Path d={top + ' V' + (shape.yBot + 8) + ' H-60 Z'} fill={colour} />
             <Path d={top} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.6} />
           </G>
         </G>
-        {bubbles.map((b, i) => <Circle key={i} cx={b.x} cy={b.y} r={b.r} fill="#FFFFFF" fillOpacity={b.o} stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={0.4} />)}
+        {web
+          ? BUBBLES.map(([, , r], i) => <Circle key={i} id={cid + 'b' + i} cx={60} cy={shape.yBot} r={r} fill="#FFFFFF" fillOpacity={0} stroke="#FFFFFF" strokeOpacity={0} strokeWidth={0.4} />)
+          : bubbles.map((b, i) => <Circle key={i} cx={b.x} cy={b.y} r={b.r} fill="#FFFFFF" fillOpacity={b.o} stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={0.4} />)}
       </G>
       <Path d={shape.outline} fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.9} />
       {shape.stem ? <Path d={shape.stem} fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.9} /> : null}

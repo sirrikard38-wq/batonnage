@@ -17,7 +17,8 @@ export function useColourFade(target: string, ms = 700): string {
     const step = (now: number) => {
       if (!start) start = now;
       const t = Math.min(1, (now - start) / ms);
-      if (t === 1 || now - last > 33) {
+      // (boja se pretapa u desetak koraka – svaki korak iznova boja sve što je u toj boji, pa ih ne treba više)
+      if (t === 1 || now - last > 80) {
         last = now;
         const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         setShown(t === 1 ? target : mix(from, target, e));
