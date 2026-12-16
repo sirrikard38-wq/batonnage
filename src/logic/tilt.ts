@@ -8,6 +8,9 @@ let target = 0;
 let shown = 0;
 let rollTarget = 0;
 let rollShown = 0;
+// puni okret oko osi kroz zaslon (−180…180°; 180 = mobitel naopako) – za vino u čaši koje može i kapati
+let fullTarget = 0;
+let fullShown = 0;
 let lastAt = 0;
 let listening = false;
 
@@ -55,6 +58,8 @@ const onOrient = (e: DeviceOrientationEvent) => {
   target = Math.max(-30, Math.min(30, (1 - k) * e.gamma + k * roll));
   const held = Math.min(1, Math.max(0, (e.beta - 15) / 20));
   rollTarget = Math.max(-45, Math.min(45, roll)) * held * held * (3 - 2 * held);
+  // puni okret: kad mobitel leži (gravitacija kroz zaslon), smjer se ne zna – ostaje zadnji
+  if (Math.hypot(x, y) > 0.3) fullTarget = (Math.atan2(x, y) * 180) / Math.PI;
 };
 
 // Rezerva: ako preglednik ne šalje orijentaciju, smjer gore se čita iz ubrzanja s gravitacijom.
@@ -68,6 +73,11 @@ const onMotion = (e: DeviceMotionEvent) => {
   let ax = a.x;
   let ay = a.y;
   const az = a.z ?? 0;
+  // puni okret iz gravitacije (iPhone javlja suprotne predznake od Androida)
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const fx = ios ? -ax : ax;
+  const fy = ios ? -ay : ay;
+  if (Math.hypot(fx, fy) > 3) fullTarget = (Math.atan2(-fx, fy) * 180) / Math.PI;
   if (ay < 0) {
     ax = -ax;
     ay = -ay;
@@ -95,6 +105,11 @@ function advance() {
   lastAt = now;
   shown += (target - shown) * Math.min(1, dt * 4);
   rollShown += (rollTarget - rollShown) * Math.min(1, dt * 3);
+  // najkraćim putem (preko ±180°), da okret naopako ne „vrti” vino unatrag
+  let d = fullTarget - fullShown;
+  d -= Math.round(d / 360) * 360;
+  fullShown += d * Math.min(1, dt * 4);
+  fullShown -= Math.round(fullShown / 360) * 360;
 }
 
 /** Treba li ovaj preglednik dopuštenje za nagib: samo iPhone/iPad stvarno pitaju (Chrome ima istu funkciju, ali ne pita). */
@@ -194,6 +209,7 @@ export function stopTilt() {
   window.removeEventListener('devicemotion', onMotion);
   target = 0;
   rollTarget = 0;
+  fullTarget = 0;
 }
 
 /** Trenutni (već izglađeni) nagib u stupnjevima, bez pomicanja vremena – za one koji ga samo čitaju. */
@@ -209,4 +225,10 @@ export function readTilt(): number {
 export function readRoll(): number {
   advance();
   return rollShown;
+}
+
+/** Puni okret mobitela oko osi kroz zaslon, glatko (stupnjevi, −180…180; 0 = uspravno, ±180 = naopako). */
+export function readFullRoll(): number {
+  advance();
+  return fullShown;
 }

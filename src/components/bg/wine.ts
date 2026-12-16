@@ -1,0 +1,318 @@
+// Vino u čaši za pozadine Traži: čaša je nacrtana na zaslonu, a vino uvijek „sjedi” prema stvarnom dolje.
+// Količina vina je stalna, pa kako se mobitel okreće (kao volan), vino se razmjerno pomiče od svog mjesta
+// prema rubu čaše; kad je mobitel naopako (180°), vino je uz rub i iz čaše kapa: točno 15 kapljica u
+// minuti, u nasumičnim trenucima (svaka minuta ima svoj raspored), dokle god je mobitel naopako.
+
+export type Pt = [number, number];
+export type GlassKind = 'bordeaux' | 'flute' | 'coupe';
+
+/** Oblik čaše (mjere u jedinicama čaše; ishodište = sredina stope, gore je negativno). */
+const SHAPES: Record<GlassKind, { rw: number; mw: number; bh: number; sl: number; fw: number }> = {
+  bordeaux: { rw: 40, mw: 44, bh: 120, sl: 95, fw: 32 },
+  flute: { rw: 16, mw: 20, bh: 150, sl: 70, fw: 26 },
+  coupe: { rw: 44, mw: 44, bh: 28, sl: 58, fw: 27 },
+};
+
+function bez(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number, out: Pt[]) {
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const u = 1 - t;
+    out.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]);
+  }
+}
+
+export type GlassShape = {
+  kind: GlassKind;
+  /** Obris posude (zatvoren crtom ruba), u jedinicama čaše. */
+  bowl: Pt[];
+  rimY: number;
+  bowlY: number;
+  rw: number;
+  mw: number;
+  bh: number;
+  sl: number;
+  fw: number;
+};
+
+export function glassShape(kind: GlassKind): GlassShape {
+  const S = SHAPES[kind];
+  const top = -(S.sl + S.bh);
+  const bot = -S.sl;
+  const bowl: Pt[] = [[-S.rw, top]];
+  if (kind === 'coupe') {
+    bez([-S.rw, top], [-S.rw, top + S.bh * 0.9], [-8, bot], [0, bot], 20, bowl);
+    bez([0, bot], [8, bot], [S.rw, top + S.bh * 0.9], [S.rw, top], 20, bowl);
+  } else {
+    bez([-S.rw, top], [-S.mw, top + S.bh * 0.5], [-S.rw, bot - S.bh * 0.17], [-6, bot], 24, bowl);
+    bowl.push([6, bot]);
+    bez([6, bot], [S.rw, bot - S.bh * 0.17], [S.mw, top + S.bh * 0.5], [S.rw, top], 24, bowl);
+  }
+  return { kind, bowl, rimY: top, bowlY: bot, ...S };
+}
+
+const area = (p: Pt[]) => {
+  let a = 0;
+  for (let i = 0; i < p.length; i++) {
+    const q = p[i];
+    const r = p[(i + 1) % p.length];
+    a += q[0] * r[1] - r[0] * q[1];
+  }
+  return Math.abs(a) / 2;
+};
+
+/** Dio mnogokuta gdje je točka·g ≥ c (Sutherland–Hodgman s jednom poluravninom). */
+function clipHalf(poly: Pt[], gx: number, gy: number, c: number): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const da = a[0] * gx + a[1] * gy - c;
+    const db = b[0] * gx + b[1] * gy - c;
+    if (da >= 0) out.push(a);
+    if (da >= 0 !== db >= 0) {
+      const t = da / (da - db);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+
+/** Stanje vina u jednoj čaši. */
+export type Wine = {
+  shape: GlassShape;
+  /** Koliko vina (površina u jedinicama čaše²). */
+  amount: number;
+  /** Kut prema kojem vino „sjedi” (radijani, glatko, s malo ljuljanja). */
+  ang: { a: number; v: number };
+  /** Valovi na površini (visine i brzine). */
+  wh: Float32Array;
+  wv: Float32Array;
+  /** Zadnje izračunato: smjer gravitacije i položaj površine (za mjehuriće, talog…). */
+  gx: number;
+  gy: number;
+  c: number;
+};
+
+/** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
+export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
+  const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
+  const amount = area(clipHalf(shape.bowl, 0, 1, c));
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c };
+}
+
+/** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
+export function setLevel(w: Wine, level: number) {
+  const c = w.shape.bowlY - (w.shape.bowlY - w.shape.rimY) * Math.max(0, Math.min(0.95, level));
+  w.amount = area(clipHalf(w.shape.bowl, 0, 1, c));
+}
+
+/**
+ * Pomakni vino za dt: `roll` je okret mobitela (radijani; 0 uspravno, π naopako).
+ * `wave` je jačina valova (0 = mirno, 1 = izraženi valovi).
+ */
+export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3) {
+  // najkraćim putem do cilja, s malo ljuljanja
+  let d = roll - w.ang.a;
+  d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+  const before = w.ang.v;
+  w.ang.v += (14 * d - 2.6 * w.ang.v) * Math.min(dt, 0.05);
+  w.ang.a += w.ang.v * Math.min(dt, 0.05);
+  // promjena kutne brzine gura valove
+  const kick = (w.ang.v - before) * wave;
+  const n = w.wh.length;
+  for (let i = 0; i < n; i++) w.wv[i] += -kick * (i / (n - 1) - 0.5) * 6;
+  const h = Math.min(dt, 0.05) / 2;
+  for (let it = 0; it < 2; it++) {
+    for (let i = 0; i < n; i++) {
+      const l = w.wh[Math.max(0, i - 1)];
+      const r = w.wh[Math.min(n - 1, i + 1)];
+      w.wv[i] += ((l + r - 2 * w.wh[i]) * 260 - w.wh[i] * 6) * h;
+      w.wv[i] *= 1 - 1.6 * h;
+    }
+    for (let i = 0; i < n; i++) w.wh[i] += w.wv[i] * h;
+  }
+  // gravitacija na zaslonu i položaj površine za zadanu količinu (raspolavljanjem)
+  w.gx = Math.sin(w.ang.a);
+  w.gy = Math.cos(w.ang.a);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of w.shape.bowl) {
+    const k = p[0] * w.gx + p[1] * w.gy;
+    lo = Math.min(lo, k);
+    hi = Math.max(hi, k);
+  }
+  for (let it = 0; it < 22; it++) {
+    const mid = (lo + hi) / 2;
+    if (area(clipHalf(w.shape.bowl, w.gx, w.gy, mid)) > w.amount) lo = mid;
+    else hi = mid;
+  }
+  w.c = (lo + hi) / 2;
+}
+
+/** Je li točka (u jedinicama čaše) u vinu. */
+export function inWine(w: Wine, x: number, y: number) {
+  return x * w.gx + y * w.gy >= w.c && pointIn(w.shape.bowl, x, y);
+}
+
+export function pointIn(poly: Pt[], x: number, y: number) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+const bowlPath = (s: GlassShape) => {
+  const p = new Path2D();
+  s.bowl.forEach((q, i) => (i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])));
+  p.closePath();
+  return p;
+};
+const PATHS = new WeakMap<GlassShape, Path2D>();
+const pathOf = (s: GlassShape) => {
+  let p = PATHS.get(s);
+  if (!p) PATHS.set(s, (p = bowlPath(s)));
+  return p;
+};
+
+/**
+ * Nacrtaj vino (g je već pomaknut i skaliran na čašu). `fill`/`edge` su boje vina i površine;
+ * `waveAmp` koliko su valovi vidljivi.
+ */
+export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1) {
+  const s = w.shape;
+  g.save();
+  g.clip(pathOf(s));
+  // ishodište na površini, os y prema stvarnom dolje
+  g.translate(w.gx * w.c, w.gy * w.c);
+  g.rotate(-w.ang.a);
+  const W = s.mw * 3;
+  const n = w.wh.length;
+  const y = (i: number) => -w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8;
+  g.beginPath();
+  g.moveTo(-W, 4000);
+  for (let i = 0; i < n; i++) g.lineTo(-W + (i / (n - 1)) * W * 2, y(i));
+  g.lineTo(W, 4000);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  g.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = -W + (i / (n - 1)) * W * 2;
+    if (i) g.lineTo(x, y(i));
+    else g.moveTo(x, y(i));
+  }
+  g.strokeStyle = edge;
+  g.lineWidth = 1.2 / scale;
+  g.stroke();
+  g.restore();
+}
+
+/** Obris čaše u tankoj crti (g je već na stopi čaše, mjerilo 1 = jedinice čaše). */
+export function drawGlass(g: CanvasRenderingContext2D, s: GlassShape, alpha = 0.55, scale = 1) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = `rgba(244,230,206,${alpha})`;
+  g.lineWidth = 1.4 / scale;
+  g.stroke(pathOf(s));
+  g.beginPath();
+  g.ellipse(0, s.rimY, s.rw, Math.max(2, s.rw * 0.12), 0, 0, Math.PI * 2);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0, s.bowlY);
+  g.lineTo(0, 0);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(0, 0, s.fw, 4.5, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = `rgba(255,255,255,${alpha * 0.4})`;
+  g.lineWidth = 2.4 / scale;
+  g.beginPath();
+  g.moveTo(-(s.rw - 6), s.rimY + 14);
+  g.quadraticCurveTo(-(s.mw - 4), s.rimY + s.bh * 0.42, -(s.rw - 10), s.rimY + s.bh * 0.66);
+  g.stroke();
+}
+
+/** Je li mobitel naopako (dovoljno blizu 180°) – tada vino kapa. */
+export const upsideDown = (rollDeg: number) => Math.abs(rollDeg) >= 170;
+
+/**
+ * Sat kapanja: dok je mobitel naopako, svake minute točno 15 kapljica u nasumičnim trenucima
+ * (svaka minuta ima novi raspored). Vraća koliko kapljica treba pustiti u ovom koraku.
+ */
+export function dripClock(perMinute = 15) {
+  let up = 0;
+  let minute = -1;
+  let times: number[] = [];
+  let next = 0;
+  return (dt: number, isUp: boolean): number => {
+    if (!isUp) {
+      up = 0;
+      minute = -1;
+      return 0;
+    }
+    up += dt;
+    let n = 0;
+    for (;;) {
+      const m = Math.floor(up / 60);
+      if (m !== minute) {
+        minute = m;
+        times = Array.from({ length: perMinute }, () => Math.random() * 60).sort((a, b) => a - b);
+        next = 0;
+      }
+      if (next < times.length && minute * 60 + times[next] <= up) {
+        next++;
+        n++;
+        continue;
+      }
+      return n;
+    }
+  };
+}
+
+export type Drop = { x: number; y: number; vx: number; vy: number; age: number };
+
+/** Nova kapljica s ruba čaše (u koordinatama zaslona): s nižeg kraja ruba, prema stvarnom dolje. */
+export function dropFromRim(rimL: Pt, rimR: Pt, gx: number, gy: number): Drop {
+  const dx = rimR[0] - rimL[0];
+  const dy = rimR[1] - rimL[1];
+  const len = Math.hypot(dx, dy) || 1;
+  // niži kraj ruba (uz stvarno dolje) dobiva više kapljica
+  const side = Math.max(-0.4, Math.min(0.4, ((dx / len) * gx + (dy / len) * gy) * 3));
+  const u = Math.max(0.08, Math.min(0.92, 0.5 + side + (Math.random() - 0.5) * 0.5));
+  return { x: rimL[0] + dx * u, y: rimL[1] + dy * u, vx: 0, vy: 0, age: 0 };
+}
+
+/** Pomakni i nacrtaj kapljice (zaslon); vraća one koje su još na ekranu. */
+export function stepDrops(g: CanvasRenderingContext2D, drops: Drop[], gx: number, gy: number, dt: number, w: number, h: number, colour: string): Drop[] {
+  const keep: Drop[] = [];
+  for (const d of drops) {
+    d.age += dt;
+    // kapljica se prvo malo „objesi” na rubu, pa padne
+    if (d.age > 0.35) {
+      d.vx += gx * 1400 * dt;
+      d.vy += gy * 1400 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+    }
+    if (d.x < -20 || d.x > w + 20 || d.y < -20 || d.y > h + 20) continue;
+    const grow = Math.min(1, d.age / 0.35);
+    const sp = Math.hypot(d.vx, d.vy);
+    const stretch = 1 + Math.min(1.2, sp / 900);
+    g.save();
+    g.translate(d.x, d.y);
+    g.rotate(Math.atan2(gx, gy) * -1);
+    g.beginPath();
+    const r = 3.2 * grow;
+    g.moveTo(0, -r * 2.2 * stretch);
+    g.bezierCurveTo(r * 0.9, -r * 0.6, r, r * 0.4, 0, r);
+    g.bezierCurveTo(-r, r * 0.4, -r * 0.9, -r * 0.6, 0, -r * 2.2 * stretch);
+    g.fillStyle = colour;
+    g.fill();
+    g.restore();
+    keep.push(d);
+  }
+  return keep;
+}

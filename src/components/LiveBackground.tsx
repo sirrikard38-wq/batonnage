@@ -1,6 +1,6 @@
 // Žive pozadine kartica (web), crtane na platnu iza sadržaja:
 //  · Analiza – tamna vinska etiketa sa živom zlatnom lozom koja se izmiče slovima (bg/etiketa.ts);
-//  · Traži – čaše na stalku koje se njišu upola nagiba mobitela (bg/case.ts);
+//  · Traži – pri svakom otvaranju jedna od 13 tema s čašama i vinom, nasumično (bg/trazi.ts);
 //  · Podrum – dugačak podrum s bačvama kroz koji se putuje naginjanjem lijevo-desno (bg/podrum.ts).
 // Slova na pozadini dobiju tamni mekani obrub, pa se dobro čitaju, a pozadina ostaje jasna.
 // Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
@@ -9,7 +9,7 @@ import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { armTiltPrompt, readRoll, readTilt, startTilt, tiltNeedsPermission } from '../logic/tilt';
 import { useApp } from '../store';
-import { glasses } from './bg/case';
+import { traziScene } from './bg/trazi';
 import { RGB, Scene, TextBox } from './bg/common';
 import { etiketa } from './bg/etiketa';
 import { podrum } from './bg/podrum';
@@ -124,7 +124,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0 }: { kind
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? glasses(w, h, dpr, top) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, top) : podrum(w, h);
       if (still) scene.draw(g, w, h, 6, 0, 6);
     };
     const ro = new ResizeObserver(size);
