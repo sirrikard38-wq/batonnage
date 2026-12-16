@@ -81,6 +81,20 @@ function dripper() {
       const [a, b] = rimOf(p);
       drops.push(dropFromRim(a, b, gx, gy));
     }
+    // vino koje iscuri preko ruba: kapljice s nižeg kraja ruba, malo prema van, i odmah padaju
+    for (const p of glasses) {
+      const unit = p.wine.full * 0.012;
+      while (unit > 0 && p.wine.spilled >= unit) {
+        p.wine.spilled -= unit;
+        const [a, b] = rimOf(p);
+        const low = a[0] * gx + a[1] * gy > b[0] * gx + b[1] * gy ? a : b;
+        const other = low === a ? b : a;
+        const ox = low[0] - other[0];
+        const oy = low[1] - other[1];
+        const ol = Math.hypot(ox, oy) || 1;
+        drops.push({ x: low[0] + (ox / ol) * 2 + (Math.random() - 0.5) * 3, y: low[1] + (oy / ol) * 2, vx: (ox / ol) * 30, vy: (oy / ol) * 30, age: 0.35 });
+      }
+    }
     drops = stepDrops(g, drops, gx, gy, dt, w, h, session().style.drop);
   };
 }
@@ -154,6 +168,8 @@ const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijel
 const LINE_S = 4;
 const FILL_S = 3;
 const AWAY_S = 10;
+// koliki dio vina smije iscuriti kad se mobitel nagne preko ruba (pa se čaša polako ponovno napuni)
+const SPILL = 0.25;
 
 /**
  * Jedna velika čaša odabranog oblika, vina i dodatka. `instant`: stranica otvorena iznad kartica –
@@ -176,12 +192,14 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
   // crtanje crtom počinje kad se dođe na Traži, i ponovno samo nakon više od 10 s odsutnosti
   let drawStart: number | null = null;
   let lastSeen = -Infinity;
+  let filled = false;
   return {
     draw(g, _w, _h, t, _tilt, dt) {
       const rollDeg = readFullRoll();
-      stepWine(p.wine, (rollDeg * Math.PI) / 180, dt, v === 'valovi' ? 1 : 0.3);
-      g.drawImage(F.base, 0, 0, w, h);
       const wine = p.wine;
+      // čaša nacrtana crtom: koliko je nacrtana (draw) i napunjena (fill); ostale čaše su odmah pune
+      let draw = 1;
+      let fill = 1;
       if (v === 'crta') {
         // čaša se nacrta jednom crtom i napuni kad se dođe na Traži, pa ostane; ponovno se crta samo ako se
         // na Traži vrati nakon više od 10 s (sličica s dt = 0 je priprema prije prvog dolaska, bez crtanja)
@@ -193,9 +211,20 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
           lastSeen = t;
           elapsed = t - drawStart;
         }
-        const draw = Math.min(1, elapsed / LINE_S);
-        const fill = Math.max(0, Math.min(1, (elapsed - LINE_S) / FILL_S));
-        setLevel(wine, LEVEL[kind] * fill);
+        draw = Math.min(1, elapsed / LINE_S);
+        fill = Math.max(0, Math.min(1, (elapsed - LINE_S) / FILL_S));
+        // dok se puni, razina raste; kad je puna, vino je slobodno (može malo iscuriti i ponovno se napuniti)
+        if (fill < 1) {
+          setLevel(wine, LEVEL[kind] * fill);
+          filled = false;
+        } else if (!filled) {
+          setLevel(wine, LEVEL[kind]);
+          filled = true;
+        }
+      }
+      stepWine(wine, (rollDeg * Math.PI) / 180, dt, v === 'valovi' ? 1 : 0.3, fill >= 1 ? SPILL : 0);
+      g.drawImage(F.base, 0, 0, w, h);
+      if (v === 'crta') {
         g.save();
         g.translate(p.fx, p.fy);
         g.scale(p.S, p.S);

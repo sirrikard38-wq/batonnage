@@ -1,7 +1,8 @@
 // Vino u čaši za pozadine Traži: čaša je nacrtana na zaslonu, a vino „sjedi” prema stvarnom dolje, kao u pravoj
-// čaši – površina je vodoravna i količina je stalna. Kad je mobitel nagnut toliko da bi pravo vino došlo do ruba,
-// vino ostane uz rub (ne prelijeva se i ništa se ne reže); kad je mobitel naopako (180°), iz čaše kapa: točno
-// 15 kapljica u minuti, u nasumičnim trenucima (svaka minuta ima svoj raspored), dokle god je mobitel naopako.
+// čaši – površina je vodoravna. Kad je mobitel nagnut toliko da vino dođe do ruba, malo vina iscuri preko nižeg
+// dijela ruba (najviše oko četvrtine), a ostatak ostane uz rub; kad se mobitel uspravi, čaša se polako ponovno
+// napuni. Kad je mobitel naopako (180°), iz čaše kapa: točno 15 kapljica u minuti, u nasumičnim trenucima
+// (svaka minuta ima svoj raspored), dokle god je mobitel naopako.
 
 export type Pt = [number, number];
 export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
@@ -98,25 +99,26 @@ export type Wine = {
   crit: { amount: number; a: number };
   /** Uz koju je stranu vino kad je mobitel nagnut preko ruba (+1 / −1) – da se kod 180° ne prebacuje. */
   side: number;
+  /** Puna čaša (do ove količine se čaša ponovno napuni kad se uspravi). */
+  full: number;
+  /** Koliko je vina iscurilo preko ruba, a još nije pretvoreno u kapljice (troši ga scena). */
+  spilled: number;
 };
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1 };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0 };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
 export function setLevel(w: Wine, level: number) {
   const c = w.shape.bowlY - (w.shape.bowlY - w.shape.rimY) * Math.max(0, Math.min(0.95, level));
   w.amount = area(clipHalf(w.shape.bowl, 0, 1, c));
+  w.full = w.amount;
 }
 
-/**
- * Pomakni vino za dt: `roll` je okret mobitela (radijani; 0 uspravno, π naopako).
- * `wave` je jačina valova (0 = mirno, 1 = izraženi valovi).
- */
 /** Koliko vina stane u čašu nagnutu za kut a, a da površina ne prijeđe niži kraj ruba. */
 function capacity(s: GlassShape, a: number) {
   const gx = Math.sin(a);
@@ -138,10 +140,31 @@ function criticalAngle(w: Wine) {
   return lo;
 }
 
-export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3) {
+/**
+ * Pomakni vino za dt: `roll` je okret mobitela (radijani; 0 uspravno, π naopako).
+ * `wave` je jačina valova (0 = mirno, 1 = izraženi valovi); `spill` koliki dio vina smije iscuriti
+ * preko ruba kad je mobitel nagnut preko ruba (0 = ništa).
+ */
+export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0) {
+  roll -= Math.round(roll / (2 * Math.PI)) * 2 * Math.PI;
+  const h0 = Math.min(dt, 0.05);
+  if (spill > 0 && h0 > 0) {
+    const ar = Math.abs(roll);
+    const atRim = Math.abs(w.ang.a) > criticalAngle(w) - 0.06;
+    const floor = w.full * (1 - spill);
+    // vino je uz rub, a mobitel je nagnut još jače: što ne stane ispod ruba, polako iscuri (najviše `spill`)
+    const cap = atRim && ar > criticalAngle(w) ? capacity(w.shape, ar) : Infinity;
+    if (w.amount > cap && w.amount > floor) {
+      const out = Math.min(w.amount - Math.max(cap, floor), w.full * 0.3 * h0);
+      w.amount -= out;
+      w.spilled += out;
+    } else if (ar < 0.35 && w.amount < w.full) {
+      // gotovo uspravno: čaša se polako ponovno napuni
+      w.amount = Math.min(w.full, w.amount + w.full * 0.07 * h0);
+    }
+  }
   // kao u pravoj čaši: površina prati stvarno vodoravno dok vino ne dođe do ruba; jače od toga vino
   // ostane uz rub (oko 180° ostaje uz istu stranu, da ne preskače kad se mobitel ljulja naopako)
-  roll -= Math.round(roll / (2 * Math.PI)) * 2 * Math.PI;
   const crit = criticalAngle(w);
   if (Math.abs(roll) <= crit) w.side = roll >= 0 ? 1 : -1;
   else {

@@ -377,11 +377,12 @@ export function PourOut({ open, colour, lift = 0, children: kids }: { open: bool
   const length = lift + 12;
   return (
     <View style={{ alignItems: 'center' }}>
-      {/* kapljica iz vadičepa: izduži se odozgo i ostane visjeti, kap na dnu dotiče prvi redak */}
+      {/* kapljica iz vadičepa: izduži se odozgo i ostane visjeti; kap miruje tik iznad prvog retka, a kad se
+          polako rastegne, dotakne ga */}
       <Animated.View
         pointerEvents="none"
         style={[
-          { marginTop: -lift, marginBottom: -7, height: length, zIndex: 2, opacity: k.interpolate({ inputRange: [0, 0.08], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scaleY: k.interpolate({ inputRange: [0, step * 1.4], outputRange: [0.04, 1], extrapolate: 'clamp' }) }] },
+          { marginTop: -lift, marginBottom: 0, height: length, zIndex: 2, opacity: k.interpolate({ inputRange: [0, 0.08], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scaleY: k.interpolate({ inputRange: [0, step * 1.4], outputRange: [0.04, 1], extrapolate: 'clamp' }) }] },
           Platform.OS === 'web' ? ({ transformOrigin: '50% 0' } as object) : null,
         ]}
       >
