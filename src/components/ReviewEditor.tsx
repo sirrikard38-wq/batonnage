@@ -23,7 +23,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, SlideChips } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -505,9 +505,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <Tone d={itemD(0)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               <H size={22} center>{t('wineType')}</H>
-              <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => setInfoField('type', wt.id)} />)}
-              </Row>
+              <SlideChips small center items={WINE_TYPES.map((wt) => ({ id: wt.id, label: wt[lang] }))} value={isNew ? winfo.type : wine.type} onPick={(id) => setInfoField('type', id)} />
             </View>
           </Tone>
         ) : null}
@@ -550,11 +548,16 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     </View>
                   ))
                 : null}
+              {item.multi || item.custom ? (
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
                 {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => toggle(item, op.id)} />)}
                 {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => toggle(item, cv)} />)}
                 {item.custom && adding !== item.key ? <Chip small label={t('ownAnswer')} dashed onPress={() => { setAdding(item.key); setText(''); }} /> : null}
               </Row>
+              ) : (
+                // jedan odgovor: ispuna klizne od starog do novog odgovora, kroz sve između
+                <SlideChips small center items={opts.map((op) => ({ id: op.id, label: op[lang] }))} value={chosen[0]} onPick={(id) => toggle(item, id)} />
+              )}
               {adding === item.key ? (
                 <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
                   <TextInput

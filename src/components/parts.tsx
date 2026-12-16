@@ -312,6 +312,30 @@ export function Corkscrew({ size = 44, color = C.gold, open = false }: { size?: 
   );
 }
 
+/**
+ * Riječ ispod vadičepa („Postavke”): vidi se dok su postavke zatvorene. Pri otvaranju se glatko povuče prema
+ * vadičepu i nestane, a kad se postavke zatvore (i kapljica se povuče), polako se vrati.
+ */
+export function CorkLabel({ open, label, color = C.gold }: { open: boolean; label: string; color?: string }) {
+  const [k] = useState(() => new Animated.Value(open ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(k, { toValue: open ? 1 : 0, duration: open ? 280 : 460, delay: open ? 0 : 220, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start();
+  }, [open, k]);
+  return (
+    <Animated.View
+      style={{
+        height: k.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }),
+        opacity: k.interpolate({ inputRange: [0, 0.65], outputRange: [1, 0], extrapolate: 'clamp' }),
+        transform: [{ translateY: k.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }, { scale: k.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] }) }],
+        overflow: 'hidden',
+        alignItems: 'center',
+      }}
+    >
+      <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color }]}>{label.toUpperCase()}</Text>
+    </Animated.View>
+  );
+}
+
 // viseća kapljica: vrlo polako se rastegne i vrati (gusto kao med) – nikad ne padne
 let hangCss = false;
 function ensureHangCss() {

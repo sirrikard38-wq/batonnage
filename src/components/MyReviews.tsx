@@ -9,7 +9,7 @@ import { allWines, useApp } from '../store';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
-import { Chip, H, RatingTag, Row, T, TapRow, usePlain, PLAIN_LINE } from './ui';
+import { Chip, H, RatingTag, Row, T, TapRow, usePlain, PLAIN_LINE, SlideChips } from './ui';
 
 // Popis vlastitih analiza (Podrum i kartica Analiza): Sve / Javno / Privatno, sortiranje, osnovni filteri,
 // a svaka se analiza u bilo kojem trenutku prebaci iz javne u privatnu i obratno.
@@ -109,18 +109,30 @@ export function MyReviews() {
   return (
     <View style={{ gap: 12 }}>
       {/* javno / privatno */}
-      <Row gap={6} wrap>
-        <Chip small label={`${t('allShort')} · ${rows.length}`} on={vis === 'all'} onPress={() => setVis('all')} />
-        <Chip small label={`${t('public')} · ${nPub}`} on={vis === 'pub'} onPress={() => setVis('pub')} />
-        <Chip small label={`${t('private')} · ${rows.length - nPub}`} on={vis === 'priv'} onPress={() => setVis('priv')} />
-      </Row>
+      <SlideChips
+        small
+        items={[
+          { id: 'all', label: `${t('allShort')} · ${rows.length}` },
+          { id: 'pub', label: `${t('public')} · ${nPub}` },
+          { id: 'priv', label: `${t('private')} · ${rows.length - nPub}` },
+        ]}
+        value={vis}
+        onPick={(v) => setVis(v as typeof vis)}
+      />
       {/* sortiranje: dodir na odabrano okrene smjer */}
       <View style={{ gap: 6 }}>
         <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t('sortBy').toUpperCase()}</T>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {SORTS.map(([k, l]) => (
-            <Chip key={k} small label={t(l) + (sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : '')} on={sort.k === k} onPress={() => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'date' || k === 'rating' || k === 'vintage' || k === 'price' }))} />
-          ))}
+          <SlideChips
+            small
+            wrap={false}
+            items={SORTS.map(([k, l]) => ({ id: k, label: t(l) + (sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : '') }))}
+            value={sort.k}
+            onPick={(id) => {
+              const k = id as typeof sort.k;
+              setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'date' || k === 'rating' || k === 'vintage' || k === 'price' }));
+            }}
+          />
         </ScrollView>
       </View>
       {/* filteri: gumb se pokaže tek kad ima po čemu filtrirati (inače bi otvorio prazan okvir) */}

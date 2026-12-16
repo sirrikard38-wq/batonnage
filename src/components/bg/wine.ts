@@ -177,6 +177,11 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
   const before = w.ang.v;
   w.ang.v += (14 * d - 2.6 * w.ang.v) * Math.min(dt, 0.05);
   w.ang.a += w.ang.v * Math.min(dt, 0.05);
+  // tvrda granica: vino najviše dotakne sam kut ruba – ljuljanje ga nikad ne prebaci preko
+  if (Math.abs(w.ang.a) > crit) {
+    w.ang.a = Math.sign(w.ang.a) * crit;
+    if (w.ang.v * w.ang.a > 0) w.ang.v = 0;
+  }
   // promjena kutne brzine gura valove
   const kick = (w.ang.v - before) * wave;
   const n = w.wh.length;
@@ -262,7 +267,26 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   g.rotate(-w.ang.a);
   const n = w.wh.length;
   const X = (i: number) => x0 + (i / (n - 1)) * (x1 - x0);
-  const y = (i: number) => -w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8;
+  // što je vino bliže rubu, to su valovi manji: uz sam rub površina je ravna i dotiče samo kut ruba
+  const room = Math.max(0, Math.min(1, (w.crit.a - Math.abs(w.ang.a)) / 0.35));
+  const calm = room * room * (3 - 2 * room);
+  // val se smije dići samo do crte ruba: što je površina na tom mjestu bliže rubu, val je niži i rubu se
+  // samo približava – vino zato najviše dotakne sam kut ruba i nikad nije „odrezano” duž ruba
+  const sa = Math.sin(w.ang.a);
+  const ca = Math.cos(w.ang.a);
+  const ox = w.gx * w.c;
+  const oy = w.gy * w.c;
+  const y = (i: number) => {
+    let v = (-w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8) * calm;
+    const x = X(i);
+    if (ca > 0.05 && Math.abs(ox + x * ca) <= s.rw + 3) {
+      // koliko se površina ovdje smije dići (u smjeru stvarnog gore) prije crte ruba
+      const up = (oy - x * sa - s.rimY) / ca;
+      if (up <= 0.01) v = Math.max(v, -up);
+      else if (v < 0) v = -up * (1 - Math.exp(v / up));
+    }
+    return v;
+  };
   g.beginPath();
   g.moveTo(x0, 4000);
   for (let i = 0; i < n; i++) g.lineTo(X(i), y(i));

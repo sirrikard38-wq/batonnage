@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
@@ -290,10 +290,25 @@ const useSeed = () => {
 // natpis gumba uvijek u jednom redu (Safari je znao prelomiti zadnje slovo, npr. „Maglićast / o”)
 const NOWRAP = (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as unknown as TextStyle;
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: { label: string; on?: boolean; onPress?: () => void; small?: boolean; dashed?: boolean; accessibilityLabel?: string }) {
+type ChipProps = {
+  label: string;
+  on?: boolean;
+  onPress?: () => void;
+  small?: boolean;
+  dashed?: boolean;
+  accessibilityLabel?: string;
+  ref?: React.Ref<React.ComponentRef<typeof View>>;
+  /** Dio kliznog izbora (SlideChips): ispunu, sjaj i tamna slova crta skupina, a sam gumb izgleda neodabrano. */
+  slid?: boolean;
+  /** Javi kad se promijeni veličina (ili položaj) gumba. */
+  onSize?: (l: { x: number; y: number; width: number; height: number }) => void;
+};
+
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, ref, slid, onSize }: ChipProps) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
-  const k = useLit(!!on, 500);
+  const lit = !!on && !slid;
+  const k = useLit(lit, 500);
   // kad se zbog kontrasta promijeni boja slova na odabranom (npr. pri promjeni boje vina), i to se glatko pretopi
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
@@ -311,6 +326,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   const liquid = !!sz;
   return (
     <Pressable
+      ref={ref}
       onPress={() => {
         if (on === false && !dashed) {
           const fx = policy ? roll(policy) : Math.random() < 0.15 ? 'drip' : null;
@@ -322,6 +338,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         setSz((s) => (s && s.w === w && s.h === h ? s : { w, h }));
+        onSize?.(e.nativeEvent.layout);
       }}
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
@@ -348,9 +365,257 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       {/* širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak */}
       <View>
         <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
-        <Text style={[body(on ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
+        <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
       </View>
     </Pressable>
+  );
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+type Track = { rows: { y: number; h: number; left: number; right: number; t0: number; first: number; last: number }[]; s: number[]; e: number[] };
+
+/**
+ * Put kojim tekućina klizi kroz odgovore: redovi se nižu jedan iza drugog u jednu „traku”, pa tekućina
+ * na kraju retka isteče i nastavi s početka sljedećeg – redom kroz sve odgovore između.
+ */
+function trackOf(boxes: Box[], join: number): Track {
+  const rows: Track['rows'] = [];
+  const rowOf: number[] = [];
+  boxes.forEach((b, i) => {
+    let r = rows[rows.length - 1];
+    if (!r || Math.abs(b.y - r.y) > b.h / 2) {
+      r = { y: b.y, h: b.h, left: b.x, right: b.x + b.w, t0: 0, first: i, last: i };
+      rows.push(r);
+    } else {
+      r.left = Math.min(r.left, b.x);
+      r.right = Math.max(r.right, b.x + b.w);
+      r.last = i;
+    }
+    rowOf[i] = rows.length - 1;
+  });
+  let t = 0;
+  for (const r of rows) {
+    r.t0 = t;
+    t += r.right - r.left + join;
+  }
+  const s: number[] = [];
+  const e: number[] = [];
+  boxes.forEach((b, i) => {
+    const r = rows[rowOf[i]];
+    s[i] = r.t0 + (b.x - r.left);
+    e[i] = s[i] + b.w;
+  });
+  return { rows, s, e };
+}
+
+const sameBoxes = (a: Box[], b: Box[]) => a.length === b.length && a.every((q, i) => q.x === b[i].x && q.y === b[i].y && q.w === b[i].w && q.h === b[i].h);
+const spring = (x0: number, v: number, to: number, k: number, c: number, dt: number): [number, number] => {
+  const nv = v + (k * (to - x0) - c * v) * dt;
+  return [x0 + nv * dt, nv];
+};
+// prednji rub tekućine je brži, stražnji kasni – pa se u pokretu malo rastegne (kao u Školi vina)
+const LEAD = [700, 36] as const;
+const TRAIL = [220, 22] as const;
+const REST = [300, 14] as const;
+
+/**
+ * Tekućina kliznog izbora: jedna zlatna ispuna koja od starog odgovora klizne do novog (kroz sve između),
+ * sa sjajem i tamnim slovima preko nje. Kad ništa nije odabrano, izblijedi; kad se odabere prvi put, upali se.
+ */
+function SlideLiquid({ boxes, index, layoutKey, labels, small, join }: { boxes: Box[]; index: number; layoutKey: string; labels: string[]; small?: boolean; join: number }) {
+  const pal = usePal();
+  const ink = useColourFade(pal.ink, 500);
+  const k = useLit(index >= 0, 500);
+  const seed = useSeed();
+  const track = useMemo(() => (boxes.length && boxes.length === labels.length ? trackOf(boxes, join) : null), [boxes, labels.length, join]);
+  // sličica klizanja (postavlja je samo petlja animacije); `to` je odgovor prema kojem klizi
+  const [anim, setAnim] = useState<{ L: number; R: number; v: number; tw: number; to: number; key: string; done: boolean } | null>(null);
+  // odabir prije zadnje promjene: odatle tekućina kreće (pri novom rasporedu odgovora nema klizanja)
+  const [sel, setSel] = useState({ idx: index, from: index, key: layoutKey });
+  if (sel.idx !== index || sel.key !== layoutKey) setSel({ idx: index, from: sel.key === layoutKey ? sel.idx : index, key: layoutKey });
+  const st = useRef({ at: -1, L: NaN, R: NaN, vL: 0, vR: 0, idx: -1, key: '', moving: false });
+  const latest = useRef(track);
+  useEffect(() => {
+    latest.current = track;
+  });
+  const clock = useLiquidClock(k > 0);
+
+  // odabran je drugi odgovor: tekućina klizne do njega (prvi odabir i promjena rasporeda samo je postave)
+  useEffect(() => {
+    const s = st.current;
+    const T = latest.current;
+    const prev = s.idx;
+    const sameLayout = s.key === layoutKey;
+    s.idx = index;
+    s.key = layoutKey;
+    if (index < 0 || !T) return;
+    if (prev < 0 || !sameLayout || Number.isNaN(s.L)) {
+      s.at = index;
+      s.L = T.s[index];
+      s.R = T.e[index];
+      s.vL = s.vR = 0;
+      return;
+    }
+    const from = s.at;
+    const ms = Math.min(620, 240 + 70 * Math.abs(index - from));
+    let raf = 0;
+    let start = 0;
+    let last = 0;
+    s.moving = true;
+    const step = (now: number) => {
+      const Tn = latest.current;
+      if (!Tn) return;
+      if (!start) start = now;
+      const dt = last ? Math.min(0.04, (now - last) / 1000) : 0.016;
+      last = now;
+      const u = Math.min(1, (now - start) / ms);
+      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      s.at = from + (index - from) * ease;
+      const n = Tn.s.length;
+      const i0 = Math.max(0, Math.min(n - 1, Math.floor(s.at)));
+      const i1 = Math.min(n - 1, i0 + 1);
+      const f = s.at - i0;
+      const tL = Tn.s[i0] + (Tn.s[i1] - Tn.s[i0]) * f;
+      const tR = Tn.e[i0] + (Tn.e[i1] - Tn.e[i0]) * f;
+      const gap = (tL + tR) / 2 - (s.L + s.R) / 2;
+      const dir = Math.abs(gap) < 0.5 ? 0 : Math.sign(gap);
+      const pl = dir < 0 ? LEAD : dir > 0 ? TRAIL : REST;
+      const pr = dir > 0 ? LEAD : dir < 0 ? TRAIL : REST;
+      [s.L, s.vL] = spring(s.L, s.vL, tL, pl[0], pl[1], dt);
+      [s.R, s.vR] = spring(s.R, s.vR, tR, pr[0], pr[1], dt);
+      if (s.R - s.L < 14) {
+        const m = (s.L + s.R) / 2;
+        s.L = m - 7;
+        s.R = m + 7;
+      }
+      const done = u >= 1 && Math.abs(s.vL) + Math.abs(s.vR) < 3 && Math.abs(tL - s.L) + Math.abs(tR - s.R) < 0.4;
+      if (done) {
+        s.at = index;
+        s.L = tL;
+        s.R = tR;
+        s.vL = s.vR = 0;
+        s.moving = false;
+      }
+      setAnim({ L: s.L, R: s.R, v: (s.vL + s.vR) / 2, tw: tR - tL, to: index, key: layoutKey, done });
+      if (!done) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      s.moving = false;
+    };
+  }, [index, layoutKey]);
+
+  // raspored se promijenio dok tekućina miruje (prelom reda, učitan font, prvi izmjereni položaji): prati ga
+  useEffect(() => {
+    const s = st.current;
+    if (!track || s.idx < 0 || s.idx >= track.s.length || s.moving) return;
+    s.at = s.idx;
+    s.L = track.s[s.idx];
+    s.R = track.e[s.idx];
+    s.vL = s.vR = 0;
+  }, [track]);
+
+  if (!track || k <= 0) return null;
+  // gdje je tekućina u ovoj sličici: usred klizanja, na starom mjestu (sličicu prije nego klizanje krene) ili u mirovanju
+  const rest = (i: number) => (i >= 0 && i < track.s.length ? { L: track.s[i], R: track.e[i], v: 0, tw: track.e[i] - track.s[i] } : null);
+  const sliding = anim && anim.key === layoutKey && anim.to === index && !anim.done ? anim : null;
+  const pending = !sliding && index >= 0 && sel.from >= 0 && sel.from !== index && !(anim && anim.key === layoutKey && anim.to === index);
+  const fr = sliding || (pending ? (anim && anim.key === layoutKey && anim.to === sel.from && !anim.done ? anim : rest(sel.from)) : rest(index >= 0 ? index : sel.from));
+  if (!fr) return null;
+  const t = clock + seed;
+  const speed = Math.abs(fr.v);
+  const stretch = Math.max(0, fr.R - fr.L - fr.tw);
+  const lead = Math.max(-0.2, Math.min(0.2, fr.v / 2600));
+  // dio tekućine u svakom retku (dok prelazi iz retka u redak, vidi se u oba)
+  const segs: { x: number; y: number; w: number; h: number; row: number }[] = [];
+  track.rows.forEach((r, row) => {
+    const a = Math.max(fr.L, r.t0);
+    const b = Math.min(fr.R, r.t0 + (r.right - r.left));
+    if (b - a >= 3) segs.push({ x: r.left + (a - r.t0), y: r.y, w: b - a, h: r.h, row });
+  });
+  const W = Math.max(...track.rows.map((r) => r.right));
+  const HH = Math.max(...track.rows.map((r) => r.y + r.h));
+  return (
+    <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={{ position: 'absolute', left: 0, top: 0, zIndex: 3 }}>
+      {segs.map((g) => (
+        <View key={'g' + g.row} style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.h / 2, shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
+      ))}
+      <Svg pointerEvents="none" width={W} height={HH} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
+        {segs.map((g) => {
+          // uzak ostatak (istječe iz retka ili tek ulazi) se stisne u kap; rastegnuta tekućina se malo stanji
+          const hh = (g.w >= g.h ? g.h : g.h * (0.45 + 0.55 * (g.w / g.h))) - Math.min(4, stretch * 0.1);
+          const top = g.y + (g.h - hh) / 2;
+          const amp = 0.6 * Math.min(1, g.h / 24) + Math.min(1.8, speed / 280);
+          return <Path key={g.row} d={blob(g.x - 0.5, g.x + g.w + 0.5, top - 0.5, top + hh + 0.5, t, amp, lead, g.h < 16 ? 0.06 : 0.03)} fill={pal.sel} fillOpacity={k} />;
+        })}
+      </Svg>
+      {/* slova preko tekućine su tamna (drugi sloj natpisa, odrezan na tekućinu) */}
+      {segs.map((g) => {
+        const r = track.rows[g.row];
+        return (
+          <View key={'t' + g.row} {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.h / 2, overflow: 'hidden', opacity: k }}>
+            {boxes.slice(r.first, r.last + 1).map((b, q) => (
+              <View key={q} style={{ position: 'absolute', left: b.x - g.x, top: b.y - g.y, width: b.w, height: b.h, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={[body(700), { fontSize: small ? 12 : 14, color: ink }, NOWRAP]}>{labels[r.first + q]}</Text>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Izbor jednog odgovora od više (npr. boja vina, jezik, javno/privatno): kad se odabere drugi odgovor,
+ * prvi se ne ugasi i drugi ne upali – tekućina klizne od jednog do drugog, redom kroz sve odgovore između
+ * (i preko redova), kao nazivi lekcija u Školi vina. `children` su dodatni gumbi u istom retku (nisu dio izbora).
+ */
+export function SlideChips({ items, value, onPick, small, center, gap = 6, rowGap = 8, wrap = true, style, children }: { items: { id: string; label: string; accessibilityLabel?: string }[]; value: string | null | undefined; onPick: (id: string) => void; small?: boolean; center?: boolean; gap?: number; rowGap?: number; wrap?: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  const els = useRef<(React.ComponentRef<typeof View> | null)[]>([]);
+  const [boxes, setBoxes] = useState<Box[]>([]);
+  const n = items.length;
+  // položaji gumba unutar retka (web: iz rasporeda stranice, da vrijede i kad se gumb samo pomakne)
+  const measure = useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const next: Box[] = [];
+    for (let i = 0; i < n; i++) {
+      const el = els.current[i] as unknown as HTMLElement | null;
+      if (!el) return;
+      next.push({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+    }
+    setBoxes((prev) => (sameBoxes(prev, next) ? prev : next));
+  }, [n]);
+  // mjerenje rasporeda prije iscrtavanja (da odabrani odgovor ni na tren ne izgleda neodabrano)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(measure);
+  const index = items.findIndex((it) => it.id === value);
+  const labels = items.map((it) => it.label);
+  return (
+    <View onLayout={measure} style={[{ flexDirection: 'row', alignItems: 'center', gap, rowGap, flexWrap: wrap ? 'wrap' : 'nowrap', justifyContent: center ? 'center' : 'flex-start' }, style]}>
+      {items.map((it, i) => (
+        <Chip
+          key={it.id}
+          ref={(el) => {
+            els.current[i] = el;
+          }}
+          small={small}
+          label={it.label}
+          accessibilityLabel={it.accessibilityLabel}
+          on={i === index}
+          slid
+          onPress={() => onPick(it.id)}
+          onSize={(l) => {
+            if (Platform.OS === 'web') measure();
+            else setBoxes((prev) => Object.assign([...prev], { [i]: { x: l.x, y: l.y, w: l.width, h: l.height } }));
+          }}
+        />
+      ))}
+      {children}
+      {/* raspored se prepoznaje po odgovorima, ne po natpisima (natpis se smije mijenjati, npr. strelica sortiranja) */}
+      <SlideLiquid boxes={boxes} index={index} layoutKey={items.map((it) => it.id).join('|')} labels={labels} small={small} join={gap} />
+    </View>
   );
 }
 

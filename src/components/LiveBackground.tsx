@@ -106,8 +106,12 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
-    ensureHalo();
-    el.parentElement?.setAttribute('data-halo', '');
+    // tamni obrub slova samo na karticama (na zatamnjenim stranicama nije potreban i slova bi bila mutna)
+    const halo = dim === undefined;
+    if (halo) {
+      ensureHalo();
+      el.parentElement?.setAttribute('data-halo', '');
+    }
     const cv = document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.setAttribute('aria-hidden', 'true');
@@ -159,7 +163,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
       ro.disconnect();
       probe?.stop();
       cv.remove();
-      el.parentElement?.removeAttribute('data-halo');
+      if (halo) el.parentElement?.removeAttribute('data-halo');
     };
     if (still) return stop;
     // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak)

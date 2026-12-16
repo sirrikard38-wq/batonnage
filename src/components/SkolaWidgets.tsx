@@ -4,7 +4,7 @@ import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
-import { Chip, LiquidView, Row, T, usePal } from './ui';
+import { LiquidView, Row, T, usePal, SlideChips } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
@@ -100,9 +100,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
           <Path d={drop(px(year), py(q(year)), 6, tick)} fill={pal.sel} />
         </Svg>
       </View>
-      <Row wrap center gap={5}>
-        {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => <Chip key={x} small label={String(x)} on={x === year} onPress={() => setYear(x)} />)}
-      </Row>
+      <SlideChips small center gap={5} items={Array.from({ length: 10 }, (_, k) => ({ id: String(k + 1), label: String(k + 1) }))} value={String(year)} onPick={(id) => setYear(Number(id))} />
       <T size={12} color={C.muted} center>{tx(lang, 'godina nakon berbe – primjer vina kojem je vrhunac 4.–6. godine', 'years after vintage – example of a wine peaking in years 4–6')}</T>
       <T size={14} w={700} center color={pal.selText}>{stage}</T>
     </View>
@@ -119,10 +117,7 @@ export function Seceri({ lang }: { lang: Lang }) {
   const rows = sp ? spark : still;
   return (
     <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
-      <Row center gap={8}>
-        <Chip small label={tx(lang, 'Mirna vina', 'Still wine')} on={!sp} onPress={() => { setSp(false); setSel(null); }} />
-        <Chip small label={tx(lang, 'Pjenušci', 'Sparkling')} on={sp} onPress={() => { setSp(true); setSel(null); }} />
-      </Row>
+      <SlideChips small center gap={8} items={[{ id: 'm', label: tx(lang, 'Mirna vina', 'Still wine') }, { id: 'p', label: tx(lang, 'Pjenušci', 'Sparkling') }]} value={sp ? 'p' : 'm'} onPick={(id) => { setSp(id === 'p'); setSel(null); }} />
       {rows.map(([n, g], i) => {
         const on = sel === i;
         const w = ((i + 1) / rows.length) * 100;

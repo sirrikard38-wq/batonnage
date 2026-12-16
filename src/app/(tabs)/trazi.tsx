@@ -10,7 +10,7 @@ import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
-import { Btn, Chip, DemoTag, H, Label, PlainCtx, PLAIN_LINE, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
+import { Btn, Chip, DemoTag, H, Label, PlainCtx, PLAIN_LINE, Row, T, usePal, TapRow, RatingTag, SlideChips } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
@@ -224,8 +224,7 @@ function SearchTab() {
             {c.multi ? (
               <Row gap={6} wrap>
                 <T size={12} color={C.muted}>{t('mustHave')}</T>
-                <Chip small label={t('anyOf')} on={mode === 'any'} onPress={() => setSearch({ modes: { ...s.modes, [k]: 'any' } })} />
-                <Chip small label={t('allOf')} on={mode === 'all'} onPress={() => setSearch({ modes: { ...s.modes, [k]: 'all' } })} />
+                <SlideChips small items={[{ id: 'any', label: t('anyOf') }, { id: 'all', label: t('allOf') }]} value={mode} onPick={(m) => setSearch({ modes: { ...s.modes, [k]: m as 'any' | 'all' } })} />
               </Row>
             ) : null}
             <Row wrap gap={6}>

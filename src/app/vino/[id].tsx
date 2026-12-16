@@ -12,7 +12,7 @@ import { StatRow } from '../../components/StatRow';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
-import { Btn, Chip, DemoTag, H, Row, T, Tone, TapRow, RatingTag } from '../../components/ui';
+import { Btn, DemoTag, H, Row, T, Tone, TapRow, RatingTag, SlideChips } from '../../components/ui';
 import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT, reviewsLabel } from '../../i18n';
@@ -150,10 +150,13 @@ export default function WinePage() {
         ) : null}
         <PhotoViewer uri={viewer && wine.img ? fullImage(wine.img) || wine.img : ownUri} fallback={viewer ? wine.img : undefined} caption={viewer ? t('offCredit') : undefined} onClose={() => { setViewer(false); setOwnUri(null); }} />
         <Tone d={0.8}>
-        <Row wrap gap={6} style={{ paddingTop: 4 }}>
-          <Chip small label={`${t('allVintages')} · ${revs.length}`} on={year === null} onPress={() => setYear(null)} />
-          {allSum.years.map((y) => <Chip key={y} small label={`${y} · ${revs.filter((r) => r.year === y).length}`} on={year === y} onPress={() => setYear(y)} />)}
-        </Row>
+        <SlideChips
+          small
+          style={{ paddingTop: 4 }}
+          items={[{ id: 'all', label: `${t('allVintages')} · ${revs.length}` }, ...allSum.years.map((y) => ({ id: String(y), label: `${y} · ${revs.filter((r) => r.year === y).length}` }))]}
+          value={year === null ? 'all' : String(year)}
+          onPick={(id) => setYear(id === 'all' ? null : Number(id))}
+        />
         <T size={12} color={C.muted}>
           {reviewsLabel(lang, sum.n)}
           {price ? ` · ${t('medianPrice')} ${price[lang]}` : ''}
