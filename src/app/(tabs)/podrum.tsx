@@ -9,7 +9,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { Btn, Chip, H, PlainCtx, Row, T } from '../../components/ui';
+import { Btn, Chip, H, PlainCtx, PLAIN_LINE, Row, T } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
@@ -62,7 +62,7 @@ export default function CellarTab() {
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
       {!list.length ? (
-        <View style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: plain ? C.line : 'transparent', backgroundColor: plain ? 'transparent' : C.panel }}>
+        <View style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: plain ? PLAIN_LINE : 'transparent', backgroundColor: plain ? 'transparent' : C.panel }}>
           <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>

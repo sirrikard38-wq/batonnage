@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { Btn, H, Label, PlainCtx, T, TapRow } from '../../components/ui';
+import { Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
 import { MyReviews } from '../../components/MyReviews';
@@ -187,7 +187,7 @@ export default function ReviewTab() {
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
-                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
+                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
                   <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
                   <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
                 </Pressable>

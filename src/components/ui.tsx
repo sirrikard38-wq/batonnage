@@ -147,6 +147,8 @@ const DripCtx = createContext<DripPolicy | null>(null);
 export const PlainCtx = createContext(false);
 /** Je li ovaj dio bez ispune okvira. */
 export const usePlain = () => useContext(PlainCtx);
+/** Obrub okvira bez ispune: malo svjetliji, da se okvir vidi preko pozadine. */
+export const PLAIN_LINE = 'rgba(244,230,206,0.32)';
 export const DripPolicyProvider = DripCtx.Provider;
 type Fx = 'drip' | 'bubble' | null;
 function roll(p: DripPolicy): Fx {
@@ -295,13 +297,13 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   // kad se zbog kontrasta promijeni boja slova na odabranom (npr. pri promjeni boje vina), i to se glatko pretopi
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
-  const offLine = dashed ? C.dim : C.chipLine;
+  const plain = useContext(PlainCtx);
+  const offLine = plain ? (dashed ? 'rgba(244,230,206,0.4)' : PLAIN_LINE) : dashed ? C.dim : C.chipLine;
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
   // pri odabiru kapne par kapljica (15 % šanse; u analizi prema razini, Profesionalac ponekad dobije mjehuriće)
   const policy = useContext(DripCtx);
-  const plain = useContext(PlainCtx);
   const [fire, setFire] = useState(0);
   const [bfire, setBfire] = useState(0);
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, 'drip');
