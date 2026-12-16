@@ -145,6 +145,8 @@ export type DripPolicy = { drop: number; bubble: number };
 const DripCtx = createContext<DripPolicy | null>(null);
 /** Dio ekrana bez ispune: neodabrane oznake su samo obrub i tekst (npr. Traži kad se isključe okviri). */
 export const PlainCtx = createContext(false);
+/** Je li ovaj dio bez ispune okvira. */
+export const usePlain = () => useContext(PlainCtx);
 export const DripPolicyProvider = DripCtx.Provider;
 type Fx = 'drip' | 'bubble' | null;
 function roll(p: DripPolicy): Fx {

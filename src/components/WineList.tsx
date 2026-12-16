@@ -6,7 +6,7 @@ import { useT, reviewsLabel } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { avgRatings } from '../store';
 import { body, C } from '../theme';
-import { Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag } from './ui';
+import { Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -22,6 +22,7 @@ export function matchesQuery(w: { name: string; sort: string; producer: string; 
 /** Pretraga vina po nazivu, sorti ili proizvođaču + popis rezultata (ne crta se iznova dok mu se ništa ne promijeni). */
 export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines: Wine[]; reviews: Review[]; q: string; onQ: (q: string) => void; onPick: (w: Wine) => void; autoFocus?: boolean }) {
   const { t, lang } = useT();
+  const plain = usePlain();
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     reviews.forEach((r) => m.set(r.wineId, (m.get(r.wineId) || 0) + 1));
@@ -55,7 +56,7 @@ export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, o
             key={w.id}
             onPress={() => onPick(w)}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}
           >
             {w.thumb ? (
               <Image source={{ uri: w.thumb }} style={{ width: 34, height: 48, borderRadius: 6 }} resizeMode="contain" accessibilityElementsHidden importantForAccessibility="no" />

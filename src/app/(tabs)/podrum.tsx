@@ -9,7 +9,8 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { Btn, Chip, H, Row, T } from '../../components/ui';
+import { Btn, Chip, H, PlainCtx, Row, T } from '../../components/ui';
+import { BoxesToggle } from '../../components/BoxesToggle';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
@@ -33,17 +34,21 @@ export default function CellarTab() {
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const list = myReviews;
 
+  // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine
+  const plain = useApp((s) => s.traziPlain);
   return (
+    <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
     {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
     <LiveBackground kind="podrum" />
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <Row gap={12}>
         <LogoMark size={34} />
-        <H size={30}>bâtonnage</H>
+        <H size={30} style={{ flex: 1 }}>bâtonnage</H>
+        <BoxesToggle />
       </Row>
-      <Pressable onPress={() => router.push('/skola')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.panel2, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => router.push('/skola')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={C.gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
@@ -57,7 +62,7 @@ export default function CellarTab() {
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
       {!list.length ? (
-        <View style={{ gap: 12, padding: 16, borderRadius: 16, backgroundColor: C.panel }}>
+        <View style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: plain ? C.line : 'transparent', backgroundColor: plain ? 'transparent' : C.panel }}>
           <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
@@ -93,5 +98,6 @@ export default function CellarTab() {
       </PourOut>
     </BatonScroll>
     </View>
+    </PlainCtx.Provider>
   );
 }

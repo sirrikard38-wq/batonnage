@@ -10,7 +10,7 @@ import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
 import { Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
-import { GlassBottleMark } from '../../components/Spill';
+import { BoxesToggle } from '../../components/BoxesToggle';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { matchesQuery, norm } from '../../components/WineList';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
@@ -130,7 +130,6 @@ export default function SearchTab() {
 
   // prekidač ispune (čaša i boca u kutu): bez ispune ostaju samo obrubi i tekst preko pozadine
   const plain = useApp((st) => st.traziPlain);
-  const setPlain = useApp((st) => st.setTraziPlain);
   return (
     <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
@@ -148,9 +147,7 @@ export default function SearchTab() {
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
-        <Pressable onPress={() => setPlain(!plain)} accessibilityRole="switch" accessibilityState={{ checked: !plain }} accessibilityLabel={t('traziBoxes')} hitSlop={8} style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 0.9 })}>
-          <GlassBottleMark ink={pal.text} wine={pal.sel} full={!plain} size={24} />
-        </Pressable>
+        <BoxesToggle />
         <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} accessibilityState={{ busy }} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>

@@ -9,7 +9,7 @@ import { allWines, useApp } from '../store';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
-import { Chip, H, RatingTag, Row, T, TapRow } from './ui';
+import { Chip, H, RatingTag, Row, T, TapRow, usePlain } from './ui';
 
 // Popis vlastitih analiza (Podrum i kartica Analiza): Sve / Javno / Privatno, sortiranje, osnovni filteri,
 // a svaka se analiza u bilo kojem trenutku prebaci iz javne u privatnu i obratno.
@@ -39,6 +39,7 @@ function fval(k: FilterKey, x: Entry): string {
 
 export function MyReviews() {
   const { t, lang } = useT();
+  const plain = usePlain();
   const myReviews = useApp((s) => s.myReviews);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
@@ -130,7 +131,7 @@ export function MyReviews() {
       </Row>
       ) : null}
       {open ? (
-        <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+        <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: plain ? 'transparent' : C.panel, borderWidth: 1, borderColor: C.line }}>
           {FILTERS.filter(([k]) => options[k].length > 1 || sel[k]?.length).map(([k, l]) => (
             <View key={k} style={{ gap: 6 }}>
               <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t(l).toUpperCase()}</T>
@@ -146,7 +147,7 @@ export function MyReviews() {
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
         const col = wineColour(w.type, (r.values.boja || [])[0]);
         return (
-          <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: pressed ? C.panel2 : C.panel })}>
+          <TapRow key={r.id} onPress={() => router.push({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
             <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
               <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
             </View>

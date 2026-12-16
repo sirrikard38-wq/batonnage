@@ -3,7 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { Btn, H, Label, T, TapRow } from '../../components/ui';
+import { Btn, H, Label, PlainCtx, T, TapRow } from '../../components/ui';
+import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -153,16 +154,22 @@ export default function ReviewTab() {
     set(listBox, shown);
     set(editorBox, !shown);
   });
+  // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
+  const plain = useApp((st) => st.traziPlain);
   const pickWine = useCallback((x: { id: string }) => open(x.id), [open]);
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
   const chooser = useMemo(
     () => (
           <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-            <Label>{t('newReview').toUpperCase()}</Label>
+            {/* desno gore: ispuna okvira uključena/isključena (čaša i boca) */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -12 }}>
+              <Label>{t('newReview').toUpperCase()}</Label>
+              <BoxesToggle />
+            </View>
             <H size={32}>{t('chooseWine')}</H>
             {pending ? (
-              <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel, gap: 2 })}>
+              <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel, gap: 2 })}>
                 <Label>{t('continueReview').toUpperCase()}</Label>
                 <H size={22}>{pending.name || t('newWine')}</H>
                 <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
@@ -170,7 +177,7 @@ export default function ReviewTab() {
             ) : null}
             {/* podsjetnik na dnevni kviz dok nije riješen */}
             {quizLeft ? (
-              <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+              <TapRow onPress={() => router.push('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
                 <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
                 <T size={16} color={C.gold}>→</T>
               </TapRow>
@@ -180,7 +187,7 @@ export default function ReviewTab() {
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
-                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }}>
+                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
                   <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
                   <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
                 </Pressable>
@@ -194,13 +201,14 @@ export default function ReviewTab() {
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview],
+    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview, plain],
   );
 
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
+    <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
     {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom; dok se ocjenjuje vino, u boji tog vina */}
     <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
@@ -214,5 +222,6 @@ export default function ReviewTab() {
       </View>
     ) : null}
     </View>
+    </PlainCtx.Provider>
   );
 }
