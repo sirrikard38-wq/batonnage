@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { openPage, pageBack } from '../../logic/nav';
@@ -14,12 +14,43 @@ import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
 import { Btn, DemoTag, H, Row, T, Tone, TapRow, RatingTag, SlideChips } from '../../components/ui';
-import { CATEGORIES, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES } from '../../data/form';
+import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT, reviewsLabel } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
 import { allWines, reviewsByWine, useApp, ratingsByWine } from '../../store';
+import type { Review } from '../../logic/types';
 import { body, C, MAX_W, paletteFor } from '../../theme';
+
+const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
+const NO_PROGRESS = [0, 0, 0, 0];
+
+/**
+ * Stranica jedne kategorije (naslov i stavke s lozama). Zapamćena: crta se iznova samo kad se promijene
+ * njezini podaci (odabrano godište, razina, boja, faza neke stavke) – ne i kad se samo prelista na drugu kategoriju.
+ */
+const CatPage = memo(function CatPage({ c, items, sel, type, active, stages, onToggle, colour, vineW }: { c: number; items: Item[]; sel: Review[]; type: WineType; active: string[]; stages: Record<string, PourStage>; onToggle: (key: string) => void; colour: string; vineW: number }) {
+  const { t, lang } = useT();
+  const its = useMemo(() => items.filter((i) => i.cat === c), [items, c]);
+  const stats = useMemo(() => its.map((item) => itemStat(item, sel, type)), [its, sel, type]);
+  const nf = its.filter((i) => active.includes(i.key)).length;
+  const noData = t('noData');
+  return (
+    <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 16, alignItems: 'center' }}>
+      <Tone d={0.2}>
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+          <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''}</T>
+        </View>
+      </Tone>
+      {its.map((item, idx) => (
+        <Tone key={item.key} d={itemD(idx)}>
+          <StatRow item={item} stat={stats[idx]} filtered={active.includes(item.key)} stage={stages[item.key] || 0} onToggle={onToggle} lang={lang} noData={noData} colour={colour} vineW={vineW} />
+        </Tone>
+      ))}
+    </View>
+  );
+});
 
 export default function WinePage() {
   // povlačenje udesno: natrag na ono što je otvorilo vino
@@ -38,24 +69,40 @@ export default function WinePage() {
   const scanPhoto = useApp((s) => s.scanPhoto);
   const scanFor = useApp((s) => s.scanFor);
   const scanHere = !!scanPhoto && (!scanFor || scanFor === id);
-  const wine = allWines(myWines, catalog).find((w) => w.id === id);
+  const wine = useMemo(() => allWines(myWines, catalog).find((w) => w.id === id), [myWines, catalog, id]);
+  const type = wine?.type;
   const revs = useMemo(() => reviewsByWine(myReviews).get(id) || [], [myReviews, id]);
   const [year, setYear] = useState<number | null>(null);
+  // odabrano godište (ili sva): zbroj i stavke računaju se samo kad se ono promijeni
+  const sel = useMemo(() => (year ? revs.filter((r) => r.year === year) : revs), [revs, year]);
+  const sum = useMemo(() => wineSummary(sel), [sel]);
+  const allSum = useMemo(() => wineSummary(revs), [revs]);
   // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
   const draftLevel = useApp((s) => s.draft.level);
   const [lvl, setLvl] = useState<Level>(draftLevel);
-  const items = wine ? visibleItems(wine.type, lvl) : [];
+  const items = useMemo(() => (type ? visibleItems(type, lvl) : []), [type, lvl]);
   const firstCat = items.find((i) => active.includes(i.key))?.cat ?? 0;
   const [cat, setCat] = useState<number>(firstCat);
   // ikona boce i čaše uz svaku stavku: faza 0–3 u krug (kao u analizi)
   const [stages, setStages] = useState<Record<string, PourStage>>({});
+  const toggle = useCallback((key: string) => setStages((st) => ({ ...st, [key]: nextStage(st[key] || 0) })), []);
   const [viewer, setViewer] = useState(false);
   const [ownUri, setOwnUri] = useState<string | null>(null);
   const [pos] = useState(makePosChannel);
 
   // boja (medijan boje odabranih berbi) se pri promjeni glatko pretopi
-  const fadeTarget = wine ? wineColour(wine.type, wineSummary(year ? revs.filter((r) => r.year === year) : revs).boja || undefined) : '#E8CF6A';
-  const faded = useColourFade(fadeTarget);
+  const fadeTarget = type ? wineColour(type, sum.boja || undefined) : '#E8CF6A';
+  const colour = useColourFade(fadeTarget);
+  // četiri stranice kategorija: iste dok se ne promijene podaci (listanje kategorija ih ne gradi iznova)
+  const pages = useMemo(
+    () => (type ? [0, 1, 2, 3].map((c) => <CatPage key={c} c={c} items={items} sel={sel} type={type} active={active} stages={stages} onToggle={toggle} colour={colour} vineW={width - 40} />) : []),
+    [type, items, sel, active, stages, toggle, colour, width],
+  );
+  const counts = useMemo(() => [0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length), [items]);
+  const mine = useMemo(() => myReviews.filter((r) => r.wineId === id), [myReviews, id]);
+  // vlastite fotografije ovog vina (iz recenzija), najnovije prve
+  const ownPhotos = useMemo(() => Array.from(new Set([...revs].sort((x, y) => y.updatedAt - x.updatedAt).map((r) => r.photo).filter(Boolean) as string[])), [revs]);
+  const dialLabels = useMemo(() => CATEGORIES.map((c) => tr(c, lang)), [lang]);
 
   if (!wine) {
     return (
@@ -65,48 +112,11 @@ export default function WinePage() {
       </View>
     );
   }
-  // vlastite fotografije ovog vina (iz recenzija), najnovije prve
-  const ownPhotos = Array.from(new Set([...revs].sort((x, y) => y.updatedAt - x.updatedAt).map((r) => r.photo).filter(Boolean) as string[]));
-  const sel = year ? revs.filter((r) => r.year === year) : revs;
-  const sum = wineSummary(sel);
-  const allSum = wineSummary(revs);
   const glass = (sum.glass && GLASS_BY_ID[sum.glass]) || defaultGlass(wine.type);
   const price = PRICES.find((p) => p.id === sum.price);
-  const mine = myReviews.filter((r) => r.wineId === wine.id);
   const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
   const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
-  const colour = faded;
   const pFar = paletteFor(colour, 1);
-  const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
-
-  const page = (c: number) => {
-    const its = items.filter((i) => i.cat === c);
-    const nf = its.filter((i) => active.includes(i.key)).length;
-    return (
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 16, alignItems: 'center' }}>
-        <Tone d={0.2}>
-          <View style={{ alignItems: 'center', gap: 2 }}>
-            <H size={28}>{tr(CATEGORIES[c], lang)}</H>
-            <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''}</T>
-          </View>
-        </Tone>
-        {its.map((item, idx) => (
-          <Tone key={item.key} d={itemD(idx)}>
-          <StatRow
-            item={item}
-            stat={itemStat(item, sel, wine.type)}
-            filtered={active.includes(item.key)}
-            stage={stages[item.key] || 0}
-            onToggle={() => setStages((st) => ({ ...st, [item.key]: nextStage(st[item.key] || 0) }))}
-            lang={lang}
-            noData={t('noData')}
-            colour={colour}
-          />
-          </Tone>
-        ))}
-      </View>
-    );
-  };
 
   return (
     // ista čaša kao u Traži, puno tamnija – recenzija dolazi do izražaja
@@ -181,10 +191,10 @@ export default function WinePage() {
       </View>
 
       <Dial
-        labels={CATEGORIES.map((c) => tr(c, lang))}
+        labels={dialLabels}
         active={cat}
-        progress={[0, 0, 0, 0]}
-        counts={[0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length)}
+        progress={NO_PROGRESS}
+        counts={counts}
         dots={dots}
         onPick={setCat}
         pos={pos}
@@ -195,7 +205,7 @@ export default function WinePage() {
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} />
+        <Pager width={width} index={cat} onIndex={setCat} pages={pages} pos={pos} />
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>

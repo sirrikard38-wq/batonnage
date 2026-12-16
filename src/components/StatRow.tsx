@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { Item, Lang, tr } from '../data/form';
 import { WINE_COLOURS } from '../data/glasses';
@@ -31,20 +31,26 @@ function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
   return list.map((c) => ({ id: c.id, label: valueLabel(item.key, c.id, lang), n: c.n, pct: Math.round((c.n / stat.n) * 100), on: c.id === stat.top, colour: own(c.id) }));
 }
 
-/** Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora. */
-export function StatRow({ item, stat, filtered, stage, onToggle, lang, noData, colour }: { item: Item; stat: ItemStat; filtered: boolean; /** faza ikone boce i čaše (0–3); detalji su otvoreni u fazama 1 i 3 */ stage: PourStage; onToggle: () => void; lang: Lang; noData: string; colour: string }) {
+/**
+ * Jedna stavka na stranici vina: medijan svih recenzija i loza s grozdovima odgovora.
+ * Crta se iznova samo kad se promijeni nešto njezino (odgovori, faza ikone, boja) – listanje kategorija je ne dira.
+ */
+export const StatRow = memo(function StatRow({ item, stat, filtered, stage, onToggle, lang, noData, colour, vineW }: { item: Item; stat: ItemStat; filtered: boolean; /** faza ikone boce i čaše (0–3); detalji su otvoreni u fazama 1 i 3 */ stage: PourStage; /** dodir na naziv: sljedeća faza te stavke */ onToggle: (key: string) => void; lang: Lang; noData: string; colour: string; /** širina loze (poznata unaprijed, pa se ne mjeri) */ vineW?: number }) {
+  const toggle = useCallback(() => onToggle(item.key), [onToggle, item.key]);
+  const slots = useMemo(() => slotsFor(item, stat, lang), [item, stat, lang]);
+  const unit = useMemo(() => unitFor(lang), [lang]);
   const open = stageOpen(stage);
   const pal = usePal();
   const n = stat.n;
   const median = stat.isMulti ? stat.shares.slice(0, 5).map((s) => valueLabel(item.key, s.id, lang)).join(' · ') : stat.top ? valueLabel(item.key, stat.top, lang) : '';
   return (
     <View style={{ width: '100%', paddingBottom: 12 }}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignItems: 'center', gap: 6, paddingTop: 4, paddingBottom: 12 }}>
         {/* naziv s bocom i čašom – ista ikona u četiri koraka kao u analizi */}
-        <PourTitle label={tr(item.label, lang)} stage={stage} ink={pal.text} wine={pal.sel} size={20} onPress={onToggle} icon={n > 0} />
+        <PourTitle label={tr(item.label, lang)} stage={stage} ink={pal.text} wine={pal.sel} size={20} onPress={toggle} icon={n > 0} />
         <T size={stat.isMulti ? 14 : 15} w={700} color={filtered ? pal.selText : pal.text} center>{n ? median : noData}</T>
       </Pressable>
-      <Vine slots={slotsFor(item, stat, lang)} colour={colour} sel={pal.sel} selText={pal.selText} muted={pal.muted} total={n} unit={unitFor(lang)} />
+      <Vine slots={slots} colour={colour} sel={pal.sel} selText={pal.selText} muted={pal.muted} total={n} unit={unit} width={vineW} />
       {open && n ? (
         <View style={{ gap: 8, paddingTop: 12 }}>
           {(stat.isMulti
@@ -65,4 +71,4 @@ export function StatRow({ item, stat, filtered, stage, onToggle, lang, noData, c
       ) : null}
     </View>
   );
-}
+});

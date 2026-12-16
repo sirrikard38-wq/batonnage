@@ -42,6 +42,12 @@ const BERRIES: [number, number][] = (() => {
   return out;
 })();
 const BUNCH_H = 5 + 5 * 4.6 + 3;
+// Sjaj svih bobica kao jedan oblik: sjajevi se ne dodiruju ni međusobno ni s kasnijim bobicama
+// (razmak ≥ 1 px), pa izgled ostaje isti, a grozd ima trostruko manje dijelova za crtanje.
+const SHINE = BERRIES.map(([x, y]) => {
+  const r = 0.85;
+  return `M${(x - 0.9 - r).toFixed(2)} ${(y - 0.9).toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+}).join('');
 
 const Bunch = memo(function Bunch({ colour }: { colour: string }) {
   const dark = lum(colour) < 0.3;
@@ -50,11 +56,9 @@ const Bunch = memo(function Bunch({ colour }: { colour: string }) {
     <G>
       <Path d="M0 -5 C1.4 -2.5 -1.2 -0.5 0 2.5" stroke={WOOD_HI} strokeWidth={1.3} fill="none" strokeLinecap="round" />
       {BERRIES.map(([x, y], i) => (
-        <G key={i}>
-          <Circle cx={x} cy={y} r={2.9} fill={colour} stroke={rim} strokeWidth={0.7} />
-          <Circle cx={x - 0.9} cy={y - 0.9} r={0.85} fill="#FFFFFF" opacity={dark ? 0.55 : 0.6} />
-        </G>
+        <Circle key={i} cx={x} cy={y} r={2.9} fill={colour} stroke={rim} strokeWidth={0.7} />
       ))}
+      <Path d={SHINE} fill="#FFFFFF" fillOpacity={dark ? 0.55 : 0.6} />
     </G>
   );
 });
@@ -64,14 +68,26 @@ const LEAF_D = 'M0 0 C-3 -1.5 -7 -2 -8.5 -6 C-6.5 -6.2 -6.6 -8.4 -7.4 -10.4 C-4.
 const Leaf = memo(function Leaf({ x, y, rot, s = 1 }: { x: number; y: number; rot: number; s?: number }) {
   return (
     <G transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot}) scale(${s})`}>
-      <Path d={LEAF_D} fill={LEAF} opacity={0.92} />
+      <Path d={LEAF_D} fill={LEAF} fillOpacity={0.92} />
       <Path d="M0 0 L0 -10 M0 -5 L-5 -8 M0 -5 L5 -8" stroke={LEAF_VEIN} strokeWidth={0.6} fill="none" />
     </G>
   );
 });
 
-/** Veličine grozdova rastu/padaju glatko kad se odgovori promijene. */
-function useGrow(targets: number[]): number[] {
+/** Je li element (barem dijelom) na zaslonu; gdje se to ne može saznati, računa se da jest. */
+function onScreen(el: unknown): boolean {
+  const node = el as { getBoundingClientRect?: () => { top: number; bottom: number; left: number; right: number } } | null;
+  if (!node?.getBoundingClientRect || typeof window === 'undefined') return true;
+  const r = node.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+}
+
+/**
+ * Veličine grozdova rastu/padaju glatko kad se odgovori promijene.
+ * Raste samo loza koja se vidi: ona ispod ruba zaslona ili na susjednoj stranici kategorija odmah je pune
+ * veličine – ne troši se crtanje na nešto što nitko ne gleda.
+ */
+function useGrow(targets: number[], host: React.RefObject<unknown>): number[] {
   const key = targets.map((x) => x.toFixed(3)).join(',');
   const [shown, setShown] = useState<number[]>(() => targets.map(() => 0));
   const shownRef = useRef(shown);
@@ -81,7 +97,12 @@ function useGrow(targets: number[]): number[] {
   useEffect(() => {
     const goal = key ? key.split(',').map(Number) : [];
     const from = goal.map((_, i) => shownRef.current[i] ?? 0);
+    if (shownRef.current.length === goal.length && from.every((f, i) => Math.abs(f - goal[i]) < 0.0005)) return;
     let raf = 0;
+    if (!onScreen(host.current)) {
+      raf = requestAnimationFrame(() => setShown(goal));
+      return () => cancelAnimationFrame(raf);
+    }
     let start = 0;
     let last = 0;
     const step = (now: number) => {
@@ -96,7 +117,7 @@ function useGrow(targets: number[]): number[] {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [key]);
+  }, [key, host]);
   return shown;
 }
 
@@ -105,8 +126,10 @@ const Y0 = 18;
 const H = 76;
 
 /** Loza s grozdovima ispod stavke na stranici vina. Dodir (ili prelazak mišem) na grozd pokaže što je. */
-export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slots: VineSlot[]; colour: string; sel: string; selText: string; muted: string; total: number; unit: (n: number) => string }) {
-  const [w, setW] = useState(0);
+export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, total, unit, width }: { slots: VineSlot[]; colour: string; sel: string; selText: string; muted: string; total: number; unit: (n: number) => string; /** poznata širina (bez mjerenja nakon slaganja) */ width?: number }) {
+  const [measured, setW] = useState(0);
+  const w = width ?? measured;
+  const host = useRef<React.ComponentRef<typeof View>>(null);
   // dodir na grozd: natpis se glatko pojavi na 3 s pa nestane (u već rezerviranom prostoru – ništa se ne pomiče)
   const [label, setLabel] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -129,7 +152,7 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
     Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: false }).start();
   };
   const max = Math.max(1, ...slots.map((s) => s.n));
-  const sizes = useGrow(slots.map((s) => (s.n > 0 ? 0.36 + 0.64 * (s.n / max) : 0)));
+  const sizes = useGrow(slots.map((s) => (s.n > 0 ? 0.36 + 0.64 * (s.n / max) : 0)), host);
   const onLayout = (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width));
   const x0 = 30;
   const x1 = Math.max(x0 + 10, w - 12);
@@ -142,14 +165,14 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
   const shownIdx = hover ?? label;
   const shownSlot = label !== null ? slots[label] : null;
   return (
-    <View style={{ width: '100%', alignItems: 'center', zIndex: 1 }}>
-      <View onLayout={onLayout} style={{ width: '100%', height: H }}>
+    <View ref={host} style={{ width: '100%', alignItems: 'center', zIndex: 1 }}>
+      <View onLayout={width === undefined ? onLayout : undefined} style={{ width: '100%', height: H }}>
         {w > 0 ? (
           <Svg width={w} height={H} pointerEvents="none">
             {/* trs (deblo) i polegnuta loza */}
             <Path d={`M8 ${H - 2} C6 ${H - 14} 11 ${H - 24} 7 ${Y0 + 12} C5 ${Y0 + 6} 6 ${Y0 + 1} 10 ${yAt(10).toFixed(1)}`} stroke={WOOD} strokeWidth={4.2} fill="none" strokeLinecap="round" />
             <Path d={cane} stroke={WOOD} strokeWidth={3.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={cane} stroke={WOOD_HI} strokeWidth={0.8} fill="none" opacity={0.7} transform="translate(0 -0.9)" />
+            <Path d={cane} stroke={WOOD_HI} strokeWidth={0.8} fill="none" strokeOpacity={0.7} transform="translate(0 -0.9)" />
             <Path d={`M${end} ${yAt(end).toFixed(1)} c3 -1 5 -4 3 -6.5 c-2 -2.2 -4.4 0 -2.4 2`} stroke={WOOD_HI} strokeWidth={1} fill="none" strokeLinecap="round" />
             <Leaf x={18} y={yAt(18) - 1} rot={-28} s={0.95} />
             {xs.slice(0, -1).map((x, i) => (i % 2 === 0 ? <Leaf key={'l' + i} x={x + step / 2} y={yAt(x + step / 2) - 1} rot={i % 4 === 0 ? 22 : -18} s={0.8} /> : null))}
@@ -160,10 +183,10 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
               const lit = s.on || shownIdx === i;
               return (
                 <G key={s.id}>
-                  {lit && sz > 0 ? <Circle cx={x} cy={y + 4 + (BUNCH_H * sz) / 2} r={(BUNCH_H * sz) / 2 + 5} fill={sel} opacity={shownIdx === i ? 0.26 : 0.16} /> : null}
+                  {lit && sz > 0 ? <Circle cx={x} cy={y + 4 + (BUNCH_H * sz) / 2} r={(BUNCH_H * sz) / 2 + 5} fill={sel} fillOpacity={shownIdx === i ? 0.26 : 0.16} /> : null}
                   <Circle cx={x} cy={y} r={2.3} fill={lit ? sel : WOOD_HI} />
                   {sz > 0.01 ? (
-                    <G transform={`translate(${x.toFixed(1)} ${(y + 3).toFixed(1)}) scale(${sz.toFixed(3)})`} opacity={lit ? 1 : 0.82}>
+                    <G transform={`translate(${x.toFixed(1)} ${(y + 3).toFixed(1)}) scale(${sz.toFixed(3)})`} opacity={lit ? undefined : 0.82}>
                       <Bunch colour={s.colour || colour} />
                     </G>
                   ) : null}
@@ -209,7 +232,7 @@ export function Vine({ slots, colour, sel, selText, muted, total, unit }: { slot
       </View>
     </View>
   );
-}
+});
 
 /** Tanka loza s bobicama za raspodjelu u otvorenoj stavci (umjesto crte). */
 export function GrapeBar({ pct, colour, on, sel }: { pct: number; colour: string; on: boolean; sel: string }) {

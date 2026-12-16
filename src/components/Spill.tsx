@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { memo, useId } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { head, mix } from '../theme';
@@ -19,6 +19,12 @@ const BOWL = 'M6 3 H18 C18 10 15.5 13 12 13 C8.5 13 6 10 6 3Z';
 const STEM = 'M12 13 V20 M8.5 21 H15.5';
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
+/** Mlaz iz boce u čašu: crtice teku dok je boca nagnuta. Zaseban dio – samo se on osvježava dok teče. */
+const Stream = memo(function Stream({ wine, strength, run }: { wine: string; strength: number; run: boolean }) {
+  const t = useLiquidClock(run);
+  return <Path d="M10.6 1.5 C10.2 4 10 6 10 9" stroke={wine} strokeWidth={1.3} fill="none" strokeLinecap="round" strokeOpacity={strength} strokeDasharray="2.2 1.4" strokeDashoffset={-t * 9} />;
+});
+
 type Props = { label: string; stage: PourStage; ink: string; wine: string; size?: number; onPress: () => void; /** bez ikone (npr. kad nema što otvoriti) */ icon?: boolean };
 
 export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = true }: Props) {
@@ -27,7 +33,6 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
   const full = useLit(stage === 1 || stage === 2, 1400); // vino u čaši
   const tip = useLit(stage === 3, 700); // čaša prevrnuta
   const smudge = useLit(stage === 3, 900);
-  const t = useLiquidClock(stage === 1);
   // čaša se puni tek kad mlaz krene; pri prevrtanju vino istječe
   const level = 13.5 - 5.5 * clamp(full * 1.3 - 0.3) * (1 - tip); // 13.5 prazno, 8 pola čaše
   const stream = clamp((pour - 0.55) / 0.3);
@@ -63,7 +68,7 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
               <Path d={STEM} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
             </G>
             {/* mlaz iz boce u čašu – teče dok je boca nagnuta */}
-            {stream > 0 ? <Path d="M10.6 1.5 C10.2 4 10 6 10 9" stroke={wine} strokeWidth={1.3} fill="none" strokeLinecap="round" opacity={stream} strokeDasharray="2.2 1.4" strokeDashoffset={-t * 9} /> : null}
+            {stream > 0 ? <Stream wine={wine} strength={stream} run={stage === 1} /> : null}
             {/* boca desno; nagne se nad čašu i toči */}
             <G transform={`rotate(${(-58 * pour).toFixed(1)} 17 4)`}>
               <Path d="M15 -6 H19 V0 C21 1.2 21 2.4 21 4 V12 H13 V4 C13 2.4 13 1.2 15 0Z" fill="#2B4A2E" stroke={ink} strokeWidth={1} />

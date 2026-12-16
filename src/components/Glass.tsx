@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { GlassShape, halfWidthAt, heightForVolume } from '../data/glasses';
@@ -53,8 +53,8 @@ type Props = {
   sparkling?: boolean;
 };
 
-/** Čaša koja se puni po volumenu i u kojoj se vino lagano ljulja. */
-export function Glass({ shape, colour, level, width, height, ink = C.glassInk, animate = true, sparkling }: Props) {
+/** Čaša koja se puni po volumenu i u kojoj se vino lagano ljulja. (Zapamćena: crta se iznova samo kad se promijeni nešto njezino.) */
+export const Glass = memo(function Glass({ shape, colour, level, width, height, ink = C.glassInk, animate = true, sparkling }: Props) {
   const web = Platform.OS === 'web' && typeof document !== 'undefined';
   // Na webu se ljuljanje, razina i mjehurići pomiču izravno na crtežu (bez ponovnog slaganja komponente
   // 30 puta u sekundi – to je kočilo skrolanje i listanje). Drugdje se vodi stanjem, kao prije.
@@ -72,6 +72,7 @@ export function Glass({ shape, colour, level, width, height, ink = C.glassInk, a
     if (!gO || !gW) return;
     const st = live.current;
     if (!animate) st.lv = st.target;
+    let fizzing = true;
     const apply = (ts: number, slow = true) => {
       // dok se razina ne mijenja, dovoljan je sporiji ritam (lagano ljuljanje, u istim sličicama kao ostale tekućine)
       if (!slow && st.lv === st.target) return;
@@ -84,11 +85,22 @@ export function Glass({ shape, colour, level, width, height, ink = C.glassInk, a
       gO.setAttribute('transform', `translate(0 ${off.toFixed(1)}) rotate(${(Math.sin(tt * 1.8) * 1.6).toFixed(2)} 60 ${shape.yTop})`);
       gW.setAttribute('transform', `translate(${(-((tt * 21) % 60)).toFixed(1)} 0)`);
       const fizz = !!sparkling && h > 0.04;
+      if (!fizz) {
+        // bez mjehurića: sakriju se jednom (i rub), pa se više ne diraju
+        if (fizzing) {
+          fizzing = false;
+          for (const el of dots) {
+            el?.setAttribute('fill-opacity', '0');
+            el?.setAttribute('stroke-opacity', '0');
+          }
+        }
+        return;
+      }
+      fizzing = true;
       const surfaceY = shape.yBot - h * span;
       BUBBLES.forEach(([px, speed, , phase], i) => {
         const el = dots[i];
         if (!el) return;
-        if (!fizz) return void el.setAttribute('fill-opacity', '0');
         const q = (tt * speed + phase) % 1;
         const y = shape.yBot - 2 - q * (shape.yBot - 2 - surfaceY);
         const hh = (shape.yBot - y) / span;
@@ -145,7 +157,7 @@ export function Glass({ shape, colour, level, width, height, ink = C.glassInk, a
       {shape.hi ? <Path d={shape.hi} fill="none" stroke={ink} strokeWidth={2} strokeLinecap="round" strokeOpacity={0.1} /> : null}
     </Svg>
   );
-}
+});
 
 /** Mala, nepomična čaša (popisi, odabir čaše). */
 export function MiniGlass({ shape, colour, level = 0, width, height, ink = C.muted }: { shape: GlassShape; colour?: string; level?: number; width: number; height: number; ink?: string }) {

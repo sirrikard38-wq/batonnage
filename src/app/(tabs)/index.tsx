@@ -1,4 +1,5 @@
 import { useFocusEffect, usePathname } from 'expo-router';
+import { whenIdle } from '../../logic/idle';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -125,20 +126,8 @@ function ReviewTab() {
       return () => clearTimeout(id);
     }
     if (!linger) return;
-    const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (Platform.OS === 'web' && w.requestIdleCallback) {
-      // (prvo neka analiza glatko izblijedi, pa se tek onda makne)
-      let idle = 0;
-      const wait = setTimeout(() => {
-        idle = w.requestIdleCallback!(() => setLinger(false), { timeout: 2000 });
-      }, 320);
-      return () => {
-        clearTimeout(wait);
-        if (idle) w.cancelIdleCallback?.(idle);
-      };
-    }
-    const id = setTimeout(() => setLinger(false), 800);
-    return () => clearTimeout(id);
+    // (prvo neka analiza glatko izblijedi, pa se tek onda makne – i to kad aplikacija miruje, ne usred pokreta)
+    return whenIdle(() => setLinger(false), 320, 2500);
   }, [wine, linger]);
   const editorWine = wine || (linger ? current : undefined);
   // otvorena analiza (i ona koja se upravo zatvara, dok ne nestane): crta se iznova samo kad se nešto u njoj promijeni

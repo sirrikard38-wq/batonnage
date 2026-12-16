@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
+import { whenIdle } from '../logic/idle';
 import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
@@ -160,20 +161,10 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
       return () => clearTimeout(id);
     }
     const isNear = near.includes(next);
-    const w = typeof window !== 'undefined' ? (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }) : null;
-    let idle = 0;
     const add = () => setMounted((m) => (m.includes(next) ? m : [...m, next]));
-    const wait = setTimeout(
-      () => {
-        if (w?.requestIdleCallback) idle = w.requestIdleCallback(add, { timeout: isNear ? 300 : 1500 });
-        else add();
-      },
-      isNear ? 120 : 400,
-    );
-    return () => {
-      clearTimeout(wait);
-      if (idle) w?.cancelIdleCallback?.(idle);
-    };
+    // Slaže se kad aplikacija miruje – ne dok je prst na zaslonu ili se sadržaj pomiče. Susjedne stranice
+    // čekaju najviše 0,7 s (moraju biti spremne za sljedeće listanje), ostale do 4 s.
+    return whenIdle(add, isNear ? 120 : 400, isNear ? 700 : 4000);
   }, [index, off, loop, n, total, mounted, eager]);
   const shown = useRef(index);
   const busy = useRef(false);
