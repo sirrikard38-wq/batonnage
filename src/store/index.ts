@@ -274,6 +274,9 @@ type AppState = {
   /** Prozirni okviri (samo obrub i tekst preko žive pozadine) – jedna postavka za sve kartice; zadano uključeno. */
   traziPlain: boolean;
   setTraziPlain: (on: boolean) => void;
+  /** Boja obruba elemenata (odgovori, polja, okviri): bijeli ili crni – bira se u postavkama. */
+  outline: 'white' | 'black';
+  setOutline: (o: 'white' | 'black') => void;
   setSearch: (patch: Partial<SearchState>) => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
@@ -595,6 +598,8 @@ export const useApp = create<AppState>()(
       // zadano: prozirni okviri (samo obrub i tekst preko žive pozadine); puni se biraju u postavkama
       traziPlain: true,
       setTraziPlain: (traziPlain) => set({ traziPlain }),
+      outline: 'white',
+      setOutline: (outline) => set({ outline }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -627,7 +632,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

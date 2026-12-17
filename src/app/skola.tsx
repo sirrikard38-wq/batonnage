@@ -6,7 +6,7 @@ import { LessonTabs } from '../components/LessonTabs';
 import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
-import { Chip, H, Label, Row, T } from '../components/ui';
+import { Chip, H, Label, Row, T, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
@@ -22,6 +22,7 @@ import { C, MAX_W } from '../theme';
 export default function Skola() {
   // povlačenje udesno (ili s prve stranice dalje): natrag
   useSwipeBack();
+  const lines = useLines();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
@@ -69,7 +70,7 @@ export default function Skola() {
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <View style={{ gap: 12, paddingBottom: 12 }}>
       <Row gap={10} style={{ paddingHorizontal: 20 }}>
-        <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <Label>{t('schoolTitle').toUpperCase()}</Label>

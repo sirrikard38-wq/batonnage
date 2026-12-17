@@ -10,7 +10,7 @@ import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
 import { C } from '../theme';
 import { HItem, HWheel } from './HWheel';
-import { boxed, Chip, FieldChip, Label, PickChip, PLAIN_LINE, T, usePal, usePlain } from './ui';
+import { boxed, Chip, FieldChip, Label, PickChip, T, useLines, usePal, usePlain } from './ui';
 
 // Tražilica vina: osam polja, po dva u retku.
 //  · Naziv, Vinarija – upisuju se; dok se piše, polje nudi nastavak, a ispod su prijedlozi (i približni, kad se
@@ -71,6 +71,7 @@ type Props = {
 /** Okvir ispod retka: popis mogućnosti, prijedlozi ili kotačić otvorenog polja. */
 function Panel({ children, reveal }: { children: React.ReactNode; reveal?: boolean }) {
   const plain = usePlain();
+  const lines = useLines();
   return (
     <View
       ref={(el) => {
@@ -83,7 +84,7 @@ function Panel({ children, reveal }: { children: React.ReactNode; reveal?: boole
       }}
       testID="search-panel"
       {...boxed(plain)}
-      style={{ borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line2, backgroundColor: plain ? 'transparent' : C.panel, paddingVertical: 10, paddingHorizontal: 10, gap: 8 }}
+      style={{ borderRadius: 18, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel, paddingVertical: 10, paddingHorizontal: 10, gap: 8 }}
     >
       {children}
     </View>

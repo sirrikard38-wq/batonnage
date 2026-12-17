@@ -4,7 +4,7 @@ import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
-import { Chip, LiquidView, Row, T, usePal } from './ui';
+import { Chip, LiquidView, Row, T, useLines, usePal } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
@@ -20,6 +20,7 @@ const Drop = React.memo(function Drop({ cx, cy, r, phase = 0, fill }: { cx: numb
 
 export function Vaga({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const lines = useLines();
   const soft = [tx(lang, 'Šećeri', 'Sugar'), tx(lang, 'Alkohol', 'Alcohol'), tx(lang, 'Viši alkoholi', 'Glycerol')];
   const hard = [tx(lang, 'Kiselost', 'Acidity'), tx(lang, 'Tanini', 'Tannin'), tx(lang, 'Mineralnost', 'Minerality')];
   const [v, setV] = useState([1, 2, 1, 2, 1, 1]);
@@ -36,19 +37,19 @@ export function Vaga({ lang }: { lang: Lang }) {
   const row = (label: string, i: number) => (
     <Row key={i} gap={6} style={{ justifyContent: 'space-between' }}>
       <T size={13} style={{ flex: 1 }}>{label}</T>
-      <Pressable onPress={() => set(i, -1)} accessibilityRole="button" accessibilityLabel={`${label} −`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => set(i, -1)} accessibilityRole="button" accessibilityLabel={`${label} −`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>−</T>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {[0, 1, 2].map((k) => <LiquidView key={k} fill={k < v[i] ? pal.sel : null} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k < v[i] ? 'transparent' : C.line2 }} />)}
       </View>
-      <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>+</T>
       </Pressable>
     </Row>
   );
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
       <View style={{ alignItems: 'center' }}>
         <Svg width={300} height={150} viewBox="0 0 300 150">
           <Path d="M150 50 L150 135 M118 140 H182" stroke={C.muted} strokeWidth={3} strokeLinecap="round" />
@@ -80,6 +81,7 @@ export function Vaga({ lang }: { lang: Lang }) {
 /** Krivulja razvoja vina: dodirni godinu i vidi u kojem je stupnju. */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const lines = useLines();
   const [year, setYear] = useState(5);
   const W = 300;
   const H = 150;
@@ -90,7 +92,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
   for (let x = 0.5; x <= 10.001; x += 0.25) d += (d ? ' L' : 'M') + px(x).toFixed(1) + ' ' + py(q(x)).toFixed(1);
   const stage = year <= 2 ? tx(lang, 'Mlado – osnovne osobine su tu, može se još razvijati', 'Young – the basics are there, still developing') : year <= 3 ? tx(lang, 'Spremno – ima sve osobine i može se piti', 'Ready – has all its qualities and can be enjoyed') : year <= 6 ? tx(lang, 'Zrelo – na vrhuncu, osobine se drže', 'Mature – at its peak, holding its qualities') : tx(lang, 'Staro – gubi osobine, treba ga što prije popiti', 'Old – losing its qualities, drink it soon');
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
       <View style={{ alignItems: 'center' }}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Rect x={px(4)} y={10} width={px(6) - px(4)} height={H - 32} fill={pal.sel} opacity={0.1} />
@@ -116,13 +118,14 @@ export function Razvoj({ lang }: { lang: Lang }) {
 /** Tablica šećera za mirna vina i pjenušce. */
 export function Seceri({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const lines = useLines();
   const [sp, setSp] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const still: [string, string][] = [[tx(lang, 'Suho', 'Dry'), 'do 4 g/l'], [tx(lang, 'Polusuho', 'Off-dry'), '4–12 g/l'], [tx(lang, 'Poluslatko', 'Medium sweet'), '12–50 g/l'], [tx(lang, 'Slatko', 'Sweet'), '> 50 g/l']];
   const spark: [string, string][] = [['Pas dosé', '< 3 g/l'], ['Extra brut', '< 6 g/l'], ['Brut', '< 12 g/l'], ['Extra dry', '12–17 g/l'], ['Sec', '17–32 g/l'], ['Demi sec', '33–50 g/l'], [tx(lang, 'Slatko', 'Sweet'), '> 50 g/l']];
   const rows = sp ? spark : still;
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>
+    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
       <Row center gap={8}>
         <Chip small label={tx(lang, 'Mirna vina', 'Still wine')} on={!sp} onPress={() => { setSp(false); setSel(null); }} />
         <Chip small label={tx(lang, 'Pjenušci', 'Sparkling')} on={sp} onPress={() => { setSp(true); setSel(null); }} />

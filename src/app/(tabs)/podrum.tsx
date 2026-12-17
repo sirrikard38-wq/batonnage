@@ -11,7 +11,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, H, PlainCtx, PLAIN_LINE, Row, T } from '../../components/ui';
+import { boxed, Btn, Chip, H, PlainCtx, Row, T, useLines } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
@@ -39,6 +39,9 @@ function CellarTab() {
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine
   const plain = useApp((s) => s.traziPlain);
   const setPlain = useApp((s) => s.setTraziPlain);
+  const outline = useApp((s) => s.outline);
+  const setOutline = useApp((s) => s.setOutline);
+  const lines = useLines();
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
@@ -67,7 +70,7 @@ function CellarTab() {
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
       {!list.length ? (
-        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: plain ? PLAIN_LINE : 'transparent', backgroundColor: plain ? 'transparent' : C.panel }}>
+        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
           <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
@@ -97,12 +100,20 @@ function CellarTab() {
             <Chip small label={t('private')} accessibilityLabel={`${t('tabReview')}: ${t('private')}`} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
           </Row>
         </View>
-        {/* okviri elemenata: prozirni (samo obrub i tekst preko žive pozadine – zadano) ili puni; naslov iznad izbora */}
+        {/* tema: pozadina elemenata je prozirna (samo obrub i tekst preko žive pozadine – zadano) ili puna */}
         <View style={{ alignItems: 'center', gap: 8 }}>
-          <H size={20}>{t('boxes')}</H>
+          <H size={20}>{t('theme')}</H>
           <Row gap={8} wrap center>
-            <Chip small label={t('boxesClear')} accessibilityLabel={`${t('boxes')}: ${t('boxesClear')}`} on={plain} onPress={() => setPlain(true)} />
-            <Chip small label={t('boxesFull')} accessibilityLabel={`${t('boxes')}: ${t('boxesFull')}`} on={!plain} onPress={() => setPlain(false)} />
+            <Chip small label={t('themeClear')} accessibilityLabel={`${t('theme')}: ${t('themeClear')}`} on={plain} onPress={() => setPlain(true)} />
+            <Chip small label={t('themeFull')} accessibilityLabel={`${t('theme')}: ${t('themeFull')}`} on={!plain} onPress={() => setPlain(false)} />
+          </Row>
+        </View>
+        {/* obrub: boja obruba elemenata (odgovori, polja, okviri) – bijela ili crna */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('outline')}</H>
+          <Row gap={8} wrap center>
+            <Chip small label={t('outlineWhite')} accessibilityLabel={`${t('outline')}: ${t('outlineWhite')}`} on={outline === 'white'} onPress={() => setOutline('white')} />
+            <Chip small label={t('outlineBlack')} accessibilityLabel={`${t('outline')}: ${t('outlineBlack')}`} on={outline === 'black'} onPress={() => setOutline('black')} />
           </Row>
         </View>
         <HWheel

@@ -4,7 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { body, C } from '../theme';
 import type { PosChannel } from './parts';
 import { blob, useLiquidClock } from './liquid';
-import { usePal } from './ui';
+import { useLines, usePal } from './ui';
 
 const H = 34;
 const GAP = 6;
@@ -30,6 +30,7 @@ const TabsBlob = React.memo(function TabsBlob({ L, R, top, bot, amp, lead, fill 
  */
 export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; index: number; pos: PosChannel; onPick: (i: number) => void }) {
   const pal = usePal();
+  const lines = useLines();
   const [p, setP] = useState<number | null>(null);
   const [box, setBox] = useState<{ x: number; w: number }[]>([]);
   const ref = useRef<ScrollViewInstance>(null);
@@ -184,7 +185,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
               setBox((bs) => (bs[i] && bs[i].x === cx && bs[i].w === cw ? bs : Object.assign([...bs], { [i]: { x: cx, w: cw } })));
             }
       }
-      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: top ? 'transparent' : C.chipLine, alignItems: 'center', justifyContent: 'center' }}
+      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: top ? 'transparent' : lines.chip, alignItems: 'center', justifyContent: 'center' }}
     >
       <Text style={[body(600), { fontSize: 12.5, color: top ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{l}</Text>
     </Pressable>

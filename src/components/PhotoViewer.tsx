@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme';
-import { T } from './ui';
+import { T, useLines } from './ui';
 
 /** Puna kvaliteta slike butelje iz baze (Open Food Facts nudi i izvornu veličinu: .full.jpg). */
 export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$/, '.full.jpg') : undefined);
@@ -10,6 +10,7 @@ export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$
 /** Slika butelje preko cijelog zaslona; dodir bilo gdje (ili ×) zatvara. */
 export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string | null; fallback?: string; caption?: string; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const lines = useLines();
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   // ako puna veličina ne postoji, pokaže se manja
@@ -31,7 +32,7 @@ export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string |
           </View>
         ) : null}
         {caption ? <T size={10.5} color={C.dim} center>{caption}</T> : null}
-        <View style={{ position: 'absolute', top: insets.top + 14, right: 18, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,11,20,0.8)' }}>
+        <View style={{ position: 'absolute', top: insets.top + 14, right: 18, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,11,20,0.8)' }}>
           <T size={20}>×</T>
         </View>
       </Pressable>

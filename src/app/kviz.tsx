@@ -5,7 +5,7 @@ import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
 import { pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
-import { Btn, H, Label, Row, T } from '../components/ui';
+import { Btn, H, Label, Row, T, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
@@ -16,6 +16,7 @@ import { body, C } from '../theme';
 export default function Kviz() {
   // povlačenje udesno: natrag
   useSwipeBack();
+  const lines = useLines();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const day = today();
@@ -37,7 +38,7 @@ export default function Kviz() {
     <PageBackground kind="podrum">
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>
       <Row gap={10}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <Label>{t('quizTitle').toUpperCase()}</Label>
@@ -59,7 +60,7 @@ export default function Kviz() {
             {q.options.map((o, k) => {
               const isRight = k === q.answer;
               const isChosen = answered && chosen === k;
-              const border = !answered ? C.chipLine : isRight ? C.gold : isChosen ? C.danger : C.line;
+              const border = !answered ? lines.chip : isRight ? C.gold : isChosen ? C.danger : lines.box;
               const bg = answered && isRight ? C.gold + '22' : answered && isChosen ? C.danger + '22' : C.panel;
               return (
                 <Pressable

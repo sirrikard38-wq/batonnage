@@ -4,7 +4,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { boxed, Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
+import { boxed, Btn, H, Label, PlainCtx, T, TapRow, useLines } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
 import { EMPTY_FIELDS, WineFields } from '../../logic/wineFilter';
@@ -229,6 +229,7 @@ function ReviewTab() {
   });
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
   const plain = useApp((st) => st.traziPlain);
+  const lines = useLines();
   const pickWine = useCallback((x: { id: string }) => open(x.id), [open]);
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
@@ -259,7 +260,7 @@ function ReviewTab() {
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
-                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
+                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
                   <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
                   <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
                 </Pressable>
@@ -273,7 +274,7 @@ function ReviewTab() {
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, leaveList],
+    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, lines, leaveList],
   );
 
 

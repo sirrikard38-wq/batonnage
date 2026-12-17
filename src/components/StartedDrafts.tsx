@@ -9,7 +9,7 @@ import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { C } from '../theme';
-import { boxed, H, Label, T, TapRow, usePlain } from './ui';
+import { boxed, H, Label, T, TapRow, useLines, usePlain } from './ui';
 
 // isti crtež čaše kao uz nazive stavki u analizi
 const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
@@ -62,6 +62,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
   const deleteDraft = useApp((s) => s.deleteDraft);
   const restoreDraft = useApp((s) => s.restoreDraft);
   const plain = usePlain();
+  const lines = useLines();
   // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon nekoliko sekundi kućica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
   const [gone, setGone] = useState<Gone[]>([]);
@@ -192,7 +193,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
               }}
               {...boxed(plain)}
               style={[
-                { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? C.line2 : C.gold, backgroundColor: plain ? 'transparent' : C.panel, opacity: g?.leaving ? 0 : 1 },
+                { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? lines.box : C.gold, backgroundColor: plain ? 'transparent' : C.panel, opacity: g?.leaving ? 0 : 1 },
                 // gašenje je sporo; povratak („Vrati” usred gašenja) i ostali prijelazi su brzi
                 g?.leaving ? DIM : SOFT,
                 view.length === 1 ? FULL : HALF,

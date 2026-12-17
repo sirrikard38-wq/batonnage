@@ -6,10 +6,10 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
 import { pageBack } from '../../logic/nav';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { Btn, T } from '../../components/ui';
+import { Btn, T, useLines } from '../../components/ui';
 import { useT } from '../../i18n';
 import { draftWine, useApp } from '../../store';
-import { C, MAX_W } from '../../theme';
+import { MAX_W } from '../../theme';
 
 /**
  * Nova analiza otvorena s nekog drugog mjesta (stranica vina, Traži, Skeniraj): zaseban ekran iznad tog mjesta,
@@ -18,6 +18,7 @@ import { C, MAX_W } from '../../theme';
 export default function NewAnalysis() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const lines = useLines();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const draft = useApp((s) => s.draft);
   const setDraft = useApp((s) => s.setDraft);
@@ -39,7 +40,7 @@ export default function NewAnalysis() {
     // ista pozadina kao Traži (odakle se dolazi), puno tamnija
     <PageBackground kind="case">
     <BatonScroll key={`nova:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
-      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
       </Pressable>
       <ReviewEditor

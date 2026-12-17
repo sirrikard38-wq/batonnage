@@ -7,13 +7,14 @@ import type { Review, Wine } from '../logic/types';
 import { EMPTY_FIELDS, fieldQuery, matchesFields, WineFields } from '../logic/wineFilter';
 import { avgRatings, useApp } from '../store';
 import { C } from '../theme';
-import { boxed, Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain, PLAIN_LINE } from './ui';
+import { boxed, Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain, useLines } from './ui';
 import { WineSearch } from './WineSearch';
 
 /** Redci popisa vina – crtaju se zasebno (i s odgodom), da upis u polja tražilice ostane tečan. */
 const WineRows = React.memo(function WineRows({ list, limit, byWine, ratings, onPick, onMore }: { list: Wine[]; limit: number; byWine: Map<string, Review[]>; ratings: Map<string, number>; onPick: (w: Wine) => void; onMore: () => void }) {
   const { t, lang } = useT();
   const plain = usePlain();
+  const lines = useLines();
   return (
     <>
       {list.slice(0, limit).map((w) => {
@@ -25,7 +26,7 @@ const WineRows = React.memo(function WineRows({ list, limit, byWine, ratings, on
             onPress={() => onPick(w)}
             accessibilityRole="button"
             {...boxed(plain)}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}
           >
             {w.thumb ? (
               <Image source={{ uri: w.thumb }} style={{ width: 34, height: 48, borderRadius: 6 }} resizeMode="contain" accessibilityElementsHidden importantForAccessibility="no" />

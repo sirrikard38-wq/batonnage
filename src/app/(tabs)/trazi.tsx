@@ -5,12 +5,11 @@ import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, View,
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SHOW_DEMO } from '../../data/seed';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
-import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, PLAIN_LINE, Row, T, usePal, usePlain, TapRow, RatingTag } from '../../components/ui';
+import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal, usePlain, TapRow, RatingTag } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineSearch } from '../../components/WineSearch';
@@ -31,6 +30,7 @@ const PANEL2 = C.panel2 + 'E6';
 const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, active, onPhoto }: { list: Wine[]; limit: number; byWine: Map<string, Review[]>; ratings: Map<string, number>; active: string[]; onPhoto: (v: { uri: string; fallback?: string }) => void }) {
   const { t, lang } = useT();
   const plain = usePlain();
+  const lines = useLines();
   return (
     <>
       {list.slice(0, limit).map((w) => {
@@ -39,7 +39,7 @@ const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, acti
         const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
         const line = active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
         return (
-          <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+          <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={21}>{w.name}</H>
@@ -177,6 +177,7 @@ function SearchTab() {
 
   // prekidač ispune (čaša i boca u kutu): bez ispune ostaju samo obrubi i tekst preko pozadine
   const plain = useApp((st) => st.traziPlain);
+  const lines = useLines();
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
@@ -204,7 +205,7 @@ function SearchTab() {
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
       {/* skenirana etiketa koja još čeka analizu */}
       {scanPhoto ? (
-        <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : PANEL }}>
+        <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : PANEL }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
           <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
@@ -257,7 +258,7 @@ function SearchTab() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
-                style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.chipLine, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}
               >
                 <T size={16}>×</T>
               </Pressable>
@@ -283,7 +284,7 @@ function SearchTab() {
         <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (
-        <View {...boxed(plain)} style={{ gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: plain ? PLAIN_LINE : 'transparent', backgroundColor: plain ? 'transparent' : PANEL }}>
+        <View {...boxed(plain)} style={{ gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : PANEL }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
             {LEVELS.map((lv, i) => {
               const on = lvl === i + 1;
@@ -320,7 +321,6 @@ function SearchTab() {
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={t('offCredit')} onClose={() => setViewer(null)} />
       {results.length > shown ? <Chip dashed label={t('showMore', { n: results.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
-      {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
         <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, fields, false); setScanMsg(null); openPage('/analiza/nova'); }} />

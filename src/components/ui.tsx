@@ -5,6 +5,7 @@ import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
+import { useApp } from '../store';
 
 // Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
 // dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
@@ -89,10 +90,6 @@ export function useLit(on: boolean, ms = 300): number {
 }
 
 const alphaHex = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
-// Prozirna tema (okviri bez ispune): rub odgovora, predloška i polja tražilice mora se jasno vidjeti i preko žive
-// pozadine – zato je svjetliji od ruba ostalih okvira.
-const PLAIN_CHIP_LINE = 'rgba(244,230,206,0.55)';
-const PLAIN_CHIP_DASH = 'rgba(244,230,206,0.6)';
 /** Boja ruba s dodatnom prozirnošću `a` – i za „rgba(…)” i za „#RRGGBB” (rub se stapa s ispunom dok se odgovor pali). */
 const lineAlpha = (c: string, a: number): string => {
   const m = /^rgba?\(([^)]+)\)$/.exec(c);
@@ -158,8 +155,16 @@ const DripCtx = createContext<DripPolicy | null>(null);
 export const PlainCtx = createContext(false);
 /** Je li ovaj dio bez ispune okvira. */
 export const usePlain = () => useContext(PlainCtx);
-/** Obrub okvira bez ispune: malo svjetliji, da se okvir vidi preko pozadine. */
-export const PLAIN_LINE = 'rgba(244,230,206,0.32)';
+/**
+ * Boje obruba prema postavci „Obrub” (bijeli ili crni): za odgovore i polja, za crtkani rub i za okvire.
+ * Vrijedi u cijeloj aplikaciji, uz bilo koju temu (prozirnu ili punu).
+ */
+export type Lines = { chip: string; dash: string; box: string };
+const LINES: Record<'white' | 'black', Lines> = {
+  white: { chip: 'rgba(244,230,206,0.55)', dash: 'rgba(244,230,206,0.6)', box: 'rgba(244,230,206,0.34)' },
+  black: { chip: 'rgba(0,0,0,0.92)', dash: 'rgba(0,0,0,0.92)', box: 'rgba(0,0,0,0.88)' }
+};
+export const useLines = (): Lines => LINES[useApp((s) => s.outline)] || LINES.white;
 export const DripPolicyProvider = DripCtx.Provider;
 type Fx = 'drip' | 'bubble' | null;
 function roll(p: DripPolicy): Fx {
@@ -360,7 +365,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
   const plain = useContext(PlainCtx);
-  const offLine = plain ? (dashed ? PLAIN_CHIP_DASH : PLAIN_CHIP_LINE) : dashed ? C.dim : C.chipLine;
+  const lines = useLines();
+  const offLine = dashed ? lines.dash : lines.chip;
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
@@ -419,7 +425,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: !liquid ? (k >= 1 ? pal.sel : k <= 0 ? offLine : plain ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
+        borderColor: !liquid ? (k > 0 ? pal.sel : offLine) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
         // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (bez ispune: samo obrub)
         backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
@@ -489,7 +495,7 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   const k = useLit(lit, 500);
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
-  const offLine = plain ? PLAIN_CHIP_LINE : C.chipLine;
+  const offLine = useLines().chip;
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
   // natpis je u sredini dok je polje prazno; dok je otvoreno ili ima vrijednost, sitan je iznad vrijednosti
@@ -655,6 +661,7 @@ export const PickChip = React.memo(function PickChip({ label, caption, value, op
 export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
+  const lines = useLines();
   // ispunjeni gumb je „tekući” kao odabrani odgovori; pri dodiru (uz zadanu šansu) iskoče kapljice
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
@@ -687,7 +694,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : 'rgba(16,8,14,0.6)', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,
+        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : 'rgba(16,8,14,0.6)', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : lines.chip,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}
