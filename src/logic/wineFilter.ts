@@ -1,9 +1,9 @@
 // Tražilica vina po poljima: Naziv, Sorta, Vrsta, Vinarija, Berba, Postotak alkohola, Ocjena, Cijena.
 // Vino se traži samo po poljima koja su ispunjena; sva ispunjena moraju odgovarati.
-//  · tekst (naziv, sorta, vinarija): vino sadrži sve upisane riječi, bez obzira na velika slova i kvačice;
-//  · vrsta: upisano je početak naziva vrste („cr” → crno, „roze” → rosé, „pjenušac” → pjenušavo);
-//  · berba i alkohol: kako je upisano („2019” → berba 2019; „13” → 13,0–13,9 %; „13,5” → točno 13,5 %);
-//  · ocjena: od upisane naviše; cijena: do upisanog iznosa.
+//  · tekst (naziv, vinarija, sorta): vino sadrži sve upisane riječi, bez obzira na velika slova i kvačice;
+//  · vrsta: odabrana vrsta (ili, u starijem zapisu, početak njezina naziva: „cr” → crno, „roze” → rosé);
+//  · berba: odabrana godina; alkohol: odabrani korak od 0,5 % (vinu odgovara najbliži: 13,2 % → 13,0);
+//  · ocjena: od odabrane naviše; cijena: do odabranog iznosa.
 import type { WineType } from '../data/form';
 import { priceBounds, toEur } from './money';
 import type { Review, Wine } from './types';
@@ -40,6 +40,8 @@ const TYPE_WORDS: Record<WineType, string[]> = {
   pjenusavo: ['pjenusavo', 'pjenusac', 'pjenusci', 'sparkling'],
   desertno: ['desertno', 'desertna', 'slatko', 'dessert']
 };
+/** Je li tekst oznaka vrste vina (bijelo, rose, crno, pjenusavo, desertno). */
+export const isWineType = (s: string): s is WineType => Object.prototype.hasOwnProperty.call(TYPE_WORDS, s);
 const FILLER = new Set(['vino', 'vina', 'wine', 'wines']);
 /** Vrste vina koje odgovaraju upisanom („cr” → crno; „r” → rosé i crno (red); prazno → sve). */
 export function typesFor(text: string): WineType[] {
@@ -61,6 +63,8 @@ function numQ(s: string): NumQ | null {
 }
 // cijeli broj se čita kao početak („13” → 13,0–13,9; dok se piše „1” → i 11, 12, 13…), s decimalama točno na toliko decimala
 const numMatch = (v: number, q: NumQ) => (q.decimals ? v.toFixed(q.decimals) === q.value.toFixed(q.decimals) : String(Math.floor(v + 1e-9)).startsWith(q.text));
+// alkohol se bira u koracima od 0,5 %: vinu odgovara najbliži korak (13,2 % → 13,0; 13,3 % → 13,5)
+const alcMatch = (v: number, q: NumQ) => (Number.isInteger(q.value * 2) ? Math.round(v * 2) / 2 === q.value : numMatch(v, q));
 
 /** Upit složen iz polja jednom (ne za svako vino ispočetka). */
 export type FieldQuery = {
@@ -79,8 +83,9 @@ export type FieldQuery = {
 export function fieldQuery(f: WineFields): FieldQuery {
   const q: FieldQuery = { any: hasFields(f), none: false, name: words(f.name), sort: words(f.sort), producer: words(f.producer), types: null, year: '', alc: null, rating: null, priceEur: null };
   if (!q.any) return q;
-  if (f.type.trim()) {
-    const ts = typesFor(f.type);
+  const type = f.type.trim();
+  if (type) {
+    const ts = isWineType(type) ? [type] : typesFor(type);
     q.types = new Set(ts);
     if (!ts.length) q.none = true;
   }
@@ -144,7 +149,7 @@ export function matchesFields(w: Wine, q: FieldQuery, d: FilterData): boolean {
   }
   if (q.alc) {
     const a = q.alc;
-    if (!(typeof w.alc === 'number' && w.alc > 0 && numMatch(w.alc, a)) && !revs.some((r) => r.alcohol > 0 && numMatch(r.alcohol, a))) return false;
+    if (!(typeof w.alc === 'number' && w.alc > 0 && alcMatch(w.alc, a)) && !revs.some((r) => r.alcohol > 0 && alcMatch(r.alcohol, a))) return false;
   }
   if (q.priceEur !== null) {
     // cijena je poznata iz analiza: točan iznos, ili raspon (on odgovara ako počinje ispod upisanog iznosa);
@@ -175,7 +180,7 @@ export function fieldsToNewWine(f: WineFields): { name?: string; sort?: string; 
   if (f.sort.trim()) out.sort = f.sort.trim();
   if (f.producer.trim()) out.producer = f.producer.trim();
   if (f.type.trim()) {
-    const ts = typesFor(f.type);
+    const ts = isWineType(f.type.trim()) ? [f.type.trim() as WineType] : typesFor(f.type);
     if (ts.length === 1) out.type = ts[0];
   }
   if (/^\d{4}$/.test(f.year.trim())) out.year = f.year.trim();

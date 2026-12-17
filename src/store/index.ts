@@ -271,7 +271,7 @@ type AppState = {
   /** Žive pozadine prate nagib mobitela: null = nije birano (iPhone tada ne pita), true/false = izbor u postavkama. */
   tiltPref: boolean | null;
   setTiltPref: (on: boolean) => void;
-  /** Traži bez okvira (samo tekst preko pozadine). */
+  /** Prozirni okviri (samo obrub i tekst preko žive pozadine) – jedna postavka za sve kartice; zadano uključeno. */
   traziPlain: boolean;
   setTraziPlain: (on: boolean) => void;
   setSearch: (patch: Partial<SearchState>) => void;
@@ -592,7 +592,8 @@ export const useApp = create<AppState>()(
       setAppIcon: (appIcon) => set({ appIcon }),
       tiltPref: null,
       setTiltPref: (tiltPref) => set({ tiltPref }),
-      traziPlain: false,
+      // zadano: prozirni okviri (samo obrub i tekst preko žive pozadine); puni se biraju u postavkama
+      traziPlain: true,
       setTraziPlain: (traziPlain) => set({ traziPlain }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
@@ -614,13 +615,15 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'batonnage-v1',
-      version: 4,
+      version: 5,
       migrate: (state, from) => {
         let s = state;
         if (from < 1) s = migrateGroups(s);
         if (from < 2) s = migrateSearch(s);
         if (from < 3) s = migrateIds(s);
         if (from < 4) s = migrateDemo(s);
+        // prozirni okviri postali su zadani: jednom se uključe svima (puni se i dalje mogu odabrati u postavkama)
+        if (from < 5 && s && typeof s === 'object') s = { ...(s as object), traziPlain: true };
         return s as AppState;
       },
       storage: splitStorage(),

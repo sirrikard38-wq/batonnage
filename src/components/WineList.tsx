@@ -76,7 +76,7 @@ export const WineList = React.memo(function WineList({ wines, reviews, fields, o
   const reset = useCallback(() => onFields(EMPTY_FIELDS), [onFields]);
   return (
     <View style={{ gap: 10 }}>
-      <WineSearch fields={fields} onChange={onFields} onReset={reset} />
+      <WineSearch fields={fields} onChange={onFields} onReset={reset} wines={wines} byWine={byWine} />
       <WineRows list={list} limit={limit} byWine={byWine} ratings={ratings} onPick={onPick} onMore={showMore} />
     </View>
   );

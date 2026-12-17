@@ -38,6 +38,7 @@ function CellarTab() {
 
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine
   const plain = useApp((s) => s.traziPlain);
+  const setPlain = useApp((s) => s.setTraziPlain);
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
@@ -88,12 +89,22 @@ function CellarTab() {
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
         </Row>
-        {/* javno / privatno odnosi se na analize: uz izbor stoji naslov „Analiza” */}
-        <Row gap={10} wrap center>
+        {/* javno / privatno odnosi se na analize: naslov „Analiza” stoji iznad izbora */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('tabReview')}</H>
-          <Chip small label={t('public')} accessibilityLabel={`${t('tabReview')}: ${t('public')}`} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
-          <Chip small label={t('private')} accessibilityLabel={`${t('tabReview')}: ${t('private')}`} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
-        </Row>
+          <Row gap={8} wrap center>
+            <Chip small label={t('public')} accessibilityLabel={`${t('tabReview')}: ${t('public')}`} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
+            <Chip small label={t('private')} accessibilityLabel={`${t('tabReview')}: ${t('private')}`} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
+          </Row>
+        </View>
+        {/* okviri elemenata: prozirni (samo obrub i tekst preko žive pozadine – zadano) ili puni; naslov iznad izbora */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('boxes')}</H>
+          <Row gap={8} wrap center>
+            <Chip small label={t('boxesClear')} accessibilityLabel={`${t('boxes')}: ${t('boxesClear')}`} on={plain} onPress={() => setPlain(true)} />
+            <Chip small label={t('boxesFull')} accessibilityLabel={`${t('boxes')}: ${t('boxesFull')}`} on={!plain} onPress={() => setPlain(false)} />
+          </Row>
+        </View>
         <HWheel
           items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}

@@ -89,6 +89,17 @@ export function useLit(on: boolean, ms = 300): number {
 }
 
 const alphaHex = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
+// Prozirna tema (okviri bez ispune): rub odgovora, predloška i polja tražilice mora se jasno vidjeti i preko žive
+// pozadine – zato je svjetliji od ruba ostalih okvira.
+const PLAIN_CHIP_LINE = 'rgba(244,230,206,0.55)';
+const PLAIN_CHIP_DASH = 'rgba(244,230,206,0.6)';
+/** Boja ruba s dodatnom prozirnošću `a` – i za „rgba(…)” i za „#RRGGBB” (rub se stapa s ispunom dok se odgovor pali). */
+const lineAlpha = (c: string, a: number): string => {
+  const m = /^rgba?\(([^)]+)\)$/.exec(c);
+  if (!m) return c + alphaHex(a);
+  const p = m[1].split(',').map((x) => parseFloat(x));
+  return `rgba(${p[0]},${p[1]},${p[2]},${((p[3] ?? 1) * Math.max(0, Math.min(1, a))).toFixed(3)})`;
+};
 
 type Drip = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number };
 
@@ -349,7 +360,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
   const plain = useContext(PlainCtx);
-  const offLine = plain ? (dashed ? 'rgba(244,230,206,0.4)' : PLAIN_LINE) : dashed ? C.dim : C.chipLine;
+  const offLine = plain ? (dashed ? PLAIN_CHIP_DASH : PLAIN_CHIP_LINE) : dashed ? C.dim : C.chipLine;
   // odabrano je „tekuće”: lagano valoviti rub i disanje (blaže od Škole vina)
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
@@ -408,7 +419,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: !liquid ? (k >= 1 ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : offLine + alphaHex(1 - k),
+        borderColor: !liquid ? (k >= 1 ? pal.sel : k <= 0 ? offLine : plain ? pal.sel : mix(offLine, pal.sel, k)) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
         // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (bez ispune: samo obrub)
         backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
@@ -433,52 +444,63 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
-type FieldChipProps = {
-  /** Natpis praznog polja (npr. „Naziv”). */
-  label: string;
-  /** Natpis iznad upisanog (zadano isti kao `label`; npr. „Ocjena od”). */
-  caption?: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  /** Što se upisuje: tekst, cijeli broj (godina) ili decimalni broj. */
-  kind?: 'text' | 'int' | 'dec';
-  maxLength?: number;
-  style?: StyleProp<ViewStyle>;
-};
 const FIELD_FADE = (WEB ? { transitionProperty: 'opacity', transitionDuration: '0.18s' } : {}) as object;
 const FIELD_INPUT = (WEB ? { outlineStyle: 'none' } : {}) as object;
+// razmak upisanog od ruba polja (mjesto za križić) i mjerilo širine teksta u polju (za ponuđeni nastavak)
+const FIELD_PAD = 28;
+let meter: CanvasRenderingContext2D | null | undefined;
+function fieldTextWidth(text: string): number {
+  if (!WEB || typeof document === 'undefined' || !text) return 0;
+  if (meter === undefined) meter = document.createElement('canvas').getContext('2d');
+  if (!meter) return 0;
+  meter.font = `700 16px ${String(body(700).fontFamily)}`;
+  return meter.measureText(text).width;
+}
+
+type ShellProps = {
+  /** Natpis praznog polja (npr. „Naziv”). */
+  label: string;
+  /** Natpis iznad vrijednosti (zadano isti kao `label`; npr. „Ocjena od”). */
+  caption?: string;
+  /** Polje ima vrijednost (svijetli). */
+  lit: boolean;
+  /** Polje je otvoreno: u njega se piše ili je ispod njega otvoren popis / kotačić. */
+  active: boolean;
+  onPress: () => void;
+  onClear: () => void;
+  /** Polje je gumb koji otvara izbor (ne polje za upis). */
+  button?: boolean;
+  /** Što polje govori čitaču zaslona (za gumb). */
+  spoken?: string;
+  /** Znak desno dok je polje prazno (npr. strelica popisa). */
+  mark?: string;
+  style?: StyleProp<ViewStyle>;
+  children: (c: { color: string; ink: string; k: number; width: number }) => React.ReactNode;
+};
 
 /**
- * Polje tražilice koje izgleda kao odgovor u analizi. Prazno pokazuje svoj natpis; dodir otvara upis, a čim je
- * nešto upisano polje „zasvijetli” (ista tekuća ispuna kao odabrani odgovor), s malim natpisom iznad upisanog.
- * Križić u ispunjenom polju briše samo to polje.
+ * Ljuska polja tražilice: izgleda kao odgovor u analizi. Prazno pokazuje svoj natpis; kad ima vrijednost,
+ * „zasvijetli” (ista tekuća ispuna kao odabrani odgovor), s malim natpisom iznad vrijednosti i križićem koji
+ * briše samo to polje.
  */
-export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, style }: FieldChipProps) {
+function FieldShell({ label, caption, lit, active, onPress, onClear, button, spoken, mark, style, children }: ShellProps) {
   const pal = usePal();
   const plain = useContext(PlainCtx);
-  const [focus, setFocus] = useState(false);
-  const lit = value.trim() !== '';
   const k = useLit(lit, 500);
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
-  const offLine = plain ? PLAIN_LINE : C.chipLine;
+  const offLine = plain ? PLAIN_CHIP_LINE : C.chipLine;
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
-  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  // natpis je u sredini dok je polje prazno; dok se piše ili je ispunjeno, sitan je iznad upisanog
-  const up = lit || focus;
-  // brojevi: samo znamenke (godina) ili znamenke s jednim zarezom ili točkom
-  const clean = (t: string) => (kind === 'int' ? t.replace(/\D/g, '') : kind === 'dec' ? t.replace(/[^\d.,]/g, '').replace(/^(\d*[.,]\d*).*$/, '$1') : t);
+  // natpis je u sredini dok je polje prazno; dok je otvoreno ili ima vrijednost, sitan je iznad vrijednosti
+  const up = lit || active;
   const liquid = !!sz;
   return (
-    <Pressable
-      onPress={() => input.current?.focus()}
+    <View
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
       }}
-      accessible={false}
-      focusable={false}
       // tamni obrub slova treba samo polju bez podloge (obrub i slova izravno na živoj pozadini) dok nije ispunjeno
       {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
       style={[
@@ -486,7 +508,7 @@ export const FieldChip = React.memo(function FieldChip({ label, caption, value, 
           minHeight: 46,
           borderRadius: 23,
           borderWidth: 1,
-          borderColor: liquid && k >= 1 ? 'transparent' : focus || k > 0 ? pal.sel : offLine,
+          borderColor: liquid && k >= 1 ? 'transparent' : active || k > 0 ? pal.sel : offLine,
           backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
           justifyContent: 'center',
           ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
@@ -495,37 +517,138 @@ export const FieldChip = React.memo(function FieldChip({ label, caption, value, 
       ]}
     >
       {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} /></View> : null}
+      {/* dodir bilo gdje na polju (ispod sadržaja; križić je zaseban gumb pored, ne unutar ovoga) */}
+      <Pressable
+        onPress={onPress}
+        {...(button ? { accessibilityRole: 'button' as const, accessibilityLabel: spoken || label, 'aria-expanded': active } : { accessible: false, focusable: false })}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 23 }}
+      />
       <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, FIELD_FADE]}>
         <Text numberOfLines={1} style={[body(500), { fontSize: 14, color: offText }, NOWRAP]}>{label}</Text>
       </View>
       <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 6, alignItems: 'center', opacity: up ? 1 : 0 }, FIELD_FADE]}>
         <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: 1, color: k > 0 ? mix(pal.selText, ink, k) : pal.selText, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
       </View>
-      <TextInput
-        ref={input}
-        value={value}
-        onChangeText={(t) => onChangeText(clean(t))}
-        onFocus={() => setFocus(true)}
-        onBlur={() => setFocus(false)}
-        onSubmitEditing={() => input.current?.blur()}
-        inputMode={kind === 'text' ? 'text' : kind === 'int' ? 'numeric' : 'decimal'}
-        enterKeyHint="search"
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        autoComplete="off"
-        maxLength={maxLength}
-        accessibilityLabel={label}
-        selectionColor={lit ? ink : pal.sel}
-        // (polje za upis mora biti iznad tekuće ispune, inače bi ona prekrila upisano)
-        style={[body(700), { position: 'relative', zIndex: 1, height: 44, paddingTop: 13, paddingBottom: 0, paddingHorizontal: 28, textAlign: 'center', fontSize: 16, color: k >= 1 ? ink : mix(C.text, ink, k) }, FIELD_INPUT]}
-      />
+      {children({ color: k >= 1 ? ink : mix(C.text, ink, k), ink, k, width: sz ? sz.w - 2 : 0 })}
       {lit ? (
-        <Pressable onPress={() => onChangeText('')} accessibilityRole="button" accessibilityLabel={'× ' + label} style={({ pressed }) => ({ position: 'absolute', zIndex: 2, right: 2, top: 0, bottom: 0, width: 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: 2, top: 0, bottom: 0, width: 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
           <Text style={[body(600), { fontSize: 17, lineHeight: 20, color: ink, opacity: 0.6 * k }]}>×</Text>
         </Pressable>
+      ) : mark ? (
+        <View pointerEvents="none" style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}>
+          <Text style={[body(600), { fontSize: 11, color: active ? pal.selText : C.dim }]}>{mark}</Text>
+        </View>
       ) : null}
-    </Pressable>
+    </View>
+  );
+}
+
+type FieldChipProps = {
+  label: string;
+  caption?: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  /** Što se upisuje: tekst, cijeli broj (godina) ili decimalni broj. */
+  kind?: 'text' | 'int' | 'dec';
+  maxLength?: number;
+  /** Ponuđeni nastavak napisanog (npr. napisano „gra”, nastavak „ševina”) – vidi se u polju odmah iza napisanog. */
+  ghost?: string;
+  /** Prihvati ponuđeno (dodir na nastavak ili tipka Traži). */
+  onAccept?: () => void;
+  onFocusChange?: (focused: boolean) => void;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Polje tražilice u koje se piše. Dok se piše, uz napisano može stajati ponuđeni nastavak (dodir ga prihvaća). */
+export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, ghost, onAccept, onFocusChange, style }: FieldChipProps) {
+  const [focus, setFocus] = useState(false);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // (kad se učita font, širine se mjere iznova)
+  useFontsTick();
+  // brojevi: samo znamenke (godina) ili znamenke s jednim zarezom ili točkom
+  const clean = (t: string) => (kind === 'int' ? t.replace(/\D/g, '') : kind === 'dec' ? t.replace(/[^\d.,]/g, '').replace(/^(\d*[.,]\d*).*$/, '$1') : t);
+  return (
+    <FieldShell label={label} caption={caption} lit={value.trim() !== ''} active={focus} onPress={() => input.current?.focus()} onClear={() => onChangeText('')} style={style}>
+      {({ color, ink, width }) => {
+        // ponuđeni nastavak stoji odmah iza napisanog: polje se s desne strane suzi za širinu nastavka, pa napisano
+        // i nastavak zajedno ostaju u sredini
+        let rest = ghost && width ? ghost : '';
+        const tw = rest ? fieldTextWidth(value) : 0;
+        let gw = rest ? fieldTextWidth(rest) : 0;
+        if (rest) {
+          const room = width - 2 * FIELD_PAD - tw;
+          if (room < 22) rest = '';
+          else if (gw > room) {
+            // predug nastavak se skrati (s trotočkom)
+            while (rest.length > 1 && fieldTextWidth(rest + '…') > room) rest = rest.slice(0, -1);
+            rest += '…';
+          }
+          gw = rest ? fieldTextWidth(rest) : 0;
+        }
+        return (
+          <>
+            <TextInput
+              ref={input}
+              value={value}
+              onChangeText={(t) => onChangeText(clean(t))}
+              onFocus={() => {
+                setFocus(true);
+                onFocusChange?.(true);
+              }}
+              onBlur={() => {
+                setFocus(false);
+                onFocusChange?.(false);
+              }}
+              onSubmitEditing={() => {
+                if (ghost && onAccept) onAccept();
+                input.current?.blur();
+              }}
+              inputMode={kind === 'text' ? 'text' : kind === 'int' ? 'numeric' : 'decimal'}
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              autoComplete="off"
+              maxLength={maxLength}
+              accessibilityLabel={label}
+              selectionColor={value.trim() ? ink : undefined}
+              // (polje za upis mora biti iznad tekuće ispune, inače bi ona prekrila upisano)
+              style={[body(700), { position: 'relative', zIndex: 1, height: 44, paddingTop: 13, paddingBottom: 0, paddingLeft: FIELD_PAD, paddingRight: FIELD_PAD + gw, textAlign: 'center', fontSize: 16, color }, FIELD_INPUT]}
+            />
+            {rest ? (
+              <Pressable onPress={onAccept} accessibilityRole="button" accessibilityLabel={`${label}: ${value}${ghost}`} style={{ position: 'absolute', zIndex: 2, left: (width - gw + tw) / 2, top: 13, height: 31, justifyContent: 'center' }}>
+                <Text numberOfLines={1} style={[body(700), { fontSize: 16, color: ink, opacity: 0.42 }, NOWRAP]}>{rest}</Text>
+              </Pressable>
+            ) : null}
+          </>
+        );
+      }}
+    </FieldShell>
+  );
+});
+
+type PickChipProps = {
+  label: string;
+  caption?: string;
+  /** Odabrana vrijednost kako se prikazuje (prazno = ništa nije odabrano). */
+  value: string;
+  /** Otvoren je popis mogućnosti ili kotačić ovog polja. */
+  open: boolean;
+  onPress: () => void;
+  onClear: () => void;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Polje tražilice koje se ne upisuje, nego bira: dodir otvara popis mogućnosti ili kotačić ispod polja. */
+export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, style }: PickChipProps) {
+  return (
+    <FieldShell label={label} caption={caption} lit={value !== ''} active={open} onPress={onPress} onClear={onClear} button spoken={value ? `${label}: ${value}` : label} mark={open ? '▴' : '▾'} style={style}>
+      {({ color }) => (
+        <View pointerEvents="none" style={{ height: 44, paddingTop: 13, paddingHorizontal: FIELD_PAD, alignItems: 'center', justifyContent: 'center' }}>
+          <Text numberOfLines={1} style={[body(700), { fontSize: 16, color, maxWidth: '100%' }, NOWRAP]}>{value}</Text>
+        </View>
+      )}
+    </FieldShell>
   );
 });
 

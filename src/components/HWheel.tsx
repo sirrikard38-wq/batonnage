@@ -8,7 +8,7 @@ const IW0 = 86;
 const snapWeb = (Platform.OS === 'web' ? { scrollSnapType: 'x mandatory', overscrollBehavior: 'contain' } : {}) as unknown as ViewStyle;
 const snapItem = (Platform.OS === 'web' ? { scrollSnapAlign: 'center' } : {}) as unknown as ViewStyle;
 
-export type HItem = { value: string; big: string; small: string };
+export type HItem = { value: string; big: string; small: string; /** Kako se vrijednost čita (zadano: mali natpis). */ spoken?: string };
 
 export function HWheel({ items, value, onPick, width, color, accent, label, itemWidth, fontSize = 20 }: { items: HItem[]; value: string; onPick: (v: string) => void; width: number; color: string; accent: string; label: string; itemWidth?: number; fontSize?: number }) {
   const IW = itemWidth || IW0;
@@ -76,7 +76,7 @@ export function HWheel({ items, value, onPick, width, color, accent, label, item
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: it.value === value }}
-              accessibilityLabel={`${label}: ${it.small}`}
+              accessibilityLabel={`${label}: ${it.spoken ?? it.small}`}
               style={[{ width: IW, height: 64, alignItems: 'center', justifyContent: 'center' }, snapItem]}
             >
               <Animated.View style={{ alignItems: 'center', opacity, transform: [{ perspective: 300 }, { rotateY }, { scale }] }}>

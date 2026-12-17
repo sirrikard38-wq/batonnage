@@ -212,7 +212,7 @@ function SearchTab() {
           </Pressable>
         </View>
       ) : null}
-      <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} />
+      <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} />
 
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
@@ -236,8 +236,6 @@ function SearchTab() {
           </Pressable>
         ))}
       </View>
-
-      <T size={12} color={C.muted}>{t('searchInfo')}</T>
 
       {s.active.map((k) => {
         const c = CRIT_BY_KEY[k];
