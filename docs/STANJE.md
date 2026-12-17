@@ -54,7 +54,7 @@ dopuni nakon svake veće cjeline.
 | `05fbef8` | Škola: stranice spremne unaprijed, prijelaz među kategorijama bez praznog zaslona i ponovnog iscrtavanja |
 | `45183af` | Škola: godine 1–10 u krivulji razvoja u jednom redu; maknuta rečenica „Zavrti kotačić ili dodirni vrijednost.” |
 | `76cd19e` | Kviz: 1585 različitih pitanja (prije 287), novi dnevni raspored |
-| (sljedeći) | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
+| `0f36397` | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
