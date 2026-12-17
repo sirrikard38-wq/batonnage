@@ -66,8 +66,15 @@ function CellarTab() {
   };
   const setOutline = useApp((s) => s.setOutline);
   const lines = useLines();
-  // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka
+  // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka,
+  // a rastvorene postavke se zatvore (same postavke ostaju kakve jesu)
   const podrumResets = useTabResets('podrum');
+  const [seenReset, setSeenReset] = useState(podrumResets);
+  if (seenReset !== podrumResets) {
+    setSeenReset(podrumResets);
+    setSettingsOpen(false);
+    setConfirm(false);
+  }
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}

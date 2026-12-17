@@ -55,6 +55,7 @@ dopuni nakon svake veće cjeline.
 | `45183af` | Škola: godine 1–10 u krivulji razvoja u jednom redu; maknuta rečenica „Zavrti kotačić ili dodirni vrijednost.” |
 | `76cd19e` | Kviz: 1585 različitih pitanja (prije 287), novi dnevni raspored |
 | `0f36397` | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
+| (ovaj) | Nakon više od minute izbivanja s kartice: red predložaka od početka, sve rastvoreno zatvoreno (popis kriterija, „Moje analize”, opisi stavki i kotačići u otvorenoj analizi, postavke u Podrumu) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -80,7 +81,11 @@ dopuni nakon svake veće cjeline.
 - **Nizovi koji se listaju vodoravno:** `components/EdgeScroll.tsx` (`EdgeScroll`, `EdgeBlur`, `edgeLevel`) – zamućeni rub
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
 - **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
-  `components/WineSearch.tsx`; `logic/tabAway.ts` prazni filtere nakon minute odsutnosti s kartice.
+  `components/WineSearch.tsx`.
+- **Izbivanje s kartice (`logic/tabAway.ts`):** nakon više od minute izvan kartice ona se vraća na početno stanje –
+  filteri i predlošci prazni, red predložaka na početku, sve rastvoreno zatvoreno (`useTabResets(tab)` + stanje koje
+  se uskladi pri iscrtavanju). Postavke i odgovori u otvorenoj analizi se ne diraju. Sve novo što se rastvara na
+  kartici treba se zatvoriti na isti način.
 - **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
   (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
 
@@ -114,7 +119,7 @@ Skripte za provjeru su u `scripts/provjere/` (Playwright, `http://localhost:8766
 rezultat i `errors []`. Glavne: `back2`, `tap2`, `tab1y`, `nav5`, `nav6` (natrag i kartice), `brzo` (dvostruki i
 istodobni dodiri), `dopustenje` (oponašano iPhoneovo pitanje za pokret), `boja` (postavke, Boja teme, Pristup
 pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `kviz-novi`, `minuta` (pražnjenje filtera),
-`desni-rub`, `trazilica2`, `halo-audit`, `chaos`, `rub-zamucenje` i `rub-dodir` (zamućeni rubovi nizova). Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
+`desni-rub`, `trazilica2`, `halo-audit`, `chaos`, `rub-zamucenje` i `rub-dodir` (zamućeni rubovi nizova), `izbivanje` (povratak kartice na početno stanje). Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
 za ispis svih pitanja).
 
 Objava: push na `main` pokreće GitHub Action „Objava web aplikacije” (GitHub Pages, putanja `/batonnage`).

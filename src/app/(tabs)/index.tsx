@@ -44,14 +44,15 @@ function ReviewTab() {
   const myReviews = useApp((s) => s.myReviews);
   // polja tražilice vina (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena)
   const [fields, setFields] = useState<WineFields>(EMPTY_FIELDS);
-  // nakon više od minute odsutnosti s kartice: tražilica i filteri kreću prazni
+  const [mineOpen, setMineOpen] = useState(false);
+  // nakon više od minute odsutnosti s kartice: tražilica i filteri kreću prazni, a sve rastvoreno se zatvori
   const resets = useTabResets('index');
   const [seenReset, setSeenReset] = useState(resets);
   if (seenReset !== resets) {
     setSeenReset(resets);
     setFields(EMPTY_FIELDS);
+    setMineOpen(false);
   }
-  const [mineOpen, setMineOpen] = useState(false);
   const quizLeft = useApp((s) => s.quiz.lastDone !== today());
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);

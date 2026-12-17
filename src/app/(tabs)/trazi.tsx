@@ -151,11 +151,13 @@ function SearchTab() {
   const resets = useTabResets('trazi');
   const [front, setFront] = useState<{ visit: number; ids: string[] }>({ visit: visits, ids: [] });
   if (front.visit !== visits) setFront({ visit: visits, ids: activeTemplates(s) });
-  // nakon više od minute odsutnosti: tražilica je prazna (to radi spremište), a zatvara se i popis kriterija
+  // nakon više od minute odsutnosti: tražilica je prazna (to radi spremište), zatvara se popis kriterija (i vraća
+  // na zadanu razinu), a red predložaka kreće od početka (izvorni redoslijed, odskrolan na prvi – ključ niza)
   const [seenReset, setSeenReset] = useState(resets);
   if (seenReset !== resets) {
     setSeenReset(resets);
     setPicker(false);
+    setLvl(draftLevel);
     setShown(30);
   }
   const tplRows = useMemo(() => {
@@ -234,7 +236,7 @@ function SearchTab() {
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
         {/* predlošci u dva reda koji se pomiču zajedno; na kraju jedan „Spremi kao predložak” */}
         {/* na rubu iza kojeg ima još predložaka zamućenje naznači da se red može listati dalje */}
-        <EdgeScroll contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
+        <EdgeScroll key={resets} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
           <View style={{ gap: 8 }}>
             {tplRows.map((row, ri) => (
               <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>

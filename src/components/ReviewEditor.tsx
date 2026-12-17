@@ -5,6 +5,7 @@ import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
+import { useTabResets } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { draftInfo, useApp, validateDraft } from '../store';
 import { matchCatalog } from '../logic/catalogMatch';
@@ -180,6 +181,15 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   });
   // nova analiza novog vina kreće s otvorenim upisom naziva
   const [openWheel, setOpenWheel] = useState<string | null>(() => (draft.wineId === NEW_WINE && !draftInfo(draft).name ? 'name' : null));
+  // nakon više od minute odsutnosti s kartice Analiza: rastvoreni opisi stavki i otvoreni kotačić se zatvore
+  // (odgovori, upisano i odabrana kategorija ostaju)
+  const tabResets = useTabResets('index');
+  const [seenReset, setSeenReset] = useState(tabResets);
+  if (seenReset !== tabResets) {
+    setSeenReset(tabResets);
+    setStages({});
+    setOpenWheel(null);
+  }
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // nakon upisa ili odabira sam se otvori idući podatak koji nedostaje
   const [advance, setAdvance] = useState(false);
