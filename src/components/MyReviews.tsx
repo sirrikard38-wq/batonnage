@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { EdgeScroll } from './EdgeScroll';
 import { ITEM_BY_KEY, optionLabel, PRICES, WINE_TYPES } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { Key, useT } from '../i18n';
@@ -119,11 +120,11 @@ export function MyReviews() {
       {/* sortiranje: dodir na odabrano okrene smjer */}
       <View style={{ gap: 6 }}>
         <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t('sortBy').toUpperCase()}</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <EdgeScroll contentContainerStyle={{ gap: 6 }}>
           {SORTS.map(([k, l]) => (
             <Chip key={k} small label={t(l) + (sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : '')} on={sort.k === k} onPress={() => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'date' || k === 'rating' || k === 'vintage' || k === 'price' }))} />
           ))}
-        </ScrollView>
+        </EdgeScroll>
       </View>
       {/* filteri: gumb se pokaže tek kad ima po čemu filtrirati (inače bi otvorio prazan okvir) */}
       {FILTERS.some(([k]) => options[k].length > 1) || nSel ? (

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
 import { openPage, pageBack } from '../../logic/nav';
 import { PageBackground } from '../../components/LiveBackground';
@@ -150,14 +151,14 @@ export default function WinePage() {
         {ownPhotos.length ? (
           <View style={{ gap: 6, paddingTop: 2 }}>
             <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.4 }}>{t('photoArchive').toUpperCase()} · {ownPhotos.length + (wine.img ? 1 : 0)}</T>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <EdgeScroll contentContainerStyle={{ gap: 8 }}>
               {wine.img ? (
                 <Pressable onPress={() => setViewer(true)} accessibilityRole="button" accessibilityLabel={wine.name} style={{ width: 54, height: 72, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
                   <Image source={{ uri: wine.thumb || wine.img }} style={{ width: 54, height: 72 }} resizeMode="contain" />
                 </Pressable>
               ) : null}
               {ownPhotos.map((id) => <OwnPhoto key={id} id={id} width={54} height={72} onOpen={setOwnUri} />)}
-            </ScrollView>
+            </EdgeScroll>
           </View>
         ) : null}
         <PhotoViewer uri={viewer && wine.img ? fullImage(wine.img) || wine.img : ownUri} fallback={viewer ? wine.img : undefined} caption={viewer ? t('offCredit') : undefined} onClose={() => { setViewer(false); setOwnUri(null); }} />

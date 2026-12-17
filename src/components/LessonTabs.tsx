@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { body, C } from '../theme';
 import type { PosChannel } from './parts';
 import { blob, useLiquidClock } from './liquid';
+import { EdgeBlur, edgeLevel } from './EdgeScroll';
 import { useLines, usePal } from './ui';
 
 const H = 34;
@@ -208,23 +209,6 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     [labels, ink],
   );
 
-  const moreLeft = sx > 2;
-  const moreRight = sx + vw < cw - 2;
-  const fade = (side: 'l' | 'r') => (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 44, [side === 'l' ? 'left' : 'right']: 0 }}>
-      <Svg width={44} height={TOTAL} style={{ position: 'absolute', top: 0 }}>
-        <Defs>
-          <LinearGradient id={'tabfade' + side} x1={side === 'l' ? '0' : '1'} y1="0" x2={side === 'l' ? '1' : '0'} y2="0">
-            <Stop offset="0" stopColor={C.bg} stopOpacity={1} />
-            <Stop offset="0.45" stopColor={C.bg} stopOpacity={0.75} />
-            <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={44} height={TOTAL} fill={`url(#tabfade${side})`} />
-      </Svg>
-    </View>
-  );
-
   // oblik kapljice u ovoj sličici
   let liquid: React.ReactNode = null;
   if (ready && fr && cw) {
@@ -262,8 +246,9 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
           {liquid}
         </View>
       </ScrollView>
-      {moreLeft ? fade('l') : null}
-      {moreRight ? fade('r') : null}
+      {/* na rubu iza kojeg ima još naziva: zamućenje (isto kao u ostalim nizovima koji se listaju) */}
+      <EdgeBlur side="l" level={edgeLevel(sx)} />
+      <EdgeBlur side="r" level={vw && cw ? edgeLevel(cw - vw - sx) : 0} />
     </View>
   );
 }

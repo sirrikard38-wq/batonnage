@@ -1,7 +1,8 @@
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
 import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
+import { Image, Platform, Pressable, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
+import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -232,7 +233,8 @@ function SearchTab() {
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
         {/* predlošci u dva reda koji se pomiču zajedno; na kraju jedan „Spremi kao predložak” */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
+        {/* na rubu iza kojeg ima još predložaka zamućenje naznači da se red može listati dalje */}
+        <EdgeScroll contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
           <View style={{ gap: 8 }}>
             {tplRows.map((row, ri) => (
               <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>
@@ -243,7 +245,7 @@ function SearchTab() {
             ))}
           </View>
           <Chip small dashed label={t('saveTemplate')} onPress={saveTemplate} />
-        </ScrollView>
+        </EdgeScroll>
         {/* uključeni vlastiti predlošci mogu se obrisati */}
         {myTemplates.filter((tp) => onTpls.includes(tp.id)).map((tp) => (
           <Pressable key={tp.id} onPress={() => deleteTemplate(tp.id)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
