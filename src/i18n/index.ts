@@ -42,7 +42,7 @@ const S = {
     tabScan: 'Skeniraj', scanTitle: 'Skeniraj etiketu', scanHint: 'Slikaj etiketu pa odaberi vino s popisa ili samo upiši naziv i otvori vino.',
     whichWine: 'Koje je ovo vino?', whichWineHint: 'Odaberi ga s popisa ili dodaj novo – slika ide u novu analizu.', noTemplate: 'Bez predloška', wheelHint: 'Zavrti kotačić pa dodirni vrijednost ili pričekaj 2 s da se sama potvrdi.',
     ownEntry: 'Unesi', ok: 'U redu', badYear: 'Upiši godinu od 1900. do {max}.', badAlcohol: 'Upiši alkohol od 3 do 25 %.', badPrice: 'Upiši cijenu (broj).',
-    savePrompt: 'Kako želiš spremiti ovu analizu?', privacyHint: 'Javnu analizu vide i drugi i ulazi u medijan vina. Privatnu vidiš samo ti.', continueReview: 'Nastavi analizu', continueDraft: 'Nastavi analizu: {name}', deleteDraft: 'Obriši započetu analizu: {name}', draftDeleted: 'Obrisano: {name}', undo: 'Vrati',
+    savePrompt: 'Kako želiš spremiti ovu analizu?', privacyHint: 'Javnu analizu vide i drugi i ulazi u medijan vina. Privatnu vidiš samo ti.', continueReview: 'Nastavi analizu', continueDraft: 'Nastavi analizu: {name}', deleteDraft: 'Obriši započetu analizu: {name}', draftDeleted: 'Obrisano', undoDraft: 'Vrati analizu: {name}', undo: 'Vrati',
     schoolTitle: 'Škola vina', schoolSub: 'Kako kušati, vidno, mirisno, okusno, zaključno i mane vina – kratko i s primjerima.', schoolTip: 'Savjet', schoolNext: 'Dalje', schoolMore: 'Više u Školi vina →'
   },
   en: {
@@ -85,7 +85,7 @@ const S = {
     tabScan: 'Scan', scanTitle: 'Scan a label', scanHint: 'Photograph the label, then pick the wine from the list – or just type a name and open the wine.',
     whichWine: 'Which wine is this?', whichWineHint: 'Pick it from the list or add a new one – the photo goes into a new analysis.', noTemplate: 'No template', wheelHint: 'Spin the wheel, then tap the value or wait 2 s for it to confirm.',
     ownEntry: 'Enter', ok: 'OK', badYear: 'Enter a year from 1900 to {max}.', badAlcohol: 'Enter alcohol from 3 to 25 %.', badPrice: 'Enter the price (a number).',
-    savePrompt: 'How do you want to save this analysis?', privacyHint: 'A public analysis is visible to others and counts towards the wine median. A private one is only for you.', continueReview: 'Continue analysis', continueDraft: 'Continue analysis: {name}', deleteDraft: 'Delete started analysis: {name}', draftDeleted: 'Deleted: {name}', undo: 'Undo',
+    savePrompt: 'How do you want to save this analysis?', privacyHint: 'A public analysis is visible to others and counts towards the wine median. A private one is only for you.', continueReview: 'Continue analysis', continueDraft: 'Continue analysis: {name}', deleteDraft: 'Delete started analysis: {name}', draftDeleted: 'Deleted', undoDraft: 'Restore analysis: {name}', undo: 'Undo',
     schoolTitle: 'Wine school', schoolSub: 'How to taste, sight, nose, palate, conclusion and faults – short, with examples.', schoolTip: 'Tip', schoolNext: 'Next', schoolMore: 'More in Wine school →'
   }
 };

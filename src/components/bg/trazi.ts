@@ -4,7 +4,7 @@
 //  · vrsta vina (crno, bijelo, rosé, pjenušavo s mjehurićima, desertno),
 //  · dodatak (mirno, valovi, miris koji se diže, talog, čaša koja se nacrta jednom crtom);
 // miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
-import { readFullRoll } from '../../logic/tilt';
+import { readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { layer, rnd, Scene } from './common';
 import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
 
@@ -224,7 +224,10 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
       }
       // (kad se crta rjeđe, vino se računa u dva kraća koraka – kreće se jednako brzo i mirno)
       const sub = dt > 0.045 ? 2 : 1;
-      for (let q = 0; q < sub; q++) stepWine(wine, (rollDeg * Math.PI) / 180, dt / sub, v === 'valovi' ? 1 : 0.3, fill >= 1 ? SPILL : 0);
+      // brzina stvarnog naginjanja: pri brzom njihanju mobitela vino nakratko poteče brže
+      const rate = (readRollRate() * Math.PI) / 180;
+      const raw = (readFullRollRaw() * Math.PI) / 180;
+      for (let q = 0; q < sub; q++) stepWine(wine, (rollDeg * Math.PI) / 180, dt / sub, v === 'valovi' ? 1 : 0.3, fill >= 1 ? SPILL : 0, rate, raw);
       g.drawImage(F.base, 0, 0, w, h);
       if (v === 'crta') {
         g.save();

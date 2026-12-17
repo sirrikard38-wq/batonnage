@@ -248,8 +248,8 @@ type AppState = {
   resumeDraft: (id: string, inline?: boolean) => void;
   /** Obriši započetu analizu; vraća je, da se brisanje može poništiti (slika se briše tek s `dropDraftPhoto`). */
   deleteDraft: (id: string) => Draft | null;
-  /** Vrati obrisanu započetu analizu u popis. */
-  restoreDraft: (d: Draft) => void;
+  /** Vrati obrisanu započetu analizu u popis – na mjesto `at` među započetima (0 = prva), tamo gdje je bila. */
+  restoreDraft: (d: Draft, at?: number) => void;
   /** Brisanje je konačno: makni i sliku obrisane analize (ako je nitko drugi ne koristi). */
   dropDraftPhoto: (d: Draft) => void;
   saveDraft: () => SaveResult;
@@ -512,9 +512,16 @@ export const useApp = create<AppState>()(
         if (gone) set({ drafts: get().drafts.filter((x) => x !== gone) });
         return gone;
       },
-      restoreDraft: (d) => {
-        if ((get().draft.wineId && draftKey(get().draft) === draftKey(d)) || get().drafts.some((x) => draftKey(x) === draftKey(d))) return;
-        set({ drafts: [d, ...get().drafts] });
+      restoreDraft: (d, at = 0) => {
+        const cur = get().draft;
+        const drafts = get().drafts;
+        if ((cur.wineId && draftKey(cur) === draftKey(d)) || drafts.some((x) => draftKey(x) === draftKey(d))) return;
+        const curStarted = draftStarted(cur);
+        // bila je prva, a mjesto trenutne analize je slobodno (nema ničeg započetog): vrati je baš tamo
+        if (at <= 0 && !curStarted && !get().reviewOpen) return set({ draft: d });
+        // inače među ostale, na isto mjesto u nizu (trenutna, ako je započeta, zauzima prvo mjesto)
+        const i = Math.max(0, Math.min(drafts.length, at - (curStarted ? 1 : 0)));
+        set({ drafts: [...drafts.slice(0, i), d, ...drafts.slice(i)] });
       },
       dropDraftPhoto: (d) => {
         if (d.photo && !photoInUse(d.photo, get())) deletePhoto(d.photo);

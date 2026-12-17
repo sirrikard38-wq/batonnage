@@ -107,13 +107,17 @@ export type Wine = {
   wf: number;
   /** Koliko jako valovi udaraju u rub (0 = nimalo) – pri jakom drmanju prelije se pokoja kap. */
   slosh: number;
+  /** Brzo naginjanje ili njihanje mobitela (0 = mirno, 1 = jako): vino tada nakratko teče brže. */
+  fast: number;
+  /** Dodatno vrijeme sitnih valova skupljeno dok je vino ubrzano (da i oni tada idu brže). */
+  tw: number;
 };
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, wf: 1, slosh: 0 };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0 };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
@@ -149,9 +153,32 @@ function criticalAngle(w: Wine) {
  * `wave` je jačina valova (0 = mirno, 1 = izraženi valovi); `spill` koliki dio vina smije iscuriti
  * preko ruba kad je mobitel nagnut preko ruba (0 = ništa).
  */
-export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0) {
-  roll -= Math.round(roll / (2 * Math.PI)) * 2 * Math.PI;
+// Brzo naginjanje ili njihanje mobitela: od koje brzine (rad/s) vino počne teći brže, pri kojoj je ubrzanje puno,
+// koliko je tada brže (1 + FAST_X puta) i za koliko se sekundi nakon toga opet smiri.
+const FAST_FROM = 1.0;
+const FAST_FULL = 3.5;
+const FAST_X = 1.6;
+const FAST_FADE = 0.5;
+
+/**
+ * Jedan korak vina. `rate` je brzina stvarnog naginjanja mobitela (rad/s), `rawRoll` nagib bez izglađivanja:
+ * kad se mobitel brzo nagne ili zanjiše, vino nakratko poteče brže – ide za stvarnim nagibom i ljulja se u bržem
+ * ritmu – pa se za manje od sekunde vrati u svoje lagano njihanje.
+ */
+export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0, rate = 0, rawRoll = roll) {
   const h0 = Math.min(dt, 0.05);
+  const want = Math.max(0, Math.min(1, (rate - FAST_FROM) / (FAST_FULL - FAST_FROM)));
+  if (want > w.fast) w.fast += (want - w.fast) * Math.min(1, h0 * 14);
+  else w.fast *= Math.exp(-h0 / FAST_FADE);
+  if (w.fast < 0.002) w.fast = 0;
+  const sp = 1 + FAST_X * w.fast;
+  const hs = h0 * sp;
+  w.tw += h0 * (sp - 1);
+  // (ubrzano vino ide prema stvarnom nagibu, ne prema izglađenom)
+  let ahead = rawRoll - roll;
+  ahead -= Math.round(ahead / (2 * Math.PI)) * 2 * Math.PI;
+  roll += ahead * w.fast;
+  roll -= Math.round(roll / (2 * Math.PI)) * 2 * Math.PI;
   if (spill > 0 && h0 > 0) {
     const ar = Math.abs(roll);
     const atRim = Math.abs(w.ang.a) > criticalAngle(w) - 0.06;
@@ -184,8 +211,8 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
   let d = roll - w.ang.a;
   d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
   const before = w.ang.v;
-  w.ang.v += (14 * d - 2.6 * w.ang.v) * Math.min(dt, 0.05);
-  w.ang.a += w.ang.v * Math.min(dt, 0.05);
+  w.ang.v += (14 * d - 2.6 * w.ang.v) * hs;
+  w.ang.a += w.ang.v * hs;
   // tvrda granica: vino najviše dotakne sam kut ruba – ljuljanje ga nikad ne prebaci preko
   if (Math.abs(w.ang.a) > crit) {
     w.ang.a = Math.sign(w.ang.a) * crit;
@@ -195,8 +222,10 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
   const kick = (w.ang.v - before) * wave;
   const n = w.wh.length;
   for (let i = 0; i < n; i++) w.wv[i] += -kick * (i / (n - 1) - 0.5) * 6;
-  const h = Math.min(dt, 0.05) / 2;
-  for (let it = 0; it < 2; it++) {
+  // (ubrzano vino računa se u više kraćih koraka, da valovi ostanu mirni)
+  const iters = Math.max(2, Math.ceil(hs / 0.025));
+  const h = hs / iters;
+  for (let it = 0; it < iters; it++) {
     for (let i = 0; i < n; i++) {
       const l = w.wh[Math.max(0, i - 1)];
       const r = w.wh[Math.min(n - 1, i + 1)];
@@ -287,7 +316,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   // što je vino bliže rubu, to su valovi manji: uz sam rub površina je ravna i dotiče samo kut ruba
   const room = Math.max(0, Math.min(1, (w.crit.a - Math.abs(w.ang.a)) / 0.35));
   const calm = room * room * (3 - 2 * room);
-  for (let i = 0; i < n; i++) RAW[i] = (-w.wh[i] * 10 * waveAmp + Math.sin(t * 1.3 + i * 0.5) * 0.8) * calm;
+  for (let i = 0; i < n; i++) RAW[i] = (-w.wh[i] * 10 * waveAmp + Math.sin((t + w.tw) * 1.3 + i * 0.5) * 0.8) * calm;
   // Površina se nigdje u otvoru čaše ne smije dići iznad crte ruba – inače bi je rub „odrezao”. Zato se svi
   // valovi zajedno smanje (isti oblik, samo niži) točno toliko da najviša točka ostane ispod ruba; i pri
   // najjačem drmanju vino najviše dotakne rub u jednoj točki.

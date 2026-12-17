@@ -11,6 +11,13 @@ let rollShown = 0;
 // puni okret oko osi kroz zaslon (−180…180°; 180 = mobitel naopako) – za vino u čaši koje može i kapati
 let fullTarget = 0;
 let fullShown = 0;
+// brzina stvarnog naginjanja oko osi kroz zaslon (°/s, izglađena preko ~0,1 s): pri brzom njihanju vino poteče brže
+let fullSeen = 0;
+let rateShown = 0;
+let rateAt = 0;
+// koliko gravitacije leži u ravnini zaslona (0 = mobitel leži, 1 = uspravan): dok mobitel gotovo leži, i sitan
+// pomak jako zakrene „dolje”, pa se to ne računa kao brzo naginjanje
+let plane = 1;
 let lastAt = 0;
 let listening = false;
 
@@ -86,7 +93,8 @@ const onOrient = (e: DeviceOrientationEvent) => {
   const held = Math.min(1, Math.max(0, (beta - 15) / 20));
   rollTarget = Math.max(-45, Math.min(45, roll)) * held * held * (3 - 2 * held);
   // puni okret: kad mobitel leži (gravitacija kroz zaslon), smjer se ne zna – ostaje zadnji
-  if (Math.hypot(x, y) > 0.3) fullTarget = (Math.atan2(x, y) * 180) / Math.PI;
+  plane = Math.hypot(x, y);
+  if (plane > 0.3) fullTarget = (Math.atan2(x, y) * 180) / Math.PI;
 };
 
 // Rezerva: ako preglednik ne šalje orijentaciju, smjer gore se čita iz ubrzanja s gravitacijom.
@@ -104,6 +112,7 @@ const onMotion = (e: DeviceMotionEvent) => {
   const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
   const fx = ios ? -ax : ax;
   const fy = ios ? -ay : ay;
+  plane = Math.min(1, Math.hypot(fx, fy) / 9.81);
   if (Math.hypot(fx, fy) > 3) fullTarget = (Math.atan2(-fx, fy) * 180) / Math.PI;
   if (ay < 0) {
     ax = -ax;
@@ -128,8 +137,24 @@ export function tiltInfo() {
 // izglađivanje ide po stvarnom vremenu, pa je jednako bez obzira na to koliko ga dijelova aplikacije čita
 function advance() {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const dt = lastAt ? Math.min(0.1, (now - lastAt) / 1000) : 0.016;
+  const real = lastAt ? (now - lastAt) / 1000 : 0;
+  const dt = lastAt ? Math.min(0.1, real) : 0.016;
   lastAt = now;
+  // brzina naginjanja mjeri se od svog zadnjeg mjerenja (više dijelova aplikacije čita nagib u istoj sličici)
+  const since = rateAt ? (now - rateAt) / 1000 : 0;
+  if (!rateAt || since > 0.25) {
+    // nakon stanke (kartica u pozadini, pozadina nije crtana) nema „brzog naginjanja” – samo se uskladi
+    fullSeen = fullTarget;
+    rateShown = 0;
+    rateAt = now;
+  } else if (since >= 0.008) {
+    let dr = fullTarget - fullSeen;
+    dr -= Math.round(dr / 360) * 360;
+    fullSeen = fullTarget;
+    rateAt = now;
+    const upright = Math.max(0, Math.min(1, (plane - 0.3) / 0.25));
+    rateShown += (Math.min(720, Math.abs(dr) / since) * upright - rateShown) * Math.min(1, since * 10);
+  }
   shown += (target - shown) * Math.min(1, dt * 4);
   rollShown += (rollTarget - rollShown) * Math.min(1, dt * 3);
   // najkraćim putem (preko ±180°), da okret naopako ne „vrti” vino unatrag
@@ -278,4 +303,15 @@ export function readRoll(): number {
 export function readFullRoll(): number {
   advance();
   return fullShown;
+}
+
+/** Isti okret bez izglađivanja – kamo mobitel stvarno gleda upravo sada. */
+export function readFullRollRaw(): number {
+  return fullTarget;
+}
+
+/** Koliko se brzo mobitel upravo naginje oko osi kroz zaslon (°/s; mirno držanje je blizu 0, brzo njihanje preko 100). */
+export function readRollRate(): number {
+  advance();
+  return rateShown;
 }
