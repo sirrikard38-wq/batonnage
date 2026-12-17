@@ -2,28 +2,33 @@
 // Dodir na naziv nastavlja tu analizu; ikona uz naziv je briše (nekoliko sekundi nakon toga može se vratiti).
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { C } from '../theme';
 import { boxed, H, Label, T, TapRow, usePlain } from './ui';
 
-// noga i stopa čaše kao uz nazive stavki u analizi
+// isti crtež čaše kao uz nazive stavki u analizi
+const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
 const STEM = 'M12 12.4 V19.4 M8.6 20.4 H15.4';
+// proliveno vino (ista boja kao u prijedlogu ikone)
+const SPILL = '#C4506E';
 
-/** Znak brisanja započete analize: razbijena čaša – pukotina od ruba i odlomljen komadić (odabrani prijedlog 3). */
-export function BrokenGlass({ size = 26, ink }: { size?: number; ink: string }) {
+/** Znak brisanja započete analize: prevrnuta čaša iz koje se prolilo vino (odabrani prijedlog 1). */
+export function SpilledGlass({ size = 26, ink }: { size?: number; ink: string }) {
   const p = { fill: 'none', stroke: ink, strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      {/* čaša kojoj nedostaje desni dio ruba */}
-      <Path d="M13.2 3.5 H7 C7 9.6 9 12.4 12 12.4 C14.4 12.4 16.1 10.6 16.7 7.4" {...p} />
-      {/* pukotina */}
-      <Path d="M13.2 3.5 L11.4 6.6 L13.6 8.2 L12.2 10.6" {...p} />
-      <Path d={STEM} {...p} />
-      {/* odlomljeni komadić */}
-      <Path d="M16.6 2.4 L20.2 3.4 L18.4 6.4 Z" {...p} />
+      {/* čaša leži na boku */}
+      <G transform="translate(14.2 11.2) rotate(-76) translate(-12 -12)">
+        <Path d={BOWL} {...p} />
+        <Path d={STEM} {...p} />
+      </G>
+      {/* lokvica i dvije kapi */}
+      <Path d="M1.6 21.6 C3.4 19.9 8.2 20 9.8 21.6Z" fill={SPILL} />
+      <Circle cx={4.6} cy={17.6} r={0.95} fill={SPILL} />
+      <Circle cx={2.9} cy={19.3} r={0.7} fill={SPILL} />
     </Svg>
   );
 }
@@ -99,7 +104,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
                   {sub ? <T size={11.5} color={C.muted} numberOfLines={1}>{sub}</T> : null}
                 </TapRow>
                 <Pressable onPress={() => remove(d)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: 44, height: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
-                  <BrokenGlass ink={C.muted} />
+                  <SpilledGlass ink={C.muted} />
                 </Pressable>
               </View>
             );
