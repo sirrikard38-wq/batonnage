@@ -4,7 +4,7 @@ import { tr, type Lang } from '../data/form';
 import { COUNTRIES, GRAPE_BY_ID, GRAPES } from '../data/svijet';
 import { C } from '../theme';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
-import { Chip, H, Row, T, usePal, SlideChips } from './ui';
+import { Chip, H, Row, T, usePal } from './ui';
 
 // Škola vina: vinske države (područja, sorte, stil) i sorte (podrijetlo, gdje rastu, stil) – svaka stavka se
 // otvara istom ikonom boce i čaše kao u analizi.
@@ -100,7 +100,11 @@ export function GrapesPage({ lang, focus }: { lang: Lang; focus?: string | null 
     <View style={{ gap: 6 }}>
       <H size={34}>{s.grapes}</H>
       <T size={15} color={C.text2}>{s.grapesIntro}</T>
-      <SlideChips small style={{ paddingVertical: 6 }} items={[{ id: 'all', label: s.all }, { id: 'b', label: s.white }, { id: 'c', label: s.red }]} value={col} onPick={(id) => setCol(id as typeof col)} />
+      <Row gap={6} style={{ paddingVertical: 6 }}>
+        <Chip small label={s.all} on={col === 'all'} onPress={() => setCol('all')} />
+        <Chip small label={s.white} on={col === 'b'} onPress={() => setCol('b')} />
+        <Chip small label={s.red} on={col === 'c'} onPress={() => setCol('c')} />
+      </Row>
       {list.map((g) => {
         const stage = st[g.id] || 0;
         return (

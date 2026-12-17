@@ -11,7 +11,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { Btn, H, PlainCtx, PLAIN_LINE, Row, SlideChips, T } from '../../components/ui';
+import { Btn, Chip, H, PlainCtx, PLAIN_LINE, Row, T } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
@@ -84,8 +84,14 @@ function CellarTab() {
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
       {/* kapljica seže do vrha podignutog vadičepa (razmak u popisu + prazan dio ispod njega) */}
       <PourOut open={settingsOpen} colour={C.gold} lift={46}>
-        <SlideChips small center gap={8} items={[{ id: 'hr', label: 'Hrvatski' }, { id: 'en', label: 'English' }]} value={lang} onPick={(l) => setLang(l as 'hr' | 'en')} />
-        <SlideChips small center gap={8} items={[{ id: 'pub', label: t('public') }, { id: 'priv', label: t('private') }]} value={defaultPublic ? 'pub' : 'priv'} onPick={(v) => setDefaultPublic(v === 'pub')} />
+        <Row gap={8} wrap center>
+          <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
+          <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
+        </Row>
+        <Row gap={8} wrap center>
+          <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
+          <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
+        </Row>
         <HWheel
           items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}

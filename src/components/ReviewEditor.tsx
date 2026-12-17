@@ -25,7 +25,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, SlideChips, usePalAt } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, usePalAt } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -132,16 +132,11 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
                     </View>
                   ))
                 : null}
-              {item.multi || item.custom ? (
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
                 {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => onToggle(item, op.id)} />)}
                 {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => onToggle(item, cv)} />)}
                 {item.custom && !adding ? <Chip small label={t('ownAnswer')} dashed onPress={() => onAdding(item.key)} /> : null}
               </Row>
-              ) : (
-                // jedan odgovor: ispuna klizne od starog do novog odgovora, kroz sve između
-                <SlideChips small center items={opts.map((op) => ({ id: op.id, label: op[lang] }))} value={chosen[0]} onPick={(id) => onToggle(item, id)} />
-              )}
               {adding ? (
                 <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
                   <TextInput
@@ -619,7 +614,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <Tone d={itemD(0)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               <H size={22} center>{t('wineType')}</H>
-              <SlideChips small center items={WINE_TYPES.map((wt) => ({ id: wt.id, label: wt[lang] }))} value={isNew ? winfo.type : wine.type} onPick={(id) => setInfoField('type', id)} />
+              <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => setInfoField('type', wt.id)} />)}
+              </Row>
             </View>
           </Tone>
         ) : null}

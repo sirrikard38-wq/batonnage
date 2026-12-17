@@ -19,14 +19,16 @@ import { podrum } from './bg/podrum';
 
 export type BgKind = 'etiketa' | 'podrum' | 'case';
 
-// tamni mekani obrub (i blaga tamna sjena oko) svih slova na pozadini, osim na punim zlatnim gumbima i odabranim odgovorima
+// Tamni mekani obrub svih slova na pozadini, osim na punim zlatnim gumbima i odabranim odgovorima: tanka sjena tik uz
+// slovo i jedna meka oko njega. (Prije su bile tri; najšira je sama utrostručavala crtanje teksta pri skrolanju, a
+// na zatamnjenim pozadinama gotovo se nije vidjela.)
 let haloCss = false;
 function ensureHalo() {
   if (haloCss || typeof document === 'undefined') return;
   haloCss = true;
   const st = document.createElement('style');
   st.textContent =
-    '[data-halo] [dir="auto"]:not([data-solid] *){text-shadow:0 1px 2px rgba(6,1,4,.95),0 0 8px rgba(6,1,4,.85),0 0 18px rgba(6,1,4,.6)}';
+    '[data-halo] [dir="auto"]:not([data-solid] *){text-shadow:0 1px 2px rgba(6,1,4,.95),0 0 12px rgba(6,1,4,.9)}';
   document.head.appendChild(st);
 }
 
