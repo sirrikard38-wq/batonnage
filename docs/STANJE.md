@@ -55,7 +55,7 @@ dopuni nakon svake veće cjeline.
 | `45183af` | Škola: godine 1–10 u krivulji razvoja u jednom redu; maknuta rečenica „Zavrti kotačić ili dodirni vrijednost.” |
 | `76cd19e` | Kviz: 1585 različitih pitanja (prije 287), novi dnevni raspored |
 | `0f36397` | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
-| (ovaj) | Nakon više od minute izbivanja s kartice: red predložaka od početka, sve rastvoreno zatvoreno (popis kriterija, „Moje analize”, opisi stavki i kotačići u otvorenoj analizi, postavke u Podrumu) |
+| `10288f8` | Nakon više od minute izbivanja s kartice: red predložaka od početka, sve rastvoreno zatvoreno (popis kriterija, „Moje analize”, opisi stavki i kotačići u otvorenoj analizi, postavke u Podrumu) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
