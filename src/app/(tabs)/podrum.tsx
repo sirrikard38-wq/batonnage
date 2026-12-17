@@ -88,9 +88,11 @@ function CellarTab() {
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
         </Row>
-        <Row gap={8} wrap center>
-          <Chip small label={t('public')} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
-          <Chip small label={t('private')} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
+        {/* javno / privatno odnosi se na analize: uz izbor stoji naslov „Analiza” */}
+        <Row gap={10} wrap center>
+          <H size={20}>{t('tabReview')}</H>
+          <Chip small label={t('public')} accessibilityLabel={`${t('tabReview')}: ${t('public')}`} on={defaultPublic} onPress={() => setDefaultPublic(true)} />
+          <Chip small label={t('private')} accessibilityLabel={`${t('tabReview')}: ${t('private')}`} on={!defaultPublic} onPress={() => setDefaultPublic(false)} />
         </Row>
         <HWheel
           items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
