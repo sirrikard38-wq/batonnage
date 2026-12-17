@@ -1,6 +1,7 @@
 // Dnevni kviz Škole vina: 5 pitanja dnevno (isti za cijeli dan), iz lekcija o kušanju te iz država i sorti.
 import type { L } from '../data/form';
 import { COUNTRIES, GRAPES } from '../data/svijet';
+import { buildBank } from './quizBank';
 
 export type QuizQ = { id: string; q: L; options: L[]; answer: number; why: L };
 
@@ -227,11 +228,47 @@ function usedBefore(n: number): number[] {
   return count;
 }
 
+// ——— Novi raspored (od 18. 12. 2026.): sva pitanja u jednom krugu ———
+// Uz pitanja iz Škole tu su i pitanja iz baze činjenica (vinska područja i sorte). Sva su složena u jedan
+// stalni krug u kojem je svaka vrsta pitanja ravnomjerno raspoređena; svaki dan uzima sljedećih pet.
+// Isto pitanje vrati se tek kad prođu sva ostala (s oko 1000 pitanja to je više od pola godine).
+const SWITCH = dayNumber('2026-12-18');
+let CYCLE: Make[] | null = null;
+function cycle(): Make[] {
+  if (CYCLE) return CYCLE;
+  const P = pools();
+  const B = buildBank(make);
+  const tasting: Make[] = TASTING.map((t, idx) => (r: () => number) => make('t:' + idx, t[0], t[1][0], t[1].slice(1), t[2], r));
+  const fams: Make[][] = [tasting, P[1], P[2], P[3], P[4], P[5], P[6], B.country, B.area, B.grape, B.type, B.colour, B.origin, B.syn];
+  const keyed: { m: Make; key: number; f: number }[] = [];
+  fams.forEach((fam, f) => {
+    // unutar vrste stalno izmiješan redoslijed; vrsta je po krugu raspoređena u jednakim razmacima
+    const order = shuffle(fam.map((_, i) => i), rng(20261218 + f * 7919));
+    const phase = (f * 0.6180339887) % 1;
+    order.forEach((i, k) => keyed.push({ m: fam[i], key: (k + phase) / fam.length, f }));
+  });
+  keyed.sort((a, b) => a.key - b.key || a.f - b.f);
+  CYCLE = keyed.map((x) => x.m);
+  return CYCLE;
+}
+/** Koliko različitih pitanja kviz ima. */
+export function quizSize(): number {
+  return cycle().length;
+}
+
 const memo = new Map<string, QuizQ[]>();
-/** Pet pitanja za zadani dan (isti cijeli dan i na svakom uređaju), bez ponavljanja dok ne prođu sva ostala iste vrste. */
+/** Pet pitanja za zadani dan (isti cijeli dan i na svakom uređaju), bez ponavljanja dok ne prođu sva ostala. */
 export function dailyQuiz(day: string): QuizQ[] {
   const hit = memo.get(day);
   if (hit) return hit;
+  if (dayNumber(day) >= SWITCH) {
+    const C = cycle();
+    const r = daySeed(day, 1);
+    const base = (dayNumber(day) - SWITCH) * 5;
+    const five = [0, 1, 2, 3, 4].map((j) => C[(base + j) % C.length](r));
+    memo.set(day, five);
+    return five;
+  }
   const P = pools();
   if (!orders) orders = P.map((pool, k) => shuffle(pool.map((_, i) => i), rng(20261216 + k * 7919)));
   const n = dayNumber(day);
