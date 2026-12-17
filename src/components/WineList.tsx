@@ -1,55 +1,23 @@
-import React, { useMemo, useState } from 'react';
-import { Image, TextInput, View } from 'react-native';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { Image, View } from 'react-native';
 import { WINE_TYPES } from '../data/form';
 import { wineColour } from '../data/glasses';
 import { useT, reviewsLabel } from '../i18n';
 import type { Review, Wine } from '../logic/types';
-import { avgRatings } from '../store';
-import { body, C } from '../theme';
+import { EMPTY_FIELDS, fieldQuery, matchesFields, WineFields } from '../logic/wineFilter';
+import { avgRatings, useApp } from '../store';
+import { C } from '../theme';
 import { boxed, Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain, PLAIN_LINE } from './ui';
+import { WineSearch } from './WineSearch';
 
-export function norm(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
-}
-
-/** Pretraga: vino odgovara kad sadrži sve upisane riječi (bilo kojim redom). */
-export function matchesQuery(w: { name: string; sort: string; producer: string; region: string }, nq: string): boolean {
-  if (!nq) return true;
-  const hay = norm(`${w.name} ${w.sort} ${w.producer} ${w.region}`);
-  return nq.split(/\s+/).every((t) => hay.includes(t));
-}
-
-/** Pretraga vina po nazivu, sorti ili proizvođaču + popis rezultata (ne crta se iznova dok mu se ništa ne promijeni). */
-export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, onPick, autoFocus }: { wines: Wine[]; reviews: Review[]; q: string; onQ: (q: string) => void; onPick: (w: Wine) => void; autoFocus?: boolean }) {
+/** Redci popisa vina – crtaju se zasebno (i s odgodom), da upis u polja tražilice ostane tečan. */
+const WineRows = React.memo(function WineRows({ list, limit, byWine, ratings, onPick, onMore }: { list: Wine[]; limit: number; byWine: Map<string, Review[]>; ratings: Map<string, number>; onPick: (w: Wine) => void; onMore: () => void }) {
   const { t, lang } = useT();
   const plain = usePlain();
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    reviews.forEach((r) => m.set(r.wineId, (m.get(r.wineId) || 0) + 1));
-    return m;
-  }, [reviews]);
-  const ratings = avgRatings(reviews);
-  const nq = norm(q.trim());
-  const list = useMemo(() => wines.filter((w) => matchesQuery(w, nq)), [wines, nq]);
-  // popis se crta u obrocima; nova pretraga kreće od prvih 30
-  const [more, setMore] = useState({ q: '', n: 30 });
-  const limit = more.q === nq ? more.n : 30;
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
-        <T size={16} color={C.muted}>⌕</T>
-        <TextInput
-          value={q}
-          onChangeText={onQ}
-          placeholder={t('searchWine')}
-          placeholderTextColor={C.dim}
-          autoFocus={autoFocus}
-          accessibilityLabel={t('searchWine')}
-          style={[body(500), { flex: 1, color: C.text, fontSize: 16, padding: 0 }]}
-        />
-      </View>
+    <>
       {list.slice(0, limit).map((w) => {
-        const n = counts.get(w.id) || 0;
+        const n = (byWine.get(w.id) || []).length;
         const type = WINE_TYPES.find((x) => x.id === w.type);
         return (
           <TapRow
@@ -76,7 +44,40 @@ export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, o
           </TapRow>
         );
       })}
-      {list.length > limit ? <Chip dashed label={t('showMore', { n: list.length - limit })} onPress={() => setMore({ q: nq, n: limit + 30 })} /> : null}
+      {list.length > limit ? <Chip dashed label={t('showMore', { n: list.length - limit })} onPress={onMore} /> : null}
+    </>
+  );
+});
+
+/** Tražilica vina po poljima (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena) + popis rezultata (ne crta se iznova dok mu se ništa ne promijeni). */
+export const WineList = React.memo(function WineList({ wines, reviews, fields, onFields, onPick }: { wines: Wine[]; reviews: Review[]; fields: WineFields; onFields: (f: WineFields) => void; onPick: (w: Wine) => void }) {
+  // analize po vinu: broj analiza uz vino te berba, alkohol i cijena za tražilicu
+  const byWine = useMemo(() => {
+    const m = new Map<string, Review[]>();
+    for (const r of reviews) {
+      const l = m.get(r.wineId);
+      if (l) l.push(r);
+      else m.set(r.wineId, [r]);
+    }
+    return m;
+  }, [reviews]);
+  const ratings = avgRatings(reviews);
+  // (cijena se upisuje u odabranoj valuti)
+  const money = useApp((s) => s.currency);
+  // popis prati upisano s malom odgodom: slovo se u polju vidi odmah, a tisuće vina se pretraže i nacrtaju iza toga
+  const late = useDeferredValue(fields);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const query = useMemo(() => fieldQuery(late), [late, money]);
+  const list = useMemo(() => wines.filter((w) => matchesFields(w, query, { ratings, byWine })), [wines, query, ratings, byWine]);
+  // popis se crta u obrocima; nova pretraga kreće od prvih 30
+  const [more, setMore] = useState({ f: late, n: 30 });
+  const limit = more.f === late ? more.n : 30;
+  const showMore = useCallback(() => setMore({ f: late, n: limit + 30 }), [late, limit]);
+  const reset = useCallback(() => onFields(EMPTY_FIELDS), [onFields]);
+  return (
+    <View style={{ gap: 10 }}>
+      <WineSearch fields={fields} onChange={onFields} onReset={reset} />
+      <WineRows list={list} limit={limit} byWine={byWine} ratings={ratings} onPick={onPick} onMore={showMore} />
     </View>
   );
 });

@@ -5,8 +5,8 @@ import type { GlassShape } from '../data/glasses';
 import { body, C, head, mix } from '../theme';
 import { MiniGlass } from './Glass';
 
-// Ocjena 0–5 s tri decimale, kao mjenjač: bâtonnage štap stoji u lijevom utoru (cijeli broj, povlačenje gore-dolje
-// skače po 0…5); povlačenjem udesno „prebaci” se u desni utor gdje gore-dolje bira decimale (,000 – ,999).
+// Ocjena 0–5 s dvije decimale, kao mjenjač: bâtonnage štap stoji u lijevom utoru (cijeli broj, povlačenje gore-dolje
+// skače po 0…5); povlačenjem udesno „prebaci” se u desni utor gdje gore-dolje bira decimale (,00 – ,99).
 // Dok je u lijevom utoru, tanka isprekidana crta udesno pokazuje da se može dalje. Čaša se puni kako ocjena raste.
 
 const GW = 170; // širina mjenjača
@@ -18,7 +18,10 @@ const RX = 128; // desni utor (decimale)
 const PIVOT = { x: 90, y: 206 }; // oslonac štapa (dolje, između utora)
 const STEP = (SLOT_B - SLOT_T) / 5;
 
-export const fmtRating = (v: number) => v.toFixed(3).replace('.', ',');
+/** Ocjena kako se prikazuje: uvijek dvije decimale (npr. 3,58). */
+export const fmtRating = (v: number) => v.toFixed(2).replace('.', ',');
+/** Ocjena zaokružena na dvije decimale. */
+export const roundRating = (v: number) => Math.round(v * 100) / 100;
 
 type Props = {
   shape: GlassShape;
@@ -31,9 +34,10 @@ type Props = {
 };
 
 export function RatingShifter({ shape, colour, ink, accent, value, onChange }: Props) {
-  const v = value ?? 0;
+  // (starije ocjene imaju tri decimale: mjenjač ih uzima zaokružene na dvije)
+  const v = roundRating(value ?? 0);
   const int = Math.floor(v + 1e-9);
-  const dec = Math.round((v - int) * 1000);
+  const dec = Math.round((v - int) * 100);
   const [gear, setGear] = useState<'int' | 'dec'>('int');
   const st = useRef({ int, dec, gear, switched: false, dy0: 0, x0: 0, y0: 0 });
   const cur = useRef({ int, dec, gear, rated: value !== null });
@@ -46,8 +50,8 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
   });
   const set = (i: number, d: number) => {
     const ii = Math.max(0, Math.min(5, i));
-    const dd = ii === 5 ? 0 : Math.max(0, Math.min(999, d));
-    change.current(Math.round((ii + dd / 1000) * 1000) / 1000);
+    const dd = ii === 5 ? 0 : Math.max(0, Math.min(99, d));
+    change.current(roundRating(ii + dd / 100));
   };
   // povlačenje (dodir ili miš): gore-dolje mijenja vrijednost u utoru, jasan pomak udesno/ulijevo prebacuje utor
   const responder = {
@@ -78,12 +82,12 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
       }
       const dy = gy - s.dy0;
       if (s.gear === 'int') set(s.int + Math.round(-dy / STEP), s.dec);
-      else set(s.int, s.dec + Math.round(-dy * 2.2)); // decimale: 1 px ≈ 2 tisućinke (više poteza za veći skok)
+      else set(s.int, s.dec + Math.round(-dy * 0.25)); // decimale: 4 px ≈ jedna stotinka (lako se pogodi točna; za veći skok više poteza)
     }
   };
 
   // položaj glave štapa
-  const ky = gear === 'int' ? SLOT_B - int * STEP : SLOT_B - (dec / 999) * (SLOT_B - SLOT_T);
+  const ky = gear === 'int' ? SLOT_B - int * STEP : SLOT_B - (dec / 99) * (SLOT_B - SLOT_T);
   const kx = gear === 'int' ? LX : RX;
   const rated = value !== null;
   const line = mix(C.line2, ink, 0.25);
@@ -91,7 +95,7 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Text style={[head, { fontSize: 40, lineHeight: 46, color: ink }]}>
         <Text style={{ opacity: gear === 'int' ? 1 : 0.55 }}>{rated ? int : '–'}</Text>
-        <Text style={{ opacity: gear === 'dec' ? 1 : 0.55 }}>{rated ? ',' + String(dec).padStart(3, '0') : ''}</Text>
+        <Text style={{ opacity: gear === 'dec' ? 1 : 0.55 }}>{rated ? ',' + String(dec).padStart(2, '0') : ''}</Text>
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
         <MiniGlass shape={shape} colour={colour} level={rated ? 0.08 + (0.84 * v) / 5 : 0} width={84} height={140} ink={ink} />
@@ -115,8 +119,8 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
           </Svg>
           <Text style={[body(600), { position: 'absolute', left: LX - 30, top: SLOT_B - 8, fontSize: 10, color: C.muted }]}>0</Text>
           <Text style={[body(600), { position: 'absolute', left: LX - 30, top: SLOT_T - 8, fontSize: 10, color: C.muted }]}>5</Text>
-          <Text style={[body(600), { position: 'absolute', left: RX + 12, top: SLOT_B - 8, fontSize: 10, color: C.muted }]}>,000</Text>
-          <Text style={[body(600), { position: 'absolute', left: RX + 12, top: SLOT_T - 8, fontSize: 10, color: C.muted }]}>,999</Text>
+          <Text style={[body(600), { position: 'absolute', left: RX + 12, top: SLOT_B - 8, fontSize: 10, color: C.muted }]}>,00</Text>
+          <Text style={[body(600), { position: 'absolute', left: RX + 12, top: SLOT_T - 8, fontSize: 10, color: C.muted }]}>,99</Text>
         </View>
       </View>
     </View>

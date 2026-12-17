@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, PressableProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, PressableProps, StyleProp, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
@@ -433,6 +433,102 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
   );
 }
 
+type FieldChipProps = {
+  /** Natpis praznog polja (npr. „Naziv”). */
+  label: string;
+  /** Natpis iznad upisanog (zadano isti kao `label`; npr. „Ocjena od”). */
+  caption?: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  /** Što se upisuje: tekst, cijeli broj (godina) ili decimalni broj. */
+  kind?: 'text' | 'int' | 'dec';
+  maxLength?: number;
+  style?: StyleProp<ViewStyle>;
+};
+const FIELD_FADE = (WEB ? { transitionProperty: 'opacity', transitionDuration: '0.18s' } : {}) as object;
+const FIELD_INPUT = (WEB ? { outlineStyle: 'none' } : {}) as object;
+
+/**
+ * Polje tražilice koje izgleda kao odgovor u analizi. Prazno pokazuje svoj natpis; dodir otvara upis, a čim je
+ * nešto upisano polje „zasvijetli” (ista tekuća ispuna kao odabrani odgovor), s malim natpisom iznad upisanog.
+ * Križić u ispunjenom polju briše samo to polje.
+ */
+export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, style }: FieldChipProps) {
+  const pal = usePal();
+  const plain = useContext(PlainCtx);
+  const [focus, setFocus] = useState(false);
+  const lit = value.trim() !== '';
+  const k = useLit(lit, 500);
+  const ink = useColourFade(pal.ink, 500);
+  const offText = pal.wine ? pal.text : C.text2;
+  const offLine = plain ? PLAIN_LINE : C.chipLine;
+  const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
+  const seed = useSeed();
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // natpis je u sredini dok je polje prazno; dok se piše ili je ispunjeno, sitan je iznad upisanog
+  const up = lit || focus;
+  // brojevi: samo znamenke (godina) ili znamenke s jednim zarezom ili točkom
+  const clean = (t: string) => (kind === 'int' ? t.replace(/\D/g, '') : kind === 'dec' ? t.replace(/[^\d.,]/g, '').replace(/^(\d*[.,]\d*).*$/, '$1') : t);
+  const liquid = !!sz;
+  return (
+    <Pressable
+      onPress={() => input.current?.focus()}
+      onLayout={(e) => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
+      }}
+      accessible={false}
+      focusable={false}
+      // tamni obrub slova treba samo polju bez podloge (obrub i slova izravno na živoj pozadini) dok nije ispunjeno
+      {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
+      style={[
+        {
+          minHeight: 46,
+          borderRadius: 23,
+          borderWidth: 1,
+          borderColor: liquid && k >= 1 ? 'transparent' : focus || k > 0 ? pal.sel : offLine,
+          backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
+          justifyContent: 'center',
+          ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        },
+        style
+      ]}
+    >
+      {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} /></View> : null}
+      <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, FIELD_FADE]}>
+        <Text numberOfLines={1} style={[body(500), { fontSize: 14, color: offText }, NOWRAP]}>{label}</Text>
+      </View>
+      <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 6, alignItems: 'center', opacity: up ? 1 : 0 }, FIELD_FADE]}>
+        <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: 1, color: k > 0 ? mix(pal.selText, ink, k) : pal.selText, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
+      </View>
+      <TextInput
+        ref={input}
+        value={value}
+        onChangeText={(t) => onChangeText(clean(t))}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        onSubmitEditing={() => input.current?.blur()}
+        inputMode={kind === 'text' ? 'text' : kind === 'int' ? 'numeric' : 'decimal'}
+        enterKeyHint="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        autoComplete="off"
+        maxLength={maxLength}
+        accessibilityLabel={label}
+        selectionColor={lit ? ink : pal.sel}
+        // (polje za upis mora biti iznad tekuće ispune, inače bi ona prekrila upisano)
+        style={[body(700), { position: 'relative', zIndex: 1, height: 44, paddingTop: 13, paddingBottom: 0, paddingHorizontal: 28, textAlign: 'center', fontSize: 16, color: k >= 1 ? ink : mix(C.text, ink, k) }, FIELD_INPUT]}
+      />
+      {lit ? (
+        <Pressable onPress={() => onChangeText('')} accessibilityRole="button" accessibilityLabel={'× ' + label} style={({ pressed }) => ({ position: 'absolute', zIndex: 2, right: 2, top: 0, bottom: 0, width: 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+          <Text style={[body(600), { fontSize: 17, lineHeight: 20, color: ink, opacity: 0.6 * k }]}>×</Text>
+        </Pressable>
+      ) : null}
+    </Pressable>
+  );
+});
+
 export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
@@ -525,8 +621,8 @@ export function DemoTag() {
   return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: C.gold }]}>{t('demo').toUpperCase()}</Text>;
 }
 
-/** Prosječna ocjena vina pored naziva (0–5, tri decimale). */
+/** Prosječna ocjena vina pored naziva (0–5, dvije decimale). */
 export function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
   if (typeof value !== 'number') return null;
-  return <Text style={[body(700), { fontSize: size, color: C.gold }]}>{'Ø ' + value.toFixed(3).replace('.', ',')}</Text>;
+  return <Text style={[body(700), { fontSize: size, color: C.gold }]}>{'Ø ' + value.toFixed(2).replace('.', ',')}</Text>;
 }

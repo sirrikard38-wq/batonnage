@@ -7,6 +7,7 @@ import { ReviewEditor } from '../../components/ReviewEditor';
 import { boxed, Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
+import { EMPTY_FIELDS, WineFields } from '../../logic/wineFilter';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -40,7 +41,8 @@ function ReviewTab() {
   const catalog = useApp((s) => s.catalog);
   const catalogState = useApp((s) => s.catalogState);
   const myReviews = useApp((s) => s.myReviews);
-  const [q, setQ] = useState('');
+  // polja tražilice vina (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena)
+  const [fields, setFields] = useState<WineFields>(EMPTY_FIELDS);
   const [mineOpen, setMineOpen] = useState(false);
   const quizLeft = useApp((s) => s.quiz.lastDone !== today());
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
@@ -253,7 +255,7 @@ function ReviewTab() {
               </TapRow>
             ) : null}
             {/* natpis + ~40 točaka sa svake strane, na sredini */}
-            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { leaveList(); startNewReview(null, q); }} />
+            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { leaveList(); startNewReview(null, fields); }} />
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
@@ -264,14 +266,14 @@ function ReviewTab() {
                 {mineOpen ? <MyReviews /> : null}
               </View>
             ) : null}
-            <WineList wines={wines} reviews={allReviews(myReviews)} q={q} onQ={setQ} onPick={pickWine} />
+            <WineList wines={wines} reviews={allReviews(myReviews)} fields={fields} onFields={setFields} onPick={pickWine} />
             <View style={{ height: 8 }} />
             {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
             <T size={11} color={C.dim} center>{t('offCredit')}</T>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, leaveList],
+    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, leaveList],
   );
 
 

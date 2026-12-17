@@ -8,6 +8,7 @@ import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } f
 import { deleteAllPhotos, deletePhoto } from './photos';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
+import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
@@ -182,7 +183,7 @@ function toReview(d: Draft, base?: Review): Review {
   return {
     id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
     alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, priceExact: d.priceExact ? parseFloat(d.priceExact.replace(',', '.')) : undefined, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
-    values: d.values, notes: d.notes.trim(), public: d.public, rating: typeof d.rating === 'number' ? d.rating : undefined, createdAt: base?.createdAt || now, updatedAt: now
+    values: d.values, notes: d.notes.trim(), public: d.public, rating: typeof d.rating === 'number' ? Math.round(d.rating * 100) / 100 : undefined, createdAt: base?.createdAt || now, updatedAt: now
   };
 }
 
@@ -239,7 +240,8 @@ type AppState = {
   /** inline = analiza se otvara na kartici Analiza; inače kao zaseban ekran (natrag vraća odakle se došlo). */
   startReview: (wineId: string, photo?: string | null, inline?: boolean) => void;
   /** Nova analiza vina kojeg još nema u popisu (podaci o vinu upisuju se u samoj analizi). */
-  startNewReview: (photo?: string | null, name?: string, inline?: boolean) => void;
+  /** Nova analiza vina kojeg nema u popisu; `from` je naziv ili polja tražilice (upisano se prenosi u analizu). */
+  startNewReview: (photo?: string | null, from?: string | WineFields, inline?: boolean) => void;
   /** Analiza novog vina se poveže s vinom iz baze (npr. prepoznatim s etikete). */
   linkDraftWine: (wineId: string) => void;
   setDraft: (patch: Partial<Draft>) => void;
@@ -469,11 +471,15 @@ export const useApp = create<AppState>()(
         }
         set({ draft: next, drafts, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
-      startNewReview: (photo, name, inline = true) => {
+      startNewReview: (photo, from, inline = true) => {
         const d = get().draft;
         // (analiza koja je bila otvorena ostaje sačuvana ako je započeta)
         const drafts = parked(get(), photo);
-        const next: Draft = { ...emptyDraft(get().defaultPublic), id: uid(), level: d.level, wineId: NEW_WINE, type: 'bijelo', glass: defaultGlass('bijelo').id, info: name && name.trim() ? { name: name.trim() } : {}, photo: photo || null };
+        // što je već upisano u tražilici (naziv, sorta, vinarija, vrsta, berba, alkohol) ide u novu analizu
+        const known = typeof from === 'string' ? (from.trim() ? { name: from.trim() } : {}) : from ? fieldsToNewWine(from) : {};
+        const { year, alcohol, ...info } = known as ReturnType<typeof fieldsToNewWine>;
+        const type = info.type || 'bijelo';
+        const next: Draft = { ...emptyDraft(get().defaultPublic), id: uid(), level: d.level, wineId: NEW_WINE, type, glass: defaultGlass(type).id, info, year: year || '', alcohol: alcohol || '', photo: photo || null };
         set({ draft: next, drafts, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       linkDraftWine: (wineId) => {
@@ -652,7 +658,7 @@ export function draftWine(d: Draft, mine: Wine[], catalog: Wine[]): Wine | undef
   return allWines(mine, catalog).find((x) => x.id === d.wineId);
 }
 
-/** Prosječna ocjena (0–5) svih analiza po vinu – samo analize koje imaju ocjenu. */
+/** Prosječna ocjena (0–5, na dvije decimale) svih analiza po vinu – samo analize koje imaju ocjenu. */
 const ratingCache = new WeakMap<Review[], Map<string, number>>();
 export function ratingsByWine(mine: Review[]): Map<string, number> {
   return avgRatings(allReviews(mine));
@@ -667,7 +673,7 @@ export function avgRatings(all: Review[]): Map<string, number> {
       const a = sum.get(r.wineId) || [0, 0];
       sum.set(r.wineId, [a[0] + r.rating, a[1] + 1]);
     }
-    m = new Map([...sum].map(([k, [t, n]]) => [k, Math.round((t / n) * 1000) / 1000]));
+    m = new Map([...sum].map(([k, [t, n]]) => [k, Math.round((t / n) * 100) / 100]));
     ratingCache.set(all, m);
   }
   return m;

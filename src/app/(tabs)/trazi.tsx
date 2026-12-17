@@ -1,7 +1,7 @@
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View, ViewInstance } from 'react-native';
+import React, { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,21 +10,57 @@ import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
-import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, PLAIN_LINE, Row, T, usePal, TapRow, RatingTag } from '../../components/ui';
+import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, PLAIN_LINE, Row, T, usePal, usePlain, TapRow, RatingTag } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
-import { matchesQuery, norm } from '../../components/WineList';
+import { WineSearch } from '../../components/WineSearch';
+import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFields } from '../../logic/wineFilter';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
-import type { Template } from '../../logic/types';
+import type { Review, Template, Wine } from '../../logic/types';
 import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine } from '../../store';
 import { body, C } from '../../theme';
 
 // okviri na Traži su 10 % prozirni, da se kroz njih nazire pozadina s čašama (slova ostaju puna)
 const PANEL = C.panel + 'E6';
 const PANEL2 = C.panel2 + 'E6';
+
+/** Redci rezultata – crtaju se zasebno (i s odgodom), da upis u polja tražilice ostane tečan. */
+const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, active, onPhoto }: { list: Wine[]; limit: number; byWine: Map<string, Review[]>; ratings: Map<string, number>; active: string[]; onPhoto: (v: { uri: string; fallback?: string }) => void }) {
+  const { t, lang } = useT();
+  const plain = usePlain();
+  return (
+    <>
+      {list.slice(0, limit).map((w) => {
+        const n = (byWine.get(w.id) || []).length;
+        const p = profileOf(w, byWine);
+        const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
+        const line = active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
+        return (
+          <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <H size={21}>{w.name}</H>
+                {w.demo ? <DemoTag /> : null}
+                <RatingTag value={ratings.get(w.id)} />
+              </View>
+              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang] : ''}</T>
+              {line ? <T size={12} color={C.gold}>{line}</T> : null}
+            </View>
+            {/* fotografija butelje u gornjem desnom kutu; dodir je otvara u punoj kvaliteti */}
+            {w.thumb ? (
+              <Pressable onPress={() => onPhoto({ uri: fullImage(w.img) || w.thumb || '', fallback: w.img || w.thumb })} accessibilityRole="button" accessibilityLabel={t('labelPhoto') + ': ' + w.name} style={{ width: 46, height: 62, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={{ uri: w.thumb }} style={{ width: 46, height: 62 }} resizeMode="contain" />
+              </Pressable>
+            ) : null}
+          </TapRow>
+        );
+      })}
+    </>
+  );
+});
 
 function SearchTab() {
   const { t, lang } = useT();
@@ -67,7 +103,7 @@ function SearchTab() {
       return;
     }
     setScanPhoto(res.id, null);
-    if (info.name) setSearch({ q: info.name });
+    if (info.name) setSearch({ f: { ...EMPTY_FIELDS, name: info.name }, q: '' });
     setScanMsg({ text: info.name ? t('scanNotFound', { v: info.name }) : t('scanNothing') });
   };
   const [picker, setPicker] = useState(false);
@@ -121,12 +157,22 @@ function SearchTab() {
     const next = onTpls.includes(id) ? onTpls.filter((x) => x !== id) : [...onTpls, id];
     setSearch({ tpl: null, tpls: next, ...combineTemplates(next, [...BUILTIN_TEMPLATES, ...myTemplates]) });
   };
-  const nq = norm(s.q.trim());
+  // polja tražilice (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena): traži se po ispunjenima
+  const fields = useMemo(() => readFields(s.f, s.q), [s.f, s.q]);
+  const setFields = useCallback((f: WineFields) => setSearch({ f, q: '' }), [setSearch]);
+  // poništavanje: prazna polja, bez predložaka i bez kriterija
+  const resetSearch = useCallback(() => setSearch({ f: EMPTY_FIELDS, q: '', active: [], vals: {}, modes: {}, tpl: null, tpls: [] }), [setSearch]);
+  // (cijena se upisuje u odabranoj valuti)
+  const money = useApp((x) => x.currency);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const query = useMemo(() => fieldQuery(fields), [fields, money]);
   // profil vina (medijan odgovora) računa se samo kad je odabran neki odgovor u kriterijima
   const needsProfile = s.active.some((k) => (s.vals[k] || []).length > 0);
+  // popis prati upisano s malom odgodom: slovo se u polju vidi odmah, a tisuće vina se pretraže i nacrtaju iza toga
+  const lateQuery = useDeferredValue(query);
   const results = useMemo(
-    () => wines.filter((w) => matchesQuery(w, nq) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
-    [wines, nq, needsProfile, byWine, s.active, s.vals, s.modes]
+    () => wines.filter((w) => matchesFields(w, lateQuery, { ratings, byWine }) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
+    [wines, lateQuery, ratings, needsProfile, byWine, s.active, s.vals, s.modes]
   );
 
   // prekidač ispune (čaša i boca u kutu): bez ispune ostaju samo obrubi i tekst preko pozadine
@@ -166,10 +212,7 @@ function SearchTab() {
           </Pressable>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: C.chipLine, height: 46 }}>
-        <T size={16} color={C.muted}>⌕</T>
-        <TextInput value={s.q} onChangeText={(q) => setSearch({ q })} placeholder={t('searchWine')} placeholderTextColor={C.dim} accessibilityLabel={t('searchWine')} style={[body(500), { flex: 1, color: C.text, fontSize: 16, padding: 0 }]} />
-      </View>
+      <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} />
 
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
@@ -275,38 +318,14 @@ function SearchTab() {
       ) : null}
 
       <H size={26} style={{ marginTop: 6 }}>{resultsLabel(lang, results.length)}</H>
-      {results.slice(0, shown).map((w) => {
-        const n = (byWine.get(w.id) || []).length;
-        const p = profileOf(w, byWine);
-        const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
-        const line = s.active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
-        return (
-          <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <H size={21}>{w.name}</H>
-                {w.demo ? <DemoTag /> : null}
-                <RatingTag value={ratings.get(w.id)} />
-              </View>
-              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang] : ''}</T>
-              {line ? <T size={12} color={C.gold}>{line}</T> : null}
-            </View>
-            {/* fotografija butelje u gornjem desnom kutu; dodir je otvara u punoj kvaliteti */}
-            {w.thumb ? (
-              <Pressable onPress={() => setViewer({ uri: fullImage(w.img) || w.thumb || '', fallback: w.img || w.thumb })} accessibilityRole="button" accessibilityLabel={t('labelPhoto') + ': ' + w.name} style={{ width: 46, height: 62, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-                <Image source={{ uri: w.thumb }} style={{ width: 46, height: 62 }} resizeMode="contain" />
-              </Pressable>
-            ) : null}
-          </TapRow>
-        );
-      })}
+      <ResultRows list={results} limit={shown} byWine={byWine} ratings={ratings} active={s.active} onPhoto={setViewer} />
       <PhotoViewer uri={viewer ? viewer.uri : null} fallback={viewer?.fallback} caption={t('offCredit')} onClose={() => setViewer(null)} />
       {results.length > shown ? <Chip dashed label={t('showMore', { n: results.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
       {SHOW_DEMO ? <T size={11} color={C.dim} center>{t('demoNote')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, s.q, false); setScanMsg(null); openPage('/analiza/nova'); }} />
+        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, fields, false); setScanMsg(null); openPage('/analiza/nova'); }} />
       </View>
     </BatonScroll>
     </View>

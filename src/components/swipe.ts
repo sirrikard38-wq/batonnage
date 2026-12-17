@@ -21,11 +21,23 @@ function horizontalScroller(target: EventTarget | null): HTMLElement | null {
   return null;
 }
 
+/**
+ * Dodir je počeo u polju u koje se upravo piše, u prozoru preko zaslona ili na nečemu označenom da se preko njega
+ * ne lista. Polje za upis pripada gesti samo dok ima fokus (pomicanje pokazivača, označavanje teksta); inače se
+ * preko njega lista kao preko gumba – polja tražilice zauzimaju dobar dio zaslona.
+ */
+function blocksSwipe(el: HTMLElement | null): boolean {
+  if (!el || !el.closest) return false;
+  if (el.closest('[aria-modal="true"], [role="dialog"], [data-noswipe]')) return true;
+  const field = el.closest('input, textarea');
+  return !!field && typeof document !== 'undefined' && document.activeElement === field;
+}
+
 /** Dodir je počeo na nečemu što ima svoje vodoravno pomicanje ili upis – gesta se ne računa. */
 function ownsGesture(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || !el.closest) return false;
-  if (el.closest('input, textarea, [aria-modal="true"], [role="dialog"], [data-noswipe]')) return true;
+  if (blocksSwipe(el)) return true;
   return !!horizontalScroller(el);
 }
 
@@ -50,7 +62,7 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
       }
       const p = e.touches[0];
       const el = e.target as HTMLElement | null;
-      const blocked = !!el?.closest?.('input, textarea, [aria-modal="true"], [role="dialog"], [data-noswipe]');
+      const blocked = blocksSwipe(el);
       const owner = blocked ? null : horizontalScroller(el);
       start = { x: p.clientX, y: p.clientY, t: Date.now(), skip: blocked, owner, sl: owner ? owner.scrollLeft : 0 };
     };

@@ -36,7 +36,7 @@ export type Review = {
   values: Record<string, string[]>;
   notes: string;
   public: boolean;
-  /** Ocjena vina 0–5 (tri decimale). */
+  /** Ocjena vina 0–5 (dvije decimale; starije analize mogu imati tri – prikazuju se zaokružene). */
   rating?: number;
   createdAt: number;
   updatedAt: number;
@@ -88,7 +88,10 @@ export type Template = {
 };
 
 export type SearchState = {
+  /** Stari zapis (jedna crta za upis) – sada polja u `f`. */
   q: string;
+  /** Polja tražilice (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena); traži se po ispunjenima. */
+  f?: import('./wineFilter').WineFields;
   active: string[];
   vals: Record<string, string[]>;
   modes: Record<string, SearchMode>;

@@ -41,6 +41,8 @@ export const fromEurText = (eur: number, c = current) => String(Math.round(eur *
 
 // rasponi cijena (u eurima) – oznake se slažu u odabranoj valuti
 const BOUNDS: Record<string, [number | null, number | null]> = { p0: [null, 10], p1: [10, 20], p2: [20, 35], p3: [35, 60], p4: [60, 100], p5: [100, null] };
+/** Granice raspona cijene u eurima (null = bez donje ili gornje granice); nepoznat raspon → null. */
+export const priceBounds = (id: string): [number | null, number | null] | null => BOUNDS[id] || null;
 export function priceRangeLabel(id: string, lang: 'hr' | 'en', c = current): string {
   const b = BOUNDS[id];
   if (!b) return id;
