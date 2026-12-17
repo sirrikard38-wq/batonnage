@@ -286,6 +286,11 @@ const NO_DROPS: Drip[] = [];
 /** Oznaka „ima svoju podlogu”: slova unutra ne dobivaju tamni obrub koji se daje slovima na živoj pozadini. */
 const SOLID = { solid: '1' };
 const NOT_SOLID = {};
+/**
+ * Okvir s vlastitom podlogom (kad su okviri uključeni): slova u njemu ne dobivaju tamni obrub – on treba samo
+ * slovima koja su izravno na živoj pozadini; na podlozi okvira bio bi samo mutna mrlja oko slova.
+ */
+export const boxed = (plain: boolean) => ({ dataSet: plain ? NOT_SOLID : SOLID }) as object;
 
 const useSeed = () => {
   const id = useId();

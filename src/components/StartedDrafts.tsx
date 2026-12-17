@@ -7,7 +7,7 @@ import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { C } from '../theme';
-import { H, Label, T, TapRow, usePlain } from './ui';
+import { boxed, H, Label, T, TapRow, usePlain } from './ui';
 
 // noga i stopa čaše kao uz nazive stavki u analizi
 const STEM = 'M12 12.4 V19.4 M8.6 20.4 H15.4';
@@ -93,7 +93,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
             const name = w?.name || t('newWine');
             const sub = [w?.sort, w?.producer].filter(Boolean).join(' · ');
             return (
-              <View key={draftKey(d)} style={[{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : C.panel }, list.length === 1 ? FULL : HALF]}>
+              <View key={draftKey(d)} {...boxed(plain)} style={[{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : C.panel }, list.length === 1 ? FULL : HALF]}>
                 <TapRow onPress={() => onOpen(draftKey(d))} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 52, paddingVertical: 7, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                   <H size={18} numberOfLines={1}>{name}</H>
                   {sub ? <T size={11.5} color={C.muted} numberOfLines={1}>{sub}</T> : null}

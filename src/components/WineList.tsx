@@ -6,7 +6,7 @@ import { useT, reviewsLabel } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { avgRatings } from '../store';
 import { body, C } from '../theme';
-import { Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain, PLAIN_LINE } from './ui';
+import { boxed, Chip, DemoTag, H, LiquidView, T, TapRow, RatingTag, usePlain, PLAIN_LINE } from './ui';
 
 export function norm(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -56,6 +56,7 @@ export const WineList = React.memo(function WineList({ wines, reviews, q, onQ, o
             key={w.id}
             onPress={() => onPick(w)}
             accessibilityRole="button"
+            {...boxed(plain)}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}
           >
             {w.thumb ? (

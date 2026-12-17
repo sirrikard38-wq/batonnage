@@ -4,7 +4,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
+import { boxed, Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
 import { StartedDrafts } from '../../components/StartedDrafts';
@@ -247,7 +247,7 @@ function ReviewTab() {
             <StartedDrafts onOpen={openDraft} />
             {/* podsjetnik na dnevni kviz dok nije riješen */}
             {quizLeft ? (
-              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
                 <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
                 <T size={16} color={C.gold}>→</T>
               </TapRow>
@@ -257,7 +257,7 @@ function ReviewTab() {
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>
-                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
+                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: plain ? PLAIN_LINE : C.line, backgroundColor: plain ? 'transparent' : C.panel }}>
                   <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
                   <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
                 </Pressable>
