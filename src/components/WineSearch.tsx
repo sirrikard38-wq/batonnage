@@ -239,7 +239,6 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
       return (
         <Panel reveal>
           <HWheel items={items} value={at} onPick={(v) => spin(k, v)} width={Math.max(200, Math.min(340, width - 22))} itemWidth={k === 'price' ? 96 : 80} fontSize={k === 'price' ? 17 : 20} color={C.text} accent={pal.selText} label={t(LABEL[k])} />
-          {!value ? <T size={11} color={C.muted} center>{t('wheelPick')}</T> : null}
         </Panel>
       );
     }

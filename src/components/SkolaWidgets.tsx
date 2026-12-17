@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
@@ -78,6 +78,18 @@ export function Vaga({ lang }: { lang: Lang }) {
   );
 }
 
+/** Gumb godine u krivulji razvoja: uzak, svih deset stane u jedan red. */
+function YearChip({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }) {
+  const pal = usePal();
+  const lines = useLines();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={String(n)} hitSlop={{ top: 6, bottom: 6 }} style={{ flex: 1, minWidth: 0, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
+      <LiquidView fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
+      <Text style={[body(on ? 700 : 500), { fontSize: 12, color: on ? pal.ink : C.text2 }]}>{n}</Text>
+    </Pressable>
+  );
+}
+
 /** Krivulja razvoja vina: dodirni godinu i vidi u kojem je stupnju. */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
@@ -106,9 +118,12 @@ export function Razvoj({ lang }: { lang: Lang }) {
           <Drop cx={px(year)} cy={py(q(year))} r={6} fill={pal.sel} />
         </Svg>
       </View>
-      <Row wrap center gap={5}>
-        {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => <Chip key={x} small label={String(x)} on={x === year} onPress={() => setYear(x)} />)}
-      </Row>
+      {/* godine 1–10 u jednom redu: deset jednakih gumba koji dijele širinu (uski zaslon ih samo suzi) */}
+      <View style={{ flexDirection: 'row', gap: 3, alignSelf: 'stretch' }}>
+        {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => (
+          <YearChip key={x} n={x} on={x === year} onPress={() => setYear(x)} />
+        ))}
+      </View>
       <T size={12} color={C.muted} center>{tx(lang, 'godina nakon berbe – primjer vina kojem je vrhunac 4.–6. godine', 'years after vintage – example of a wine peaking in years 4–6')}</T>
       <T size={14} w={700} center color={pal.selText}>{stage}</T>
     </View>
