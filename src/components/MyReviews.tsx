@@ -8,7 +8,7 @@ import { allWines, useApp } from '../store';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
-import { boxed, Chip, H, RatingTag, Row, T, TapRow, usePlain, useLines } from './ui';
+import { boxed, Chip, H, RatingTag, Row, T, TapRow, useGold, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
 // Popis vlastitih analiza (Podrum i kartica Analiza): Sve / Javno / Privatno, sortiranje, osnovni filteri,
@@ -39,6 +39,7 @@ function fval(k: FilterKey, x: Entry): string {
 
 export function MyReviews() {
   const { t, lang } = useT();
+  const gold = useGold();
   const plain = usePlain();
   const lines = useLines();
   const myReviews = useApp((s) => s.myReviews);
@@ -162,8 +163,8 @@ export function MyReviews() {
               {summary(r.values) ? <T size={12} color={paletteFor(col, 1).text} numberOfLines={1}>{summary(r.values)}</T> : null}
             </View>
             {/* javno ↔ privatno u svakom trenutku */}
-            <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: r.public ? C.gold : lines.chip, backgroundColor: r.public ? C.gold + '22' : 'transparent', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-              <Text style={[body(700), { fontSize: 11, color: r.public ? C.gold : C.muted }]}>{r.public ? t('public') : t('private')}</Text>
+            <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: r.public ? gold : lines.chip, backgroundColor: r.public ? gold + '22' : 'transparent', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Text style={[body(700), { fontSize: 11, color: r.public ? gold : C.muted }]}>{r.public ? t('public') : t('private')}</Text>
             </Pressable>
           </TapRow>
         );

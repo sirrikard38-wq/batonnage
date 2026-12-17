@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
 import { C } from '../theme';
-import { H, T } from './ui';
+import { H, T, useGold } from './ui';
 
 /**
  * Bodovi iz dnevnog kviza ovaj tjedan (bod za svaki točan odgovor), mali znak u desnom kutu Analize.
@@ -13,6 +13,7 @@ import { H, T } from './ui';
  */
 export function WeekPoints() {
   const { t } = useT();
+  const gold = useGold();
   const quiz = useApp((s) => s.quiz);
   const pts = weekPoints(quiz);
   const [open, setOpen] = useState(false);
@@ -28,16 +29,16 @@ export function WeekPoints() {
         accessibilityRole="button"
         accessibilityLabel={`${t('weekPoints')}: ${pts}`}
         hitSlop={8}
-        style={({ pressed }) => ({ height: 30, minWidth: 30, paddingHorizontal: 9, borderRadius: 15, borderWidth: 1, borderColor: C.gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? 'rgba(232,192,120,.16)' : 'rgba(20,11,20,.55)' })}
+        style={({ pressed }) => ({ height: 30, minWidth: 30, paddingHorizontal: 9, borderRadius: 15, borderWidth: 1, borderColor: gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? gold + '29' : 'rgba(20,11,20,.55)' })}
       >
         {/* zvjezdica */}
         <Svg width={12} height={12} viewBox="0 0 24 24">
-          <Path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill={C.gold} />
+          <Path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill={gold} />
         </Svg>
         <T size={13} w={700} color={C.gold}>{pts}</T>
       </Pressable>
       {open ? (
-        <View accessibilityRole="alert" style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: C.gold, backgroundColor: 'rgba(24,12,22,.97)', zIndex: 20 }}>
+        <View accessibilityRole="alert" style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: 'rgba(24,12,22,.97)', zIndex: 20 }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
           <T size={11.5} color={C.muted}>{t('weekPointsHint')}</T>

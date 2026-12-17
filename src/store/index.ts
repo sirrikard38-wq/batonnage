@@ -9,6 +9,7 @@ import { deleteAllPhotos, deletePhoto } from './photos';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
+import type { AccentId } from '../theme';
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
@@ -277,6 +278,9 @@ type AppState = {
   /** Boja obruba elemenata (odgovori, polja, okviri): bijeli ili crni – bira se u postavkama. */
   outline: 'white' | 'black';
   setOutline: (o: 'white' | 'black') => void;
+  /** Boja teme: naglasna boja aplikacije, nazvana po vrsti vina (zadano bijelo = zlatna). */
+  accent: AccentId;
+  setAccent: (a: AccentId) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   /** Isprazni tražilicu: polja, predloške i kriterije. */
   resetSearch: () => void;
@@ -587,7 +591,8 @@ export const useApp = create<AppState>()(
         let { streak, lastDone, best } = q;
         // svih 5 odgovoreno: niz dana raste ako je i jučer riješen
         if (answers.filter((x) => x !== undefined).length === total && lastDone !== day) {
-          streak = lastDone === yesterday() ? streak + 1 : 1;
+          // (lastDone > day: zapis iz vremena kad se dan kviza mijenjao u ponoć – niz se zbog toga ne prekida)
+          if (!(lastDone && lastDone > day)) streak = lastDone === yesterday() ? streak + 1 : 1;
           lastDone = day;
           best = Math.max(best, streak);
         }
@@ -602,6 +607,8 @@ export const useApp = create<AppState>()(
       setTraziPlain: (traziPlain) => set({ traziPlain }),
       outline: 'white',
       setOutline: (outline) => set({ outline }),
+      accent: 'bijelo',
+      setAccent: (accent) => set({ accent }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -637,7 +644,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

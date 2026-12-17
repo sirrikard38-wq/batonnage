@@ -7,9 +7,11 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
 import { EDGE, isIOS, stackedScreen, useDrag } from '../../components/swipe';
 import { tabChanged } from '../../logic/tabAway';
+import { claimNav } from '../../logic/nav';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
+import { useGold } from '../../components/ui';
 import { useApp } from '../../store';
 import { setBgMoving, setBgTab } from '../../components/bgState';
 import { edgeOurs } from '../../components/edgeBack';
@@ -67,7 +69,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const reviewOpen = useApp((s) => s.reviewOpen);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
   const reviewing = cur?.name === 'index' && !!draft.wineId && reviewOpen;
-  const accent = useColourFade(paletteFor(reviewing ? wineColour(draft.type, (draft.values.boja || [])[0]) : null, 1).selText);
+  // izvan analize: boja teme iz postavki
+  const gold = useGold();
+  const accent = useColourFade(reviewing ? paletteFor(wineColour(draft.type, (draft.values.boja || [])[0]), 1).selText : gold);
   const n = state.routes.length;
 
   // položaj svjetla u traci (0 = prva kartica, 1 = druga …); između kartica je razlomak
@@ -353,6 +357,8 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
             accessibilityState={{ selected: on }}
             accessibilityLabel={label}
             onPress={() => {
+              // (dodir na karticu usred drugog koraka navigacije ili istodobno s drugim gumbom se preskače)
+              if (!claimNav(300)) return;
               const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
               if (e.defaultPrevented) return;
               // ponovni dodir kartice Analiza dok je analiza otvorena: na popis vina (nacrt ostaje za „Nastavi”)

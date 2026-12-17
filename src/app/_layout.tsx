@@ -12,9 +12,9 @@ import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
 import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
-import { askTilt, onTiltProblem, tiltDecision, TiltProblem } from '../logic/tilt';
+import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
-import { C, MAX_W } from '../theme';
+import { ACCENTS, C, MAX_W } from '../theme';
 
 // Na webu se fontovi učitavaju preko Google Fonts (radi i u pregledu kao link);
 // na mobitelu iz paketa aplikacije.
@@ -94,17 +94,25 @@ function useAutoUpdate() {
     let pending: string | null = null;
     const look = async () => {
       if (!pending) pending = await newerVersion();
-      if (pending && document.visibilityState === 'hidden') reloadTo(pending, true);
     };
+    // Prijelaz na novu verziju samo kad je aplikacija stvarno ostavljena: skrivena barem nekoliko sekundi.
+    // Kratak prekid (sustavov prozor s pitanjem, obavijest, brzi pogled na drugu aplikaciju) ne smije usred rada
+    // ponovno učitati stranicu – to izgleda kao da se aplikacija srušila.
+    let hideTimer: ReturnType<typeof setTimeout> | null = null;
     const onVis = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = null;
       if (document.visibilityState === 'hidden') {
-        if (pending) reloadTo(pending, true);
+        hideTimer = setTimeout(() => {
+          if (pending && document.visibilityState === 'hidden') reloadTo(pending, true);
+        }, 4000);
       } else void look();
     };
     document.addEventListener('visibilitychange', onVis);
     const iv = setInterval(() => void look(), 5 * 60 * 1000);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      if (hideTimer) clearTimeout(hideTimer);
       clearInterval(iv);
     };
   }, []);
@@ -179,15 +187,15 @@ function useWebFonts() {
 /** Kratka poruka (jednom po otvaranju) kad iPhone ne da nagib, s uputom kako to popraviti. */
 function TiltNotice() {
   const { t } = useT();
+  const gold = useApp((s) => ACCENTS[s.accent] || C.gold);
   const insets = useSafeAreaInsets();
   const [p, setP] = useState<TiltProblem>(null);
-  const [seen, setSeen] = useState(false);
   useEffect(() => onTiltProblem(setP), []);
-  if (!p || seen) return null;
+  if (!p) return null;
   return (
-    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 14, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: C.gold, backgroundColor: 'rgba(24,12,22,.96)' }}>
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 14, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: 'rgba(24,12,22,.96)' }}>
       <Text style={{ color: C.text, fontFamily: 'Manrope', fontSize: 14, lineHeight: 20 }}>{t(p === 'denied' ? 'tiltDenied' : 'tiltSilent')}</Text>
-      <Pressable onPress={() => setSeen(true)} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, backgroundColor: C.gold }}>
+      <Pressable onPress={() => explainTilt(false)} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, backgroundColor: gold }}>
         <Text style={{ color: '#2a1606', fontFamily: 'Manrope', fontWeight: '700', fontSize: 14 }}>{t('tiltOk')}</Text>
       </Pressable>
     </View>
@@ -195,46 +203,76 @@ function TiltNotice() {
 }
 
 /**
- * Odmah nakon naslova, pri svakom ulasku u aplikaciju: ako iPhone još nije dopustio nagib, kratko pitanje
- * s gumbom „Dopusti” (iPhone smije pitati samo na dodir). Ako je već dopušteno, ništa se ne pokazuje.
+ * Pristup pokretu (postavka u Postavkama, zadano „Da”): aplikacija ne pokazuje nikakav svoj upit.
+ * Dok je uključen, senzori se slušaju. iPhone dopuštenje smije dati samo na dodir, pa se ono zatraži na prvi
+ * dodir (iPhone tada, ako još nije odlučio, pokaže svoje pitanje – jedino koje se ne može izbjeći).
+ * Taj dodir NE radi ništa drugo dok je pitanje na ekranu: ono što je dodirnuto (gumb, vino, kartica) odradi se
+ * tek kad je pitanje zatvoreno – pitanje i otvaranje stranice tako se nikad ne događaju istodobno.
+ * Ako iPhone odbije, postavka prijeđe na „Ne” (bez poruke). Dok je isključen, ništa se ne pita, senzori se
+ * ne slušaju i pozadine miruju.
  */
-function TiltAsk() {
-  const { t } = useT();
-  const insets = useSafeAreaInsets();
-  const [show, setShow] = useState(false);
+let replaying = false;
+function replayTap(target: Element | null, x: number, y: number) {
+  if (!target || !target.isConnected) return;
+  // samo ako je ono što je dodirnuto i dalje na istom mjestu pod prstom (u međuvremenu se zaslon nije promijenio)
+  const under = document.elementFromPoint(x, y);
+  if (!under || !(under === target || target.contains(under) || under.contains(target))) return;
+  replaying = true;
+  try {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  } finally {
+    replaying = false;
+  }
+}
+function useMotionAccess() {
+  const on = useApp((s) => s.tiltPref !== false);
   useEffect(() => {
-    let on = true;
+    if (!isWeb) return;
+    if (!on) {
+      stopTilt();
+      return;
+    }
+    let alive = true;
+    let armed = false;
+    let pending = false;
+    let misses = 0;
+    const refused = () => useApp.getState().setTiltPref(false);
+    const onTap = (e: Event) => {
+      // (vlastiti ponovljeni dodir i dodiri dok pitanje traje prolaze normalno)
+      if (replaying || pending) return;
+      if (tiltGranted()) return disarm();
+      const target = e.target instanceof Element ? e.target : null;
+      const { clientX: x, clientY: y } = e as MouseEvent;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pending = true;
+      const done = (r: 'granted' | 'denied' | 'nogesture') => {
+        if (!pending) return;
+        pending = false;
+        if (r === 'denied') refused();
+        // 'nogesture': iPhone nije htio pitati iz ovog dodira – pokušat će se na idućem (najviše tri puta)
+        if (r !== 'nogesture' || ++misses >= 3) disarm();
+        replayTap(target, x, y);
+      };
+      void askTilt().then(done, () => done('nogesture'));
+    };
+    const disarm = () => {
+      if (!armed) return;
+      armed = false;
+      window.removeEventListener('click', onTap, true);
+    };
     void tiltDecision().then((d) => {
-      if (!on) return;
-      if (d === 'ask') setShow(true);
-      else if (d === 'granted') useApp.getState().setTiltPref(true);
+      if (!alive) return;
+      if (d === 'denied') return refused();
+      if (d !== 'ask') return;
+      armed = true;
+      window.addEventListener('click', onTap, true);
     });
     return () => {
-      on = false;
+      alive = false;
+      disarm();
     };
-  }, []);
-  if (!show) return null;
-  // pitanje mora krenuti izravno iz dodira gumba (bez čekanja), inače ga iPhone ne pokaže
-  const allow = () => {
-    void askTilt().then((r) => {
-      if (r === 'nogesture') return; // iPhone nije pitao – kartica ostaje, može se dodirnuti ponovno
-      setShow(false);
-      useApp.getState().setTiltPref(r === 'granted');
-    });
-  };
-  return (
-    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 16, gap: 12, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: 'rgba(24,12,22,.97)' }}>
-      <Text style={{ color: C.text, fontFamily: 'Manrope', fontSize: 14, lineHeight: 20 }}>{t('tiltAsk')}</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-        <Pressable onPress={() => setShow(false)} accessibilityRole="button" style={{ minHeight: 42, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: C.line }}>
-          <Text style={{ color: C.text2, fontFamily: 'Manrope', fontWeight: '600', fontSize: 14 }}>{t('tiltLater')}</Text>
-        </Pressable>
-        <Pressable onPress={allow} accessibilityRole="button" style={{ minHeight: 42, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 999, backgroundColor: C.gold }}>
-          <Text style={{ color: '#2a1606', fontFamily: 'Manrope', fontWeight: '700', fontSize: 14 }}>{t('tiltAllow')}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
+  }, [on]);
 }
 
 export default function RootLayout() {
@@ -242,6 +280,7 @@ export default function RootLayout() {
   useWebFonts();
   useAutoUpdate();
   useViewportGuard();
+  useMotionAccess();
   // ikona aplikacije (kartica preglednika, početni zaslon) u boji odabranoj u Postavkama
   useAppIconLinks(useApp((st) => st.appIcon));
   // baza vina se učitava u pozadini (dok traje uvod)
@@ -260,7 +299,6 @@ export default function RootLayout() {
         <Splash gate={launchCheck} onDone={() => setIntro(false)} />
       ) : (
         <>
-          <TiltAsk />
           <TiltNotice />
         </>
       )}

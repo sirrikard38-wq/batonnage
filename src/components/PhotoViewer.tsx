@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme';
-import { T, useLines } from './ui';
+import { T, useGold, useLines } from './ui';
 
 /** Puna kvaliteta slike butelje iz baze (Open Food Facts nudi i izvornu veličinu: .full.jpg). */
 export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$/, '.full.jpg') : undefined);
@@ -11,6 +11,7 @@ export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$
 export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string | null; fallback?: string; caption?: string; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const lines = useLines();
+  const gold = useGold();
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   // ako puna veličina ne postoji, pokaže se manja
@@ -28,7 +29,7 @@ export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string |
               onError={() => setFailed(uri)}
               accessibilityIgnoresInvertColors
             />
-            {loaded !== src ? <ActivityIndicator color={C.gold} style={{ position: 'absolute' }} /> : null}
+            {loaded !== src ? <ActivityIndicator color={gold} style={{ position: 'absolute' }} /> : null}
           </View>
         ) : null}
         {caption ? <T size={10.5} color={C.dim} center>{caption}</T> : null}

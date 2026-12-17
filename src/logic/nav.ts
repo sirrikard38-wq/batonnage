@@ -13,6 +13,18 @@ function homeOf(path: string): '/' | '/trazi' | '/podrum' {
   return '/podrum';
 }
 
+let navAt = -1e9;
+/**
+ * Jedan korak navigacije odjednom: dvostruki dodir, dodir na dvije stvari istodobno ili dodir usred prijelaza
+ * ne smije otvoriti dvije stranice ni otići dvaput natrag. Vraća true ako korak smije krenuti.
+ */
+export function claimNav(ms = 380): boolean {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - navAt < ms) return false;
+  navAt = now;
+  return true;
+}
+
 /** Natrag bez animacije (kad je gestu već odradio preglednik). */
 export function appBack() {
   if (router.canGoBack()) router.back();
@@ -22,12 +34,14 @@ export function appBack() {
 
 /** Natrag s otvorene stranice (gumb ←, povlačenje prstom): stranica prvo glatko izađe. */
 export function pageBack() {
+  if (!claimNav()) return;
   if (!stackedScreen()) return appBack();
   backFrom(appBack);
 }
 
 /** Otvori stranicu iznad trenutne: trenutna odmah počne izlaziti, nova uđe zdesna. */
 export function openPage(to: Parameters<typeof router.push>[0]) {
+  if (!claimNav()) return;
   leaveTop();
   router.push(to);
 }

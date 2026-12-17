@@ -392,8 +392,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   };
   // ocjena se bira u prozoru za spremanje (obavezna); u uređivanju kreće od spremljene
   const [rating, setRating] = useState<number | null>(typeof draft.rating === 'number' ? draft.rating : null);
+  const savedAt = useRef(0);
   const finish = (pub: boolean) => {
     if (rating === null) return;
+    // (dvostruki dodir ili oba gumba odjednom: sprema se jednom)
+    const now = Date.now();
+    if (now - savedAt.current < 800) return;
+    savedAt.current = now;
     setAsk(false);
     const miss = onSave(pub, rating);
     setMissing(miss || []);

@@ -6,7 +6,7 @@ import { LessonTabs } from '../components/LessonTabs';
 import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
-import { Chip, H, Label, Row, T, useLines } from '../components/ui';
+import { Chip, H, Label, Row, T, useGold, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
@@ -23,6 +23,7 @@ export default function Skola() {
   // povlačenje udesno (ili s prve stranice dalje): natrag
   useSwipeBack();
   const lines = useLines();
+  const gold = useGold();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
@@ -76,7 +77,7 @@ export default function Skola() {
         <Label>{t('schoolTitle').toUpperCase()}</Label>
       </Row>
       {/* dnevni kviz: 5 pitanja iz Škole */}
-      <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : C.gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
+      <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
         <View style={{ flex: 1, gap: 2 }}>
           <H size={20}>{t('quizTitle')}</H>
           <T size={12} color={C.muted}>{quizDone ? t('quizDoneToday', { n: quiz.score, s: quiz.streak }) : t('quizSub')}</T>

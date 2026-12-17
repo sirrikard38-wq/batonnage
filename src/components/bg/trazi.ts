@@ -5,7 +5,7 @@
 //  · dodatak (mirno, valovi, miris koji se diže, talog, čaša koja se nacrta jednom crtom);
 // miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
 import { readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
-import { layer, rnd, Scene } from './common';
+import { accentRgba, layer, rnd, Scene } from './common';
 import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
 
 /** Vrsta vina u čašama: bira se nasumično pri otvaranju aplikacije, sve jednako moguće. */
@@ -17,7 +17,8 @@ const STYLES: Style[] = [
   { id: 'pjenusavo', fill: 'rgba(226,206,140,.34)', edge: 'rgba(245,232,175,.85)', drop: 'rgba(245,228,170,.95)', stream: 'rgba(235,215,150,.75)', fizz: true },
   { id: 'desertno', fill: 'rgba(190,118,40,.55)', edge: 'rgba(225,160,70,.9)', drop: 'rgba(225,155,65,.95)', stream: 'rgba(205,135,55,.75)', fizz: false },
 ];
-const GOLD = (a: number) => `rgba(226,190,128,${a})`;
+// (malo prigušena boja teme)
+const GOLD = (a: number) => accentRgba(a, 0.96);
 
 /** Tamna podloga, koprena preko gornjeg dijela (naslov, tražilica) i blaga vinjeta – crta se jednom. */
 function frame(w: number, h: number, dpr: number) {

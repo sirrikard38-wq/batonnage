@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Animated, NativeScrollEvent, NativeSyntheticEvent, LayoutChangeEvent, ScrollView, ScrollViewInstance, ScrollViewProps, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { C } from '../theme';
+import { useGold } from './ui';
 
 // Okomito pomicanje s „bâtonnage štapom” umjesto obične trake: štap (okrugla glava gore, lopatica za miješanje
 // dolje) stoji uz desni rub cijelo vrijeme i klizi kako se stranica pomiče; duljina mu pokazuje koliki je dio vidljiv.
@@ -24,6 +24,7 @@ function Stick({ h, colour }: { h: number; colour: string }) {
 
 export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeChange, scrollEventThrottle, style, ...rest }: ScrollViewProps & { ref?: React.Ref<ScrollViewInstance>; children?: React.ReactNode }) {
   const [y] = useState(() => new Animated.Value(0));
+  const gold = useGold();
   const [vh, setVh] = useState(0);
   const [ch, setCh] = useState(0);
   const scrollable = vh > 0 && ch > vh + 1;
@@ -62,7 +63,7 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
             transform: [{ translateY: y.interpolate({ inputRange: [0, Math.max(1, ch - vh)], outputRange: [0, track], extrapolate: 'clamp' }) }]
           }}
         >
-          <Stick h={len} colour={C.gold} />
+          <Stick h={len} colour={gold} />
         </Animated.View>
       ) : null}
     </View>

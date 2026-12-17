@@ -7,6 +7,15 @@ export type Scene = { draw: (g: CanvasRenderingContext2D, w: number, h: number, 
 
 export const rgba = (c: RGB, a: number, m = 1) => `rgba(${Math.min(255, Math.round(c[0] * m))},${Math.min(255, Math.round(c[1] * m))},${Math.min(255, Math.round(c[2] * m))},${a})`;
 
+// Naglasna boja u pozadinama (okvir i ukrasi etikete, crta čaše): prati „Boju teme” iz postavki.
+let accentRGB: RGB = [240, 194, 123];
+export function setBgAccent(hex: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (m) accentRGB = [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+}
+/** Naglasna boja pozadine s prozirnošću a (m = posvjetljenje / potamnjenje). */
+export const accentRgba = (a: number | string, m = 1) => rgba(accentRGB, a as number, m);
+
 export const rnd = (seed: number) => {
   let x = seed;
   return () => (x = (x * 16807) % 2147483647) / 2147483647;

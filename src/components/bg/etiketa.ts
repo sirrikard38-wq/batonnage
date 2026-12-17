@@ -5,7 +5,7 @@
 // Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
 // izblijede ili se otkinu i lagano padnu; mali grozdići zrno po zrno narastu i nakon nekog vremena nestanu.
 // Listić ili grozdić koji se nađe pod slovima izblijedi, da tekst ostane čitljiv.
-import { layer, rgba, rnd, RGB, Scene, TextBox } from './common';
+import { accentRgba, layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
@@ -90,7 +90,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     bg.fillStyle = grd;
     bg.fillRect(0, 0, w, h);
     bg.drawImage(grain, 0, 0, w, h);
-    bg.strokeStyle = 'rgba(240,194,123,.26)';
+    bg.strokeStyle = accentRgba(0.26);
     bg.lineWidth = 1;
     bg.strokeRect(10, 10, w - 20, h - 20);
     bg.strokeRect(14, 14, w - 28, h - 28);
@@ -208,9 +208,9 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     g.moveTo(0, 0);
     g.bezierCurveTo(rr * 0.3, -rr * 0.9, rr * 1.2, -rr * 0.6, rr * 1.1, 0);
     g.bezierCurveTo(rr * 1.2, rr * 0.6, rr * 0.3, rr * 0.9, 0, 0);
-    g.fillStyle = `rgba(240,194,123,${0.13 * alpha})`;
+    g.fillStyle = accentRgba(0.13 * alpha);
     g.fill();
-    g.strokeStyle = `rgba(240,194,123,${0.55 * alpha})`;
+    g.strokeStyle = accentRgba(0.55 * alpha);
     g.lineWidth = 1.1;
     g.stroke();
     g.beginPath();
@@ -272,7 +272,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         g.translate(c.x0, c.y0 + off[ci].dy);
         g.scale(c.dir * c.sc, c.sc);
         g.rotate(Math.sin(t * 0.35 + c.dir) * 0.02);
-        g.strokeStyle = 'rgba(240,194,123,.5)';
+        g.strokeStyle = accentRgba(0.5);
         g.lineWidth = 1.6;
         g.setLineDash([400]);
         g.lineDashOffset = 400 * (1 - grow);
@@ -281,10 +281,10 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         if (grow > 0.7) {
           g.globalAlpha = Math.min(1, (grow - 0.7) / 0.3);
           g.lineWidth = 1;
-          g.strokeStyle = 'rgba(240,194,123,.42)';
+          g.strokeStyle = accentRgba(0.42);
           g.stroke(twigPath(ci, c.sc));
           g.globalAlpha = 1;
-          g.strokeStyle = 'rgba(240,194,123,.5)';
+          g.strokeStyle = accentRgba(0.5);
         }
         if (grow > 0.5) {
           // vitica (spirala) uz lozu – povija se zajedno s njom
@@ -348,9 +348,9 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
             const gy = by + row * 4.4;
             g.beginPath();
             g.arc(gx, gy, 2.3, 0, Math.PI * 2);
-            g.fillStyle = `rgba(240,194,123,${0.22 * al})`;
+            g.fillStyle = accentRgba(0.22 * al);
             g.fill();
-            g.strokeStyle = `rgba(240,194,123,${0.6 * al})`;
+            g.strokeStyle = accentRgba(0.6 * al);
             g.lineWidth = 0.9;
             g.stroke();
           }

@@ -136,9 +136,15 @@ function pools(): Make[][] {
   return POOLS;
 }
 
-/** Datum kao „2026-12-14” (lokalno vrijeme). */
+/** Sat u kojem svaki dan dolazi novi kviz (lokalno vrijeme). */
+export const QUIZ_HOUR = 12;
+/**
+ * Dan kviza kao „2026-12-14”: novi kviz dolazi u podne, pa do podneva još vrijedi jučerašnji
+ * (dan kviza = datum prije 12 sati).
+ */
 export function today(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const q = new Date(d.getTime() - QUIZ_HOUR * 3600 * 1000);
+  return `${q.getFullYear()}-${String(q.getMonth() + 1).padStart(2, '0')}-${String(q.getDate()).padStart(2, '0')}`;
 }
 export function yesterday(d = new Date()): string {
   const y = new Date(d);

@@ -4,7 +4,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { boxed, Btn, H, Label, PlainCtx, T, TapRow, useLines } from '../../components/ui';
+import { boxed, Btn, H, Label, PlainCtx, T, TapRow, useGold, useLines } from '../../components/ui';
 import { WineList } from '../../components/WineList';
 import { EMPTY_FIELDS, WineFields } from '../../logic/wineFilter';
 import { useTabResets } from '../../logic/tabAway';
@@ -13,7 +13,7 @@ import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
-import { openPage } from '../../logic/nav';
+import { claimNav, openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
 import { clearEdge, pushBackLayer } from '../../components/edgeBack';
 import { WeekPoints } from '../../components/WeekPoints';
@@ -29,6 +29,7 @@ const labelColour = (type?: string | null): [number, number, number] => LABEL_RG
 
 function ReviewTab() {
   const { t, lang } = useT();
+  const gold = useGold();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const draft = useApp((s) => s.draft);
@@ -67,6 +68,7 @@ function ReviewTab() {
   const leaveList = useCallback(() => animOut(listBox.current as unknown as HTMLElement | null, 'left', true), []);
   const open = useCallback(
     (id: string) => {
+      if (!claimNav()) return;
       leaveList();
       if (id === NEW_WINE) setReviewOpen(true);
       else startReview(id);
@@ -76,6 +78,7 @@ function ReviewTab() {
   // nastavak započete analize iz popisa „Nastavi analizu”
   const openDraft = useCallback(
     (id: string) => {
+      if (!claimNav()) return;
       leaveList();
       resumeDraft(id);
     },
@@ -255,13 +258,13 @@ function ReviewTab() {
             <StartedDrafts onOpen={openDraft} />
             {/* podsjetnik na dnevni kviz dok nije riješen */}
             {quizLeft ? (
-              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
                 <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
                 <T size={16} color={C.gold}>→</T>
               </TapRow>
             ) : null}
             {/* natpis + ~40 točaka sa svake strane, na sredini */}
-            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { leaveList(); startNewReview(null, fields); }} />
+            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { if (!claimNav()) return; leaveList(); startNewReview(null, fields); }} />
             {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
             {myReviews.length ? (
               <View style={{ gap: 12 }}>

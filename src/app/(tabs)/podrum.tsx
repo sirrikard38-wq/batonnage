@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
 import React, { memo, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -11,11 +11,14 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, H, PlainCtx, Row, T, useLines } from '../../components/ui';
+import { boxed, Btn, Chip, H, PlainCtx, Row, T, useGold, useLines } from '../../components/ui';
+import { WINE_TYPES } from '../../data/form';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
 import { useTabResets } from '../../logic/tabAway';
-import { C, MAX_W } from '../../theme';
+import { askTilt, explainTilt } from '../../logic/tilt';
+import { MotionDemo } from '../../components/MotionDemo';
+import { ACCENT_IDS, ACCENTS, C, MAX_W } from '../../theme';
 
 // u kotačiću valuta euro je u sredini, ostale su lijevo i desno od njega
 const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
@@ -40,6 +43,27 @@ function CellarTab() {
   const plain = useApp((s) => s.traziPlain);
   const setPlain = useApp((s) => s.setTraziPlain);
   const outline = useApp((s) => s.outline);
+  // boja teme: naglasna boja aplikacije (zadano zlatna), u bojama vrsta vina
+  const accent = useApp((s) => s.accent);
+  const setAccent = useApp((s) => s.setAccent);
+  const gold = useGold();
+  // pristup pokretu (nagib mobitela pomiče pozadine): zadano uključen; pri isključivanju kratko objašnjenje
+  const motionOn = useApp((s) => s.tiltPref !== false);
+  const setTiltPref = useApp((s) => s.setTiltPref);
+  const [motionNote, setMotionNote] = useState(false);
+  const motionYes = () => {
+    setMotionNote(false);
+    setTiltPref(true);
+    // (iPhone dopuštenje smije dati samo iz dodira – ovo je taj dodir; ako je već dopustio, ništa ne pita.
+    // Ako ga iPhone ne da, sada se – jer je korisnik to sam tražio – pokaže kratko objašnjenje.)
+    explainTilt(true);
+    void askTilt();
+  };
+  const motionNo = () => {
+    if (!motionOn) return;
+    setTiltPref(false);
+    setMotionNote(true);
+  };
   const setOutline = useApp((s) => s.setOutline);
   const lines = useLines();
   // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka
@@ -53,12 +77,12 @@ function CellarTab() {
     <LiveBackground kind="podrum" />
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <Row gap={12}>
-        <LogoMark size={34} />
+        <LogoMark size={34} accent={gold} />
         <H size={30} style={{ flex: 1 }}>bâtonnage</H>
       </Row>
-      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={C.gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
+          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <H size={21}>{t('schoolTitle')}</H>
@@ -82,13 +106,13 @@ function CellarTab() {
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
       <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-          <Corkscrew size={44} open={settingsOpen} />
+          <Corkscrew size={44} color={gold} open={settingsOpen} />
         </View>
-        <CorkLabel open={settingsOpen} label={t('settings')} />
+        <CorkLabel open={settingsOpen} label={t('settings')} color={gold} />
       </Pressable>
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
       {/* kapljica seže do vrha podignutog vadičepa (razmak u popisu + prazan dio ispod njega) */}
-      <PourOut open={settingsOpen} colour={C.gold} lift={46}>
+      <PourOut open={settingsOpen} colour={gold} lift={46}>
         <Row gap={8} wrap center>
           <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
           <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
@@ -109,6 +133,16 @@ function CellarTab() {
             <Chip small label={t('themeFull')} accessibilityLabel={`${t('theme')}: ${t('themeFull')}`} on={!plain} onPress={() => setPlain(false)} />
           </Row>
         </View>
+        {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama vina */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('accent')}</H>
+          <Row gap={8} wrap center>
+            {ACCENT_IDS.map((id) => {
+              const name = WINE_TYPES.find((x) => x.id === id)?.[lang] || id;
+              return <Chip key={id} small dot={ACCENTS[id]} label={name} accessibilityLabel={`${t('accent')}: ${name}`} on={accent === id} onPress={() => setAccent(id)} />;
+            })}
+          </Row>
+        </View>
         {/* obrub: boja obruba elemenata (odgovori, polja, okviri) – bijela ili crna */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('outline')}</H>
@@ -117,19 +151,41 @@ function CellarTab() {
             <Chip small label={t('outlineBlack')} accessibilityLabel={`${t('outline')}: ${t('outlineBlack')}`} on={outline === 'black'} onPress={() => setOutline('black')} />
           </Row>
         </View>
+        {/* pristup pokretu: Da = pozadine prate nagib mobitela (bez ikakvog upita aplikacije), Ne = pozadine miruju */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('motion')}</H>
+          <Row gap={8} wrap center>
+            <Chip small label={t('yes')} accessibilityLabel={`${t('motion')}: ${t('yes')}`} on={motionOn} onPress={motionYes} />
+            <Chip small label={t('no')} accessibilityLabel={`${t('motion')}: ${t('no')}`} on={!motionOn} onPress={motionNo} />
+          </Row>
+        </View>
         <HWheel
           items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
           value={currencyCode}
           onPick={(v) => setCurrencyCode(v as CurrencyCode)}
           width={Math.min(320, width - 72)}
           color={C.text}
-          accent={C.gold}
+          accent={gold}
           label={t('currency')}
         />
         <T size={12} color={C.muted} center style={{ maxWidth: 320 }}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </PourOut>
     </BatonScroll>
+    {/* upozorenje pri isključivanju pristupa pokretu: što se time gubi (i da pristup služi samo tome) */}
+    <Modal visible={motionNote} transparent animationType="fade" onRequestClose={() => setMotionNote(false)}>
+      <Pressable onPress={() => setMotionNote(false)} accessibilityLabel={t('motionKeepOff')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.78)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 14, alignItems: 'center' }}>
+          <H size={22} center>{t('motionOffTitle')}</H>
+          {motionNote ? <MotionDemo width={220} /> : null}
+          <T size={14} color={C.text2} center>{t('motionOffText')}</T>
+          <View style={{ alignSelf: 'stretch', gap: 10 }}>
+            <Btn label={t('motionTurnOn')} onPress={motionYes} />
+            <Btn label={t('motionKeepOff')} kind="ghost" onPress={() => setMotionNote(false)} />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
     </View>
     </FocusPause>
     </PlainCtx.Provider>

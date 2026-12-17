@@ -35,7 +35,18 @@ let granted = false;
 export type TiltProblem = 'denied' | 'silent' | null;
 let problem: TiltProblem = null;
 const listeners = new Set<(p: TiltProblem) => void>();
+// Poteškoće se javljaju samo kad je korisnik sam upravo uključio „Pristup pokretu” u postavkama – inače
+// aplikacija o nagibu ne pokazuje ništa (ni pri ulasku, ni kasnije).
+let explain = false;
+/** Javljaj poteškoće s nagibom (true: korisnik je u postavkama odabrao „Da”; false: poruka je pročitana). */
+export function explainTilt(on: boolean) {
+  explain = on;
+  if (!on) setProblem(null);
+}
+/** Je li nagib već dopušten (nema više što pitati). */
+export const tiltGranted = () => granted;
 function setProblem(p: TiltProblem) {
+  if (p && !explain) return;
   if (problem === p) return;
   problem = p;
   listeners.forEach((f) => f(p));
@@ -204,23 +215,28 @@ export function askTilt(): Promise<TiltAnswer> {
   }
   // jedan dodir = jedno pitanje (dvostruki poziv iz istog dodira iPhone bi odbio)
   if (asking) return asking;
-  // iPhone: dopuštenje za orijentaciju i za kretanje traži se istim dodirom (obično je to jedno pitanje)
+  // iPhone ima jedno dopuštenje za „pokret i orijentaciju”. Traži se JEDNIM zahtjevom (orijentacija); zahtjev za
+  // kretanje ide tek nakon odgovora i samo ako je dopušteno (tada iPhone više ne pita) – dva zahtjeva odjednom
+  // znala su se sudariti s onim što korisnik u tom trenutku radi.
   const motion = typeof DeviceMotionEvent === 'undefined' ? null : (DeviceMotionEvent as unknown as OrientationCtor);
-  const one = (p: Promise<'granted' | 'denied'>): Promise<TiltAnswer> => p.then((r) => r, () => 'nogesture' as const);
-  const asks = [one(ctor.requestPermission()), motion?.requestPermission ? one(motion.requestPermission()) : Promise.resolve<TiltAnswer>('nogesture')];
-  asking = Promise.all(asks).then((res): TiltAnswer => {
+  const one = (f: () => Promise<'granted' | 'denied'>): Promise<TiltAnswer> => {
+    try {
+      return f().then((r) => r, () => 'nogesture' as const);
+    } catch {
+      return Promise.resolve('nogesture' as const);
+    }
+  };
+  asking = one(() => (ctor.requestPermission as () => Promise<'granted' | 'denied'>)()).then((res): TiltAnswer => {
     asking = null;
-    if (res.includes('granted')) {
+    if (res === 'granted') {
       granted = true;
       startTilt();
       watchSilent();
+      if (motion?.requestPermission) void one(() => (motion.requestPermission as () => Promise<'granted' | 'denied'>)());
       return 'granted';
     }
-    if (res.includes('denied')) {
-      setProblem('denied');
-      return 'denied';
-    }
-    return 'nogesture';
+    if (res === 'denied') setProblem('denied');
+    return res;
   });
   return asking;
 }
@@ -246,6 +262,11 @@ export async function tiltDecision(): Promise<'none' | 'granted' | 'denied' | 'a
   startTilt();
   if (!tiltNeedsPermission()) return 'none';
   if (granted) return 'granted';
+  // pitanje je upravo na ekranu: pričekaj odgovor (bez drugog zahtjeva dok prvi traje)
+  if (asking) {
+    const r = await asking;
+    return r === 'nogesture' ? 'ask' : r;
+  }
   // svi koji pitaju u isto vrijeme (pozadine kartica, kartica s pitanjem) dijele jedan upit
   if (!deciding) deciding = decided().finally(() => (deciding = null));
   const d = await deciding;

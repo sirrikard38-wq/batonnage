@@ -89,7 +89,30 @@ export type Palette = {
   ink: string;
 };
 
+/**
+ * „Točno” u kvizu: uvijek zlatno, neovisno o boji teme – crvenkasta boja teme (crno, rosé) inače bi se
+ * stopila s crvenom za „netočno”. (Namjerno nije isti zapis kao C.gold, da je tekst ne prevede u boju teme.)
+ */
+export const RIGHT = '#F0C27C';
+
 export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk };
+
+/**
+ * Boja teme (postavka „Boja teme”): naglasna boja aplikacije izvan otvorenog vina – ispune odabranog, obrubi u
+ * boji, ikone, tekućine. Zovu se kao vrste vina i u njihovim su bojama; zadana je dosadašnja zlatna (bijelo).
+ * Sve su dovoljno svijetle da se čitaju i kao slova na tamnoj podlozi i kao ispuna s tamnim slovima.
+ */
+export type AccentId = 'bijelo' | 'rose' | 'crno' | 'pjenusavo' | 'desertno';
+export const ACCENT_IDS: AccentId[] = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
+export const ACCENTS: Record<AccentId, string> = { bijelo: C.gold, rose: '#F4A090', crno: '#DB5670', pjenusavo: '#EFE2A4', desertno: '#E0903A' };
+const accentPals = new Map<string, Palette>();
+/** Paleta izvan vina u zadanoj boji teme. */
+export function accentPalette(id: AccentId): Palette {
+  const c = ACCENTS[id] || C.gold;
+  let p = accentPals.get(c);
+  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c }));
+  return p;
+}
 
 const palCache = new Map<string, Palette>();
 

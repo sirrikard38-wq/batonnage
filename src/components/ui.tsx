@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, PressableProps, StyleProp, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
-import { body, C, head, mix, Palette, paletteFor } from '../theme';
+import { accentPalette, ACCENTS, body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
@@ -24,13 +24,17 @@ export function Tone({ wine, d, children }: { wine?: string | null; d?: number; 
 /** Trenutna paleta (zlatna bez vina, inače u boji vina). */
 export function usePal(): Palette {
   const t = useContext(ToneCtx);
-  return paletteFor(t.wine, t.d);
+  const accent = useApp((s) => s.accent);
+  return t.wine ? paletteFor(t.wine, t.d) : accentPalette(accent);
 }
+/** Boja teme (naglasna boja aplikacije izvan otvorenog vina; zadano zlatna). */
+export const useGold = (): string => ACCENTS[useApp((s) => s.accent)] || C.gold;
 
 /** Paleta za istu boju vina, ali na zadanoj udaljenosti od kotača. */
 export function usePalAt(d: number): Palette {
   const t = useContext(ToneCtx);
-  return paletteFor(t.wine, d);
+  const accent = useApp((s) => s.accent);
+  return t.wine ? paletteFor(t.wine, d) : accentPalette(accent);
 }
 
 /** Osnovne boje teme prevedi u boje trenutne palete (bijelo → slova, sivo → sporedno, zlatno → odabrano). */
@@ -323,6 +327,8 @@ type ChipProps = {
   small?: boolean;
   dashed?: boolean;
   accessibilityLabel?: string;
+  /** Točka u ovoj boji ispred natpisa (izbor boje teme). */
+  dot?: string;
 };
 
 // Web: širinu gumba drži nevidljivi podebljani natpis iz CSS-a (odabir ne mijenja veličinu gumba ni pomiče redak),
@@ -356,7 +362,7 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: ChipProps) {
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot }: ChipProps) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
   const lit = !!on;
@@ -430,6 +436,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
         backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
         alignItems: 'center',
         justifyContent: 'center',
+        ...(dot ? { flexDirection: 'row' as const, gap: 6 } : null),
         opacity: pressed ? 0.75 : 1,
         zIndex: drops.length || bubbles.length ? 2 : 0,
         ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
@@ -437,6 +444,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
       {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
+      {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
+      {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {WEB ? (
         <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
       ) : (
@@ -748,11 +757,13 @@ export function TapRow({ onPress, onPressIn, onPressOut, ...rest }: Omit<Pressab
 /** Mala zlatna oznaka „PRIMJER” uz izmišljena vina (privremeno, vidi docs/PRIMJERI.md). */
 export function DemoTag() {
   const { t } = useT();
-  return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: C.gold }]}>{t('demo').toUpperCase()}</Text>;
+  const gold = useGold();
+  return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: gold }]}>{t('demo').toUpperCase()}</Text>;
 }
 
 /** Prosječna ocjena vina pored naziva (0–5, dvije decimale). */
 export function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
+  const gold = useGold();
   if (typeof value !== 'number') return null;
-  return <Text style={[body(700), { fontSize: size, color: C.gold }]}>{'Ø ' + value.toFixed(2).replace('.', ',')}</Text>;
+  return <Text style={[body(700), { fontSize: size, color: gold }]}>{'Ø ' + value.toFixed(2).replace('.', ',')}</Text>;
 }

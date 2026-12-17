@@ -10,7 +10,7 @@ import { tr } from '../data/form';
 import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
-import { body, C } from '../theme';
+import { body, C, RIGHT } from '../theme';
 
 /** Dnevni kviz: 5 pitanja iz Škole vina; nakon odgovora točan odgovor i razlog. */
 export default function Kviz() {
@@ -48,7 +48,7 @@ export default function Kviz() {
         {qs.map((x, k) => {
           const a = answers[k];
           const has = a !== undefined && a !== null;
-          const col = !has ? C.line2 : a === x.answer ? C.gold : C.danger;
+          const col = !has ? C.line2 : a === x.answer ? RIGHT : C.danger;
           return <View key={k} style={{ width: k === i ? 22 : 12, height: 12, borderRadius: 6, backgroundColor: col, borderWidth: k === i ? 1 : 0, borderColor: C.text2 }} />;
         })}
       </Row>
@@ -60,8 +60,8 @@ export default function Kviz() {
             {q.options.map((o, k) => {
               const isRight = k === q.answer;
               const isChosen = answered && chosen === k;
-              const border = !answered ? lines.chip : isRight ? C.gold : isChosen ? C.danger : lines.box;
-              const bg = answered && isRight ? C.gold + '22' : answered && isChosen ? C.danger + '22' : C.panel;
+              const border = !answered ? lines.chip : isRight ? RIGHT : isChosen ? C.danger : lines.box;
+              const bg = answered && isRight ? RIGHT + '22' : answered && isChosen ? C.danger + '22' : C.panel;
               return (
                 <Pressable
                   key={k}
@@ -71,14 +71,14 @@ export default function Kviz() {
                   accessibilityState={{ selected: isChosen, disabled: answered }}
                   style={({ pressed }) => ({ minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: border, backgroundColor: pressed ? C.panel2 : bg, justifyContent: 'center', opacity: answered && !isRight && !isChosen ? 0.55 : 1 })}
                 >
-                  <Text style={[body(answered && isRight ? 700 : 600), { fontSize: 16, color: answered && isRight ? C.gold : C.text }]}>{tr(o, lang)}</Text>
+                  <Text style={[body(answered && isRight ? 700 : 600), { fontSize: 16, color: answered && isRight ? RIGHT : C.text }]}>{tr(o, lang)}</Text>
                 </Pressable>
               );
             })}
           </View>
           {answered ? (
             <View style={{ gap: 8, padding: 14, borderRadius: 14, backgroundColor: C.panel2 }}>
-              <T size={15} w={700} color={chosen === q.answer ? C.gold : C.danger}>{chosen === q.answer ? t('quizCorrect') : t('quizWrong', { a: tr(q.options[q.answer], lang) })}</T>
+              <T size={15} w={700} color={chosen === q.answer ? RIGHT : C.danger}>{chosen === q.answer ? t('quizCorrect') : t('quizWrong', { a: tr(q.options[q.answer], lang) })}</T>
               <T size={14} color={C.text2} style={{ lineHeight: 21 }}>{tr(q.why, lang)}</T>
             </View>
           ) : null}
@@ -93,9 +93,9 @@ export default function Kviz() {
           {/* pregled današnjih pitanja */}
           <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 8 }}>
             {qs.map((x, k) => (
-              <Pressable key={k} onPress={() => setI(k)} accessibilityRole="button" style={{ padding: 12, borderRadius: 14, borderWidth: 1, borderColor: answers[k] === x.answer ? C.gold : C.danger, backgroundColor: C.panel, gap: 4 }}>
+              <Pressable key={k} onPress={() => setI(k)} accessibilityRole="button" style={{ padding: 12, borderRadius: 14, borderWidth: 1, borderColor: answers[k] === x.answer ? RIGHT : C.danger, backgroundColor: C.panel, gap: 4 }}>
                 <T size={14} w={600}>{tr(x.q, lang)}</T>
-                <T size={13} color={C.gold}>{tr(x.options[x.answer], lang)}</T>
+                <T size={13} color={RIGHT}>{tr(x.options[x.answer], lang)}</T>
               </Pressable>
             ))}
           </View>

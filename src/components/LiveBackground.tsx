@@ -7,7 +7,7 @@
 import { useIsFocused } from 'expo-router';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { armTiltPrompt, readRoll, readTilt, startTilt, tiltNeedsPermission } from '../logic/tilt';
+import { readRoll, readTilt, startTilt } from '../logic/tilt';
 import { useApp } from '../store';
 import { traziScene } from './bg/trazi';
 import { bgState } from './bgState';
@@ -15,7 +15,8 @@ import { animIn, clearAnim, nativeBackAnim, setTop } from './pageAnim';
 import { pushBackLayer } from './edgeBack';
 import { appBack } from '../logic/nav';
 import { FAST, onFrames, SLOW } from './frameClock';
-import { RGB, Scene, TextBox } from './bg/common';
+import { RGB, Scene, setBgAccent, TextBox } from './bg/common';
+import { ACCENTS, C } from '../theme';
 import { etiketa } from './bg/etiketa';
 import { podrum } from './bg/podrum';
 
@@ -92,7 +93,6 @@ const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.32 };
 export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
-  const setTiltPref = useApp((s) => s.setTiltPref);
   const col = useRef<RGB>(colour);
   const live = useRef(focused);
   useEffect(() => {
@@ -100,17 +100,21 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
     live.current = focused;
   });
 
-  // nagib je uvijek uključen: bez pitanja gdje se smije; iPhone pita na prvi dodir, a dopuštenje se pamti
+  // nagib prati postavku „Pristup pokretu”: dok je uključena, senzori se slušaju (iPhoneovo dopuštenje traži se
+  // drugdje, tiho na prvi dodir); dok je isključena, pozadine miruju
+  const motionOn = useApp((s) => s.tiltPref !== false);
+  // boja teme: zlatni detalji pozadina (okvir etikete, crta čaše) crtaju se u njoj; pri promjeni se pozadina složi iznova
+  const accent = useApp((s) => ACCENTS[s.accent] || C.gold);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    if (!tiltNeedsPermission()) startTilt();
-    else armTiltPrompt((ok) => setTiltPref(ok));
-  }, [setTiltPref]);
+    if (motionOn) startTilt();
+  }, [motionOn]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
+    setBgAccent(accent);
     // tamni obrub slova samo na karticama (na zatamnjenim stranicama nije potreban i slova bi bila mutna)
     const halo = dim === undefined;
     if (halo) {
@@ -200,7 +204,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
       off();
       stop();
     };
-  }, [kind, top, dim]);
+  }, [kind, top, dim, accent]);
 
   return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
 }
