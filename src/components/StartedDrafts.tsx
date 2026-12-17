@@ -1,6 +1,7 @@
 // Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod nazivi vina – po dva u retku.
-// Dodir na naziv nastavlja tu analizu; prolivena čaša uz naziv je briše. Na istom mjestu tada nekoliko sekundi
-// stoji „Obrisano · Vrati”: „Vrati” je vraća točno tamo gdje je bila, inače se kućica glatko ugasi.
+// Dodir na naziv nastavlja tu analizu; prolivena čaša uz naziv je briše. Na istom mjestu tada oko 5 s stoji
+// „Obrisano · Vrati”: „Vrati” je vraća točno tamo gdje je bila; inače se kućica polako ugasi, a ostalo se
+// glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
@@ -38,10 +39,16 @@ export function SpilledGlass({ size = 26, ink }: { size?: number; ink: string })
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
 const FULL = { width: '100%' } as const;
 
-// koliko dugo „Obrisano · Vrati” stoji na mjestu obrisane analize, i koliko traje gašenje
-const UNDO_MS = 6000;
-const FADE_MS = 420;
-const SOFT = Platform.OS === 'web' ? ({ transitionProperty: 'opacity, border-color, width', transitionDuration: `${FADE_MS}ms`, transitionTimingFunction: 'ease' } as object) : null;
+// „Obrisano · Vrati” stoji na mjestu obrisane analize oko 5 s, pa se polako ugasi (kao svjetlo koje se gasi);
+// tek kad se ugasi, ostale kućice i sadržaj ispod glatko dođu na svoje mjesto
+const UNDO_MS = 5000;
+const FADE_MS = 1400;
+const MOVE_MS = 380;
+const MOVE_EASE = 'cubic-bezier(.3,.7,.25,1)';
+const WEB = Platform.OS === 'web';
+// meki prijelazi (izmjena sadržaja kućice, boja ruba, širina) i sporo gašenje cijele kućice
+const SOFT = WEB ? ({ transitionProperty: 'opacity, border-color, width', transitionDuration: '380ms', transitionTimingFunction: 'ease' } as object) : null;
+const DIM = WEB ? ({ transitionProperty: 'opacity, border-color, width', transitionDuration: `${FADE_MS}ms`, transitionTimingFunction: 'cubic-bezier(.4,0,.6,1)' } as object) : null;
 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti). */
 type Gone = { d: Draft; key: string; name: string; sub: string; at: number; leaving: boolean };
@@ -60,12 +67,33 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
   const [gone, setGone] = useState<Gone[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const waiting = useRef(new Map<string, Draft>());
+  // cijeli blok (natpis + kućice) i zadnje stanje obrisanih – za trenutak kad se zadnja kućica ugasi
+  const wrap = useRef<HTMLElement | null>(null);
+  const goneNow = useRef<Gone[]>([]);
+  useEffect(() => {
+    goneNow.current = gone;
+  });
   const finish = (key: string) => {
     const d = waiting.current.get(key);
     waiting.current.delete(key);
     timers.current.delete(key);
     if (d) useApp.getState().dropDraftPhoto(d);
-    setGone((g) => g.filter((x) => x.key !== key));
+    const drop = () => setGone((g) => g.filter((x) => x.key !== key));
+    // zadnja kućica: cijeli se blok prvo glatko sklopi (i sadržaj ispod se glatko podigne), pa tek onda nestane
+    const st = useApp.getState();
+    const lastOne = ![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key);
+    const el = wrap.current;
+    if (!WEB || !lastOne || !el || !el.animate || !el.offsetHeight) return drop();
+    const gap = parseFloat(getComputedStyle(el.parentElement as Element).rowGap) || 0;
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      drop();
+    };
+    const a = el.animate([{ height: `${el.offsetHeight}px`, marginBottom: '0px', overflow: 'hidden' }, { height: '0px', marginBottom: `${-gap}px`, overflow: 'hidden' }], { duration: MOVE_MS, easing: MOVE_EASE, fill: 'forwards' });
+    a.onfinish = end;
+    setTimeout(end, MOVE_MS + 120);
   };
   useEffect(() => {
     const tm = timers.current;
@@ -112,11 +140,13 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
     setGone((list) => list.filter((x) => x.key !== g.key));
   };
 
-  // kad kućica nestane (ili se popis promijeni), ostale glatko dođu na svoje novo mjesto
+  // kad kućica nestane (ili se popis promijeni), ostale glatko dođu na svoje novo mjesto; ako je pritom nestao
+  // cijeli redak, blok se istim pokretom glatko stanji, pa se i sadržaj ispod njega glatko podigne (bez skoka)
   const cells = useRef(new Map<string, HTMLElement>());
   const spots = useRef(new Map<string, { x: number; y: number }>());
+  const tall = useRef(0);
   useLayoutEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (!WEB) return;
     const next = new Map<string, { x: number; y: number }>();
     cells.current.forEach((el, key) => {
       if (!el.isConnected || !el.offsetWidth) return;
@@ -125,15 +155,28 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
       const y = el.offsetTop;
       next.set(key, { x, y });
       const was = spots.current.get(key);
-      if (was && (Math.abs(was.x - x) > 1 || Math.abs(was.y - y) > 1) && el.animate) el.animate([{ transform: `translate(${was.x - x}px, ${was.y - y}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.25,1)' });
+      if (was && (Math.abs(was.x - x) > 1 || Math.abs(was.y - y) > 1) && el.animate) el.animate([{ transform: `translate(${was.x - x}px, ${was.y - y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing: MOVE_EASE });
     });
     spots.current = next;
+    const box = wrap.current;
+    const h = box && box.isConnected ? box.offsetHeight : 0;
+    if (box && h && tall.current - h > 1 && box.animate) box.animate([{ height: `${tall.current}px` }, { height: `${h}px` }], { duration: MOVE_MS, easing: MOVE_EASE });
+    tall.current = h;
   });
 
   if (!view.length) return null;
+  // kad se gasi i zadnja kućica, s njom se gasi i natpis iznad
+  const allLeaving = view.every((x) => x.gone?.leaving);
   return (
-    <View style={{ gap: 8 }}>
-      <Label>{t('continueReview').toUpperCase()}</Label>
+    <View
+      ref={(el) => {
+        wrap.current = el as unknown as HTMLElement | null;
+      }}
+      style={{ gap: 8 }}
+    >
+      <View style={[{ opacity: allLeaving ? 0 : 1 }, allLeaving ? DIM : SOFT]}>
+        <Label>{t('continueReview').toUpperCase()}</Label>
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
@@ -150,7 +193,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
               {...boxed(plain)}
               style={[
                 { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? C.line2 : C.gold, backgroundColor: plain ? 'transparent' : C.panel, opacity: g?.leaving ? 0 : 1 },
-                SOFT,
+                // gašenje je sporo; povratak („Vrati” usred gašenja) i ostali prijelazi su brzi
+                g?.leaving ? DIM : SOFT,
                 view.length === 1 ? FULL : HALF,
               ]}
             >
@@ -164,8 +208,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
                   <SpilledGlass ink={C.muted} />
                 </Pressable>
               </View>
-              {/* na istom mjestu: „Obrisano” i pored njega „Vrati” */}
-              <View pointerEvents={g && !g.leaving ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 12, opacity: g ? 1 : 0 }, SOFT]}>
+              {/* na istom mjestu: „Obrisano” i pored njega „Vrati” (radi i dok se kućica gasi) */}
+              <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 12, opacity: g ? 1 : 0 }, SOFT]}>
                 <T size={13} color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{t('draftDeleted')}</T>
                 {g ? (
                   <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
