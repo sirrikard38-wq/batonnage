@@ -1,0 +1,130 @@
+# Stanje projekta i otvorene odluke
+
+Zadnje ažuriranje: 17. 12. 2026. (nakon commita `76cd19e`).
+Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
+dopuni nakon svake veće cjeline.
+
+## 1. Otvorene odluke (čekaju vlasnika)
+
+### 1.1 Pokret pozadina: senzor ili bez senzora — DOGOVOR IDUĆI TJEDAN
+- **Problem:** pri svakom svježem otvaranju aplikacije iPhone pokaže svoje pitanje za „pokret i orijentaciju”.
+  To nije prozor aplikacije i ne može se ugasiti: iPhone web-aplikacijama s početnog zaslona to dopuštenje pamti
+  samo dok je aplikacija otvorena (provjereno u izvorima: W3C deviceorientation #74, WebKit bug 269706).
+- **Sada u aplikaciji:** postavka „Pristup pokretu” Da / Ne (zadano Da). Uz „Da” pozadine prate nagib; aplikacija
+  nema svoj upit, a iPhoneovo pitanje pokrene prvi dodir – taj dodir ne radi ništa drugo dok pitanje traje, a
+  dodirnuto se odradi nakon odgovora (`useMotionAccess` u `src/app/_layout.tsx`). Ako iPhone odbije, postavka
+  sama prijeđe na „Ne”. Uz „Ne” pozadine miruju.
+- **Prijedlog (čeka izbor):** pozadine se miču BEZ senzora, pa pitanja nikad nema. Načini: „Same od sebe”
+  (lagano njihanje), „Prate prst” (vodoravni pomak prsta ih gurne), „Oboje” (preporuka), „Miruju”; uz to jačina
+  njihanja 1–5. Interaktivni prikaz sa stvarnim pozadinama: `docs/proposals/pokret-bez-senzora.html`
+  (isti je i artefakt „Pozadine bez iPhoneova pitanja”). Vlasnik treba javiti način i jačinu.
+- **Kad se odluči, napraviti:** algoritam iz `docs/proposals/pokret/tilt-shim.ts` prenijeti u `src/logic/tilt.ts`
+  kao drugi izvor nagiba (cilj `target` / `rollTarget` / `fullTarget` umjesto senzora; prst preko `touchmove` /
+  `pointermove` na prozoru); postavka dobije tri vrijednosti (bez senzora – zadano, nagib mobitela, mirno);
+  nagib mobitela ostaje izbor za onoga tko prihvaća iPhoneovo pitanje; upozorenje sa sličicom (`MotionDemo`)
+  i tekstove uskladiti; iPhoneovo se pitanje tada traži samo kad korisnik sam odabere nagib.
+
+### 1.2 Obavijesti: svaki dan u podne „stigao je novi kviz” — čeka odluku
+- Novi kviz već stiže u podne (`QUIZ_HOUR` u `src/logic/quiz.ts`). Same obavijesti NISU napravljene.
+- iPhone ne dopušta web-aplikaciji da sama zakaže obavijest: treba usluga koja pamti pretplate i šalje „push”
+  (radi samo na iOS-u 16.4+, iz ikone na početnom zaslonu, nakon što korisnik jednom dopusti).
+- Prijedlog: OneSignal (vlasnik otvara račun i „Web” aplikaciju; App ID nije tajna; tajni ključ ide u GitHub
+  Secrets, nikad u chat). Tada dodati: service worker, postavku „Obavijesti: Da / Ne”, dnevno slanje u podne
+  (GitHub Action s rasporedom). Alternativa: preskočiti obavijesti.
+
+### 1.3 Sitnije, još bez odgovora
+- **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
+  aplikaciji je zasad strelica. Čeka broj 1–6.
+- **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
+  Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
+- **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
+
+## 2. Što je napravljeno u ovom krugu rada (prosinac 2026.)
+
+| Commit | Što |
+|---|---|
+| `bccf7ba` | Obrisana započeta analiza: „Obrisano · Vrati” na istom mjestu; vino u Traži ubrza pri brzom naginjanju |
+| `5d679c8` | Tražilica s osam polja (po dva u retku); ocjene na dvije decimale (i mjenjač ocjene) |
+| `d28c166` | „Obrisano · Vrati” se polako gasi (5 s + 1,4 s), „Vrati” radi i tijekom gašenja |
+| `5e4bc89` | Naslov „Odaberi ili dodaj novo vino.”; „Analiza” iznad Javno / Privatno u postavkama |
+| `141d780` | Tražilica: padajući popisi (Vrsta, Sorta), kotačići, dovršavanje upisa i prijedlozi kod pogreške u pisanju; prozirna tema zadana |
+| `87e434d` | Postavke „Tema” (Prozirna / Puna) i „Obrub” (Bijeli / Crni); bijeli obrub i u analizi |
+| `9b67a5d` | Desni rub zaslona nikad ne ide „naprijed”; filteri se prazne nakon minute odsutnosti i pri novom ulasku; Berba kotačićem |
+| `2088d54` | „Boja teme” (5 boja po vrstama vina); „Pristup pokretu” Da / Ne s upozorenjem i sličicom; novi kviz u podne; zaštita od dvostrukih i istodobnih dodira |
+| `05fbef8` | Škola: stranice spremne unaprijed, prijelaz među kategorijama bez praznog zaslona i ponovnog iscrtavanja |
+| `45183af` | Škola: godine 1–10 u krivulji razvoja u jednom redu; maknuta rečenica „Zavrti kotačić ili dodirni vrijednost.” |
+| `76cd19e` | Kviz: 1585 različitih pitanja (prije 287), novi dnevni raspored |
+
+## 3. Kako stvari rade (za nastavak rada)
+
+- **Stog:** Expo SDK 58, React Native Web, expo-router (`Stack` + kartice `(tabs)`), zustand s `persist`
+  (ključ `batonnage-v1`, verzija 6). Sve tri kartice ostaju složene; traka kartica i povlačenje su u
+  `src/app/(tabs)/_layout.tsx`.
+- **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
+  (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `pjenusavo`, `desertno`),
+  `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Tražilica (`search`) se ne sprema.
+- **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
+  čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
+- **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
+  (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
+  navigacije odjednom).
+- **Listač stranica (`Pager` u `components/parts.tsx`):** stranica koja uđe u kadar a nije složena složi se
+  odmah (`ensure`); `light` = lagane stranice se sve slože ubrzo nakon otvaranja (Škola); dodir na udaljenu
+  kategoriju tiho stane uz nju pa klizne jedan korak.
+- **Kviz:** `src/logic/quiz.ts`. Do kviz-dana 17. 12. 2026. stari raspored; od 18. 12. (`SWITCH`) sva pitanja
+  idu u jednom stalnom krugu (`cycle()`), pet na dan, svaka vrsta ravnomjerno raspoređena. Dan kviza počinje u
+  podne. Pitanja: 70 ručno pisanih, pitanja iz Škole (`data/svijet.ts`) i pitanja iz baze činjenica
+  `src/data/kvizBaza.ts` složena u `src/logic/quizBank.ts` (država i šire područje vinskog područja, glavna
+  sorta, vrsta vina, boja i podrijetlo sorte, druga imena). Novo pitanje = novi red u bazi.
+- **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
+  `components/WineSearch.tsx`; `logic/tabAway.ts` prazni filtere nakon minute odsutnosti s kartice.
+- **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
+  (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
+
+## 4. Što nije provjereno
+
+- Sve je provjereno samo u Chromiumu s emulacijom iPhonea. Na pravom iPhoneu vlasnik je potvrdio samo da
+  listanje uz desni rub radi.
+- Rušenje nakon iPhoneova pitanja za pokret nije se uspjelo ponoviti; uklonjeni su vjerojatni uzroci (vlastiti
+  upit preko drugih stranica, dva zahtjeva odjednom, tiho osvježavanje dok je pitanje na ekranu).
+- Činjenice u bazi kviza pisane su iz znanja i provjerene samo strojno (dvostruka pitanja, ispravni odgovori),
+  ne svaka prema vanjskom izvoru. Ako se javi krivo pitanje, ispraviti red u `kvizBaza.ts`.
+
+## 5. Gradnja, provjera, objava
+
+```bash
+npx tsc --noEmit
+CI=1 EXPO_OFFLINE=1 npx expo lint
+```
+
+Testna verzija (izlaže `window.__bat` za skripte) i poslužitelj koji oponaša GitHub Pages:
+
+```bash
+rm -rf dist && CI=1 EXPO_OFFLINE=1 EXPO_PUBLIC_STRESS=1 EXPO_BASE_URL=/batonnage npx expo export --platform web --no-minify && EXPO_BASE_URL=/batonnage node scripts/pages.mjs
+```
+
+```bash
+node scripts/provjere/pages-server.js
+```
+
+Skripte za provjeru su u `scripts/provjere/` (Playwright, `http://localhost:8766/batonnage/`); svaka ispiše
+rezultat i `errors []`. Glavne: `back2`, `tap2`, `tab1y`, `nav5`, `nav6` (natrag i kartice), `brzo` (dvostruki i
+istodobni dodiri), `dopustenje` (oponašano iPhoneovo pitanje za pokret), `boja` (postavke, Boja teme, Pristup
+pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `kviz-novi`, `minuta` (pražnjenje filtera),
+`desni-rub`, `trazilica2`, `halo-audit`, `chaos`. Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
+za ispis svih pitanja).
+
+Objava: push na `main` pokreće GitHub Action „Objava web aplikacije” (GitHub Pages, putanja `/batonnage`).
+`dist` se ne commita. Pregled u Claudeu (artefakt „Bâtonnage – prototip”) slaže se ovako, pa se ažurira
+datotekama `index.html` i `data/wines.json` iz `dist-single`:
+
+```bash
+rm -rf dist && CI=1 EXPO_OFFLINE=1 npx expo export --platform web && rm -rf dist-single && node scripts/inline-web.mjs && mkdir -p dist-single/data && cp public/data/wines.json dist-single/data/ && rm -rf dist
+```
+
+## 6. Dogovori o radu
+
+- Odgovori na hrvatskom; prije rada napisati kako je zadatak shvaćen; kad nešto nije jasno, prvo pitati.
+- Sve vizualno predlagati kao interaktivni prikaz (artefakt), ne opisom.
+- Nakon svake provjerene cjeline: commit, push, provjera da je objava prošla, ažuriranje pregleda.
+- Poruka poslana usred rada prekida korak u tijeku, ali se ništa ne gubi: sve ide na popis i radi se redom.

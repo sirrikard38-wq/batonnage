@@ -1,3 +1,5 @@
+**Prije rada pročitaj [`docs/STANJE.md`](docs/STANJE.md)** – stanje projekta, što je napravljeno, otvorene odluke (čekaju vlasnika) i kako se gradi, provjerava i objavljuje. Dopuni ga nakon svake veće cjeline.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
