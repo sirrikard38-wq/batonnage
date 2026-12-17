@@ -50,6 +50,10 @@ export const NEW_WINE = 'new';
 
 /** Recenzija u izradi (polja su tekst dok ih korisnik upisuje). */
 export type Draft = {
+  /** Oznaka započete analize (više ih može čekati odjednom). */
+  id?: string;
+  /** Kad je zadnji put mijenjana (redoslijed u popisu „Nastavi analizu”). */
+  updatedAt?: number;
   wineId: string | null;
   type: WineType;
   year: string;

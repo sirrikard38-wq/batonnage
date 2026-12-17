@@ -41,7 +41,7 @@ function CellarTab() {
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
-    <FocusPause>
+    <FocusPause tab="podrum">
     <View style={{ flex: 1 }}>
     {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
     <LiveBackground kind="podrum" />

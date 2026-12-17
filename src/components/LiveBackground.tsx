@@ -12,6 +12,8 @@ import { useApp } from '../store';
 import { traziScene } from './bg/trazi';
 import { bgState } from './bgState';
 import { animIn, clearAnim, nativeBackAnim, setTop } from './pageAnim';
+import { pushBackLayer } from './edgeBack';
+import { appBack } from '../logic/nav';
 import { FAST, onFrames, SLOW } from './frameClock';
 import { RGB, Scene, TextBox } from './bg/common';
 import { etiketa } from './bg/etiketa';
@@ -171,11 +173,25 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
     if (still) return stop;
     // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak);
     // zatamnjena pozadina otvorene stranice upola rjeđe – tamo je glavno čitanje i skrolanje
+    // „zavirivanje ispod” (povratak sa stranice iznad): crta i pozadina zaslona koji još nije odabran – ako se vidi
+    let peekKnown = false;
+    let peekOn = false;
     const off = onFrames(dim !== undefined ? SLOW : FAST, (now) => {
       // Podrum se vozi okretanjem mobitela kao volana; ostale pozadine prate nagib lijevo-desno
       const tilt = kind === 'podrum' ? readRoll() : readTilt();
       // dok kartice klize, pozadine miruju (svaka je već nacrtana) – klizanje dobije cijelu sličicu
-      if (!scene || !live.current || bgState.moving || document.hidden) return;
+      if (!scene || bgState.moving || document.hidden) return;
+      if (!live.current) {
+        if (!bgState.peek) {
+          peekKnown = false;
+          return;
+        }
+        if (!peekKnown) {
+          peekKnown = true;
+          peekOn = seen(el);
+        }
+        if (!peekOn) return;
+      }
       const step = drawn ? Math.min(0.08, (now - drawn) / 1000) : 0.016;
       drawn = now;
       paint(now, tilt, step);
@@ -187,6 +203,34 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
   }, [kind, top, dim]);
 
   return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+}
+
+/** Vidi li se element (nije u skrivenom zaslonu ni u kartici koja nije odabrana). */
+function seen(el: HTMLElement): boolean {
+  const c = el as HTMLElement & { checkVisibility?: (o?: object) => boolean };
+  if (c.checkVisibility) return c.checkVisibility({ visibilityProperty: true });
+  return el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
+}
+
+// Zaslon ispod otvorene stranice ostaje složen i iscrtan (samo je prekriven), umjesto da ga se sakrije:
+// pri povratku se ništa ne mora slagati ni crtati iznova, pa je odmah tu – i živ čim se krene natrag.
+let underCss = false;
+function ensureUnderCss() {
+  if (underCss || typeof document === 'undefined') return;
+  underCss = true;
+  const st = document.createElement('style');
+  st.textContent = '[data-under]{display:flex !important}';
+  document.head.appendChild(st);
+}
+/** Zaslon (spremnik u stogu zaslona) u kojem je element i zaslon neposredno ispod njega. */
+function screensOf(el: HTMLElement | null): { top: HTMLElement; under: HTMLElement | null } | null {
+  for (let n = el; n && n.parentElement && n !== document.body; n = n.parentElement) {
+    // zasloni su braća kojima usmjerivač sam piše `display` (odabrani flex, ostali none)
+    if (n.style.display !== 'flex' && n.style.display !== 'none') continue;
+    const prev = n.previousElementSibling as HTMLElement | null;
+    return { top: n, under: prev && (prev.style.display === 'none' || prev.style.display === 'flex') ? prev : null };
+  }
+  return null;
 }
 
 /** Koliko su zatamnjene pozadine stranica otvorenih iznad kartica (tekst je tamo glavni). */
@@ -205,6 +249,15 @@ export function PageBackground({ kind, children }: { kind: BgKind; children: Rea
     const el = box.current as unknown as HTMLElement | null;
     if (focused) {
       setTop(el);
+      if (Platform.OS === 'web') {
+        const sc = screensOf(el);
+        if (sc?.under) {
+          ensureUnderCss();
+          sc.under.setAttribute('data-under', '');
+          // (samo zaslon neposredno ispod; onaj još niže ne treba držati iscrtanim)
+          sc.under.previousElementSibling?.removeAttribute('data-under');
+        }
+      }
       if (was.current === null) animIn(el, 'right');
       else if (was.current === false) {
         clearAnim(el);
@@ -212,6 +265,21 @@ export function PageBackground({ kind, children }: { kind: BgKind; children: Rea
       }
     }
     was.current = focused;
+  }, [focused]);
+  // povlačenje s lijevog ruba (iPhone): cijeli zaslon stranice klizi za prstom, ispod je živi prethodni zaslon
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !focused) return;
+    return pushBackLayer({
+      el: () => screensOf(box.current as unknown as HTMLElement | null)?.top ?? null,
+      reveal: (on) => {
+        const under = screensOf(box.current as unknown as HTMLElement | null)?.under;
+        if (!under) return false;
+        // ono ispod mora biti potpuno vidljivo: makni blijeđenje zadržano od otvaranja ove stranice
+        if (on) (under as HTMLElement & { getAnimations?: (o?: object) => Animation[] }).getAnimations?.({ subtree: true }).forEach((a) => a.id === 'bt-page' && a.cancel());
+        return true;
+      },
+      commit: appBack,
+    });
   }, [focused]);
   return (
     <View ref={box} style={{ flex: 1 }}>

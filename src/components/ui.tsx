@@ -268,6 +268,8 @@ export function LiquidView({ fill, style, children }: { fill?: string | null; st
   const seed = useSeed();
   return (
     <View
+      // (značka ima svoju podlogu: slova na njoj ne dobivaju tamni obrub pozadine – na podlozi bi bio mutna mrlja)
+      {...({ dataSet: SOLID } as object)}
       style={style}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
@@ -281,6 +283,9 @@ export function LiquidView({ fill, style, children }: { fill?: string | null; st
 }
 
 const NO_DROPS: Drip[] = [];
+/** Oznaka „ima svoju podlogu”: slova unutra ne dobivaju tamni obrub koji se daje slovima na živoj pozadini. */
+const SOLID = { solid: '1' };
+const NOT_SOLID = {};
 
 const useSeed = () => {
   const id = useId();
@@ -390,7 +395,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel }: 
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       accessibilityLabel={accessibilityLabel || label}
-      {...({ dataSet: k > 0.5 ? { solid: '1' } : {} } as object)}
+      // tamni obrub slova treba samo gumbu bez podloge (obrub i slova izravno na živoj pozadini) dok nije odabran
+      {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
         paddingHorizontal: small ? 11 : 12,
@@ -454,7 +460,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...({ dataSet: primary ? { solid: '1' } : {} } as object)}
+      {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
         backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : 'rgba(16,8,14,0.6)', borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : C.chipLine,

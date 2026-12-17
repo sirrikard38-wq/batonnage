@@ -1,3 +1,4 @@
+import { installEdgeBack } from '../components/edgeBack';
 import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
 import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
@@ -23,7 +24,11 @@ const isWeb = Platform.OS === 'web' && typeof window !== 'undefined' && typeof d
 const SKIP_INTRO = 'bt-skip-intro';
 
 // povijest preglednika pod nadzorom (mobitel): natrag nikad ne baca izvan aplikacije ni na stare unose
-if (isWeb) installNavGuard(appBack);
+if (isWeb) {
+  installNavGuard(appBack);
+  // (nakon nadzora povijesti: gesta s ruba na iPhoneu je naša, ne preglednikova)
+  installEdgeBack();
+}
 
 /** Oznaka nove verzije ako postoji (null = nema nove ili nema mreže). */
 async function newerVersion(): Promise<string | null> {

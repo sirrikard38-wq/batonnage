@@ -4,6 +4,7 @@
 // naša se preskače. Uz „smanji pokrete” nema animacija.
 import { Platform } from 'react-native';
 import { systemBackJustNow } from '../logic/navGuard';
+import { markOwnBack, ownBackJustNow, wakeUnder } from './edgeBack';
 import { isIOS } from './swipe';
 
 type Side = 'right' | 'left';
@@ -42,8 +43,11 @@ export function animOut(el: HTMLElement | null | undefined, to: Side = 'left', h
   if (hold) window.setTimeout(() => a.cancel(), 1300);
 }
 
-/** Treba li preskočiti našu animaciju povratka (iPhone je upravo sam odradio gestu natrag sa svojom animacijom). */
-export const nativeBackAnim = () => isIOS() && systemBackJustNow();
+/**
+ * Treba li preskočiti našu animaciju povratka: iPhone je upravo sam odradio gestu natrag sa svojom animacijom,
+ * ili je povratak odradila naša gesta s ruba / naš izlazak (ono ispod je tada već na ekranu, živo).
+ */
+export const nativeBackAnim = () => (isIOS() && systemBackJustNow()) || ownBackJustNow();
 
 // stranica koja je trenutno na vrhu (kartice ili otvorena stranica) – ona izlazi kad se otvara nova ili ide natrag
 let top: HTMLElement | null = null;
@@ -57,6 +61,11 @@ export function leaveTop() {
 /** Natrag iz aplikacije (gumb ←, povlačenje): trenutna stranica izblijedi udesno, pa se tek onda ide natrag. */
 export function backFrom(go: () => void) {
   if (!can(top)) return go();
+  // zaslon ispod je već složen i iscrtan: oživi odmah (pozadina, tekućine) i pokaže se kako gornja stranica blijedi
+  const under = wakeUnder();
   animOut(top, 'right', true, 150);
-  window.setTimeout(go, 130);
+  window.setTimeout(() => {
+    if (under) markOwnBack();
+    go();
+  }, 130);
 }

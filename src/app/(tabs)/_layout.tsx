@@ -10,7 +10,8 @@ import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
 import { useApp } from '../../store';
-import { setBgMoving } from '../../components/bgState';
+import { setBgMoving, setBgTab } from '../../components/bgState';
+import { edgeOurs } from '../../components/edgeBack';
 import { animIn, clearAnim, nativeBackAnim, setTop } from '../../components/pageAnim';
 import { body, C, paletteFor } from '../../theme';
 
@@ -26,6 +27,11 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 // kapljica u traci: širina i CSS animacije (rastezanje na putu, „spljošti” se kad stigne; krug na dolasku)
 const DROP_W = 28;
+const DROP_H = 12;
+// središte okrugle glave kapljice unutar njenog crteža: ono pogađa točno središte ikone (i oko njega se kapljica
+// zrcali i rasteže, pa glava ostaje na istom mjestu u oba smjera)
+const HEAD_X = 18.5;
+const RIPPLE = 22;
 let dropCss = false;
 function ensureDropCss() {
   if (dropCss || typeof document === 'undefined') return;
@@ -69,11 +75,25 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // kapljica: glatko putuje od ikone do ikone; vodi je preglednik sam (CSS prijelaz), pa se ne trza ni
   // kad aplikacija u tom trenutku mijenja karticu. Kad stigne, nestane u ikoni uz mali krug na „vinu”.
   const tabWNow = useRef(0);
+  const bar = useRef<React.ComponentRef<typeof View>>(null);
   const dropRef = useRef<React.ComponentRef<typeof View>>(null);
   const shapeRef = useRef<React.ComponentRef<typeof View>>(null);
   const rippleRef = useRef<React.ComponentRef<typeof View>>(null);
-  const dropAt = (p: number) => 8 + tabWNow.current * (p + 0.5) - DROP_W / 2;
+  // glava kapljice na središtu ikone kartice p (vodoravno); okomito na izmjerenom središtu ikona
+  const dropAt = (p: number) => 8 + tabWNow.current * (p + 0.5) - HEAD_X;
   const dropEl = () => dropRef.current as unknown as HTMLElement | null;
+  /** Središte ikona po visini, mjereno u samoj traci (ovisi o fontu natpisa i veličini slova na uređaju). */
+  const iconY = useRef(22.5);
+  const measureIcons = () => {
+    if (Platform.OS !== 'web') return;
+    const b = bar.current as unknown as HTMLElement | null;
+    const icon = b?.querySelector('[role="tab"] svg');
+    if (!b || !icon) return;
+    const q = icon.getBoundingClientRect();
+    const y = q.top + q.height / 2 - b.getBoundingClientRect().top - b.clientTop;
+    if (y > 0) iconY.current = y;
+  };
+  const dropY = () => iconY.current - DROP_H / 2;
   /** Kapljica prati prst (bez prijelaza). */
   const dropFollow = (p: number, from: number) => {
     const el = dropEl();
@@ -81,7 +101,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     ensureDropCss();
     el.style.transition = 'none';
     const dir = p >= from ? 1 : -1;
-    el.style.transform = `translate3d(${dropAt(p)}px,0,0)`;
+    el.style.transform = `translate3d(${dropAt(p)}px,${dropY()}px,0)`;
     el.style.opacity = String(Math.min(1, Math.abs(p - from) * 5));
     const sh = shapeRef.current as unknown as HTMLElement | null;
     if (sh) {
@@ -95,6 +115,8 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     const tw = tabWNow.current;
     if (!el || !tw) return;
     ensureDropCss();
+    measureIcons();
+    const y = dropY();
     // trenutni položaj (i usred prethodnog puta)
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
     const x0 = m.m41 || dropAt(idx.current);
@@ -104,7 +126,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     const ms = Math.round(400 + 200 * Math.min(2, dist));
     const dir = x1 >= x0 ? 1 : -1;
     el.style.transition = 'none';
-    el.style.transform = `translate3d(${x0}px,0,0)`;
+    el.style.transform = `translate3d(${x0}px,${y}px,0)`;
     el.style.opacity = '1';
     const sh = shapeRef.current as unknown as HTMLElement | null;
     if (sh) {
@@ -114,13 +136,15 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     }
     void el.offsetWidth; // novi početak prijelaza
     el.style.transition = `transform ${ms}ms cubic-bezier(.55,.05,.25,1), opacity 260ms ease ${ms - 160}ms`;
-    el.style.transform = `translate3d(${x1}px,0,0)`;
+    el.style.transform = `translate3d(${x1}px,${y}px,0)`;
     el.style.opacity = '0';
     if (sh) sh.style.animation = `bt-drop-stretch ${ms}ms cubic-bezier(.4,0,.2,1) both`;
     const rp = rippleRef.current as unknown as HTMLElement | null;
     if (rp) {
       rp.style.animation = 'none';
-      rp.style.left = `${8 + tw * (to + 0.5) - 11}px`;
+      // krug na dolasku: točno oko središta ikone
+      rp.style.left = `${8 + tw * (to + 0.5) - RIPPLE / 2}px`;
+      rp.style.top = `${iconY.current - RIPPLE / 2}px`;
       void rp.offsetWidth;
       rp.style.animation = `bt-drop-ripple 620ms ease-out ${ms - 120}ms forwards`;
     }
@@ -133,11 +157,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     if (Platform.OS === 'web') litEls.current.forEach((el, i) => el && (el.style.opacity = litOf(v, i)));
     else pos.setValue(v);
   };
-  const bar = useRef<React.ComponentRef<typeof View>>(null);
   const busy = useRef<null | (() => void)>(null);
   const idx = useRef(state.index);
   useEffect(() => {
     idx.current = state.index;
+    // (koja je kartica odabrana zna se i dok je iznad kartica otvorena stranica – za „zavirivanje ispod”)
+    setBgTab(state.routes[state.index]?.name || 'index');
   });
   const [w, setW] = useState(0);
 
@@ -237,7 +262,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // povlačenje prstom: ekran prati prst, susjedna kartica ulazi s ruba, svjetlo u traci klizi razmjerno
   // (dok je otvorena analiza, povlačenje mijenja njene kategorije – to radi sama analiza)
   useDrag({
-    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 < EDGE || x0 > width - EDGE)),
+    // (iPhone: desni rub ostaje pregledniku; lijevi je preuzela aplikacija, pa povlačenje s njega lista kao i svako drugo)
+    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || (x0 < EDGE && !edgeOurs(x0)))),
+    edge: edgeOurs,
     onMove: (dx, width) => {
       const from = state.index;
       const to = dx < 0 ? from + 1 : from - 1;
@@ -265,7 +292,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const tabW = w ? (w - 16) / n : 0;
   useEffect(() => {
     tabWNow.current = tabW;
+    measureIcons();
   });
+  useEffect(() => {
+    // (kad se učita font natpisa, ikone se mogu pomaknuti za djelić točke)
+    if (Platform.OS === 'web' && typeof document !== 'undefined') void document.fonts?.ready.then(measureIcons);
+  }, []);
 
   return (
     <View
@@ -274,9 +306,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}
     >
       {/* kapljica (okrugla glava, tanak rep) – putuje od ikone do ikone iznad svega u traci; kad stigne, nestane uz mali krug */}
-      <View ref={dropRef} pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 11, width: DROP_W, height: 12, opacity: 0, zIndex: 3 }, Platform.OS === 'web' ? ({ willChange: 'transform, opacity' } as object) : null]}>
-        <View ref={shapeRef} style={[{ width: DROP_W, height: 12 }, Platform.OS === 'web' ? ({ transformOrigin: '72% 50%' } as object) : null]}>
-          <Svg width={DROP_W} height={12} viewBox="0 0 28 12">
+      <View ref={dropRef} pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: DROP_W, height: DROP_H, opacity: 0, zIndex: 3 }, Platform.OS === 'web' ? ({ willChange: 'transform, opacity' } as object) : null]}>
+        <View ref={shapeRef} style={[{ width: DROP_W, height: DROP_H }, Platform.OS === 'web' ? ({ transformOrigin: `${((HEAD_X / DROP_W) * 100).toFixed(2)}% 50%` } as object) : null]}>
+          <Svg width={DROP_W} height={DROP_H} viewBox="0 0 28 12">
             <Defs>
               <LinearGradient id="tabdrop" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={accent} stopOpacity={0} />
@@ -292,7 +324,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       <View
         ref={rippleRef}
         pointerEvents="none"
-        style={{ position: 'absolute', left: 0, top: 6, width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: accent, opacity: 0, zIndex: 3 }}
+        style={{ position: 'absolute', left: 0, top: 11.5, width: RIPPLE, height: RIPPLE, borderRadius: RIPPLE / 2, borderWidth: 1.5, borderColor: accent, opacity: 0, zIndex: 3 }}
       />
       {state.routes.map((r, i) => {
         const on = state.index === i;

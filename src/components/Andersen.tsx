@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { currentTilt } from '../logic/tilt';
 import { Anim, AndersenStyle, engrave, Engraved, OutlineLook } from './andersen/engrave';
+import type { PosChannel } from './parts';
 
 // odabrani izgled: „prazna čaša” – slovo i ukrasi kao dvostruka zlatna crta, bez punjenja
 const LOOK: OutlineLook = { v: 3 };
@@ -65,13 +66,47 @@ function play(e: Engraved) {
   if (!loop) loop = requestAnimationFrame(tick);
 }
 
+// Slova naslova kategorija pri listanju: slovo se iscrta ČIM se pojavi na zaslonu (dok stranica još ulazi),
+// a ne tek kad listanje stane. Ista kategorija može biti na zaslonu dvaput (stranica i njena kopija na kraju
+// kruga) – ta se slova iscrtavaju zajedno, pa tihi skok s kopije na pravu stranicu ne prekida crtanje.
+type Member = { visible: () => boolean; play: () => void };
+type Group = { seen: boolean; members: Set<Member> };
+const GROUPS = new WeakMap<PosChannel, Map<string | number, Group>>();
+function groupOf(pos: PosChannel, twin: string | number): Group {
+  let m = GROUPS.get(pos);
+  if (!m) GROUPS.set(pos, (m = new Map()));
+  let g = m.get(twin);
+  if (!g) m.set(twin, (g = { seen: false, members: new Set() }));
+  return g;
+}
+/** Je li element (barem dijelom) na zaslonu. */
+function onScreen(el: unknown): boolean {
+  const node = el as { getBoundingClientRect?: () => { top: number; bottom: number; left: number; right: number } } | null;
+  if (!node?.getBoundingClientRect || typeof window === 'undefined') return false;
+  const r = node.getBoundingClientRect();
+  return r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight;
+}
+function check(g: Group) {
+  let any = false;
+  g.members.forEach((m) => {
+    if (!any && m.visible()) any = true;
+  });
+  if (!any) g.seen = false;
+  else if (!g.seen) {
+    g.seen = true;
+    g.members.forEach((m) => m.play());
+  }
+}
+
 /**
  * Gravirano slovo. `big` = naziv vina (bogat ukras), inače mali ukras za naslov kategorije.
- * `replay` – svaka promjena ponovo iscrta slovo (npr. kad kategorija dođe na red).
+ * `replay` – svaka promjena ponovo iscrta slovo (npr. kad se kategorija odabere dodirom na kotač).
+ * `pos` + `twin` – položaj listanja kategorija i oznaka kategorije: slovo se iscrta čim pri listanju uđe na zaslon.
  */
-export function AndersenInitial({ letter, st, size, big, replay, color, onHeight }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
+  const group = useRef<Group | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   // visina slova (bez ukrasa), da se ostatak naziva može postaviti na njegovo dno
   const hRef = useRef(onHeight);
@@ -105,8 +140,35 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       eng.current = null;
     };
   }, [letter, st, size, big]);
+  // listanje kategorija: čim se slovo pojavi na zaslonu, iscrtava se (zajedno sa svojom kopijom u krugu)
   useEffect(() => {
-    if (replay !== undefined && replay >= 0 && eng.current) play(eng.current);
+    if (Platform.OS !== 'web' || !pos || twin === undefined) return;
+    const g = groupOf(pos, twin);
+    const me: Member = { visible: () => onScreen(host.current), play: () => void (eng.current && play(eng.current)) };
+    g.members.add(me);
+    // (slovo koje je već na zaslonu ne crta se iznova na prvi pomak)
+    if (me.visible()) g.seen = true;
+    group.current = g;
+    const off = pos.sub((p) => {
+      if (p !== null) check(g);
+    });
+    return () => {
+      off();
+      g.members.delete(me);
+      group.current = null;
+    };
+  }, [pos, twin]);
+  useEffect(() => {
+    if (replay === undefined || replay < 0 || !eng.current) return;
+    const g = group.current;
+    if (g) {
+      // već se iscrtava od trenutka kad je pri listanju ušlo na zaslon – ne kreće ispočetka kad listanje stane
+      if (g.seen) return;
+      g.seen = true;
+      g.members.forEach((m) => m.play());
+      return;
+    }
+    play(eng.current);
   }, [replay]);
   if (Platform.OS !== 'web') return <Text style={{ fontFamily: st.cap, fontSize: size * 0.8, color }}>{letter}</Text>;
   // dok se font učitava, mjesto je otprilike veličine slova

@@ -128,6 +128,20 @@ export const emptyDraft = (pub = true): Draft => ({
   wineId: null, type: 'bijelo', year: '', alcohol: '', price: '', priceExact: '', level: 2, glass: null, photo: null, values: {}, notes: '', public: pub
 });
 
+/**
+ * Je li analiza „započeta”: ima vino i barem nešto upisano ili odabrano (odgovor, bilješka, slika, cijena,
+ * ocjena, podatak o novom vinu). Samo otvoreno pa zatvoreno vino nije započeta analiza.
+ */
+export function draftStarted(d: Draft): boolean {
+  if (!d.wineId) return false;
+  if (Object.keys(d.values).some((k) => (d.values[k] || []).length > 0)) return true;
+  if (d.notes.trim() || d.photo || d.price || d.priceExact || typeof d.rating === 'number') return true;
+  return !!d.info && Object.values(d.info).some((v) => String(v || '').trim());
+}
+
+/** Oznaka započete analize (stariji spremljeni nacrt je još nema). */
+export const draftKey = (d: Draft) => d.id || 'current';
+
 export type MissingKey = 'year' | 'alcohol' | 'price' | 'wine' | 'name' | 'producer' | 'sort' | 'region' | 'type';
 export type SaveResult = { ok: true; id: string; wineId: string } | { ok: false; missing: MissingKey[] };
 
@@ -201,6 +215,8 @@ type AppState = {
   myWines: Wine[];
   myReviews: Review[];
   draft: Draft;
+  /** Ostale započete analize (uz `draft` – onu koja je otvorena ili zadnja otvarana). Ništa se ne gubi kad se počne druga. */
+  drafts: Draft[];
   search: SearchState;
   myTemplates: Template[];
   /** Slika etikete iz Skeniraj koja čeka da se odabere vino. */
@@ -228,6 +244,14 @@ type AppState = {
   linkDraftWine: (wineId: string) => void;
   setDraft: (patch: Partial<Draft>) => void;
   resetDraft: () => void;
+  /** Nastavi započetu analizu iz popisa (ona koja je bila otvorena ostaje sačuvana). */
+  resumeDraft: (id: string, inline?: boolean) => void;
+  /** Obriši započetu analizu; vraća je, da se brisanje može poništiti (slika se briše tek s `dropDraftPhoto`). */
+  deleteDraft: (id: string) => Draft | null;
+  /** Vrati obrisanu započetu analizu u popis. */
+  restoreDraft: (d: Draft) => void;
+  /** Brisanje je konačno: makni i sliku obrisane analize (ako je nitko drugi ne koristi). */
+  dropDraftPhoto: (d: Draft) => void;
   saveDraft: () => SaveResult;
   saveReview: (id: string, d: Draft) => SaveResult;
   deleteReview: (id: string) => void;
@@ -369,8 +393,19 @@ function withInfo(mine: Wine[], id: string, info: WineInfo): Wine[] {
 }
 
 /** Je li slika već uz neku spremljenu recenziju ili uz nacrt. */
-function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft }): boolean {
-  return s.draft.photo === id || s.myReviews.some((r) => r.photo === id);
+function photoInUse(id: string, s: { myReviews: Review[]; draft: Draft; drafts?: Draft[] }): boolean {
+  return s.draft.photo === id || (s.drafts || []).some((d) => d.photo === id) || s.myReviews.some((r) => r.photo === id);
+}
+
+/**
+ * Trenutna analiza odlazi u pričuvu kad se počne ili nastavi druga: ako je započeta, sačuva se na vrhu popisa;
+ * ako u njoj nema ničega, samo se odbaci (i njena neiskorištena slika, osim ako je to slika `keep`).
+ */
+function parked(s: { draft: Draft; drafts: Draft[]; myReviews: Review[] }, keep?: string | null): Draft[] {
+  const d = s.draft;
+  if (draftStarted(d)) return [{ ...d, id: d.id || uid() }, ...s.drafts];
+  if (d.photo && d.photo !== keep && !s.drafts.some((x) => x.photo === d.photo) && !s.myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
+  return s.drafts;
 }
 
 export const useApp = create<AppState>()(
@@ -381,6 +416,7 @@ export const useApp = create<AppState>()(
       myWines: [],
       myReviews: [],
       draft: emptyDraft(),
+      drafts: [],
       search: initialSearch,
       myTemplates: [],
       scanPhoto: null,
@@ -413,24 +449,32 @@ export const useApp = create<AppState>()(
       startReview: (wineId, photo, inline = true) => {
         const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
         const d = get().draft;
-        // nova recenzija: čaša predodređena za vrstu vina odmah je odabrana
-        // podaci iz baze vina (berba iz naziva, alkohol) upišu se sami; korisnik ih može promijeniti
-        const known = { year: wine?.year ? String(wine.year) : '', alcohol: wine?.alc ? String(wine.alc).replace('.', ',') : '' };
-        const fresh = d.wineId === wineId ? d : { ...emptyDraft(get().defaultPublic), level: d.level, glass: defaultGlass(wine?.type).id, ...known };
-        const next: Draft = { ...fresh, wineId, type: wine?.type || 'bijelo' };
+        let drafts = get().drafts;
+        let base: Draft;
+        if (d.wineId === wineId) base = d;
+        else {
+          // druga analiza: ona koja je bila otvorena ostaje sačuvana; ako za ovo vino već postoji započeta, nastavlja se
+          const waiting = drafts.find((x) => x.wineId === wineId);
+          drafts = parked(get(), photo).filter((x) => x !== waiting);
+          // nova recenzija: čaša predodređena za vrstu vina odmah je odabrana
+          // podaci iz baze vina (berba iz naziva, alkohol) upišu se sami; korisnik ih može promijeniti
+          const known = { year: wine?.year ? String(wine.year) : '', alcohol: wine?.alc ? String(wine.alc).replace('.', ',') : '' };
+          base = waiting || { ...emptyDraft(get().defaultPublic), id: uid(), level: d.level, glass: defaultGlass(wine?.type).id, ...known };
+        }
+        const next: Draft = { ...base, wineId, type: wine?.type || 'bijelo' };
         if (photo) {
-          // slika iz Skeniraj ide u recenziju; stara neiskorištena slika nacrta se briše
-          if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
+          // slika iz Skeniraj ide u recenziju; stara neiskorištena slika te analize se briše
+          if (base.photo && base.photo !== photo && !drafts.some((x) => x.photo === base.photo) && !get().myReviews.some((r) => r.photo === base.photo)) deletePhoto(base.photo);
           next.photo = photo;
         }
-        set({ draft: next, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        set({ draft: next, drafts, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       startNewReview: (photo, name, inline = true) => {
         const d = get().draft;
-        // stara neiskorištena slika nacrta se briše (osim ako je to baš ova slika)
-        if (d.photo && d.photo !== photo && !get().myReviews.some((r) => r.photo === d.photo)) deletePhoto(d.photo);
-        const next: Draft = { ...emptyDraft(get().defaultPublic), level: d.level, wineId: NEW_WINE, type: 'bijelo', glass: defaultGlass('bijelo').id, info: name && name.trim() ? { name: name.trim() } : {}, photo: photo || null };
-        set({ draft: next, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
+        // (analiza koja je bila otvorena ostaje sačuvana ako je započeta)
+        const drafts = parked(get(), photo);
+        const next: Draft = { ...emptyDraft(get().defaultPublic), id: uid(), level: d.level, wineId: NEW_WINE, type: 'bijelo', glass: defaultGlass('bijelo').id, info: name && name.trim() ? { name: name.trim() } : {}, photo: photo || null };
+        set({ draft: next, drafts, reviewOpen: inline, openSeq: get().openSeq + 1, scanPhoto: photo && get().scanPhoto === photo ? null : get().scanPhoto });
       },
       linkDraftWine: (wineId) => {
         const wine = allWines(get().myWines, get().catalog).find((w) => w.id === wineId);
@@ -445,11 +489,35 @@ export const useApp = create<AppState>()(
           }
         });
       },
-      setDraft: (patch) => set({ draft: { ...get().draft, ...patch } }),
+      setDraft: (patch) => set({ draft: { ...get().draft, ...patch, id: get().draft.id || uid(), updatedAt: Date.now() } }),
       resetDraft: () => {
         const ph = get().draft.photo;
-        if (ph && !get().myReviews.some((r) => r.photo === ph)) deletePhoto(ph);
+        if (ph && !get().drafts.some((x) => x.photo === ph) && !get().myReviews.some((r) => r.photo === ph)) deletePhoto(ph);
         set({ draft: { ...emptyDraft(get().defaultPublic), level: get().draft.level } });
+      },
+      resumeDraft: (id, inline = true) => {
+        const d = get().draft;
+        if (draftKey(d) === id) return set({ reviewOpen: inline, openSeq: get().openSeq + 1 });
+        const next = get().drafts.find((x) => draftKey(x) === id);
+        if (!next) return;
+        set({ draft: next, drafts: parked(get()).filter((x) => x !== next), reviewOpen: inline, openSeq: get().openSeq + 1 });
+      },
+      deleteDraft: (id) => {
+        const d = get().draft;
+        if (draftKey(d) === id && d.wineId) {
+          set({ draft: { ...emptyDraft(get().defaultPublic), level: d.level }, reviewOpen: false });
+          return { ...d, id: d.id || uid() };
+        }
+        const gone = get().drafts.find((x) => draftKey(x) === id) || null;
+        if (gone) set({ drafts: get().drafts.filter((x) => x !== gone) });
+        return gone;
+      },
+      restoreDraft: (d) => {
+        if ((get().draft.wineId && draftKey(get().draft) === draftKey(d)) || get().drafts.some((x) => draftKey(x) === draftKey(d))) return;
+        set({ drafts: [d, ...get().drafts] });
+      },
+      dropDraftPhoto: (d) => {
+        if (d.photo && !photoInUse(d.photo, get())) deletePhoto(d.photo);
       },
       saveDraft: () => {
         const d = get().draft;
@@ -528,7 +596,7 @@ export const useApp = create<AppState>()(
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: null, tpls: activeTemplates(get().search).filter((x) => x !== id) } }),
       resetAll: () => {
         deleteAllPhotos();
-        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), search: initialSearch, myTemplates: [], scanPhoto: null });
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null });
       }
     }),
     {
@@ -543,7 +611,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

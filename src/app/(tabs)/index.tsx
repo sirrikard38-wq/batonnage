@@ -1,4 +1,4 @@
-import { useFocusEffect, usePathname } from 'expo-router';
+import { useFocusEffect, useIsFocused, usePathname } from 'expo-router';
 import { whenIdle } from '../../logic/idle';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -7,12 +7,14 @@ import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, H, Label, PlainCtx, PLAIN_LINE, T, TapRow } from '../../components/ui';
 import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
+import { StartedDrafts } from '../../components/StartedDrafts';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
+import { clearEdge, pushBackLayer } from '../../components/edgeBack';
 import { WeekPoints } from '../../components/WeekPoints';
 import { useT } from '../../i18n';
 import { NEW_WINE } from '../../logic/types';
@@ -33,6 +35,7 @@ function ReviewTab() {
   const saveDraft = useApp((s) => s.saveDraft);
   const startReview = useApp((s) => s.startReview);
   const startNewReview = useApp((s) => s.startNewReview);
+  const resumeDraft = useApp((s) => s.resumeDraft);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
   const catalogState = useApp((s) => s.catalogState);
@@ -48,7 +51,6 @@ function ReviewTab() {
   // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
-  const pending = !wine ? current : undefined;
   // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
   const listBox = useRef<React.ComponentRef<typeof View>>(null);
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
@@ -61,6 +63,14 @@ function ReviewTab() {
       else startReview(id);
     },
     [leaveList, setReviewOpen, startReview],
+  );
+  // nastavak započete analize iz popisa „Nastavi analizu”
+  const openDraft = useCallback(
+    (id: string) => {
+      leaveList();
+      resumeDraft(id);
+    },
+    [leaveList, resumeDraft],
   );
 
   // web/Android: otvoreno vino dodaje korak u povijest, pa gumb natrag na ovoj kartici vraća na popis vina
@@ -164,8 +174,10 @@ function ReviewTab() {
     const changed = seenShown.current !== shown;
     seenShown.current = shown;
     if (first || !changed) return;
+    // (analiza povučena s ruba ostala je pomaknuta udesno: sad je skrivena, pa se vrati na mjesto)
+    if (!shown) clearEdge(ed);
     if (nativeBackAnim()) {
-      // iPhone je natrag odradio svojom gestom i animacijom
+      // natrag je odradila gesta (iPhoneova ili naša s ruba) – ono ispod je već na ekranu
       clearAnim(list);
       clearAnim(ed);
       return;
@@ -179,6 +191,31 @@ function ReviewTab() {
       animOut(ed, 'right', true, 190);
     }
   }, [shown]);
+  // povlačenje s lijevog ruba (iPhone) u otvorenoj analizi: analiza klizi za prstom, ispod je živi popis vina
+  const tabOn = useIsFocused();
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !shown || !tabOn) return;
+    return pushBackLayer({
+      el: () => editorBox.current as unknown as HTMLElement | null,
+      // (analiza i popis dijele istu pozadinu: analiza pri povlačenju blijedi, a popis se pojavljuje)
+      fadeOver: () => listBox.current as unknown as HTMLElement | null,
+      reveal: (on) => {
+        const list = listBox.current as unknown as HTMLElement | null;
+        const ed = editorBox.current as unknown as HTMLElement | null;
+        if (!list || !ed) return false;
+        if (on) {
+          clearAnim(list);
+          clearAnim(ed);
+        } else {
+          // odustajanje: sve kako je bilo (analiza vidljiva, popis skriven)
+          list.style.opacity = '0';
+          ed.style.opacity = '1';
+        }
+        return true;
+      },
+      commit: exitReview,
+    });
+  }, [shown, tabOn, exitReview]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const set = (r: React.RefObject<React.ComponentRef<typeof View> | null>, off: boolean) => {
@@ -206,13 +243,8 @@ function ReviewTab() {
               </View>
             </View>
             <H size={32}>{t('chooseWine')}</H>
-            {pending ? (
-              <TapRow onPress={() => open(pending.id)} accessibilityRole="button" style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel, gap: 2 })}>
-                <Label>{t('continueReview').toUpperCase()}</Label>
-                <H size={22}>{pending.name || t('newWine')}</H>
-                <T size={12} color={C.muted}>{[pending.sort, pending.producer].filter(Boolean).join(' · ')}</T>
-              </TapRow>
-            ) : null}
+            {/* započete analize: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše */}
+            <StartedDrafts onOpen={openDraft} />
             {/* podsjetnik na dnevni kviz dok nije riješen */}
             {quizLeft ? (
               <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
@@ -239,7 +271,7 @@ function ReviewTab() {
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, open, pickWine, startNewReview, plain, leaveList],
+    [q, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, leaveList],
   );
 
 
@@ -252,7 +284,7 @@ function ReviewTab() {
     <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
-      <FocusPause hidden={!!wine}>{chooser}</FocusPause>
+      <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>
     </View>
     {editor ? (
       <View ref={editorBox} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>

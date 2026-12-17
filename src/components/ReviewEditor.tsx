@@ -599,7 +599,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             {Platform.OS === 'web' ? (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
                 <View style={{ marginBottom: 6, marginRight: 1 }}>
-                  <AndersenInitial letter={tr(CATEGORIES[c], lang).charAt(0)} st={andersen} size={40} replay={cat === c ? cat : -1} />
+                  <AndersenInitial letter={tr(CATEGORIES[c], lang).charAt(0)} st={andersen} size={40} replay={cat === c ? cat : -1} pos={pos} twin={c} />
                 </View>
                 <H size={28}>{tr(CATEGORIES[c], lang).slice(1)}</H>
               </View>

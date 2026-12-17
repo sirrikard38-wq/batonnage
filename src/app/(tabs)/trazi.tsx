@@ -134,7 +134,7 @@ function SearchTab() {
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
-    <FocusPause>
+    <FocusPause tab="trazi">
     <View style={{ flex: 1 }}>
     {/* živa pozadina: pri svakom otvaranju aplikacije jedna od tema s čašama i vinom */}
     <LiveBackground kind="case" top={insets.top} />

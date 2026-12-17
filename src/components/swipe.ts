@@ -98,6 +98,8 @@ export const stackedScreen = () => typeof window !== 'undefined' && /\/(vino|ana
 export type Drag = {
   /** smije li povlačenje početi (x0 = gdje je prst dotaknuo zaslon) */
   canStart: (x0: number, width: number) => boolean;
+  /** dodir uz rub koji je preuzela aplikacija (iPhone): vrijedi i preko vodoravnih popisa, jer oni tada ne skrolaju sami */
+  edge?: (x0: number) => boolean;
   /** prst se pomiče vodoravno (dx u px od početka) */
   onMove: (dx: number, width: number) => void;
   /** prst je pušten; vx = brzina u px/ms (pozitivno = udesno) */
@@ -120,7 +122,7 @@ export function useDrag(drag: Drag) {
       s = null;
       if (e.touches.length !== 1) return;
       const p = e.touches[0];
-      if (ownsGesture(e.target) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
+      if ((ownsGesture(e.target) && !fn.current.edge?.(p.clientX)) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
       s = { x: p.clientX, y: p.clientY, lock: 0, lx: p.clientX, lt: performance.now(), vx: 0 };
     };
     const move = (e: TouchEvent) => {
