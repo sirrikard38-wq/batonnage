@@ -5,9 +5,9 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { boxed, Btn, H, Label, PlainCtx, T, TapRow, useLines } from '../../components/ui';
-import { BoxesToggle } from '../../components/BoxesToggle';
 import { WineList } from '../../components/WineList';
 import { EMPTY_FIELDS, WineFields } from '../../logic/wineFilter';
+import { useTabResets } from '../../logic/tabAway';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -43,6 +43,13 @@ function ReviewTab() {
   const myReviews = useApp((s) => s.myReviews);
   // polja tražilice vina (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena)
   const [fields, setFields] = useState<WineFields>(EMPTY_FIELDS);
+  // nakon više od minute odsutnosti s kartice: tražilica i filteri kreću prazni
+  const resets = useTabResets('index');
+  const [seenReset, setSeenReset] = useState(resets);
+  if (seenReset !== resets) {
+    setSeenReset(resets);
+    setFields(EMPTY_FIELDS);
+  }
   const [mineOpen, setMineOpen] = useState(false);
   const quizLeft = useApp((s) => s.quiz.lastDone !== today());
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
@@ -236,13 +243,11 @@ function ReviewTab() {
   const chooser = useMemo(
     () => (
           <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-            {/* desno gore: ispuna okvira uključena/isključena (čaša i boca) */}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -12, zIndex: 5 }}>
               <Label>{t('newReview').toUpperCase()}</Label>
-              {/* desni kut: bodovi iz kviza ovaj tjedan i prekidač okvira */}
+              {/* desni kut: bodovi iz kviza ovaj tjedan */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <WeekPoints />
-                <BoxesToggle />
               </View>
             </View>
             <H size={32}>{t('chooseWine')}</H>
@@ -264,17 +269,17 @@ function ReviewTab() {
                   <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
                   <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
                 </Pressable>
-                {mineOpen ? <MyReviews /> : null}
+                {mineOpen ? <MyReviews key={resets} /> : null}
               </View>
             ) : null}
-            <WineList wines={wines} reviews={allReviews(myReviews)} fields={fields} onFields={setFields} onPick={pickWine} />
+            <WineList key={resets} wines={wines} reviews={allReviews(myReviews)} fields={fields} onFields={setFields} onPick={pickWine} />
             <View style={{ height: 8 }} />
             {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
             <T size={11} color={C.dim} center>{t('offCredit')}</T>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, lines, leaveList],
+    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, lines, leaveList, resets],
   );
 
 

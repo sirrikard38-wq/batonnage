@@ -1,6 +1,6 @@
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
-import React, { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
@@ -10,10 +10,10 @@ import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
 import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal, usePlain, TapRow, RatingTag } from '../../components/ui';
-import { BoxesToggle } from '../../components/BoxesToggle';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineSearch } from '../../components/WineSearch';
 import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFields } from '../../logic/wineFilter';
+import { onTabReset, useTabResets, useTabVisits } from '../../logic/tabAway';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
@@ -144,11 +144,25 @@ function SearchTab() {
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
   // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju u kraći red
+  // Predlošci koji su bili uključeni kad se s Traži otišlo, pri povratku (unutar minute) stoje na početku svog
+  // reda – ne premještaju se odmah pri odabiru, da red ne skače pod prstom.
+  const visits = useTabVisits('trazi');
+  const resets = useTabResets('trazi');
+  const [front, setFront] = useState<{ visit: number; ids: string[] }>({ visit: visits, ids: [] });
+  if (front.visit !== visits) setFront({ visit: visits, ids: activeTemplates(s) });
+  // nakon više od minute odsutnosti: tražilica je prazna (to radi spremište), a zatvara se i popis kriterija
+  const [seenReset, setSeenReset] = useState(resets);
+  if (seenReset !== resets) {
+    setSeenReset(resets);
+    setPicker(false);
+    setShown(30);
+  }
   const tplRows = useMemo(() => {
     const rows: Template[][] = [BUILTIN_TEMPLATES.slice(0, 10), BUILTIN_TEMPLATES.slice(10)];
     myTemplates.forEach((tp) => (rows[0].length <= rows[1].length ? rows[0] : rows[1]).push(tp));
-    return rows;
-  }, [myTemplates]);
+    const first = new Set(front.ids);
+    return rows.map((row) => [...row.filter((tp) => first.has(tp.id)), ...row.filter((tp) => !first.has(tp.id))]);
+  }, [myTemplates, front.ids]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
   const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null, tpls: [] });
   // predlošci se uključuju i isključuju (više odjednom); kad su svi isključeni, nema kriterija
@@ -162,6 +176,7 @@ function SearchTab() {
   const setFields = useCallback((f: WineFields) => setSearch({ f, q: '' }), [setSearch]);
   // poništavanje: prazna polja, bez predložaka i bez kriterija
   const resetSearch = useCallback(() => setSearch({ f: EMPTY_FIELDS, q: '', active: [], vals: {}, modes: {}, tpl: null, tpls: [] }), [setSearch]);
+  useEffect(() => onTabReset('trazi', () => useApp.getState().resetSearch()), []);
   // (cijena se upisuje u odabranoj valuti)
   const money = useApp((x) => x.currency);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,7 +212,6 @@ function SearchTab() {
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
-        <BoxesToggle />
         <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} accessibilityState={{ busy }} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>
@@ -213,7 +227,7 @@ function SearchTab() {
           </Pressable>
         </View>
       ) : null}
-      <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} />
+      <WineSearch key={resets} fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} />
 
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>

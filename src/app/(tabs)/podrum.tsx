@@ -12,9 +12,9 @@ import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
 import { boxed, Btn, Chip, H, PlainCtx, Row, T, useLines } from '../../components/ui';
-import { BoxesToggle } from '../../components/BoxesToggle';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
+import { useTabResets } from '../../logic/tabAway';
 import { C, MAX_W } from '../../theme';
 
 // u kotačiću valuta euro je u sredini, ostale su lijevo i desno od njega
@@ -42,6 +42,8 @@ function CellarTab() {
   const outline = useApp((s) => s.outline);
   const setOutline = useApp((s) => s.setOutline);
   const lines = useLines();
+  // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka
+  const podrumResets = useTabResets('podrum');
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
@@ -53,7 +55,6 @@ function CellarTab() {
       <Row gap={12}>
         <LogoMark size={34} />
         <H size={30} style={{ flex: 1 }}>bâtonnage</H>
-        <BoxesToggle />
       </Row>
       <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: C.gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
@@ -76,7 +77,7 @@ function CellarTab() {
         </View>
       ) : null}
       {/* moje analize: javno / privatno, sortiranje i filteri */}
-      <MyReviews />
+      <MyReviews key={podrumResets} />
 
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
       <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>

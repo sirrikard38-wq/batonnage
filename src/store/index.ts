@@ -278,6 +278,8 @@ type AppState = {
   outline: 'white' | 'black';
   setOutline: (o: 'white' | 'black') => void;
   setSearch: (patch: Partial<SearchState>) => void;
+  /** Isprazni tražilicu: polja, predloške i kriterije. */
+  resetSearch: () => void;
   saveTemplate: () => void;
   deleteTemplate: (id: string) => void;
   resetAll: () => void;
@@ -606,6 +608,7 @@ export const useApp = create<AppState>()(
         set({ myReviews: get().myReviews.filter((r) => r.id !== id) });
       },
       setSearch: (patch) => set({ search: { ...get().search, ...patch } }),
+      resetSearch: () => set({ search: initialSearch }),
       saveTemplate: () => {
         const s = get().search;
         const n = get().myTemplates.length + 1;
@@ -620,7 +623,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'batonnage-v1',
-      version: 5,
+      version: 6,
       migrate: (state, from) => {
         let s = state;
         if (from < 1) s = migrateGroups(s);
@@ -629,10 +632,12 @@ export const useApp = create<AppState>()(
         if (from < 4) s = migrateDemo(s);
         // prozirni okviri postali su zadani: jednom se uključe svima (puni se i dalje mogu odabrati u postavkama)
         if (from < 5 && s && typeof s === 'object') s = { ...(s as object), traziPlain: true };
+        // tražilica (polja, predlošci, kriteriji) se više ne sprema: pri svakom pokretanju kreće prazna
+        if (from < 6 && s && typeof s === 'object') s = { ...(s as object), search: initialSearch };
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, search: s.search, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

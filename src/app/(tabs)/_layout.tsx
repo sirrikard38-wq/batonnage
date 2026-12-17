@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
 import { EDGE, isIOS, stackedScreen, useDrag } from '../../components/swipe';
+import { tabChanged } from '../../logic/tabAway';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
@@ -164,6 +165,14 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     // (koja je kartica odabrana zna se i dok je iznad kartica otvorena stranica – za „zavirivanje ispod”)
     setBgTab(state.routes[state.index]?.name || 'index');
   });
+  // odlazak s kartice i povratak na nju: nakon više od minute odsutnosti kartica kreće s praznim filterima
+  const tabName = state.routes[state.index]?.name || 'index';
+  const lastTab = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastTab.current === tabName) return;
+    tabChanged(lastTab.current, tabName);
+    lastTab.current = tabName;
+  }, [tabName]);
   const [w, setW] = useState(0);
 
   /** Ekrani kartica (svi su učitani i leže jedan na drugome), istim redom kao kartice. */
@@ -262,8 +271,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   // povlačenje prstom: ekran prati prst, susjedna kartica ulazi s ruba, svjetlo u traci klizi razmjerno
   // (dok je otvorena analiza, povlačenje mijenja njene kategorije – to radi sama analiza)
   useDrag({
-    // (iPhone: desni rub ostaje pregledniku; lijevi je preuzela aplikacija, pa povlačenje s njega lista kao i svako drugo)
-    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || (x0 < EDGE && !edgeOurs(x0)))),
+    // (iPhone: oba ruba je preuzela aplikacija, pa povlačenje s ruba lista kartice kao i svako drugo – sustavova
+    // gesta „naprijed” s desnog ruba tako nikad ne krene; gdje rub nije naš, ostaje pregledniku)
+    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || x0 < EDGE) && !edgeOurs(x0)),
     edge: edgeOurs,
     onMove: (dx, width) => {
       const from = state.index;

@@ -8,10 +8,16 @@
 //    širine (ili brzim potezom) ide se natrag, inače se stranica vrati na mjesto;
 //  · na karticama: isto povlačenje lista na karticu lijevo (to radi traka kartica).
 // Kako je dodir preuzet, u tom uskom pojasu uz rub ovdje se odrade i obično skrolanje gore-dolje i dodir (klik).
+//
+// Isto vrijedi za DESNI rub: iPhoneova gesta s desnog ruba znači „naprijed” u povijesti, pa bi nakon povratka
+// (npr. iz nove analize na popis) povlačenje prema sljedećoj kartici ponovno otvorilo ono iz čega se upravo
+// izašlo. U aplikaciji „naprijed” ne postoji: dodir uz desni rub je zato također naš – na karticama lista na
+// sljedeću karticu (traka kartica), u otvorenoj analizi i na stranicama lista vodoravni popis pod prstom
+// (kategorije), a nikad ne ide naprijed u povijesti.
 import { Platform } from 'react-native';
 import { navGuardOn } from '../logic/navGuard';
 import { setPeek } from './bgState';
-import { EDGE, isIOS } from './swipe';
+import { EDGE, edgeSwipe, horizontalScroller, isIOS, ownRightEdge } from './swipe';
 
 export type BackLayer = {
   /** element koji klizi za prstom (cijeli gornji zaslon) */
@@ -46,8 +52,8 @@ export function markOwnBack() {
 }
 
 let on = false;
-/** Pripada li dodir uz lijevi rub nama (uključeno samo na iPhoneu, izvan ugrađenog pregleda). */
-export const edgeOurs = (x: number) => on && x < EDGE;
+/** Pripada li dodir uz lijevi ili desni rub nama (uključeno samo na iPhoneu, izvan ugrađenog pregleda). */
+export const edgeOurs = (x: number) => on && (x < EDGE || (typeof window !== 'undefined' && x > window.innerWidth - EDGE));
 
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -147,7 +153,8 @@ export function installEdgeBack() {
   if (on || Platform.OS !== 'web' || typeof window === 'undefined') return;
   if (!isIOS() || !navGuardOn()) return;
   on = true;
-  type S = { x: number; y: number; t: number; target: EventTarget | null; lock: 0 | 'h' | 'v' | 'x'; layer: BackLayer | null; el: HTMLElement | null; sc: HTMLElement | null; ly: number; lx: number; lt: number; vx: number; vy: number };
+  ownRightEdge();
+  type S = { x: number; y: number; t: number; right: boolean; target: EventTarget | null; lock: 0 | 'h' | 'v' | 'x' | 'p'; layer: BackLayer | null; el: HTMLElement | null; sc: HTMLElement | null; ly: number; lx: number; lt: number; vx: number; vy: number };
   let s: S | null = null;
   const abort = () => {
     const st = s;
@@ -158,11 +165,12 @@ export function installEdgeBack() {
     if (s) abort();
     if (e.touches.length !== 1) return;
     const p = e.touches[0];
-    if (p.clientX >= EDGE || !e.cancelable) return;
-    // dodir uz lijevi rub je naš: preglednikova gesta „natrag” (sa zamrznutom slikom) ne kreće
+    const right = p.clientX > window.innerWidth - EDGE;
+    if ((p.clientX >= EDGE && !right) || !e.cancelable) return;
+    // dodir uz rub je naš: preglednikova gesta „natrag” (sa zamrznutom slikom) ni „naprijed” ne kreće
     e.preventDefault();
     cancelAnimationFrame(glide);
-    s = { x: p.clientX, y: p.clientY, t: performance.now(), target: e.target, lock: 0, layer: null, el: null, sc: null, ly: p.clientY, lx: p.clientX, lt: performance.now(), vx: 0, vy: 0 };
+    s = { x: p.clientX, y: p.clientY, t: performance.now(), right, target: e.target, lock: 0, layer: null, el: null, sc: null, ly: p.clientY, lx: p.clientX, lt: performance.now(), vx: 0, vy: 0 };
   };
   const move = (e: TouchEvent) => {
     if (!s) return;
@@ -175,9 +183,13 @@ export function installEdgeBack() {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
       if (Math.abs(dx) > 1.2 * Math.abs(dy)) {
         // vodoravno: gornji sloj (stranica, otvorena analiza) klizi za prstom; na karticama to radi traka kartica
-        const l = dx > 0 && !busy && !document.querySelector('[aria-modal="true"]') ? topLayer() : null;
+        const l = !s.right && dx > 0 && !busy && !document.querySelector('[aria-modal="true"]') ? topLayer() : null;
         const el = l ? l.el() : null;
-        if (l && el && l.reveal(true) !== false) {
+        if (s.right && dx < 0 && topLayer()) {
+          // desni rub u otvorenoj analizi ili na stranici: lista se vodoravni popis pod prstom (npr. kategorije)
+          s.lock = 'p';
+          s.sc = horizontalScroller(s.target);
+        } else if (l && el && l.reveal(true) !== false) {
           s.lock = 'h';
           s.layer = l;
           s.el = el;
@@ -221,6 +233,16 @@ export function installEdgeBack() {
     }
     if (st.lock === 'v') {
       if (st.sc && moving) inertia(st.sc, st.vy);
+      return;
+    }
+    if (st.lock === 'p') {
+      // povlačenje s desnog ruba ulijevo: sljedeća stranica vodoravnog popisa (ili pomak popisa koji ne staje po stranicama)
+      const sc = st.sc;
+      const dx = p.clientX - st.x;
+      if (sc && dx < -24) {
+        const paged = getComputedStyle(sc).scrollSnapType !== 'none' && getComputedStyle(sc).scrollSnapType !== '';
+        sc.scrollBy({ left: paged ? sc.clientWidth : -dx * 1.6, behavior: 'smooth' });
+      } else if (!sc && dx < -50) edgeSwipe(dx); // bez vodoravnog popisa: obično povlačenje ulijevo (npr. sljedeća kategorija analize)
       return;
     }
     if (st.lock === 'h' && st.layer && st.el) {

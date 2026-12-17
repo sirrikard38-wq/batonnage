@@ -15,8 +15,8 @@ import { boxed, Chip, FieldChip, Label, PickChip, T, useLines, usePal, usePlain 
 // Tražilica vina: osam polja, po dva u retku.
 //  · Naziv, Vinarija – upisuju se; dok se piše, polje nudi nastavak, a ispod su prijedlozi (i približni, kad se
 //    pogriješi u pisanju);
-//  · Vrsta, Sorta, Berba – dodir otvara popis mogućnosti ispod retka;
-//  · Postotak alkohola, Ocjena, Cijena – biraju se kotačićem (kao berba, alkohol i cijena u analizi).
+//  · Vrsta, Sorta – dodir otvara popis mogućnosti ispod retka (u sredini);
+//  · Berba, Postotak alkohola, Ocjena, Cijena – biraju se kotačićem (kao berba, alkohol i cijena u analizi).
 // Polja izgledaju kao odgovori u analizi – polje s vrijednošću zasvijetli – a traži se samo po ispunjenima.
 // Iznad polja: povećalo i gumb koji poništi cijelu tražilicu.
 
@@ -43,7 +43,7 @@ export function ResetIcon({ size = 26, color = C.text }: { size?: number; color?
 const WEB = Platform.OS === 'web';
 const ROWS: [FieldKey, FieldKey][] = [['name', 'producer'], ['type', 'sort'], ['year', 'alc'], ['rating', 'price']];
 const TYPED: FieldKey[] = ['name', 'producer'];
-const WHEELS: FieldKey[] = ['alc', 'rating', 'price'];
+const WHEELS: FieldKey[] = ['year', 'alc', 'rating', 'price'];
 const LABEL: Record<FieldKey, Key> = { name: 'fName', sort: 'fSort', type: 'fType', producer: 'fProducer', year: 'fYear', alc: 'fAlc', rating: 'fRating', price: 'fPrice' };
 const MAX: Partial<Record<FieldKey, number>> = { name: 60, producer: 40 };
 
@@ -192,7 +192,9 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [money0, lang]);
-  const wheelItems = (k: FieldKey): HItem[] => (k === 'alc' ? ALC_VALUES.map((v) => ({ value: v, big: v, small: '%', spoken: v + ' %' })) : k === 'rating' ? RATING_VALUES.map((v) => ({ value: v, big: v, small: t('andUp'), spoken: v })) : priceItems);
+  // berbe: samo godine koje se među vinima stvarno pojavljuju (najnovije prve)
+  const yearItems = useMemo(() => (index?.years || []).map((v) => ({ value: v, big: v, small: '', spoken: v })), [index]);
+  const wheelItems = (k: FieldKey): HItem[] => (k === 'year' ? yearItems : k === 'alc' ? ALC_VALUES.map((v) => ({ value: v, big: v, small: '%', spoken: v + ' %' })) : k === 'rating' ? RATING_VALUES.map((v) => ({ value: v, big: v, small: t('andUp'), spoken: v })) : priceItems);
 
   // kako se odabrana vrijednost vidi u polju
   const shown = (k: FieldKey): string => {
@@ -222,8 +224,8 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
       if (!sug.list.length) return null;
       return (
         <Panel>
-          {sug.fuzzy ? <T size={12} color={C.muted}>{t('didYouMean')}</T> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {sug.fuzzy ? <T size={12} color={C.muted} center>{t('didYouMean')}</T> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
             {sug.list.map((s) => <Chip key={s} small label={s} onPress={() => pick(k, s)} />)}
           </View>
         </Panel>
@@ -231,6 +233,7 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
     }
     if (WHEELS.includes(k)) {
       const items = wheelItems(k);
+      if (!items.length) return null;
       const value = fields[k];
       const at = items.some((i) => i.value === value) ? value : START[k] || items[Math.min(3, items.length - 1)].value;
       return (
@@ -240,12 +243,13 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
         </Panel>
       );
     }
-    const options: { value: string; label: string }[] = k === 'type' ? WINE_TYPES.map((x) => ({ value: x.id, label: x[lang] })) : ((k === 'sort' ? index?.sorts : index?.years) || []).map((v) => ({ value: v, label: v }));
+    const options: { value: string; label: string }[] = k === 'type' ? WINE_TYPES.map((x) => ({ value: x.id, label: x[lang] })) : (index?.sorts || []).map((v) => ({ value: v, label: v }));
     if (!options.length) return null;
     const value = fields[k];
     const same = (a: string, b: string) => a === b || norm(a) === norm(b);
+    // (mogućnosti su poravnate po sredini, ne uz lijevi rub)
     const chips = (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
         {options.map((o) => {
           const on = !!value && same(value, o.value);
           return <Chip key={o.value} small label={o.label} on={on} onPress={() => pick(k, on ? '' : o.value)} />;

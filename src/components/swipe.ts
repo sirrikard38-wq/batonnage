@@ -6,14 +6,27 @@ import { Platform } from 'react-native';
 
 export type Swipe = { dx: number; dy: number; x0: number; width: number };
 
-/** Širina ruba zaslona (px) koji na iPhoneu pripada pregledniku (njegova gesta natrag / naprijed). */
+/** Širina ruba zaslona (px) na kojem iPhone inače pokreće svoju gestu natrag / naprijed (aplikacija taj dodir preuzima). */
 export const EDGE = 30;
 
 /** Jesmo li u Safariju na iPhoneu/iPadu (tamo povlačenje s ruba sam preglednik koristi za „natrag”). */
 export const isIOS = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
+const handlers = new Set<(s: Swipe) => void>();
+let rightEdgeOwned = false;
+/** Aplikacija je preuzela dodire uz desni rub (iPhone): povlačenja odande javlja sama, preko `edgeSwipe`. */
+export function ownRightEdge() {
+  rightEdgeOwned = true;
+}
+/** Povlačenje s desnog ruba ulijevo (preuzeti dodir): javi ga svima koji prate povlačenja, kao obično povlačenje. */
+export function edgeSwipe(dx: number) {
+  if (typeof window === 'undefined') return;
+  const width = window.innerWidth;
+  handlers.forEach((h) => h({ dx, dy: 0, x0: width - EDGE - 1, width }));
+}
+
 /** Najbliži element koji se sam vodoravno pomiče (popis predložaka, čaša, stranice kategorija). */
-function horizontalScroller(target: EventTarget | null): HTMLElement | null {
+export function horizontalScroller(target: EventTarget | null): HTMLElement | null {
   for (let el = target as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
     const ox = getComputedStyle(el).overflowX;
     if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return el;
@@ -53,6 +66,12 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
     fn.current = onSwipe;
   });
   useEffect(() => {
+    // (povlačenje s desnog ruba koje je preuzela aplikacija javlja se ovim putem – vidi edgeSwipe)
+    const h = (sw: Swipe) => fn.current(sw);
+    handlers.add(h);
+    return () => void handlers.delete(h);
+  }, []);
+  useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     let start: { x: number; y: number; t: number; skip: boolean; owner: HTMLElement | null; sl: number } | null = null;
     const down = (e: TouchEvent) => {
@@ -62,7 +81,8 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
       }
       const p = e.touches[0];
       const el = e.target as HTMLElement | null;
-      const blocked = blocksSwipe(el);
+      // (dodir uz desni rub koji je preuzela aplikacija javlja se zasebno, jednom – vidi edgeSwipe)
+      const blocked = blocksSwipe(el) || (rightEdgeOwned && p.clientX > window.innerWidth - EDGE);
       const owner = blocked ? null : horizontalScroller(el);
       start = { x: p.clientX, y: p.clientY, t: Date.now(), skip: blocked, owner, sl: owner ? owner.scrollLeft : 0 };
     };
