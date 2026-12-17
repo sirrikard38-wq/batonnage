@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LessonTabs } from '../components/LessonTabs';
@@ -13,38 +13,16 @@ import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
 import { openPage, pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
-import { useT } from '../i18n';
+import { translate, useT } from '../i18n';
 import { today } from '../logic/quiz';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
-/** Škola vina: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
-export default function Skola() {
-  // povlačenje udesno (ili s prve stranice dalje): natrag
-  useSwipeBack();
-  const lines = useLines();
-  const gold = useGold();
+/** Jedna lekcija. Složi se jednom i više se ne iscrtava iznova kad se promijeni odabrana kategorija. */
+const LessonPage = memo(function LessonPage({ lesson, k, onNext }: { lesson: Lesson; k: number; onNext: (i: number) => void }) {
   const { t, lang } = useT();
-  const insets = useSafeAreaInsets();
-  const width = Math.min(useWindowDimensions().width, MAX_W);
-  const params = useLocalSearchParams<{ t?: string }>();
-  // uz lekcije o kušanju: vinske države i sorte
-  const EXTRA = ['drzave', 'sorte'];
-  const ids = [...LESSONS.map((x) => x.id), ...EXTRA];
-  const start = Math.max(0, ids.indexOf(params.t || ''));
-  const [grapeFocus, setGrapeFocus] = useState<string | null>(null);
-  const quiz = useApp((s) => s.quiz);
-  const quizDone = quiz.lastDone === today();
-  const [idx, setIdx] = useState(start);
-  const [pos] = useState(makePosChannel);
-  const ref = useRef<ScrollViewInstance>(null);
-  const go = (i: number) => {
-    setIdx(i);
-    ref.current?.scrollTo({ y: 0, animated: true });
-  };
-
-  const page = (lesson: Lesson, k: number) => (
-    <View key={lesson.id} style={{ paddingHorizontal: 20, paddingTop: 6, gap: 16 }}>
+  return (
+    <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 16 }}>
       <H size={34}>{tr(lesson.title, lang)}</H>
       <T size={15} color={C.text2}>{tr(lesson.intro, lang)}</T>
       {lesson.sections.map((s, i) => (
@@ -60,10 +38,59 @@ export default function Skola() {
           {s.widget === 'vaga' ? <Vaga lang={lang} /> : s.widget === 'razvoj' ? <Razvoj lang={lang} /> : s.widget === 'seceri' ? <Seceri lang={lang} /> : null}
         </View>
       ))}
-      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => go(k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => go(k + 1)} />}
+      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => onNext(k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => onNext(k + 1)} />}
       <View style={{ height: 8 }} />
     </View>
   );
+});
+
+// uz lekcije o kušanju: vinske države i sorte
+const EXTRA = ['drzave', 'sorte'];
+const IDS = [...LESSONS.map((x) => x.id), ...EXTRA];
+
+/** Škola vina: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
+export default function Skola() {
+  // povlačenje udesno (ili s prve stranice dalje): natrag
+  useSwipeBack();
+  const lines = useLines();
+  const gold = useGold();
+  const { t, lang } = useT();
+  const insets = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, MAX_W);
+  const params = useLocalSearchParams<{ t?: string }>();
+  const start = Math.max(0, IDS.indexOf(params.t || ''));
+  const [grapeFocus, setGrapeFocus] = useState<string | null>(null);
+  const quiz = useApp((s) => s.quiz);
+  const quizDone = quiz.lastDone === today();
+  const [idx, setIdx] = useState(start);
+  const [pos] = useState(makePosChannel);
+  const ref = useRef<ScrollViewInstance>(null);
+  const go = useCallback((i: number) => {
+    setIdx(i);
+    ref.current?.scrollTo({ y: 0, animated: true });
+  }, []);
+  const onGrape = useCallback(
+    (g: string) => {
+      setGrapeFocus(g);
+      go(LESSONS.length + 1);
+    },
+    [go],
+  );
+  // Stranice i nazivi kategorija slože se jednom: promjena odabrane kategorije ih ne iscrtava iznova
+  // (prijelaz je tada samo klizanje već gotovih stranica).
+  const pages = useMemo(
+    () => [
+      ...LESSONS.map((lesson, k) => <LessonPage key={lesson.id} lesson={lesson} k={k} onNext={go} />),
+      <View key="drzave" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
+        <CountriesPage lang={lang} onGrape={onGrape} />
+      </View>,
+      <View key="sorte" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
+        <GrapesPage lang={lang} focus={grapeFocus} />
+      </View>,
+    ],
+    [lang, grapeFocus, go, onGrape],
+  );
+  const labels = useMemo(() => [...LESSONS.map((x) => tr(x.title, lang)), translate(lang, 'countriesTab'), translate(lang, 'grapesTab')], [lang]);
 
   return (
     // Škola vina i kviz: tema Podruma, puno tamnija
@@ -87,26 +114,10 @@ export default function Skola() {
       </View>
       {/* zalijepljena traka s lekcijama: malo prozirna, da se pozadina naslućuje, a sadržaj ispod nje ne smeta */}
       <View style={{ paddingHorizontal: 20, backgroundColor: 'rgba(20,11,20,.9)' }}>
-        <LessonTabs labels={[...LESSONS.map((x) => tr(x.title, lang)), t('countriesTab'), t('grapesTab')]} index={idx} pos={pos} onPick={go} />
+        <LessonTabs labels={labels} index={idx} pos={pos} onPick={go} />
       </View>
-      <Pager
-        width={width}
-        index={idx}
-        onIndex={setIdx}
-        pages={[
-          ...LESSONS.map(page),
-          <View key="drzave" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
-            <CountriesPage lang={lang} onGrape={(g) => { setGrapeFocus(g); go(LESSONS.length + 1); }} />
-          </View>,
-          <View key="sorte" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
-            <GrapesPage lang={lang} focus={grapeFocus} />
-          </View>
-        ]}
-        pos={pos}
-        loop={false}
-        // lekcije se slažu tek kad im se priđe (i ostaju složene) – otvaranje Škole je zato brzo
-        eager={false}
-      />
+      {/* stranice su lagane (tekst): sve se slože ubrzo nakon otvaranja, pa je svaka spremna prije nego što se do nje dođe */}
+      <Pager width={width} index={idx} onIndex={setIdx} pages={pages} pos={pos} loop={false} light />
     </BatonScroll>
     </PageBackground>
   );

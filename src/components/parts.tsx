@@ -135,7 +135,7 @@ export function makePosChannel(): PosChannel {
   };
 }
 
-export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = true }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean; /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */ eager?: boolean }) {
+export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean; /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */ eager?: boolean; /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */ light?: boolean }) {
   const n = pages.length;
   const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
   const ref = useRef<ScrollViewInstance>(null);
@@ -145,6 +145,10 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   // stranica (otvaranje je zato brzo), odmah zatim – jedna po jedna – njene susjedne, a ostale dok aplikacija
   // miruje. Jednom složena stranica ostaje.
   const [mounted, setMounted] = useState<number[]>([]);
+  const born = useRef(0);
+  useEffect(() => {
+    born.current = performance.now();
+  }, []);
   const total = loop ? n + 2 : n;
   useEffect(() => {
     const here = index + off;
@@ -164,8 +168,21 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     const add = () => setMounted((m) => (m.includes(next) ? m : [...m, next]));
     // Slaže se kad aplikacija miruje – ne dok je prst na zaslonu ili se sadržaj pomiče. Susjedne stranice
     // čekaju najviše 0,7 s (moraju biti spremne za sljedeće listanje), ostale do 4 s.
+    // Lagane stranice (tekst) ne čekaju: susjedne su tu nakon najviše 0,25 s, sve ostale ubrzo za njima
+    // (prvih pola sekunde ništa – tada stranica još ulazi na zaslon).
+    if (light) {
+      const settle = Math.max(0, 500 - (performance.now() - born.current));
+      return whenIdle(add, settle + (isNear ? 30 : 120), settle + (isNear ? 250 : 900));
+    }
     return whenIdle(add, isNear ? 120 : 400, isNear ? 700 : 4000);
-  }, [index, off, loop, n, total, mounted, eager]);
+  }, [index, off, loop, n, total, mounted, eager, light]);
+  // Stranica koja pri listanju uđe u kadar, a još nije složena, složi se odmah – nikad ne klizi prazna
+  // (inače bi se sadržaj pojavio tek kad listanje stane).
+  const ensure = (ks: number[]) =>
+    setMounted((m) => {
+      const add = ks.filter((k) => k >= 0 && k < total && !m.includes(k));
+      return add.length ? [...m, ...add] : m;
+    });
   const shown = useRef(index);
   const busy = useRef(false);
   const lastX = useRef(0);
@@ -198,10 +215,15 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   useEffect(() => {
     if (!width || shown.current === index) return;
     if (!loop) {
-      // bez kruga: ravno do odabrane stranice
+      // bez kruga: do susjedne glatko; do udaljenije tiho stani uz nju pa klizni jedan korak
+      // (dugo klizanje preko više stranica u istom vremenu izgleda kao trzaj)
+      const far = index - shown.current;
       shown.current = index;
       busy.current = true;
-      go(index, true);
+      if (Math.abs(far) > 1) {
+        go(index - Math.sign(far), false);
+        requestAnimationFrame(() => go(index, true));
+      } else go(index, true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         lastX.current = realX(index * width);
@@ -234,6 +256,8 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
+    const f = lastX.current / width;
+    ensure([Math.floor(f + 0.01), Math.ceil(f - 0.01)]);
     // bez kruga položaj se javlja i pri prijelazu na dodir (oznaka klizi kroz kategorije)
     if (!loop) pos?.emit(lastX.current / width);
     if (busy.current) return;

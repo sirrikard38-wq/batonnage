@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { body, C } from '../theme';
@@ -171,24 +171,41 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     };
   }, []);
 
-  const chip = (l: string, i: number, top: boolean) => (
-    <Pressable
-      key={i}
-      onPress={top ? undefined : () => onPick(i)}
-      accessibilityRole={top ? undefined : 'button'}
-      accessibilityState={top ? undefined : { selected: i === index }}
-      onLayout={
-        top
-          ? undefined
-          : (e) => {
+  // Dva retka naziva (donji s rubovima i dodirom, gornji tamnim slovima preko kapljice) slože se jednom:
+  // dok kapljica klizi, po sličici se mijenjaju samo njezin oblik i izrez gornjeg retka.
+  const ink = pal.ink;
+  const offText = pal.wine ? pal.text : C.text2;
+  const chipLine = lines.chip;
+  const baseRow = useMemo(
+    () => (
+      <View style={{ flexDirection: 'row', gap: GAP }}>
+        {labels.map((l, i) => (
+          <Pressable
+            key={i}
+            onPress={() => onPick(i)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: i === index }}
+            onLayout={(e) => {
               const { x: cx, width: cw } = e.nativeEvent.layout;
               setBox((bs) => (bs[i] && bs[i].x === cx && bs[i].w === cw ? bs : Object.assign([...bs], { [i]: { x: cx, w: cw } })));
-            }
-      }
-      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: top ? 'transparent' : lines.chip, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Text style={[body(600), { fontSize: 12.5, color: top ? pal.ink : pal.wine ? pal.text : C.text2 }]}>{l}</Text>
-    </Pressable>
+            }}
+            style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: chipLine, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={[body(600), { fontSize: 12.5, color: offText }]}>{l}</Text>
+          </Pressable>
+        ))}
+      </View>
+    ),
+    [labels, index, onPick, chipLine, offText],
+  );
+  const topRow = useMemo(
+    () =>
+      labels.map((l, i) => (
+        <View key={i} style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={[body(600), { fontSize: 12.5, color: ink }]}>{l}</Text>
+        </View>
+      )),
+    [labels, ink],
   );
 
   const moreLeft = sx > 2;
@@ -224,7 +241,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
           ))}
         </Svg>
         <View pointerEvents="none" style={{ position: 'absolute', top: PT, left: fr.L, width: Math.max(0, fr.R - fr.L), height: H, borderRadius: H / 2, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', top: 0, left: -fr.L, flexDirection: 'row', gap: GAP }}>{labels.map((l, i) => chip(l, i, true))}</View>
+          <View style={{ position: 'absolute', top: 0, left: -fr.L, flexDirection: 'row', gap: GAP }}>{topRow}</View>
         </View>
       </>
     );
@@ -241,7 +258,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         onContentSizeChange={(cwNew) => setCw(Math.round(cwNew))}
       >
         <View style={{ paddingTop: PT, paddingBottom: PB }}>
-          <View style={{ flexDirection: 'row', gap: GAP }}>{labels.map((l, i) => chip(l, i, false))}</View>
+          {baseRow}
           {liquid}
         </View>
       </ScrollView>
