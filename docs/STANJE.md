@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 17. 12. 2026.
+Zadnje ažuriranje: 19. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -83,6 +83,10 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `fbf54ad` … `65a2740` | Analiza bez tražilice: stakleni naslov, dvije čaše zrcalno („Skeniraj” – naopaka, samo obrub; „Nova analiza” – s vinom koje se njiše kao tekućina), započete analize pri dnu u magli; nasumičan raspored loze; Podrum: postavke na vrhu (vadičep + čep koji se razmaknu), akademija, kviz i bodovi, analize u skupinama Javno / Privatno s oznakom u boji vina, sortiranje bez natpisa; „Sommelierska akademija” s vremenom učenja |
 | `01498c7`, `e0d7597` | Vino u čaši-gumbu se njiše kao tekućina (povremeni trzaj, prebačaj, smirivanje); nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne do sljedeće stavke |
 | `cf620f1` | Podrum: Javno i Privatno kao dva prekidača (oba = sve); ljuljanje 40 % sporije; čaša u Analizi stalno živa (prije stala nakon mjerenja zaslona); odabrani filteri i odgovori kriterija prvi pri povratku; gumbi javljaju stanje čitaču zaslona |
+| `7f6c2b2`, `549cbf7`, `0bbdcf1` | Vino i u gornjoj (naopakoj) čaši, središnje simetrično; oblačić s bodovima u Podrumu čitljiv; navod izvora (Open Food Facts) uvijek u jednom retku (`FitLine`); kviz: svako pitanje u svojoj boji |
+| `8e303a4` | **Zaštita od crnog zaslona** (vlasnik je 19. 12. u 14:21, dvije minute nakon objave, dobio crn zaslon na iPhoneu; uzrok nije potvrđen): prijelaz na novu verziju ne može zapeti pod tamnim pokrovom, pad pokazuje poruku, stražar u `index.html`, čišćenje neispravnih spremljenih zapisa |
+| `e8770b0` | Analiza: naslov s graviranim prvim slovom, „Nastavi analizu” odmah ispod čaša; stranica vina: nepravilne loze s grozdovima |
+| `90a4bf2` | Akademija, Razvojni stupanj: natpis „zrelost” iznad krivulje i kapljice (bio je prekriven) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -115,11 +119,26 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
   kartici treba se zatvoriti na isti način.
 - **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
   (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
+- **Nova verzija na mobitelu (`src/app/_layout.tsx`):** `version.json` (oznaka gradnje) uspoređuje se s
+  `window.__BT_BUILD__`; pri pokretanju se odmah prelazi na novu (`launchCheck`), a dok je aplikacija otvorena
+  prijelaz se dogodi kad je skrivena barem 4 s (`useAutoUpdate`). `reloadTo` stavi tamni pokrov samo dok se
+  aplikacija gleda; ako se nova stranica ne učita, još jedan pokušaj pa pokrov nestane (najviše ~8 s). Provjera
+  verzije odustaje nakon 4 s.
+- **Zaštita od crnog zaslona:** `components/CrashGuard.tsx` (pad dijela aplikacije → poruka s tekstom greške,
+  „Pokušaj ponovno” / „Učitaj ponovno”); stražar `btGuard` ugrađen u `index.html` (`scripts/pages.mjs`): kod se
+  ne učita → jedno tiho ponovno učitavanje (`?r=`), inače poruka; aplikacija se ne javi (`window.__BT_UP__`,
+  postavlja ga `RootLayout`) 10 s ili se zaslon isprazni → poruka. `store/clean.ts` (`merge` u `persist`) pri
+  pokretanju čisti neispravne spremljene zapise (npr. `null` u započetim analizama ruši aplikaciju pri svakom
+  otvaranju). Svako novo polje u spremljenom stanju dodati i u `cleanSaved`.
 
 ## 4. Što nije provjereno
 
-- Sve je provjereno samo u Chromiumu s emulacijom iPhonea. Na pravom iPhoneu vlasnik je potvrdio samo da
-  listanje uz desni rub radi.
+- Sve je provjereno u Chromiumu s emulacijom iPhonea, a od 19. 12. i u WebKitu (WebKitGTK 2.52, isti pogon kao
+  Safari; vidi odjeljak 5). Na pravom iPhoneu vlasnik je potvrdio samo da listanje uz desni rub radi.
+- Crn zaslon na iPhoneu (19. 12., 14:21): objavljena verzija se u Chromiumu i WebKitu učitava bez greške (i s
+  punim podacima i pri prijelazu na novu verziju). Najvjerojatnije je prijelaz na novu verziju zapeo pod tamnim
+  pokrovom ili je neispravan spremljeni zapis rušio aplikaciju – oboje je sada zaštićeno. Ako se ponovi, poruka
+  na zaslonu kaže točan tekst greške.
 - Rušenje nakon iPhoneova pitanja za pokret nije se uspjelo ponoviti; uklonjeni su vjerojatni uzroci (vlastiti
   upit preko drugih stranica, dva zahtjeva odjednom, tiho osvježavanje dok je pitanje na ekranu).
 - Činjenice u bazi kviza pisane su iz znanja i provjerene samo strojno (dvostruka pitanja, ispravni odgovori),
@@ -148,6 +167,19 @@ istodobni dodiri), `dopustenje` (oponašano iPhoneovo pitanje za pokret), `boja`
 pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `kviz-novi`, `minuta` (pražnjenje filtera),
 `desni-rub`, `trazilica2`, `halo-audit`, `chaos`, `rub-zamucenje` i `rub-dodir` (zamućeni rubovi nizova), `izbivanje` (povratak kartice na početno stanje). Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
 za ispis svih pitanja).
+
+**WebKit (kao Safari na iPhoneu):** na stroju je WebKitGTK s Python vezom (samo `/usr/bin/python3.12`).
+`scripts/provjere/webkit.py` učita aplikaciju kao da je otvorena s početnog zaslona, izvodi korake iz JSON-a
+(adresa, čekanje, JS izraz, snimka, skrivanje prozora = aplikacija u pozadini) i ispiše tekst stranice i greške:
+
+```bash
+WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json /tmp/snimke
+```
+
+**Preklapanje sitnica:** `scripts/provjere/detektor-preklapanja.js` se ubaci u stranicu
+(`page.addScriptTag({ path })`, pa `window.__preklapanja()`) i vrati natpise koji se preklapaju s drugim natpisom
+ili SVG crtežom (po pikselima oblika), odrezan tekst i tekst preko ruba. Crteže na platnu (canvas) ne vidi – za
+njih snimka zaslona.
 
 Objava: push na `main` pokreće GitHub Action „Objava web aplikacije” (GitHub Pages, putanja `/batonnage`).
 `dist` se ne commita. Pregled u Claudeu (artefakt „Bâtonnage – prototip”) slaže se ovako, pa se ažurira
