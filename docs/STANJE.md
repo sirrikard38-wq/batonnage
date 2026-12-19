@@ -87,6 +87,9 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `8e303a4` | **Zaštita od crnog zaslona** (vlasnik je 19. 12. u 14:21, dvije minute nakon objave, dobio crn zaslon na iPhoneu; uzrok nije potvrđen): prijelaz na novu verziju ne može zapeti pod tamnim pokrovom, pad pokazuje poruku, stražar u `index.html`, čišćenje neispravnih spremljenih zapisa |
 | `e8770b0` | Analiza: naslov s graviranim prvim slovom, „Nastavi analizu” odmah ispod čaša; stranica vina: nepravilne loze s grozdovima |
 | `90a4bf2` | Akademija, Razvojni stupanj: natpis „zrelost” iznad krivulje i kapljice (bio je prekriven) |
+| `8c4f532` | Popravci iz pregleda (12 potvrđenih): brisanje podataka se ne smije zadržati u stanju „Sigurno?” nakon zatvaranja postavki, skeniranje ne otvara preko druge analize, oblačić s bodovima, „Prikaži još” po skupini, kviz (× u točkicama), stopa čaše, čitač zaslona |
+| `3233651` | Čaše u sredini zaslona, „Analiza” bez animiranog A, animirano N u „Nastavi analizu”, Podrum još 40 % sporiji |
+| `9270fcf` | Vino u čaši na Analizi: puni ritam, ubrzanje mobitela, vrtnja kao čaša u ruci (sloj na stijenci, suze); oštar naslov; 3–5 loza; čaše bliže naslovu |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -117,6 +120,12 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
   filteri i predlošci prazni, red predložaka na početku, sve rastvoreno zatvoreno (`useTabResets(tab)` + stanje koje
   se uskladi pri iscrtavanju). Postavke i odgovori u otvorenoj analizi se ne diraju. Sve novo što se rastvara na
   kartici treba se zatvoriti na isti način.
+- **Vino u čaši (`components/bg/wine.ts`):** `stepWine` – nagib površine prati gravitaciju (opruga), a vodoravno
+  ubrzanje mobitela (`readAccel()` u `logic/tilt.ts`, iz `DeviceMotionEvent.acceleration`; iPhone ima obrnute
+  predznake) njiše vino u dvije osi (`sw`). Kutni zamah tog njihanja je vrtnja (`spin`): površina dobije vrtlog,
+  vino se popne uz stijenke (`climb`), a kad se smiri, sloj se cijedi i cure suze (`drawFilm`). Kut za crtanje je
+  `ea` (nagib + njihanje). Za sada samo čaša na Analizi dobiva ubrzanje (Traži može isto, ako vlasnik želi).
+  Predznak ubrzanja na pravom iPhoneu nije provjeren (vino bi tada pri guranju išlo „s” čašom umjesto da zaostaje).
 - **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
   (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
 - **Nova verzija na mobitelu (`src/app/_layout.tsx`):** `version.json` (oznaka gradnje) uspoređuje se s
