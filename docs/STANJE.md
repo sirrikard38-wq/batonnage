@@ -32,16 +32,21 @@ dopuni nakon svake veće cjeline.
   Secrets, nikad u chat). Tada dodati: service worker, postavku „Obavijesti: Da / Ne”, dnevno slanje u podne
   (GitHub Action s rasporedom). Alternativa: preskočiti obavijesti.
 
-### 1.25 Prijedlozi izgleda koji se tek trebaju složiti (naručeno 19. 12. 2026.)
-Kao interaktivni prijedlozi, aplikacija se ne dira dok vlasnik ne odabere:
-- **„Bijela čaša”** (ime za referencu): otvoreno vino i analiza na bijeloj pozadini; iza je čaša baš tog vina (boja,
-  bistroća, mjehurići, suze) koja se gradi dok se ispunjava, najviše iz Vidnog; čaša kreće napola puna, a druga
-  polovica se puni u jednakim dijelovima prema broju pitanja na odabranoj razini.
-- **Potpuno novi izgled (radno „Suton”)**: bijela pozadina, naziv i slika na sredini, čaša u pozadini, oko nje Vidno,
-  Mirisno, Okusno, Zaključno; pri listanju se četvrtina zaslona s tom riječi pretapa u boju vina kao suton;
+### 1.25 Prijedlozi izgleda — složeni, čekaju izbor vlasnika (19. 12. 2026.)
+Interaktivni prijedlozi (aplikacija se ne dira dok vlasnik ne odabere); kopije su u `docs/proposals/`:
+- **„Bijela čaša”** (ime za referencu) — `docs/proposals/bijela-casa-suton.html`, artefakt „Otvoreno vino: Bijela
+  čaša i Suton”: otvoreno vino i analiza na bijeloj pozadini; iza je čaša baš tog vina (boja, jačina boje, bistroća,
+  mjehurići, suze) koja se gradi dok se ispunjava, najviše iz Vidnog. **Puna mjera vina je oko ¾ čaše, nikad do
+  ruba**: čaša kreće s pola mjere, a druga polovica se dolijeva u jednakim dijelovima prema broju pitanja na razini
+  (Početnik 8, Amater 19, Profesionalac 38). **Suze nastaju kao u pravoj čaši**: vino se pri vrtnji popne po
+  stijenci, ostane tanak sloj, na njegovom rubu se skupe lukovi i iz njih polako cure noge (guste = rjeđe, deblje,
+  spore; tanke = gušće, tanje, brze; bez suza = sloj se samo spusti) — ne kao kapljice po čaši.
+- **„Suton”** (radno ime, isti artefakt): bijela pozadina, naziv i slika na sredini, čaša u pozadini, u kutovima
+  Vidno, Mirisno, Okusno, Zaključno; pri listanju se četvrtina zaslona s tom riječi pretapa u boju vina kao suton;
   unutrašnjost čaše čisto bijela s „aurom” oko ruba.
-- **Cijela aplikacija u 10 stilova**: nepravilni oblici (trokuti, krivulje opisive funkcijama) i trs koji povezuje
-  kategorije, decentno; za svaki stil sve tri kartice i zaslon vina.
+- **Cijela aplikacija u 10 stilova** — `docs/proposals/stilovi-10.html`, artefakt „Bâtonnage u 10 stilova”: Loza-nit,
+  List, Kap, Val, Podrumski luk, Bačva, Etiketa, Rez, Grozd, Oštrica (nepravilni oblici opisivi funkcijama; loza
+  iza kutija povezuje dijelove zaslona, nikad preko slova); za svaki stil Analiza, Traži, Podrum i otvoreno vino.
 Načelo vlasnika: svaka kartica ima jednu svrhu i svoj izgled (Analiza – radi se analiza; Traži – nalaze se vina;
 Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više vizualno jasnog.
 
@@ -70,7 +75,8 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `0f36397` | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
 | `10288f8` | Nakon više od minute izbivanja s kartice: red predložaka od početka, sve rastvoreno zatvoreno (popis kriterija, „Moje analize”, opisi stavki i kotačići u otvorenoj analizi, postavke u Podrumu) |
 | `fbf54ad` … `65a2740` | Analiza bez tražilice: stakleni naslov, dvije čaše zrcalno („Skeniraj” – naopaka, samo obrub; „Nova analiza” – s vinom koje se njiše kao tekućina), započete analize pri dnu u magli; nasumičan raspored loze; Podrum: postavke na vrhu (vadičep + čep koji se razmaknu), akademija, kviz i bodovi, analize u skupinama Javno / Privatno s oznakom u boji vina, sortiranje bez natpisa; „Sommelierska akademija” s vremenom učenja |
-| (sljedeći) | Analiza: nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne do sljedeće stavke |
+| `01498c7`, `e0d7597` | Vino u čaši-gumbu se njiše kao tekućina (povremeni trzaj, prebačaj, smirivanje); nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne do sljedeće stavke |
+| `cf620f1` | Podrum: Javno i Privatno kao dva prekidača (oba = sve); ljuljanje 40 % sporije; čaša u Analizi stalno živa (prije stala nakon mjerenja zaslona); odabrani filteri i odgovori kriterija prvi pri povratku; gumbi javljaju stanje čitaču zaslona |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
