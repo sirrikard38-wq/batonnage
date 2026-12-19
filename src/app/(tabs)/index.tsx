@@ -1,26 +1,24 @@
 import { useFocusEffect, useIsFocused, usePathname } from 'expo-router';
 import { whenIdle } from '../../logic/idle';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { boxed, Btn, H, Label, PlainCtx, T, TapRow, useGold, useLines } from '../../components/ui';
-import { WineList } from '../../components/WineList';
-import { EMPTY_FIELDS, WineFields } from '../../logic/wineFilter';
-import { useTabResets } from '../../logic/tabAway';
+import { PlainCtx, T } from '../../components/ui';
+import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
+import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
+import { readLabel } from '../../logic/labelRead';
+import { matchCatalog } from '../../logic/catalogMatch';
+import { takeLabelPhoto } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
-import { MyReviews } from '../../components/MyReviews';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
 import { claimNav, openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
 import { clearEdge, pushBackLayer } from '../../components/edgeBack';
-import { WeekPoints } from '../../components/WeekPoints';
 import { useT } from '../../i18n';
-import { NEW_WINE } from '../../logic/types';
-import { today } from '../../logic/quiz';
-import { allReviews, allWines, draftWine, useApp } from '../../store';
+import { allWines, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
 /** Boja etikete u pozadini prema vrsti vina (kao na ikoni aplikacije). */
@@ -29,7 +27,6 @@ const labelColour = (type?: string | null): [number, number, number] => LABEL_RG
 
 function ReviewTab() {
   const { t, lang } = useT();
-  const gold = useGold();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const draft = useApp((s) => s.draft);
@@ -40,25 +37,11 @@ function ReviewTab() {
   const resumeDraft = useApp((s) => s.resumeDraft);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
-  const catalogState = useApp((s) => s.catalogState);
-  const myReviews = useApp((s) => s.myReviews);
   // polja tražilice vina (naziv, sorta, vrsta, vinarija, berba, alkohol, ocjena, cijena)
-  const [fields, setFields] = useState<WineFields>(EMPTY_FIELDS);
-  const [mineOpen, setMineOpen] = useState(false);
-  // nakon više od minute odsutnosti s kartice: tražilica i filteri kreću prazni, a sve rastvoreno se zatvori
-  const resets = useTabResets('index');
-  const [seenReset, setSeenReset] = useState(resets);
-  if (seenReset !== resets) {
-    setSeenReset(resets);
-    setFields(EMPTY_FIELDS);
-    setMineOpen(false);
-  }
-  const quizLeft = useApp((s) => s.quiz.lastDone !== today());
   // vino ostaje otvoreno (i kad se mijenjaju kartice) dok se ne spremi; aplikacija kreće od popisa vina
   const reviewOpen = useApp((s) => s.reviewOpen);
   const openSeq = useApp((s) => s.openSeq);
   const setReviewOpen = useApp((s) => s.setReviewOpen);
-  const wines = useMemo(() => allWines(myWines, catalog), [myWines, catalog]);
   // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
@@ -67,15 +50,6 @@ function ReviewTab() {
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
   // čim se dodirne vino ili „Nova analiza”, popis počne blijedjeti – i dok se analiza još slaže
   const leaveList = useCallback(() => animOut(listBox.current as unknown as HTMLElement | null, 'left', true), []);
-  const open = useCallback(
-    (id: string) => {
-      if (!claimNav()) return;
-      leaveList();
-      if (id === NEW_WINE) setReviewOpen(true);
-      else startReview(id);
-    },
-    [leaveList, setReviewOpen, startReview],
-  );
   // nastavak započete analize iz popisa „Nastavi analizu”
   const openDraft = useCallback(
     (id: string) => {
@@ -240,52 +214,89 @@ function ReviewTab() {
   });
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
   const plain = useApp((st) => st.traziPlain);
-  const lines = useLines();
-  const pickWine = useCallback((x: { id: string }) => open(x.id), [open]);
+  // skeniranje etikete: prepoznato vino iz baze otvara analizu tog vina, nepoznato novu analizu s tom slikom
+  // (i nazivom pročitanim s etikete)
+  const [busy, setBusy] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const scanNow = async () => {
+    if (busy || !claimNav()) return;
+    setBusy(true);
+    setScanMsg(null);
+    const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
+    if (!res || 'error' in res) {
+      setBusy(false);
+      setScanMsg(res && 'error' in res ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
+      return;
+    }
+    setScanMsg({ text: t('labelReading') });
+    const info = await readLabel(res.ocr || res.data);
+    const st = useApp.getState();
+    const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
+    setBusy(false);
+    setScanMsg(null);
+    leaveList();
+    if (hit) startReview(hit.id, res.id);
+    else startNewReview(res.id, info.name || '');
+  };
+  const scanRef = useRef(scanNow);
+  useEffect(() => {
+    scanRef.current = scanNow;
+  });
+  const scan = useCallback(() => void scanRef.current(), []);
+  // Visina vidljivog dijela, sadržaja i pomaka: naslov i čaše zauzmu zaslon do zadnje desetine (u njoj proviruju
+  // započete analize), a zamućenje pri dnu pokazuje da ispod ima još – stišava se kako se priđe kraju.
+  const sizes = useRef({ vh: 0, ch: 0, y: 0 });
+  const [vh, setVh] = useState(0);
+  const [below, setBelow] = useState(0);
+  const measure = useCallback((p: { vh?: number; ch?: number; y?: number }) => {
+    Object.assign(sizes.current, p);
+    const q = sizes.current;
+    if (p.vh !== undefined) setVh(Math.round(p.vh));
+    setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
+  }, []);
+  const hero = vh ? Math.max(300, Math.round(vh * 0.9) - (insets.top + 18) - 16) : 420;
+  // čaše stanu u taj prostor (naslov 76, dva natpisa 60, razmaci 32)
+  const glassH = Math.max(92, Math.min(136, Math.floor((hero - 76 - 60 - 32) / 2)));
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
   const chooser = useMemo(
     () => (
-          <BatonScroll key="chooser" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -12, zIndex: 5 }}>
-              <Label>{t('newReview').toUpperCase()}</Label>
-              {/* desni kut: bodovi iz kviza ovaj tjedan */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <WeekPoints />
+          <BatonScroll
+            key="chooser"
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={32}
+            onLayout={(e) => measure({ vh: e.nativeEvent.layout.height })}
+            onContentSizeChange={(_w, ch) => measure({ ch })}
+            onScroll={(e) => measure({ y: e.nativeEvent.contentOffset.y })}
+            contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
+          >
+            {/* naslov i „karta” s dvije čaše zauzmu zaslon do zadnje desetine – u njoj proviruju započete analize */}
+            <View style={{ minHeight: hero, gap: 10 }}>
+              <GlassTitle text={t('tabReview')} />
+              <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
+                <GlassCard
+                  glass={glassH}
+                  width={Math.round(glassH * 0.84)}
+                  scanLabel={t('scan')}
+                  newLabel={t('addWine')}
+                  busy={busy}
+                  onScan={scan}
+                  onNew={() => {
+                    if (!claimNav()) return;
+                    leaveList();
+                    startNewReview(null);
+                  }}
+                />
+                {scanMsg ? <T size={12} center color={scanMsg.bad ? C.danger : C.text2}>{scanMsg.text}</T> : null}
               </View>
             </View>
-            <H size={32}>{t('chooseWine')}</H>
             {/* započete analize: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše */}
             <StartedDrafts onOpen={openDraft} />
-            {/* podsjetnik na dnevni kviz dok nije riješen */}
-            {quizLeft ? (
-              <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-                <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
-                <T size={16} color={C.gold}>→</T>
-              </TapRow>
-            ) : null}
-            {/* natpis + ~40 točaka sa svake strane, na sredini */}
-            <Btn label={t('addWine')} liquidBoost={1.2} style={{ alignSelf: 'center', paddingHorizontal: 40 }} onPress={() => { if (!claimNav()) return; leaveList(); startNewReview(null, fields); }} />
-            {/* moje analize (sklopivo): javno / privatno, sortiranje i filteri – isto kao u Podrumu */}
-            {myReviews.length ? (
-              <View style={{ gap: 12 }}>
-                <Pressable onPress={() => setMineOpen(!mineOpen)} accessibilityRole="button" accessibilityState={{ expanded: mineOpen }} {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
-                  <Label>{t('myAnalyses').toUpperCase()} · {myReviews.length}</Label>
-                  <T size={14} color={C.muted}>{mineOpen ? '▴' : '▾'}</T>
-                </Pressable>
-                {mineOpen ? <MyReviews key={resets} /> : null}
-              </View>
-            ) : null}
-            <WineList key={resets} wines={wines} reviews={allReviews(myReviews)} fields={fields} onFields={setFields} onPick={pickWine} />
-            <View style={{ height: 8 }} />
-            {catalogState === 'loading' ? <T size={12} color={C.muted} center>{t('catalogLoading')}</T> : catalogState === 'error' ? <T size={12} color={C.danger} center>{t('catalogError')}</T> : null}
-            <T size={11} color={C.dim} center>{t('offCredit')}</T>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fields, wines, myReviews, mineOpen, quizLeft, catalogState, insets.top, lang, openDraft, pickWine, startNewReview, plain, lines, leaveList, resets],
+    [insets.top, lang, openDraft, startNewReview, leaveList, hero, glassH, busy, scanMsg, scan, measure],
   );
-
 
   return (
     // svako otvaranje vina je nova stranica (od samog vrha), ne nastavlja se gdje se zadnje bilo
@@ -297,6 +308,8 @@ function ReviewTab() {
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>
+      {/* ispod ima još (započete analize): magla pri dnu, jača što je više skriveno */}
+      <EdgeBlur side="b" level={below} width={Math.max(56, Math.round(vh * 0.13))} />
     </View>
     {editor ? (
       <View ref={editorBox} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>

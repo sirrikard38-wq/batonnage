@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
-import React, { memo, useState } from 'react';
-import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import React, { memo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -11,7 +11,10 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, H, PlainCtx, Row, T, useGold, useLines } from '../../components/ui';
+import { boxed, Btn, Chip, H, PlainCtx, Row, T, TapRow, useGold, useLines } from '../../components/ui';
+import { WeekPoints } from '../../components/WeekPoints';
+import { today } from '../../logic/quiz';
+import { studyText } from '../../logic/study';
 import { WINE_TYPES } from '../../data/form';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
@@ -65,6 +68,14 @@ function CellarTab() {
     setMotionNote(true);
   };
   const setOutline = useApp((s) => s.setOutline);
+  const quizLeft = useApp((s) => s.quiz.lastDone !== today());
+  const studied = useApp((s) => s.studySeconds);
+  const scroller = useRef<ScrollViewInstance>(null);
+  // čep na dnu postavki: zatvori ih i vrati stranicu na vrh (gdje je vadičep)
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    scroller.current?.scrollTo({ y: 0, animated: true });
+  };
   const lines = useLines();
   // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka,
   // a rastvorene postavke se zatvore (same postavke ostaju kakve jesu)
@@ -82,34 +93,13 @@ function CellarTab() {
     <View style={{ flex: 1 }}>
     {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
     <LiveBackground kind="podrum" />
-    <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
+    <BatonScroll ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
       <Row gap={12}>
         <LogoMark size={34} accent={gold} />
         <H size={30} style={{ flex: 1 }}>bâtonnage</H>
+        {/* bodovi iz kviza ovaj tjedan */}
+        <WeekPoints />
       </Row>
-      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <H size={21}>{t('schoolTitle')}</H>
-          <T size={12} color={C.muted}>{t('schoolSub')}</T>
-        </View>
-        <T size={18} color={C.gold}>→</T>
-      </Pressable>
-      <Row gap={10} style={{ justifyContent: 'space-between' }}>
-        <H size={24}>{t('cellarTitle')}</H>
-        <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
-      </Row>
-      {!list.length ? (
-        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
-          <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
-          <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
-        </View>
-      ) : null}
-      {/* moje analize: javno / privatno, sortiranje i filteri */}
-      <MyReviews key={podrumResets} />
-
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
       <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
@@ -177,7 +167,46 @@ function CellarTab() {
         />
         <T size={12} color={C.muted} center style={{ maxWidth: 320 }}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
+        {/* postavke su dugačke: na dnu čep kojim se „boca” opet zatvori (i stranica se vrati na vrh) */}
+        <Pressable onPress={closeSettings} accessibilityRole="button" accessibilityLabel={t('settingsClose')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 56, minWidth: 96, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+          <Svg width={30} height={34} viewBox="0 0 30 34">
+            <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={gold + '22'} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
+            <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
+          </Svg>
+          <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T>
+        </Pressable>
       </PourOut>
+      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <H size={21}>{t('schoolTitle')}</H>
+          <T size={12} color={C.muted}>{t('schoolSub')}</T>
+          {studied >= 60 ? <T size={12} color={C.gold} w={700}>{t('studyTime', { v: studyText(studied, lang) })}</T> : null}
+        </View>
+        <T size={18} color={C.gold}>→</T>
+      </Pressable>
+      {/* podsjetnik na dnevni kviz dok nije riješen */}
+      {quizLeft ? (
+        <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+          <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
+          <T size={16} color={C.gold}>→</T>
+        </TapRow>
+      ) : null}
+      <Row gap={10} style={{ justifyContent: 'space-between' }}>
+        <H size={24}>{t('cellarTitle')}</H>
+        <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
+      </Row>
+      {!list.length ? (
+        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
+          <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
+          <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
+        </View>
+      ) : null}
+      {/* moje analize: javno / privatno, sortiranje i filteri */}
+      <MyReviews key={podrumResets} />
+
     </BatonScroll>
     {/* upozorenje pri isključivanju pristupa pokretu: što se time gubi (i da pristup služi samo tome) */}
     <Modal visible={motionNote} transparent animationType="fade" onRequestClose={() => setMotionNote(false)}>

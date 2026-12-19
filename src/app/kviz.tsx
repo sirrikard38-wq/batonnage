@@ -9,6 +9,7 @@ import { Btn, H, Label, Row, T, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
+import { useStudyClock } from '../logic/study';
 import { useApp } from '../store';
 import { body, C, RIGHT } from '../theme';
 
@@ -16,6 +17,8 @@ import { body, C, RIGHT } from '../theme';
 export default function Kviz() {
   // povlačenje udesno: natrag
   useSwipeBack();
+  // i kviz je dio akademije: vrijeme u njemu se zbraja u vrijeme učenja
+  useStudyClock();
   const lines = useLines();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();

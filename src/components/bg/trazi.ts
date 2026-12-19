@@ -315,10 +315,12 @@ function session(): Session {
   const qs = q?.get('vino');
   const qv = (q?.get('dodatak') || (q?.get('tema') === 'jedna' ? 'mirno' : q?.get('tema'))) as Variant | null;
   const qm = q?.get('miris');
+  // oblik čaše je svaki put drugi: bira se među svima osim prošlog, pa su svi jednako česti
+  const lastKind = last.split('/')[0];
   const roll = (): Session => {
     const variant = qv && VARIANTS.includes(qv) ? qv : any(VARIANTS);
     return {
-      kind: qk && KINDS.includes(qk) ? qk : any(KINDS),
+      kind: qk && KINDS.includes(qk) ? qk : any(KINDS.filter((k) => k !== lastKind)),
       style: STYLES.find((x) => x.id === qs) || any(STYLES),
       variant,
       aroma: qm ? qm === '1' : variant !== 'miris' && Math.random() < 0.35,
@@ -334,6 +336,64 @@ function session(): Session {
     // ništa
   }
   return current;
+}
+
+// Čaša-gumb „Nova analiza”: oblik i vino biraju se pri svakom otvaranju aplikacije – svaki put drugi oblik,
+// svi oblici (i sve vrste vina) jednako često.
+const LAST_BTN = 'bt-gumb-casa';
+let btn: { kind: GlassKind; style: Style } | null = null;
+function buttonGlass() {
+  if (btn) return btn;
+  let last = '';
+  try {
+    last = window.localStorage.getItem(LAST_BTN) || '';
+  } catch {
+    // pohrana nedostupna – svejedno nasumično
+  }
+  const [lk, ls] = last.split('/');
+  btn = { kind: any(KINDS.filter((k) => k !== lk)), style: any(STYLES.filter((x) => x.id !== ls)) };
+  try {
+    window.localStorage.setItem(LAST_BTN, `${btn.kind}/${btn.style.id}`);
+  } catch {
+    // ništa
+  }
+  return btn;
+}
+/**
+ * Dvije čaše zrcalno kao na igraćoj karti, na prozirnoj podlozi: dolje uspravna živa čaša s vinom (stalno se
+ * lagano njiše i prati nagib mobitela; pjenušac ima mjehuriće), gore ista čaša naopako – samo obrub, bez vina.
+ * `hh` je visina jedne čaše, `gap` razmak među rubovima u sredini.
+ */
+export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string } {
+  const pick = buttonGlass();
+  const h = hh * 2 + gap;
+  const p = bigGlass(w, hh, pick.kind, LEVEL[pick.kind]);
+  // (čaša ispuni svoju polovicu: stopa na dnu, rub uz sredinu)
+  const sh = p.wine.shape;
+  p.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 6) / (sh.sl + sh.bh + 2));
+  p.fy = h - 3;
+  const bubbles = fizz();
+  return {
+    kind: pick.kind,
+    wine: pick.style.id,
+    draw(g, _w, _h, t, _tilt, dt) {
+      g.clearRect(0, 0, w, h);
+      const roll = ((readFullRoll() + 7 * Math.sin(t * 1.1) + 3 * Math.sin(t * 2.3 + 1)) * Math.PI) / 180;
+      const sub = dt > 0.045 ? 2 : 1;
+      for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1, 0, 0, roll);
+      paintGlass(g, p, t, pick.style.fill, pick.style.edge, 1, 0.9);
+      if (pick.style.fizz) bubbles(g, p, t, dt);
+      // gornja polovica: ista čaša okrenuta za pola kruga oko sredine, samo obrub
+      g.save();
+      g.translate(w / 2, h / 2);
+      g.rotate(Math.PI);
+      g.translate(-w / 2, -h / 2);
+      g.translate(p.fx, p.fy);
+      g.scale(p.S, p.S);
+      drawGlass(g, sh, 0.9, p.S);
+      g.restore();
+    },
+  };
 }
 
 /** Pozadina za Traži: čaša odabrana za ovo otvaranje aplikacije (`instant` za stranice otvorene iznad kartica). */

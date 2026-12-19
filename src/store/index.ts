@@ -265,6 +265,9 @@ type AppState = {
   setCurrencyCode: (c: CurrencyCode) => void;
   /** Dnevni kviz: odgovori za danas, rezultat i niz dana zaredom. */
   quiz: QuizState;
+  /** Ukupno vrijeme (s) provedeno u akademiji – lekcije i dnevni kviz. */
+  studySeconds: number;
+  addStudy: (seconds: number) => void;
   answerQuiz: (day: string, i: number, choice: number, correct: boolean, total: number) => void;
   /** Izgled ikone aplikacije: boja vina (bira se u Postavkama). */
   appIcon: WineType;
@@ -574,6 +577,8 @@ export const useApp = create<AppState>()(
         set({ currency });
       },
       quiz: { day: '', answers: [], score: 0, streak: 0, lastDone: null, best: 0 },
+      studySeconds: 0,
+      addStudy: (seconds) => set({ studySeconds: (get().studySeconds || 0) + seconds }),
       answerQuiz: (day, i, choice, correct, total) => {
         let q = get().quiz;
         if (q.day !== day) q = { ...q, day, answers: [], score: 0 };
@@ -644,7 +649,7 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }
   )
 );

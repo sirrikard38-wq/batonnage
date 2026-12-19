@@ -1,5 +1,6 @@
-// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza gore desno, dolje desno i uz lijevi
-// rub, s grančicama (gornja je desno, da ne prelazi preko naslova). Kad se sadržaj skrola, loza lagano zaostaje
+// Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza s grančicama uz rubove.
+// Raspored loza je pri svakom otvaranju aplikacije drugačiji (tri od šest mjesta uz rubove i u kutovima, svaka
+// druge veličine); mjesto uz naslov dolazi rjeđe i s manjom lozom. Kad se sadržaj skrola, loza lagano zaostaje
 // (paralaksa), a grane se povijaju u smjeru pomicanja kao na povjetarcu: prvo bliže korijenu, pa prema vrhu, i
 // nakon kratkog njihanja se smire.
 // Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
@@ -11,6 +12,52 @@ type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
 type Leaf = { ci: number; u: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number } | null; cover: number };
 type Bunch = { ci: number; u: number; x: number; y: number; n: number; life: Life; cover: number };
+
+// Mjesta s kojih loza može rasti: fx 0 lijevi / 1 desni rub, fy visina (udio zaslona), vd 1 raste prema dolje,
+// −1 prema gore; w koliko je često (mjesto lijevo ispod naslova rjeđe, i tamo je loza manja).
+type Spot = { id: string; fx: 0 | 1; fy: number; vd: 1 | -1; w: number; sc: [number, number] };
+const SPOTS: Spot[] = [
+  { id: 'gd', fx: 1, fy: 0.02, vd: 1, w: 1, sc: [0.7, 0.95] },
+  { id: 'sd', fx: 1, fy: 0.42, vd: 1, w: 1, sc: [0.55, 0.8] },
+  { id: 'dd', fx: 1, fy: 0.98, vd: -1, w: 1, sc: [0.65, 0.9] },
+  { id: 'dl', fx: 0, fy: 0.98, vd: -1, w: 1, sc: [0.65, 0.9] },
+  { id: 'sl', fx: 0, fy: 0.52, vd: 1, w: 1, sc: [0.5, 0.7] },
+  { id: 'gl', fx: 0, fy: 0.24, vd: 1, w: 0.4, sc: [0.42, 0.55] },
+];
+type Placed = { fx: 0 | 1; fy: number; dy: number; vd: 1 | -1; sc: number };
+const LAST_ARR = 'bt-loza';
+let arr: Placed[] | null = null;
+/** Raspored loza za ovo otvaranje aplikacije: tri mjesta, nasumično (ne isti raspored dvaput zaredom). */
+function arrangement(): Placed[] {
+  if (arr) return arr;
+  let last = '';
+  try {
+    last = window.localStorage.getItem(LAST_ARR) || '';
+  } catch {
+    // pohrana nedostupna – svejedno nasumično
+  }
+  const roll = () => {
+    const pool = [...SPOTS];
+    const out: Spot[] = [];
+    while (out.length < 3 && pool.length) {
+      const total = pool.reduce((sum, x) => sum + x.w, 0);
+      let k = Math.random() * total;
+      const i = pool.findIndex((x) => (k -= x.w) <= 0);
+      out.push(pool.splice(i < 0 ? 0 : i, 1)[0]);
+    }
+    return out;
+  };
+  let pick = roll();
+  const key = (x: Spot[]) => x.map((q) => q.id).sort().join('');
+  for (let i = 0; i < 4 && key(pick) === last; i++) pick = roll();
+  try {
+    window.localStorage.setItem(LAST_ARR, key(pick));
+  } catch {
+    // ništa
+  }
+  arr = pick.map((q) => ({ fx: q.fx, fy: q.fy, dy: (Math.random() - 0.5) * 60, vd: q.vd, sc: q.sc[0] + Math.random() * (q.sc[1] - q.sc[0]) }));
+  return arr;
+}
 
 // faze: 0 skriven, 1 raste, 2 stoji, 3 nestaje (blijedi), 4 pada
 const GROW = 3.2;
@@ -103,13 +150,9 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   shg.fillStyle = shGrad;
   shg.fillRect(0, 0, 160, 8);
 
-  // loze: gore desno (zrcalno, da ne prelazi preko naslova), dolje desno i jedna manja uz lijevi rub na sredini
-  const corners = [
-    { x0: w - 18, y0: 18, dir: -1, sc: 0.9 },
-    { x0: w - 18, y0: h - 60, dir: -1, sc: 0.8 },
-    { x0: 18, y0: h * 0.5, dir: 1, sc: 0.6 },
-  ];
-  const toScreen = (c: (typeof corners)[number], p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.sc * p[1]];
+  // loze: raspored odabran za ovo otvaranje aplikacije (dir: na koju stranu raste, vd: prema dolje ili prema gore)
+  const corners = arrangement().map((a) => ({ x0: a.fx ? w - 18 : 18, y0: Math.max(18, Math.min(h - 18, a.fy * h + a.dy)), dir: a.fx ? -1 : 1, vd: a.vd, sc: a.sc }));
+  const toScreen = (c: (typeof corners)[number], p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.vd * c.sc * p[1]];
   // pomak loze za skrolanje: odmak (paralaksa) koji polako sustiže sadržaj
   const off = corners.map(() => ({ dy: 0 }));
   // povjetarac: grane se povijaju u smjeru skrolanja; vjetar je opruga (malo se zanjiše pa smiri), a vrh
@@ -164,18 +207,18 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       const [x, y, ang] = along(u);
       const side = i % 2 ? 1 : -1;
       const [sx, sy] = toScreen(c, [x, y]);
-      const a = c.dir > 0 ? ang + side * 0.9 : Math.PI - ang - side * 0.9;
+      const a = c.vd * (c.dir > 0 ? ang + side * 0.9 : Math.PI - ang - side * 0.9);
       leaves.push({ ci, u, x: sx, y: sy, a, r: (11 + r() * 8) * c.sc, life: life(), fall: null, cover: 0 });
     });
     // listić na vrhu svake grančice (malo manji)
     for (const [x, y, b, u] of TWIG_TIPS) {
       const [sx, sy] = toScreen(c, [x, y]);
-      leaves.push({ ci, u: Math.min(1.2, u + 0.12), x: sx, y: sy, a: c.dir > 0 ? b : Math.PI - b, r: (8 + r() * 5) * c.sc, life: life(), fall: null, cover: 0 });
+      leaves.push({ ci, u: Math.min(1.2, u + 0.12), x: sx, y: sy, a: c.vd * (c.dir > 0 ? b : Math.PI - b), r: (8 + r() * 5) * c.sc, life: life(), fall: null, cover: 0 });
     }
     // grozdići vise s loze na dva mjesta
     [0.47, 0.83].forEach((u) => {
       const [x, y] = along(u);
-      const [sx, sy] = toScreen(c, [x, y + 6]);
+      const [sx, sy] = toScreen(c, [x, y + 6 * c.vd]);
       bunches.push({ ci, u, x: sx, y: sy, n: 6 + Math.floor(r() * 4), life: life(), cover: 0 });
     });
   });
@@ -270,25 +313,27 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       corners.forEach((c, ci) => {
         g.save();
         g.translate(c.x0, c.y0 + off[ci].dy);
-        g.scale(c.dir * c.sc, c.sc);
+        g.scale(c.dir * c.sc, c.vd * c.sc);
         g.rotate(Math.sin(t * 0.35 + c.dir) * 0.02);
+        // (povijanje je u pikselima zaslona prema dolje – u koordinatama loze ovisi o mjerilu i o tome raste li prema gore)
+        const vs = c.sc * c.vd;
         g.strokeStyle = accentRgba(0.5);
         g.lineWidth = 1.6;
         g.setLineDash([400]);
         g.lineDashOffset = 400 * (1 - grow);
-        g.stroke(vinePath(ci, c.sc));
+        g.stroke(vinePath(ci, vs));
         g.setLineDash([]);
         if (grow > 0.7) {
           g.globalAlpha = Math.min(1, (grow - 0.7) / 0.3);
           g.lineWidth = 1;
           g.strokeStyle = accentRgba(0.42);
-          g.stroke(twigPath(ci, c.sc));
+          g.stroke(twigPath(ci, vs));
           g.globalAlpha = 1;
           g.strokeStyle = accentRgba(0.5);
         }
         if (grow > 0.5) {
           // vitica (spirala) uz lozu – povija se zajedno s njom
-          const tb = bend(ci, 0.5) / c.sc;
+          const tb = bend(ci, 0.5) / vs;
           g.lineWidth = 1.1;
           g.beginPath();
           for (let q = 0; q < 30; q++) {

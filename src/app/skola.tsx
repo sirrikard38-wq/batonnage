@@ -15,6 +15,7 @@ import { openPage, pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { translate, useT } from '../i18n';
 import { today } from '../logic/quiz';
+import { studyText, useStudyClock } from '../logic/study';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 
@@ -52,6 +53,9 @@ const IDS = [...LESSONS.map((x) => x.id), ...EXTRA];
 export default function Skola() {
   // povlačenje udesno (ili s prve stranice dalje): natrag
   useSwipeBack();
+  // vrijeme provedeno u akademiji zbraja se dok je ova stranica otvorena (kako god se do nje došlo)
+  useStudyClock();
+  const studied = useApp((s) => s.studySeconds);
   const lines = useLines();
   const gold = useGold();
   const { t, lang } = useT();
@@ -101,7 +105,10 @@ export default function Skola() {
         <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
-        <Label>{t('schoolTitle').toUpperCase()}</Label>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Label>{t('schoolTitle').toUpperCase()}</Label>
+          <T size={12} color={C.muted}>{t('studyTime', { v: studyText(studied, lang) })}</T>
+        </View>
       </Row>
       {/* dnevni kviz: 5 pitanja iz Škole */}
       <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : gold, backgroundColor: pressed ? C.panel2 : C.panel })}>

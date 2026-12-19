@@ -20,6 +20,7 @@ function ensureCss() {
     '[data-edgeblur]{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);transition:opacity .45s ease-out}' +
     side('l', 'to right') +
     side('r', 'to left') +
+    side('b', 'to top') +
     '@media (prefers-reduced-motion: reduce){[data-edgeblur]{transition:none}}';
   document.head.appendChild(st);
 }
@@ -34,15 +35,11 @@ export function edgeLevel(dist: number): number {
 }
 
 /** Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun). Dodire propušta. */
-export function EdgeBlur({ side, level, width = 52 }: { side: 'l' | 'r'; level: number; width?: number }) {
+export function EdgeBlur({ side, level, width = 52 }: { side: 'l' | 'r' | 'b'; level: number; width?: number }) {
   if (WEB) ensureCss();
-  return (
-    <View
-      pointerEvents="none"
-      {...({ dataSet: { edgeblur: side } } as object)}
-      style={{ position: 'absolute', top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0, zIndex: 3, opacity: level }}
-    />
-  );
+  // 'b': donji rub okomitog popisa (ispod ima još sadržaja) – `width` je tada visina
+  const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0 };
+  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level }} />;
 }
 
 /** Vodoravni ScrollView sa zamućenim rubovima tamo gdje ima još sadržaja. */

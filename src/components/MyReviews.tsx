@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useTabVisits } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
 import { ITEM_BY_KEY, optionLabel, PRICES, WINE_TYPES } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
@@ -9,7 +11,7 @@ import { allWines, useApp } from '../store';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
-import { boxed, Chip, H, RatingTag, Row, T, TapRow, useGold, usePlain, useLines } from './ui';
+import { boxed, Chip, H, RatingTag, Row, T, TapRow, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
 // Popis vlastitih analiza (Podrum i kartica Analiza): Sve / Javno / Privatno, sortiranje, osnovni filteri,
@@ -40,16 +42,19 @@ function fval(k: FilterKey, x: Entry): string {
 
 export function MyReviews() {
   const { t, lang } = useT();
-  const gold = useGold();
   const plain = usePlain();
   const lines = useLines();
   const myReviews = useApp((s) => s.myReviews);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
   const setReviewPublic = useApp((s) => s.setReviewPublic);
-  const [vis, setVis] = useState<'all' | 'pub' | 'priv'>('all');
   const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'date', desc: true });
   const [open, setOpen] = useState(false);
+  // odabrano sortiranje se pri povratku na Podrum (nakon odlaska s njega) premjesti na početak reda –
+  // ne odmah pri odabiru, da red ne skače pod prstom
+  const visits = useTabVisits('podrum');
+  const [front, setFront] = useState<{ visit: number; k: SortKey }>({ visit: visits, k: 'date' });
+  if (front.visit !== visits) setFront({ visit: visits, k: sort.k });
   const [sel, setSel] = useState<Partial<Record<FilterKey, string[]>>>({});
   const [shown, setShown] = useState(30);
 
@@ -57,7 +62,6 @@ export function MyReviews() {
     const byId = new Map(allWines(myWines, catalog).map((w) => [w.id, w]));
     return myReviews.map((r) => ({ r, w: byId.get(r.wineId) })).filter((x): x is Entry => !!x.w);
   }, [myReviews, myWines, catalog]);
-  const nPub = rows.filter((x) => x.r.public).length;
 
   // ponuđene vrijednosti filtera: samo one koje se javljaju u mojim analizama
   const options = useMemo(() => {
@@ -82,7 +86,7 @@ export function MyReviews() {
   const nSel = Object.values(sel).reduce((a, l) => a + (l?.length || 0), 0);
 
   const list = useMemo(() => {
-    const f = rows.filter((x) => (vis === 'all' || (vis === 'pub') === x.r.public) && FILTERS.every(([k]) => !sel[k]?.length || sel[k]!.includes(fval(k, x))));
+    const f = rows.filter((x) => FILTERS.every(([k]) => !sel[k]?.length || sel[k]!.includes(fval(k, x))));
     const key = (x: Entry): number | string => {
       switch (sort.k) {
         case 'date': return x.r.updatedAt;
@@ -102,26 +106,53 @@ export function MyReviews() {
       const c = typeof ka === 'number' ? (ka as number) - (kb as number) : String(ka).localeCompare(String(kb), 'hr');
       return c * dir || b.r.updatedAt - a.r.updatedAt;
     });
-  }, [rows, vis, sel, sort]);
+  }, [rows, sel, sort]);
 
   const toggle = (k: FilterKey, v: string) => setSel((s) => ({ ...s, [k]: s[k]?.includes(v) ? s[k]!.filter((x) => x !== v) : [...(s[k] || []), v] }));
   const summary = (values: Record<string, string[]>) =>
     ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
 
   if (!rows.length) return null;
+  const pub = list.filter((x) => x.r.public);
+  const priv = list.filter((x) => !x.r.public);
+  const groups: ['public' | 'private', Entry[]][] = [['public', pub], ['private', priv]];
+  const row = ({ r, w }: Entry) => {
+        const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
+        const col = wineColour(w.type, (r.values.boja || [])[0]);
+        const tone = paletteFor(col, 1);
+        return (
+          <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+            <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+              <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
+            </View>
+            {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                <H size={19}>{w.name} {r.year}</H>
+                <RatingTag value={r.rating} />
+              </View>
+              <T size={12} color={C.muted}>{[w.producer, country(w), new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')].filter(Boolean).join(' · ')}</T>
+              {summary(r.values) ? <T size={12} color={tone.text} numberOfLines={1}>{summary(r.values)}</T> : null}
+            </View>
+            {/* javno ↔ privatno u svakom trenutku: oznaka uvijek svijetli u boji tog vina i kaže što je odabrano;
+                širinu drži dulja od dviju riječi (nevidljiva), pa je oznaka uvijek jednako dugačka */}
+            <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} {...({ dataSet: { solid: '1' } } as object)} style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: tone.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Text aria-hidden style={[body(700), { fontSize: 11, height: 0, opacity: 0 }]}>{t('public').length >= t('private').length ? t('public') : t('private')}</Text>
+              <Text style={[body(700), { fontSize: 11, color: tone.ink }]}>{r.public ? t('public') : t('private')}</Text>
+            </Pressable>
+          </TapRow>
+        );
+      };
   return (
     <View style={{ gap: 12 }}>
-      {/* javno / privatno */}
-      <Row gap={6} wrap>
-        <Chip small label={`${t('allShort')} · ${rows.length}`} on={vis === 'all'} onPress={() => setVis('all')} />
-        <Chip small label={`${t('public')} · ${nPub}`} on={vis === 'pub'} onPress={() => setVis('pub')} />
-        <Chip small label={`${t('private')} · ${rows.length - nPub}`} on={vis === 'priv'} onPress={() => setVis('priv')} />
-      </Row>
-      {/* sortiranje: dodir na odabrano okrene smjer */}
-      <View style={{ gap: 6 }}>
-        <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t('sortBy').toUpperCase()}</T>
-        <EdgeScroll contentContainerStyle={{ gap: 6 }}>
-          {SORTS.map(([k, l]) => (
+      {/* sortiranje, bez natpisa: znak poredanih crta pa mogućnosti; odabrana nosi strelicu smjera (dodir na nju
+          ga okrene), a nakon odlaska s Podruma i povratka stoji prva slijeva */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Svg width={18} height={18} viewBox="0 0 18 18" accessibilityLabel={t('sortBy')}>
+          <Path d="M2 4.5h14M2 9h9.5M2 13.5h5" stroke={C.muted} strokeWidth={1.7} strokeLinecap="round" fill="none" />
+        </Svg>
+        <EdgeScroll style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+          {[...SORTS.filter(([k]) => k === front.k), ...SORTS.filter(([k]) => k !== front.k)].map(([k, l]) => (
             <Chip key={k} small label={t(l) + (sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : '')} on={sort.k === k} onPress={() => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'date' || k === 'rating' || k === 'vintage' || k === 'price' }))} />
           ))}
         </EdgeScroll>
@@ -146,31 +177,16 @@ export function MyReviews() {
         </View>
       ) : null}
       {!list.length ? <T size={13} color={C.muted}>{t('noMatch')}</T> : null}
-      {list.slice(0, shown).map(({ r, w }) => {
-        const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
-        const col = wineColour(w.type, (r.values.boja || [])[0]);
-        return (
-          <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-            <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-              <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
-            </View>
-            {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <H size={19}>{w.name} {r.year}</H>
-                <RatingTag value={r.rating} />
-              </View>
-              <T size={12} color={C.muted}>{[w.producer, country(w), new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')].filter(Boolean).join(' · ')}</T>
-              {summary(r.values) ? <T size={12} color={paletteFor(col, 1).text} numberOfLines={1}>{summary(r.values)}</T> : null}
-            </View>
-            {/* javno ↔ privatno u svakom trenutku */}
-            <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: r.public ? gold : lines.chip, backgroundColor: r.public ? gold + '22' : 'transparent', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-              <Text style={[body(700), { fontSize: 11, color: r.public ? gold : C.muted }]}>{r.public ? t('public') : t('private')}</Text>
-            </Pressable>
-          </TapRow>
-        );
-      })}
-      {list.length > shown ? <Chip dashed label={t('showMore', { n: list.length - shown })} onPress={() => setShown(shown + 30)} /> : null}
+      {/* dvije skupine: javne pa privatne analize (oznaka uz analizu je premješta u drugu skupinu) */}
+      {groups.map(([key, items]) =>
+        items.length ? (
+          <View key={key} style={{ gap: 10 }}>
+            <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.6 }}>{t(key).toUpperCase()} · {items.length}</T>
+            {items.slice(0, shown).map(row)}
+          </View>
+        ) : null,
+      )}
+      {Math.max(pub.length, priv.length) > shown ? <Chip dashed label={t('showMore', { n: Math.max(0, pub.length - shown) + Math.max(0, priv.length - shown) })} onPress={() => setShown(shown + 30)} /> : null}
     </View>
   );
 }
