@@ -30,6 +30,11 @@ let listening = false;
 let orientAt = 0;
 let motionAt = 0;
 let granted = false;
+// Ubrzanje mobitela bez gravitacije (m/s²) u koordinatama zaslona: x udesno, z iz zaslona prema korisniku.
+// Kad se mobitel vrti u malom krugu (kao čaša u ruci), ono se vrti – vino u čaši se tada zavrti.
+let accX = 0;
+let accZ = 0;
+let accAt = 0;
 
 /** Što ne valja s nagibom (za kratku poruku korisniku): iPhone ga je zabranio ili ga je dopustio, a podaci ne stižu. */
 export type TiltProblem = 'denied' | 'silent' | null;
@@ -111,6 +116,16 @@ const onOrient = (e: DeviceOrientationEvent) => {
 // Rezerva: ako preglednik ne šalje orijentaciju, smjer gore se čita iz ubrzanja s gravitacijom.
 // (iPhone i Android imaju suprotne predznake – mobitel se drži vrhom prema gore, pa se to izjednači.)
 const onMotion = (e: DeviceMotionEvent) => {
+  // ubrzanje bez gravitacije (za vrtnju vina) – i kad orijentacija stiže zasebno
+  const la = e.acceleration;
+  if (la && la.x != null && la.z != null) {
+    const [lx] = toScreen(la.x, la.y ?? 0);
+    // (iPhone javlja suprotne predznake od Androida, kao i kod gravitacije niže)
+    const flip = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent) ? -1 : 1;
+    accX = lx * flip;
+    accZ = la.z * flip;
+    accAt = Date.now();
+  }
   const a = e.accelerationIncludingGravity;
   if (!a || a.x == null || a.y == null) return;
   motionAt = Date.now();
@@ -329,6 +344,15 @@ export function readFullRoll(): number {
 /** Isti okret bez izglađivanja – kamo mobitel stvarno gleda upravo sada. */
 export function readFullRollRaw(): number {
   return fullTarget;
+}
+
+/**
+ * Ubrzanje mobitela bez gravitacije (m/s²): x udesno po zaslonu, z iz zaslona prema korisniku. Zastario
+ * podatak (senzor šuti ili nije dopušten) je 0 – vino tada samo prati nagib.
+ */
+export function readAccel(): { x: number; z: number } {
+  if (!accAt || Date.now() - accAt > 300) return { x: 0, z: 0 };
+  return { x: accX, z: accZ };
 }
 
 /** Koliko se brzo mobitel upravo naginje oko osi kroz zaslon (°/s; mirno držanje je blizu 0, brzo njihanje preko 100). */

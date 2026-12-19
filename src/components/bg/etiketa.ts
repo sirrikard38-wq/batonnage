@@ -1,6 +1,6 @@
 // Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza s grančicama uz rubove.
-// Raspored loza je pri svakom otvaranju aplikacije drugačiji (tri od šest mjesta uz rubove i u kutovima, svaka
-// druge veličine); mjesto uz naslov dolazi rjeđe i s manjom lozom. Kad se sadržaj skrola, loza lagano zaostaje
+// Raspored loza je pri svakom otvaranju aplikacije drugačiji (tri do pet od šest mjesta uz rubove i u kutovima,
+// svaka druge veličine); mjesto uz naslov dolazi rjeđe i s manjom lozom. Kad se sadržaj skrola, loza lagano zaostaje
 // (paralaksa), a grane se povijaju u smjeru pomicanja kao na povjetarcu: prvo bliže korijenu, pa prema vrhu, i
 // nakon kratkog njihanja se smire.
 // Život je spor i tih, da pozadina ostane pozadina: listići polako narastu, neko vrijeme stoje, pa
@@ -27,7 +27,7 @@ const SPOTS: Spot[] = [
 type Placed = { fx: 0 | 1; fy: number; dy: number; vd: 1 | -1; sc: number };
 const LAST_ARR = 'bt-loza';
 let arr: Placed[] | null = null;
-/** Raspored loza za ovo otvaranje aplikacije: tri mjesta, nasumično (ne isti raspored dvaput zaredom). */
+/** Raspored loza za ovo otvaranje aplikacije: tri, četiri ili pet mjesta, nasumično (ne isti raspored dvaput zaredom). */
 function arrangement(): Placed[] {
   if (arr) return arr;
   let last = '';
@@ -36,10 +36,12 @@ function arrangement(): Placed[] {
   } catch {
     // pohrana nedostupna – svejedno nasumično
   }
+  // koliko loza ovaj put: tri, četiri ili pet (jednako često)
+  const count = 3 + Math.floor(Math.random() * 3);
   const roll = () => {
     const pool = [...SPOTS];
     const out: Spot[] = [];
-    while (out.length < 3 && pool.length) {
+    while (out.length < count && pool.length) {
       const total = pool.reduce((sum, x) => sum + x.w, 0);
       let k = Math.random() * total;
       const i = pool.findIndex((x) => (k -= x.w) <= 0);

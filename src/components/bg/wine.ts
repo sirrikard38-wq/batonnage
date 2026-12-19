@@ -111,13 +111,33 @@ export type Wine = {
   fast: number;
   /** Dodatno vrijeme sitnih valova skupljeno dok je vino ubrzano (da i oni tada idu brže). */
   tw: number;
+  /**
+   * Vrtnja kao čaša u ruci: vodoravno njihanje vina u dvije osi (x lijevo-desno po zaslonu, z prema korisniku i
+   * od njega; kut nagiba površine u radijanima i brzine). Njihanje u x vidi se kao nagib površine; kad se njihanje
+   * vrti (mobitel ide u malom krugu), vino se zavrti.
+   */
+  sw: { x: number; z: number; vx: number; vz: number };
+  /** Koliko se vino vrti (0 = mirno, 1 = jako), glatko. */
+  spin: number;
+  /** Nagib površine za crtanje i gravitaciju: nagib čaše + njihanje od vrtnje (radijani). */
+  ea: number;
+  /** Tanki sloj vina na stijenci nakon vrtnje: koliko ga ima (0–1), dokle se vino popelo (jedinice čaše iznad
+   *  površine) i koliko je sekundi prošlo otkad se vino smirilo (−1 dok se vrti). */
+  film: number;
+  climb: number;
+  calmFor: number;
+  /** Suze koje cure iz sloja: položaj (0–1 preko otvora), kad je krenula, brzina i debljina. */
+  legs: { u: number; born: number; v: number; w: number }[];
 };
+
+const LEGS = 9;
+const makeLegs = () => Array.from({ length: LEGS }, (_, i) => ({ u: (i + 0.5) / LEGS + (Math.random() - 0.5) * 0.06, born: -1, v: 10 + Math.random() * 8, w: 1 + Math.random() * 0.9 }));
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0 };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0, sw: { x: 0, z: 0, vx: 0, vz: 0 }, spin: 0, ea: 0, film: 0, climb: 0, calmFor: -1, legs: makeLegs() };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
@@ -165,7 +185,19 @@ const FAST_FADE = 0.5;
  * kad se mobitel brzo nagne ili zanjiše, vino nakratko poteče brže – ide za stvarnim nagibom i ljulja se u bržem
  * ritmu – pa se za manje od sekunde vrati u svoje lagano njihanje.
  */
-export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0, rate = 0, rawRoll = roll) {
+// Vrtnja: vlastita frekvencija vodoravnog njihanja (rad/s, ~1,1 Hz), prigušenje, koliko ubrzanje (u g) nagne
+// površinu, najveći nagib od njihanja (rad), kutni zamah pri kojem je vrtnja puna, koliko se vino pri punoj vrtnji
+// popne uz stijenku (dio visine od površine do ruba), dubina vrtloga (jedinice čaše) i trajanje cijeđenja sloja (s).
+const SW_W = 7;
+const SW_Z = 0.09;
+const SW_G = 1;
+const SW_MAX = 0.55;
+const SW_SPIN = 0.6;
+const CLIMB = 0.75;
+const DIP = 10;
+const DRAIN = 8;
+
+export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0, rate = 0, rawRoll = roll, ax = 0, az = 0) {
   const h0 = Math.min(dt, 0.05);
   const want = Math.max(0, Math.min(1, (rate - FAST_FROM) / (FAST_FULL - FAST_FROM)));
   if (want > w.fast) w.fast += (want - w.fast) * Math.min(1, h0 * 14);
@@ -218,8 +250,53 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
     w.ang.a = Math.sign(w.ang.a) * crit;
     if (w.ang.v * w.ang.a > 0) w.ang.v = 0;
   }
+  // Vrtnja (kao čaša u ruci): vodoravno ubrzanje mobitela njiše vino u dvije osi. Vino zaostaje za čašom
+  // (tromost), pa se pri guranju u stranu popne uz suprotnu stijenku; kad mobitel ide u malom krugu, njihanje se
+  // vrti i vino se zavrti – penje se uz stijenke, a kad se smiri, ostane tanak sloj iz kojeg cure suze.
+  const sw = w.sw;
+  const bx = sw.vx;
+  const parts = Math.max(1, Math.ceil(h0 / 0.008));
+  const hq = h0 / parts;
+  for (let k = 0; k < parts; k++) {
+    sw.vx += (-SW_W * SW_W * (sw.x + (ax / 9.81) * SW_G) - 2 * SW_Z * SW_W * sw.vx) * hq;
+    sw.vz += (-SW_W * SW_W * (sw.z + (az / 9.81) * SW_G) - 2 * SW_Z * SW_W * sw.vz) * hq;
+    sw.x += sw.vx * hq;
+    sw.z += sw.vz * hq;
+  }
+  const rr = Math.hypot(sw.x, sw.z);
+  if (rr > SW_MAX) {
+    const k = SW_MAX / rr;
+    sw.x *= k;
+    sw.z *= k;
+    sw.vx *= k;
+    sw.vz *= k;
+  }
+  // koliko se vino vrti: kutni zamah njihanja (njihanje tamo-amo ga nema, kruženje ga ima)
+  const spinTo = Math.min(1, Math.abs(sw.x * sw.vz - sw.z * sw.vx) / SW_SPIN);
+  w.spin += (spinTo - w.spin) * Math.min(1, h0 * (spinTo > w.spin ? 5 : 2.6));
+  if (w.spin < 0.003) w.spin = 0;
+  // sloj na stijenci: dok se vino vrti, penje se i ostaje (najviše koliko se popelo); kad se smiri, cijedi se
+  const toRim = Math.max(0, w.c - w.shape.rimY - 3);
+  if (w.spin > 0.3) {
+    w.climb = Math.max(w.climb, Math.min(toRim, w.spin * CLIMB * toRim));
+    w.film = Math.min(1, w.film + h0 * 3 * w.spin);
+    w.calmFor = -1;
+  } else if (w.film > 0) {
+    if (w.calmFor < 0) {
+      w.calmFor = 0;
+      for (const l of w.legs) l.born = -1;
+    }
+    w.calmFor += h0;
+    w.film = Math.max(0, 1 - w.calmFor / DRAIN);
+    if (w.film === 0) {
+      w.climb = 0;
+      w.calmFor = -1;
+    }
+  }
+  // nagib površine za crtanje i gravitaciju: nagib čaše + njihanje (nikad preko ruba)
+  w.ea = Math.max(-crit, Math.min(crit, w.ang.a + sw.x));
   // promjena kutne brzine gura valove
-  const kick = (w.ang.v - before) * wave;
+  const kick = (w.ang.v - before + (sw.vx - bx) * 0.6) * wave;
   const n = w.wh.length;
   for (let i = 0; i < n; i++) w.wv[i] += -kick * (i / (n - 1) - 0.5) * 6;
   // (ubrzano vino računa se u više kraćih koraka, da valovi ostanu mirni)
@@ -240,8 +317,8 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
     w.wv[i] = Math.max(-14, Math.min(14, w.wv[i]));
   }
   // gravitacija na zaslonu i položaj površine za zadanu količinu (raspolavljanjem)
-  w.gx = Math.sin(w.ang.a);
-  w.gy = Math.cos(w.ang.a);
+  w.gx = Math.sin(w.ea);
+  w.gy = Math.cos(w.ea);
   let lo = Infinity;
   let hi = -Infinity;
   for (const p of w.shape.bowl) {
@@ -295,8 +372,8 @@ const RAW = new Float32Array(128);
 export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1) {
   const s = w.shape;
   // koliko posuda seže uz površinu: površina se crta točno preko posude, pa se vino nigdje ne odreže
-  const ex = Math.cos(w.ang.a);
-  const ey = -Math.sin(w.ang.a);
+  const ex = Math.cos(w.ea);
+  const ey = -Math.sin(w.ea);
   let x0 = Infinity;
   let x1 = -Infinity;
   for (const p of s.bowl) {
@@ -310,18 +387,23 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   g.clip(pathOf(s));
   // ishodište na površini, os y prema stvarnom dolje
   g.translate(w.gx * w.c, w.gy * w.c);
-  g.rotate(-w.ang.a);
+  g.rotate(-w.ea);
   const n = w.wh.length;
   const X = (i: number) => x0 + (i / (n - 1)) * (x1 - x0);
   // što je vino bliže rubu, to su valovi manji: uz sam rub površina je ravna i dotiče samo kut ruba
-  const room = Math.max(0, Math.min(1, (w.crit.a - Math.abs(w.ang.a)) / 0.35));
+  const room = Math.max(0, Math.min(1, (w.crit.a - Math.abs(w.ea)) / 0.35));
   const calm = room * room * (3 - 2 * room);
-  for (let i = 0; i < n; i++) RAW[i] = (-w.wh[i] * 10 * waveAmp + Math.sin((t + w.tw) * 1.3 + i * 0.5) * 0.8) * calm;
+  // vrtlog: dok se vino vrti, uz stijenke je više, a u sredini niže (prosjek ostaje isti)
+  const dip = w.spin * DIP;
+  for (let i = 0; i < n; i++) {
+    const q = (2 * i) / (n - 1) - 1;
+    RAW[i] = (-w.wh[i] * 10 * waveAmp + Math.sin((t + w.tw) * 1.3 + i * 0.5) * 0.8 - dip * (q * q - 1 / 3)) * calm;
+  }
   // Površina se nigdje u otvoru čaše ne smije dići iznad crte ruba – inače bi je rub „odrezao”. Zato se svi
   // valovi zajedno smanje (isti oblik, samo niži) točno toliko da najviša točka ostane ispod ruba; i pri
   // najjačem drmanju vino najviše dotakne rub u jednoj točki.
-  const sa = Math.sin(w.ang.a);
-  const ca = Math.cos(w.ang.a);
+  const sa = Math.sin(w.ea);
+  const ca = Math.cos(w.ea);
   const ox = w.gx * w.c;
   const oy = w.gy * w.c;
   const lim = s.rimY + 0.5;
@@ -355,6 +437,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   w.wf = f < w.wf ? f : Math.min(f, w.wf + 0.05);
   const wf = w.wf;
   const y = (i: number) => RAW[i] * wf;
+  drawFilm(g, w, fill, t, x0, x1, n, y);
   g.beginPath();
   g.moveTo(x0, 4000);
   for (let i = 0; i < n; i++) g.lineTo(X(i), y(i));
@@ -370,6 +453,86 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   g.strokeStyle = edge;
   g.lineWidth = 1.2 / scale;
   g.stroke();
+  g.restore();
+}
+
+/**
+ * Sloj vina na stijenci nakon vrtnje (g je na površini, os y prema stvarnom dolje): od mjesta do kojeg se vino
+ * popelo do površine. Kad se vino smiri, gornji rub sloja se spušta, na njemu se skupe lukovi, a iz njih cure suze
+ * natrag u vino – kao u pravoj čaši.
+ */
+function drawFilm(g: CanvasRenderingContext2D, w: Wine, fill: string, t: number, x0: number, x1: number, n: number, y: (i: number) => number) {
+  if (w.film <= 0 || w.climb <= 1) return;
+  const u = w.calmFor < 0 ? 0 : Math.min(1, w.calmFor / DRAIN);
+  const top = -w.climb * (1 - Math.pow(u, 1.5));
+  if (top > -1.5) return;
+  const X = (i: number) => x0 + (i / (n - 1)) * (x1 - x0);
+  // površina na mjestu x (između točaka valova)
+  const ySurf = (x: number) => {
+    const f = Math.max(0, Math.min(n - 1, ((x - x0) / (x1 - x0)) * (n - 1)));
+    const i = Math.min(n - 2, Math.floor(f));
+    return y(i) + (y(i + 1) - y(i)) * (f - i);
+  };
+  const L = w.legs;
+  const lx = (k: number) => x0 + L[k].u * (x1 - x0);
+  const draining = w.calmFor > 0.6 && top < -6;
+  g.save();
+  g.fillStyle = fill;
+  g.strokeStyle = fill;
+  const fa = Math.pow(1 - u, 0.6) * Math.min(1, w.film * 3);
+  g.globalAlpha = 0.24 * fa;
+  g.beginPath();
+  g.moveTo(x0, top);
+  if (draining) {
+    // gornji rub sloja: lukovi („prozori”) između suza
+    for (let k = 0; k < L.length; k++) {
+      if (!k) g.lineTo(lx(k), top + 1.5);
+      else g.quadraticCurveTo((lx(k - 1) + lx(k)) / 2, top - 2.6, lx(k), top + 1.5);
+    }
+  }
+  g.lineTo(x1, top);
+  for (let i = n - 1; i >= 0; i--) g.lineTo(X(i), y(i));
+  g.closePath();
+  g.fill();
+  // gornji rub sloja (do kuda se vino popelo) – jasno vidljiva tanka crta, s lukovima dok se cijedi
+  g.globalAlpha = 0.55 * fa;
+  g.lineWidth = 1.1;
+  g.beginPath();
+  g.moveTo(x0, top);
+  if (draining) {
+    for (let k = 0; k < L.length; k++) {
+      if (!k) g.lineTo(lx(k), top + 1.5);
+      else g.quadraticCurveTo((lx(k - 1) + lx(k)) / 2, top - 2.6, lx(k), top + 1.5);
+    }
+  }
+  g.lineTo(x1, top);
+  g.stroke();
+  if (draining) {
+    g.globalAlpha = 0.5 * Math.pow(1 - u, 0.4);
+    g.lineCap = 'round';
+    for (let k = 0; k < L.length; k++) {
+      const l = L[k];
+      if (l.born < 0) l.born = t + Math.random() * 1.2;
+      const age = t - l.born;
+      if (age < 0) continue;
+      const x = lx(k);
+      const tip = top + 2 + l.v * age * (1 + age * 0.08);
+      // suza stigla do vina: stopi se, a s ruba sloja (dok ga ima) krene nova
+      if (tip >= ySurf(x) - 1) {
+        l.born = t + 0.3 + Math.random() * 1.2;
+        continue;
+      }
+      const sway = Math.sin(k * 1.7 + age * 0.9) * 0.8;
+      g.lineWidth = l.w * 0.9;
+      g.beginPath();
+      g.moveTo(x, top + 1);
+      g.quadraticCurveTo(x + sway, (top + tip) / 2, x + sway * 0.6, tip - l.w);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(x + sway * 0.6, tip, l.w * 0.9, l.w * 1.3, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
   g.restore();
 }
 

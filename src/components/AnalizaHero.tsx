@@ -1,44 +1,108 @@
-import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
-import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
-import { body, C, HEAD_FAMILY, mix } from '../theme';
+import { body, C, head, HEAD_FAMILY, mix } from '../theme';
 import { glassCardScene } from './bg/trazi';
-import { FAST, onFrames } from './frameClock';
-import { LiquidPause, useLiquidClock } from './liquid';
+import { onFrames } from './frameClock';
+import { LiquidPause } from './liquid';
 import { usePal } from './ui';
 
-// Kartica Analiza: naslov (Andersenovo gravirano prvo slovo, a ostatak staklenim slovima u kojima je vino) i „karta”
-// s dvije čaše – gore naopaka (samo obrub) za skeniranje etikete, dolje uspravna s vinom za novu analizu.
+// Kartica Analiza: naslov staklenim slovima u kojima je vino i „karta” s dvije čaše – gore naopaka za skeniranje
+// etikete, dolje uspravna s vinom za novu analizu.
 
 /**
  * Naslov staklenim slovima; u slovima je vino u boji teme, s površinom koja se lagano njiše.
+ * Na webu se crtež složi jednom, a val vina se pomiče izravno (u punom ritmu zaslona, bez ponovnog slaganja), pa
+ * teče glatko. Slova su jasna: čvrst svijetli rub stakla, odsjaj samo pri vrhu (bez izmaglice preko vina).
  * `style` se dodaje stilu omotača (npr. mjesto u retku). `hidden`: naslov je samo dio većeg naslova – nema svoju
  * ulogu ni natpis i skriven je od čitača zaslona, da se naslov ne pročita dvaput.
  */
 export function GlassTitle({ text, size = 54, style, hidden = false }: { text: string; size?: number; style?: StyleProp<ViewStyle>; hidden?: boolean }) {
   const pal = usePal();
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const host = useRef<React.ComponentRef<typeof View>>(null);
+  const paused = useContext(LiquidPause);
+  const pausedRef = useRef(paused);
+  const run = useRef<{ start: () => void; stop: () => void } | null>(null);
   const [w, setW] = useState(0);
-  const t = useLiquidClock(true);
-  const base = size * 0.92; // osnovna crta slova
-  const capH = size * 0.7;
   const H = Math.round(size * 1.22);
-  // razina vina: oko 58 % visine slova
-  const level = base - capH * 0.58;
-  const amp = size / 34;
-  let wave = '';
-  for (let x = 0; x <= w + 6; x += 6) {
-    const y = level + amp * Math.sin(x * 0.045 + t * 1.6) + amp * 0.5 * Math.sin(x * 0.11 - t * 1.1);
-    wave += (wave ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(2);
-  }
   const wine = pal.sel;
-  const letters = (extra: object) => (
-    <SvgText x={0} y={base} fontSize={size} fontFamily={HEAD_FAMILY} {...extra}>
-      {text}
-    </SvgText>
-  );
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !w) return;
+    const el = host.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const uid = 'gt' + Math.random().toString(36).slice(2, 9);
+    const mk = (tag: string, attrs: Record<string, string | number>, parent?: Element) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k of Object.keys(attrs)) e.setAttribute(k, String(attrs[k]));
+      if (parent) parent.appendChild(e);
+      return e;
+    };
+    const base = size * 0.92; // osnovna crta slova
+    const capH = size * 0.7;
+    const level = base - capH * 0.58; // razina vina: oko 58 % visine slova
+    const amp = size / 34;
+    const svg = mk('svg', { width: w, height: H, viewBox: `0 0 ${w} ${H}`, 'aria-hidden': 'true' });
+    (svg as SVGSVGElement).style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;overflow:visible';
+    const defs = mk('defs', {}, svg);
+    const letters = (parent: Element, attrs: Record<string, string | number>) => {
+      const t = mk('text', { x: 0, y: base, 'font-size': size, 'font-family': HEAD_FAMILY, 'text-rendering': 'geometricPrecision', ...attrs }, parent);
+      t.textContent = text;
+      return t;
+    };
+    letters(mk('clipPath', { id: uid + 'c' }, defs), {});
+    const gw = mk('linearGradient', { id: uid + 'w', x1: 0, y1: level - amp * 2, x2: 0, y2: base + 4, gradientUnits: 'userSpaceOnUse' }, defs);
+    mk('stop', { offset: 0, 'stop-color': mix(wine, '#FFFFFF', 0.12) }, gw);
+    mk('stop', { offset: 0.4, 'stop-color': wine }, gw);
+    mk('stop', { offset: 1, 'stop-color': mix(wine, '#000000', 0.28) }, gw);
+    const gs = mk('linearGradient', { id: uid + 's', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    mk('stop', { offset: 0, 'stop-color': '#FFFFFF', 'stop-opacity': 0.26 }, gs);
+    mk('stop', { offset: 0.42, 'stop-color': '#FFFFFF', 'stop-opacity': 0 }, gs);
+    // staklo: lagana ispuna, da se vidi oblik slova i iznad vina
+    letters(svg, { fill: '#FFFFFF', 'fill-opacity': 0.1 });
+    // vino unutar slova, s tankom svijetlom crtom površine
+    const inside = mk('g', { 'clip-path': `url(#${uid}c)` }, svg);
+    const body = mk('path', { fill: `url(#${uid}w)` }, inside);
+    const line = mk('path', { fill: 'none', stroke: '#FFFFFF', 'stroke-opacity': 0.5, 'stroke-width': 1 }, inside);
+    // odsjaj pri vrhu i čvrst rub stakla
+    letters(svg, { fill: `url(#${uid}s)`, stroke: '#F7EEDF', 'stroke-width': 1.15, 'stroke-opacity': 0.92, 'stroke-linejoin': 'round' });
+    el.appendChild(svg);
+    const paint = (now: number) => {
+      const t = now / 1000;
+      let d = '';
+      for (let x = 0; x <= w + 6; x += 4) {
+        const y = level + amp * Math.sin(x * 0.045 + t * 1.6) + amp * 0.5 * Math.sin(x * 0.11 - t * 1.1);
+        d += (d ? 'L' : 'M') + x + ' ' + y.toFixed(2);
+      }
+      line.setAttribute('d', d);
+      body.setAttribute('d', `${d}L${w + 6} ${H}L0 ${H}Z`);
+    };
+    paint(performance.now());
+    let off: (() => void) | null = null;
+    run.current = {
+      start: () => {
+        if (!off) off = onFrames(0, paint);
+      },
+      stop: () => {
+        off?.();
+        off = null;
+      },
+    };
+    if (!pausedRef.current) run.current.start();
+    return () => {
+      run.current?.stop();
+      run.current = null;
+      svg.remove();
+    };
+  }, [w, H, size, text, wine]);
+  // val se miče samo dok se kartica gleda
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (paused) run.current?.stop();
+    else run.current?.start();
+  }, [paused]);
   return (
     <View
+      ref={host}
       accessibilityRole={hidden ? undefined : 'header'}
       accessibilityLabel={hidden ? undefined : text}
       accessibilityElementsHidden={hidden}
@@ -47,33 +111,7 @@ export function GlassTitle({ text, size = 54, style, hidden = false }: { text: s
       onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
       style={[{ height: H, alignSelf: 'stretch' }, style]}
     >
-      {w ? (
-        <Svg width={w} height={H} pointerEvents="none">
-          <Defs>
-            <ClipPath id={`gt${id}`}>{letters({})}</ClipPath>
-            <LinearGradient id={`gw${id}`} x1="0" y1={String(level - amp * 2)} x2="0" y2={String(base + 4)} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={mix(wine, '#FFFFFF', 0.25)} />
-              <Stop offset="0.35" stopColor={wine} />
-              <Stop offset="1" stopColor={mix(wine, '#000000', 0.35)} />
-            </LinearGradient>
-            <LinearGradient id={`gs${id}`} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.32} />
-              <Stop offset="0.45" stopColor="#FFFFFF" stopOpacity={0.04} />
-              <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0.14} />
-              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.02} />
-            </LinearGradient>
-          </Defs>
-          {/* staklo: jedva vidljiva ispuna */}
-          {letters({ fill: '#FFFFFF', fillOpacity: 0.07 })}
-          {/* vino unutar slova */}
-          <G clipPath={`url(#gt${id})`}>
-            <Path d={`${wave} L${w + 6} ${H} L0 ${H} Z`} fill={`url(#gw${id})`} />
-            <Path d={wave} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.1} />
-          </G>
-          {/* odsjaj i rub stakla preko vina */}
-          {letters({ fill: `url(#gs${id})`, stroke: '#FFFFFF', strokeWidth: 1.1, strokeOpacity: 0.6 })}
-        </Svg>
-      ) : null}
+      {Platform.OS !== 'web' ? <Text style={[head, { fontSize: size, color: C.text }]}>{text}</Text> : null}
     </View>
   );
 }
@@ -98,7 +136,8 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
     const cv = document.createElement('canvas');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // (oštro i na iPhoneu: puna gustoća zaslona – platno je malo)
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(width * dpr);
     cv.height = Math.round(h * dpr);
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
@@ -121,7 +160,8 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
       start: () => {
         if (off) return;
         drawn = 0;
-        off = onFrames(FAST, paint);
+        // u punom ritmu zaslona (vino je tekuće, mora teći glatko – 30 sličica u sekundi trza)
+        off = onFrames(0, paint);
       },
       stop: () => {
         off?.();

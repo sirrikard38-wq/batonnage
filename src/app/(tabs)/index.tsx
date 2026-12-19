@@ -287,9 +287,9 @@ function ReviewTab() {
     if (p.vh !== undefined) setVh(Math.round(p.vh));
     setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
   }, []);
-  // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje točno u sredini zaslona: sredina karte – mjesto gdje se
-  // rubovi čaša susreću – je na pola visine zaslona. Naslov je iznad, započete analize odmah ispod. Čaše su što veće
-  // (najviše 128), ali tako da karta stane ispod naslova; na niskom zaslonu se smanje (najmanje 84).
+  // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje oko sredine zaslona, vodoravno točno u sredini; naslov je
+  // iznad, započete analize ispod. Čaše su što veće (najviše 128), ali tako da karta stane ispod naslova; na niskom
+  // zaslonu se smanje (najmanje 84).
   // (karta = natpis 30 + čaša + razmak 16 + čaša + natpis 30, pa je pola karte čaša + 38)
   const screenH = useWindowDimensions().height;
   const [titleH, setTitleH] = useState(118);
@@ -300,7 +300,10 @@ function ReviewTab() {
   const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
   const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
   const glassH = Math.max(84, Math.min(128, roomAbove, roomBelow));
-  const cardGap = Math.max(10, Math.round(screenH / 2 - (glassH + 38) - titleBottom));
+  // Karta je malo iznad sredine zaslona: razmak od naslova je pola onoga koji bi bio da je karta točno u sredini
+  // (bliže riječi „Analiza”), a do „Nastavi analizu” ostaje jasan razmak.
+  const cardGap = Math.max(12, Math.round((screenH / 2 - (glassH + 38) - titleBottom) / 2));
+  const draftsGap = Math.round(Math.max(28, Math.min(56, screenH * 0.05)));
   // gravirano prvo slovo naslova „Nastavi analizu” iscrta se pri svakom povratku na karticu i kad uvod završi
   // (dotad bi se crtalo ispod uvoda, pa se ne bi vidjelo)
   const introN = useIntroDone();
@@ -348,11 +351,13 @@ function ReviewTab() {
             </View>
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
-            <StartedDrafts onOpen={openDraft} replay={visits + introN} />
+            <View style={{ marginTop: draftsGap }}>
+              <StartedDrafts onOpen={openDraft} replay={visits + introN} />
+            </View>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, busy, scanMsg, scan, measure, visits, introN],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN],
   );
 
   return (

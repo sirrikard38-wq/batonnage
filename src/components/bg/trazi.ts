@@ -4,7 +4,7 @@
 //  · vrsta vina (crno, bijelo, rosé, pjenušavo s mjehurićima, desertno),
 //  · dodatak (mirno, valovi, miris koji se diže, talog, čaša koja se nacrta jednom crtom);
 // miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
-import { readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
+import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { accentRgba, layer, rnd, Scene } from './common';
 import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
 
@@ -376,31 +376,20 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   p.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 5) / (sh.sl + sh.bh + FOOT + 2));
   p.fy = h - FOOT * p.S - 1.5;
   const bubbles = fizz();
-  let nudge = 0.8;
-  let stir = 0;
   return {
     kind: pick.kind,
     wine: pick.style.id,
     draw(g, _w, _h, t, _tilt, dt) {
       g.clearRect(0, 0, w, h);
-      // Vino se ne ljulja ravnomjerno (to izgleda kruto), nego kao kad se čaša povremeno lagano trzne: zaleti se
-      // na jednu stranu, prebaci, vrati i smiri – brzo dok je uzburkano, sve sporije kako se smiruje – a po
-      // površini idu valovi. Između trzaja samo sitno treperi. Prati i nagib mobitela.
-      nudge -= dt;
-      if (nudge <= 0 && dt > 0) {
-        nudge = 2.2 + Math.random() * 2.8;
-        const dir = Math.random() < 0.5 ? -1 : 1;
-        const force = 1.3 + Math.random() * 1.5;
-        p.wine.ang.v += dir * force;
-        // val krene od stijenke prema kojoj je vino poletjelo
-        const n = p.wine.wv.length;
-        for (let i = 0; i < n; i++) p.wine.wv[i] += -dir * force * Math.sin((i / (n - 1) - 0.5) * Math.PI) * 1.8;
-        stir = 5;
-      }
-      stir *= Math.exp(-dt / 0.7);
+      // Vino se ponaša kao u čaši u ruci: prati nagib mobitela, zaostaje kad se mobitel pomakne u stranu, a kad
+      // se mobitel vrti u malom krugu, zavrti se – popne se uz stijenke, pa se cijedi natrag i ostavi suze. Kad
+      // mobitel miruje, površina samo sitno treperi (bez nasumičnih trzaja).
       const roll = (readFullRoll() * Math.PI) / 180;
-      const sub = dt > 0.045 ? 2 : 1;
-      for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1.5, 0, stir, roll);
+      const raw = (readFullRollRaw() * Math.PI) / 180;
+      const rate = (readRollRate() * Math.PI) / 180;
+      const acc = readAccel();
+      const sub = Math.max(1, Math.ceil(dt / 0.017));
+      for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1.5, 0, rate, raw, acc.x, acc.z);
       paintGlass(g, p, t, pick.style.fill, pick.style.edge, 1, 0.9);
       if (pick.style.fizz) bubbles(g, p, t, dt);
       // Gornja polovica: središnja simetrija kao na igraćoj karti – ista čaša, s istim vinom, okrenuta za pola kruga
