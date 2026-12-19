@@ -5,9 +5,10 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { PlainCtx, T } from '../../components/ui';
-import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
+import { AnalizaTitle, GlassCard } from '../../components/AnalizaHero';
 import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { readLabel } from '../../logic/labelRead';
+import { useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
@@ -243,8 +244,10 @@ function ReviewTab() {
     scanRef.current = scanNow;
   });
   const scan = useCallback(() => void scanRef.current(), []);
-  // Visina vidljivog dijela, sadržaja i pomaka: naslov i čaše zauzmu zaslon do zadnje desetine (u njoj proviruju
-  // započete analize), a zamućenje pri dnu pokazuje da ispod ima još – stišava se kako se priđe kraju.
+  // pri svakom povratku na karticu Analiza prvo slovo naslova se iscrta iznova
+  const visits = useTabVisits('index');
+  // Visina vidljivog dijela, sadržaja i pomaka: veličina čaša prati vidljivu visinu, a zamućenje pri dnu pokazuje
+  // da ispod ima još započetih analiza – stišava se kako se priđe kraju.
   const sizes = useRef({ vh: 0, ch: 0, y: 0 });
   const [vh, setVh] = useState(0);
   const [below, setBelow] = useState(0);
@@ -254,9 +257,9 @@ function ReviewTab() {
     if (p.vh !== undefined) setVh(Math.round(p.vh));
     setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
   }, []);
-  const hero = vh ? Math.max(300, Math.round(vh * 0.9) - (insets.top + 18) - 16) : 420;
-  // čaše stanu u taj prostor (naslov 76, dva natpisa 60, razmaci 32)
-  const glassH = Math.max(92, Math.min(136, Math.floor((hero - 76 - 60 - 32) / 2)));
+  // Naslov i čaše zauzmu oko 60 % vidljive visine (naslov s mjestom za ukras slova i razmacima ~110, dva natpisa
+  // 60, razmak među čašama 16), pa je „Nastavi analizu” odmah ispod čaša i jasno se vidi.
+  const glassH = vh ? Math.max(92, Math.min(128, Math.floor((vh * 0.62 - 110 - 60 - 16) / 2))) : 120;
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
   const chooser = useMemo(
@@ -270,10 +273,10 @@ function ReviewTab() {
             onScroll={(e) => measure({ y: e.nativeEvent.contentOffset.y })}
             contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
           >
-            {/* naslov i „karta” s dvije čaše zauzmu zaslon do zadnje desetine – u njoj proviruju započete analize */}
-            <View style={{ minHeight: hero, gap: 10 }}>
-              <GlassTitle text={t('tabReview')} />
-              <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
+            {/* naslov s graviranim prvim slovom i „karta” s dvije čaše – svoje prirodne visine, bez rastezanja */}
+            <View style={{ gap: 10 }}>
+              <AnalizaTitle text={t('tabReview')} replay={visits} />
+              <View style={{ gap: 8 }}>
                 <GlassCard
                   glass={glassH}
                   width={Math.round(glassH * 0.84)}
@@ -290,12 +293,13 @@ function ReviewTab() {
                 {scanMsg ? <T size={12} center color={scanMsg.bad ? C.danger : C.text2}>{scanMsg.text}</T> : null}
               </View>
             </View>
-            {/* započete analize: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše */}
+            {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
+                (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
             <StartedDrafts onOpen={openDraft} />
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, hero, glassH, busy, scanMsg, scan, measure],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, busy, scanMsg, scan, measure, visits],
   );
 
   return (
