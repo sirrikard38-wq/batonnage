@@ -96,10 +96,12 @@ export function Razvoj({ lang }: { lang: Lang }) {
   const lines = useLines();
   const [year, setYear] = useState(5);
   const W = 300;
-  const H = 150;
+  const H = 162;
+  // natpis „zrelost” stoji iznad crteža, u svom pojasu: krivulja i kapljica (i na vrhuncu) ostaju ispod njega
+  const TOP = 34;
   const q = (x: number) => 1 - Math.pow((x - 5) / 6.2, 2) * (x > 5 ? 1.25 : 1); // kakvoća kroz godine (vrhunac oko 5. godine)
   const px = (x: number) => 20 + (x / 10) * (W - 40);
-  const py = (y: number) => H - 22 - Math.max(0, y) * (H - 40);
+  const py = (y: number) => H - 22 - Math.max(0, y) * (H - 22 - TOP);
   let d = '';
   for (let x = 0.5; x <= 10.001; x += 0.25) d += (d ? ' L' : 'M') + px(x).toFixed(1) + ' ' + py(q(x)).toFixed(1);
   const stage = year <= 2 ? tx(lang, 'Mlado – osnovne osobine su tu, može se još razvijati', 'Young – the basics are there, still developing') : year <= 3 ? tx(lang, 'Spremno – ima sve osobine i može se piti', 'Ready – has all its qualities and can be enjoyed') : year <= 6 ? tx(lang, 'Zrelo – na vrhuncu, osobine se drže', 'Mature – at its peak, holding its qualities') : tx(lang, 'Staro – gubi osobine, treba ga što prije popiti', 'Old – losing its qualities, drink it soon');
@@ -107,8 +109,8 @@ export function Razvoj({ lang }: { lang: Lang }) {
     <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
       <View style={{ alignItems: 'center' }}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-          <Rect x={px(4)} y={10} width={px(6) - px(4)} height={H - 32} fill={pal.sel} opacity={0.1} />
-          <SvgText x={(px(4) + px(6)) / 2} y={20} fill={C.muted} fontSize={9.5} textAnchor="middle" fontFamily={body(600).fontFamily as string}>{tx(lang, 'zrelost', 'peak')}</SvgText>
+          <Rect x={px(4)} y={4} width={px(6) - px(4)} height={H - 26} fill={pal.sel} opacity={0.1} />
+          <SvgText x={(px(4) + px(6)) / 2} y={17} fill={C.text2} fontSize={11} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{tx(lang, 'zrelost', 'peak')}</SvgText>
           <Path d={`M20 ${H - 22} H${W - 10}`} stroke={C.dim} strokeWidth={1} />
           <Path d={d} fill="none" stroke={pal.sel} strokeWidth={2.5} strokeLinecap="round" />
           {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => (
