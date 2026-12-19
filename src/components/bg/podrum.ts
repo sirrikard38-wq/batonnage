@@ -229,11 +229,11 @@ export function podrum(w: number, h: number): Scene {
   const dust = Array.from({ length: 40 }, () => ({ x: r() * w, y: r() * h, v: 2 + r() * 4, p: r() * 6 }));
   return {
     draw(g, _w, _h, t, tilt, dt) {
-      // okret mobitela kao volana vozi kroz podrum: mali okret (do 8°) ništa, pa sve brže, najviše 36 %
-      // ekrana u sekundi; brzina se mijenja polako i glatko
+      // okret mobitela kao volana vozi kroz podrum: mali okret (do 8°) ništa, pa sve brže, najviše oko 22 %
+      // ekrana u sekundi (40 % sporije nego prije); brzina se mijenja polako i glatko
       const DEAD = 8;
       const a = Math.abs(tilt) <= DEAD ? 0 : Math.min(1, (Math.abs(tilt) - DEAD) / 30);
-      const target = Math.sign(tilt) * a * a * w * 0.36;
+      const target = Math.sign(tilt) * a * a * w * 0.216;
       vel += (target - vel) * (1 - Math.exp(-dt / 0.9));
       off = (((off + vel * dt) % PW) + PW) % PW;
       slice(g, wall, WW, off * WK);

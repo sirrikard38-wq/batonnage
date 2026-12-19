@@ -76,6 +76,9 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
   const pal = usePal();
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const paused = useContext(LiquidPause);
+  // (zadnje znano stanje pauze: kad se platno složi iznova – npr. promijeni se veličina čaše – čaša odmah
+  // nastavi živjeti, bez čekanja na promjenu pauze)
+  const pausedRef = useRef(paused);
   const run = useRef<{ start: () => void; stop: () => void } | null>(null);
   const h = glass * 2 + gap;
   useEffect(() => {
@@ -113,6 +116,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
         off = null;
       },
     };
+    if (!pausedRef.current) run.current.start();
     return () => {
       run.current?.stop();
       run.current = null;
@@ -121,6 +125,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
   }, [width, glass, gap, h]);
   // čaša živi samo dok se kartica gleda
   useEffect(() => {
+    pausedRef.current = paused;
     if (paused) run.current?.stop();
     else run.current?.start();
   }, [paused]);

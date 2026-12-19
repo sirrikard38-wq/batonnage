@@ -50,12 +50,14 @@ export function MyReviews() {
   const setReviewPublic = useApp((s) => s.setReviewPublic);
   const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: 'date', desc: true });
   const [open, setOpen] = useState(false);
-  // odabrano sortiranje se pri povratku na Podrum (nakon odlaska s njega) premjesti na početak reda –
-  // ne odmah pri odabiru, da red ne skače pod prstom
-  const visits = useTabVisits('podrum');
-  const [front, setFront] = useState<{ visit: number; k: SortKey }>({ visit: visits, k: 'date' });
-  if (front.visit !== visits) setFront({ visit: visits, k: sort.k });
   const [sel, setSel] = useState<Partial<Record<FilterKey, string[]>>>({});
+  // javne i privatne analize: dva prekidača, oba uključena (= sve); svaki skriva ili pokazuje svoju skupinu
+  const [show, setShow] = useState({ pub: true, priv: true });
+  // odabrano sortiranje i odabrani filteri se pri povratku na Podrum (nakon odlaska s njega) premjeste na početak
+  // svog reda – ne odmah pri odabiru, da red ne skače pod prstom
+  const visits = useTabVisits('podrum');
+  const [front, setFront] = useState<{ visit: number; k: SortKey; sel: Partial<Record<FilterKey, string[]>> }>({ visit: visits, k: 'date', sel: {} });
+  if (front.visit !== visits) setFront({ visit: visits, k: sort.k, sel });
   const [shown, setShown] = useState(30);
 
   const rows = useMemo(() => {
@@ -113,8 +115,14 @@ export function MyReviews() {
     ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
 
   if (!rows.length) return null;
-  const pub = list.filter((x) => x.r.public);
-  const priv = list.filter((x) => !x.r.public);
+  const nPub = rows.filter((x) => x.r.public).length;
+  const pub = show.pub ? list.filter((x) => x.r.public) : [];
+  const priv = show.priv ? list.filter((x) => !x.r.public) : [];
+  /** Ponuđene vrijednosti filtera: one odabrane prije odlaska s Podruma prve, pa ostale. */
+  const ordered = (k: FilterKey) => {
+    const first = front.sel[k] || [];
+    return [...options[k].filter((v) => first.includes(v)), ...options[k].filter((v) => !first.includes(v))];
+  };
   const groups: ['public' | 'private', Entry[]][] = [['public', pub], ['private', priv]];
   const row = ({ r, w }: Entry) => {
         const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
@@ -145,6 +153,11 @@ export function MyReviews() {
       };
   return (
     <View style={{ gap: 12 }}>
+      {/* javno / privatno: svaki se zasebno uključuje i isključuje; oba uključena = sve analize */}
+      <Row gap={6} wrap>
+        <Chip small label={`${t('public')} · ${nPub}`} on={show.pub} onPress={() => setShow((q) => ({ ...q, pub: !q.pub }))} />
+        <Chip small label={`${t('private')} · ${rows.length - nPub}`} on={show.priv} onPress={() => setShow((q) => ({ ...q, priv: !q.priv }))} />
+      </Row>
       {/* sortiranje, bez natpisa: znak poredanih crta pa mogućnosti; odabrana nosi strelicu smjera (dodir na nju
           ga okrene), a nakon odlaska s Podruma i povratka stoji prva slijeva */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -170,13 +183,13 @@ export function MyReviews() {
             <View key={k} style={{ gap: 6 }}>
               <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t(l).toUpperCase()}</T>
               <Row gap={6} wrap style={{ rowGap: 6 }}>
-                {options[k].map((v) => <Chip key={v} small label={label(k, v)} on={!!sel[k]?.includes(v)} onPress={() => toggle(k, v)} />)}
+                {ordered(k).map((v) => <Chip key={v} small label={label(k, v)} on={!!sel[k]?.includes(v)} onPress={() => toggle(k, v)} />)}
               </Row>
             </View>
           ))}
         </View>
       ) : null}
-      {!list.length ? <T size={13} color={C.muted}>{t('noMatch')}</T> : null}
+      {!pub.length && !priv.length ? <T size={13} color={C.muted}>{t('noMatch')}</T> : null}
       {/* dvije skupine: javne pa privatne analize (oznaka uz analizu je premješta u drugu skupinu) */}
       {groups.map(([key, items]) =>
         items.length ? (

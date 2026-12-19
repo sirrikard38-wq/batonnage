@@ -422,6 +422,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       }
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
+      // (web: gumb koji se uključuje i isključuje javlja svoje stanje čitaču zaslona)
+      {...({ 'aria-pressed': on === undefined ? undefined : !!on } as object)}
       accessibilityLabel={accessibilityLabel || label}
       // tamni obrub slova treba samo gumbu bez podloge (obrub i slova izravno na živoj pozadini) dok nije odabran
       {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}

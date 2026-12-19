@@ -149,8 +149,9 @@ function SearchTab() {
   // reda – ne premještaju se odmah pri odabiru, da red ne skače pod prstom.
   const visits = useTabVisits('trazi');
   const resets = useTabResets('trazi');
-  const [front, setFront] = useState<{ visit: number; ids: string[] }>({ visit: visits, ids: [] });
-  if (front.visit !== visits) setFront({ visit: visits, ids: activeTemplates(s) });
+  // (isto vrijedi i za odabrane odgovore u kriterijima: pri povratku stoje na početku svog reda)
+  const [front, setFront] = useState<{ visit: number; ids: string[]; vals: Record<string, string[]> }>({ visit: visits, ids: [], vals: {} });
+  if (front.visit !== visits) setFront({ visit: visits, ids: activeTemplates(s), vals: s.vals });
   // nakon više od minute odsutnosti: tražilica je prazna (to radi spremište), zatvara se popis kriterija (i vraća
   // na zadanu razinu), a red predložaka kreće od početka (izvorni redoslijed, odskrolan na prvi – ključ niza)
   const [seenReset, setSeenReset] = useState(resets);
@@ -289,7 +290,7 @@ function SearchTab() {
               </Row>
             ) : null}
             <Row wrap gap={6}>
-              {c.options.map((op) => {
+              {[...c.options.filter((op) => (front.vals[k] || []).includes(op.id)), ...c.options.filter((op) => !(front.vals[k] || []).includes(op.id))].map((op) => {
                 const on = chosen.includes(op.id);
                 return <Chip key={op.id} small label={op[lang]} on={on} onPress={() => setVals(k, on ? chosen.filter((x) => x !== op.id) : [...chosen, op.id])} />;
               })}
