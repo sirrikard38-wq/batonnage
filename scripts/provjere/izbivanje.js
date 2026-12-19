@@ -39,7 +39,7 @@ const { chromium, devices } = require('playwright');
   expect('2 min izbivanja: postavke zatvorene', !(await setOpen()));
   expect('same postavke nepromijenjene', before === await p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.lang, s.traziPlain, s.outline, s.accent, s.tiltPref].join('|'); }), before);
   // —— Analiza: otvorena analiza s rastvorenim opisom stavke
-  await tab(0); await tapBtn('^\\+ Nova analiza$'); await p.waitForTimeout(1400);
+  await tab(0); await tapBtn('^Nova analiza$'); await p.waitForTimeout(1400);
   // opis stavke „Boja” („Osnovna nijansa vina…”) pokaže se kad se dodirne njezin naslov
   const DEF = /Osnovna nijansa vina/;
   const defShown = () => p.evaluate(new Function('src', `const re = new RegExp(src); return [...document.querySelectorAll('div[dir=auto]')].some((e) => re.test(e.innerText) && ${live} && e.getBoundingClientRect().height > 4 && +getComputedStyle(e).opacity > 0.5);`), DEF.source);

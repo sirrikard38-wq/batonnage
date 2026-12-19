@@ -278,7 +278,7 @@ function ReviewTab() {
                   glass={glassH}
                   width={Math.round(glassH * 0.84)}
                   scanLabel={t('scan')}
-                  newLabel={t('addWine')}
+                  newLabel={t('newReview')}
                   busy={busy}
                   onScan={scan}
                   onNew={() => {

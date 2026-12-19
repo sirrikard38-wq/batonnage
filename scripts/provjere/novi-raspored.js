@@ -9,7 +9,7 @@ const { chromium, devices } = require('playwright');
   const tab = async (i) => { await p.touchscreen.tap([65, 195, 325][i], 630); await p.waitForTimeout(1400); };
   const box = (src) => p.evaluate(new Function('src', `const re = new RegExp(src); const e = [...document.querySelectorAll('[role=button],[role=switch],[role=header]')].find((e) => re.test(e.getAttribute('aria-label') || (e.innerText || '').trim()) && ${live}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };`), src);
   await p.goto('http://localhost:8766/batonnage/'); await p.waitForTimeout(6500);
-  console.log('ANALIZA  naslov:', JSON.stringify(await box('^Analiza$')), '| Skeniraj:', JSON.stringify(await box('^Skeniraj$')), '| Nova analiza:', JSON.stringify(await box('^\\+ Nova analiza$')));
+  console.log('ANALIZA  naslov:', JSON.stringify(await box('^Analiza$')), '| Skeniraj:', JSON.stringify(await box('^Skeniraj$')), '| Nova analiza:', JSON.stringify(await box('^Nova analiza$')));
   console.log('  tražilica na kartici:', await p.evaluate(new Function(`return [...document.querySelectorAll('input')].filter((e) => ${live}).length`)), '| čaša:', await p.evaluate(() => { const e = document.querySelector('[data-glass]'); return e ? e.getAttribute('data-glass') + ' ' + JSON.stringify(e.getBoundingClientRect().toJSON ? [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)] : []) : null; }));
   await p.screenshot({ path: 'nr-analiza-0.png' });
   // tri započete analize (nova analiza → odgovor → natrag), pa izgled dna
@@ -21,7 +21,7 @@ const { chromium, devices } = require('playwright');
   console.log('  nakon skrolanja do kraja – magla:', await p.evaluate(() => +(+getComputedStyle(document.querySelector('[data-edgeblur="b"]')).opacity).toFixed(2)));
   await p.screenshot({ path: 'nr-analiza-2.png' }); await p.mouse.wheel(0, -900); await p.waitForTimeout(600);
   // dodir na donju čašu otvara novu analizu
-  const nb = await box('^\\+ Nova analiza$'); await p.touchscreen.tap(nb.x + nb.w / 2, nb.y + 40); await p.waitForTimeout(1500);
+  const nb = await box('^Nova analiza$'); await p.touchscreen.tap(nb.x + nb.w / 2, nb.y + 40); await p.waitForTimeout(1500);
   console.log('  dodir na čašu → analiza otvorena:', await p.evaluate(() => window.__bat.useApp.getState().reviewOpen)); await p.goBack(); await p.waitForTimeout(1200);
   // PODRUM
   await p.evaluate(() => { const s = window.__bat.useApp.getState(); const D = window.__bat.DEMO_REVIEWS || []; });

@@ -16,13 +16,13 @@ const { chromium, devices } = require('playwright');
   const s0 = await st(); console.log('početak', JSON.stringify(s0));
 
   // 1) dvostruki brzi dodir na „+ Nova analiza”
-  let [x, y] = await centre(p.getByRole('button', { name: '+ Nova analiza' }).first());
+  let [x, y] = await centre(p.getByRole('button', { name: 'Nova analiza' }).first());
   await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); await p.waitForTimeout(1500);
   let s = await st(); expect('dvostruki dodir na Nova analiza → jedna analiza', s.editor, s);
   await p.goBack(); await p.waitForTimeout(1200); s = await st(); expect('natrag iz analize → popis', !s.editor && s.path === '/', s);
 
   // 2) dva prsta odjednom: „+ Nova analiza” i kartica Traži
-  [x, y] = await centre(p.getByRole('button', { name: '+ Nova analiza' }).first());
+  [x, y] = await centre(p.getByRole('button', { name: 'Nova analiza' }).first());
   const h2 = (await st()).hist;
   await multi([[x, y], [195, 630]]); await p.waitForTimeout(1500);
   s = await st(); expect('dva prsta odjednom (Nova analiza + Traži) → samo jedno', !(s.editor && s.path === '/trazi'), s);
@@ -69,7 +69,7 @@ const { chromium, devices } = require('playwright');
 
   // 9) spremanje analize: dvostruki dodir na „Spremi”
   await p.touchscreen.tap(65, 630); await p.waitForTimeout(1200);
-  [x, y] = await centre(p.getByRole('button', { name: '+ Nova analiza' }).first()); await p.touchscreen.tap(x, y); await p.waitForTimeout(1600);
+  [x, y] = await centre(p.getByRole('button', { name: 'Nova analiza' }).first()); await p.touchscreen.tap(x, y); await p.waitForTimeout(1600);
   const before = await p.evaluate(() => window.__bat.useApp.getState().myReviews.length);
   const save = p.getByRole('button', { name: /^Spremi/ }).last();
   if (await save.count()) { await save.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); [x, y] = await centre(save); await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); await p.waitForTimeout(1800); }
