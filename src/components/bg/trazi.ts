@@ -373,14 +373,31 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   p.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 6) / (sh.sl + sh.bh + 2));
   p.fy = h - 3;
   const bubbles = fizz();
+  let nudge = 0.8;
+  let stir = 0;
   return {
     kind: pick.kind,
     wine: pick.style.id,
     draw(g, _w, _h, t, _tilt, dt) {
       g.clearRect(0, 0, w, h);
-      const roll = ((readFullRoll() + 7 * Math.sin(t * 1.1) + 3 * Math.sin(t * 2.3 + 1)) * Math.PI) / 180;
+      // Vino se ne ljulja ravnomjerno (to izgleda kruto), nego kao kad se čaša povremeno lagano trzne: zaleti se
+      // na jednu stranu, prebaci, vrati i smiri – brzo dok je uzburkano, sve sporije kako se smiruje – a po
+      // površini idu valovi. Između trzaja samo sitno treperi. Prati i nagib mobitela.
+      nudge -= dt;
+      if (nudge <= 0 && dt > 0) {
+        nudge = 2.2 + Math.random() * 2.8;
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        const force = 1.3 + Math.random() * 1.5;
+        p.wine.ang.v += dir * force;
+        // val krene od stijenke prema kojoj je vino poletjelo
+        const n = p.wine.wv.length;
+        for (let i = 0; i < n; i++) p.wine.wv[i] += -dir * force * Math.sin((i / (n - 1) - 0.5) * Math.PI) * 1.8;
+        stir = 5;
+      }
+      stir *= Math.exp(-dt / 0.7);
+      const roll = (readFullRoll() * Math.PI) / 180;
       const sub = dt > 0.045 ? 2 : 1;
-      for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1, 0, 0, roll);
+      for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1.5, 0, stir, roll);
       paintGlass(g, p, t, pick.style.fill, pick.style.edge, 1, 0.9);
       if (pick.style.fizz) bubbles(g, p, t, dt);
       // gornja polovica: ista čaša okrenuta za pola kruga oko sredine, samo obrub
