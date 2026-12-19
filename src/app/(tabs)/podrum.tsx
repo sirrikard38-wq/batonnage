@@ -167,15 +167,16 @@ function CellarTab() {
         />
         <T size={12} color={C.muted} center style={{ maxWidth: 320 }}>{t('offCredit')}</T>
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
-        {/* postavke su dugačke: na dnu čep kojim se „boca” opet zatvori (i stranica se vrati na vrh) */}
-        <Pressable onPress={closeSettings} accessibilityRole="button" accessibilityLabel={t('settingsClose')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 56, minWidth: 96, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-          <Svg width={30} height={34} viewBox="0 0 30 34">
-            <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={gold + '22'} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
-            <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
-          </Svg>
-          <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T>
-        </Pressable>
       </PourOut>
+      {/* čep stoji odmah ispod vadičepa; kad se postavke otvore, vadičep i čep se razmaknu i postavke se rašire
+          među njima. Čep je uvijek tu: dodir ga otvara, odnosno zatvara (i vraća stranicu na vrh). */}
+      <Pressable onPress={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} accessibilityRole="button" accessibilityLabel={settingsOpen ? t('settingsClose') : t('settings')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 96, justifyContent: 'center', marginTop: settingsOpen ? 0 : -18, opacity: pressed ? 0.7 : 1 })}>
+        <Svg width={30} height={34} viewBox="0 0 30 34">
+          <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={gold + '22'} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
+          <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
+        </Svg>
+        {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
+      </Pressable>
       <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
