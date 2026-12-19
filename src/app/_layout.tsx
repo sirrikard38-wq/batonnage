@@ -11,6 +11,7 @@ import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
+import { markIntroDone } from '../logic/intro';
 import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
@@ -352,7 +353,13 @@ export default function RootLayout() {
           {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
         </View>
         {intro ? (
-          <Splash gate={launchCheck} onDone={() => setIntro(false)} />
+          <Splash
+            gate={launchCheck}
+            onDone={() => {
+              setIntro(false);
+              markIntroDone();
+            }}
+          />
         ) : (
           <>
             <TiltNotice />

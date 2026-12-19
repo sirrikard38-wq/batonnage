@@ -2,7 +2,6 @@ import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { body, C, HEAD_FAMILY, mix } from '../theme';
-import { AndersenInitial, pickAndersen, type AndersenStyle } from './Andersen';
 import { glassCardScene } from './bg/trazi';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause, useLiquidClock } from './liquid';
@@ -13,8 +12,8 @@ import { usePal } from './ui';
 
 /**
  * Naslov staklenim slovima; u slovima je vino u boji teme, s površinom koja se lagano njiše.
- * `style` se dodaje stilu omotača (npr. mjesto u retku). `hidden`: naslov je samo dio većeg naslova (AnalizaTitle) –
- * nema svoju ulogu ni natpis i skriven je od čitača zaslona, da se naslov ne pročita dvaput (i to bez prvog slova).
+ * `style` se dodaje stilu omotača (npr. mjesto u retku). `hidden`: naslov je samo dio većeg naslova – nema svoju
+ * ulogu ni natpis i skriven je od čitača zaslona, da se naslov ne pročita dvaput.
  */
 export function GlassTitle({ text, size = 54, style, hidden = false }: { text: string; size?: number; style?: StyleProp<ViewStyle>; hidden?: boolean }) {
   const pal = usePal();
@@ -75,82 +74,6 @@ export function GlassTitle({ text, size = 54, style, hidden = false }: { text: s
           {letters({ fill: `url(#gs${id})`, stroke: '#FFFFFF', strokeWidth: 1.1, strokeOpacity: 0.6 })}
         </Svg>
       ) : null}
-    </View>
-  );
-}
-
-// Naslov kartice: gravirano prvo slovo je veće od ostatka (kao inicijal u knjizi) i stoji malo ispod vrha retka.
-const INITIAL = 56;
-const REST = 46;
-const INITIAL_TOP = 4;
-// Ukras se diže iznad slova do ~42 px (loza i hrast; ostali stilovi manje), a iznad naslova je samo 18 px do vrha
-// zaslona (na iPhoneu s početnog zaslona sadržaj kreće odmah ispod trake sa satom) – bez ovog mjesta vrh bi ga odrezao.
-const ORNAMENT_ROOM = 24;
-
-/**
- * Je li font Andersenova stila spreman (web). Naslov se slaže odmah pri pokretanju aplikacije, dok popis fontova
- * (stylesheet s Google Fontsa) možda još nije stigao: tada `document.fonts.load` ne nađe ništa i vrati se odmah,
- * pa bi slovo bilo izmjereno zamjenskim fontom (kućica manja od pravog slova, ukras i osnovna crta krivo).
- * Zato se pita iznova dok font ne stigne (najviše nekoliko sekundi, pa se slovo složi s onim što ima).
- */
-function useInitialFont(st: AndersenStyle, letter: string): boolean {
-  const [ready, setReady] = useState(() => Platform.OS !== 'web' || typeof document === 'undefined' || !document.fonts);
-  useEffect(() => {
-    if (ready) return;
-    let gone = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const font = `${st.cw} ${INITIAL}px ${st.cap}`;
-    const done = () => {
-      if (!gone) setReady(true);
-    };
-    // najdulje se čeka toliko – i kad preuzimanje fonta zapne (obećanje tada dugo ne javi ništa)
-    const limit = setTimeout(done, 4000);
-    const ask = () => {
-      document.fonts.load(font, letter).then((faces) => {
-        if (gone) return;
-        if (faces.length) done();
-        else timer = setTimeout(ask, 120);
-      }, done);
-    };
-    ask();
-    return () => {
-      gone = true;
-      clearTimeout(limit);
-      if (timer) clearTimeout(timer);
-    };
-  }, [ready, st, letter]);
-  return ready;
-}
-
-/**
- * Naslov kartice Analiza: prvo slovo je Andersenovo gravirano slovo s ukrasom, ostatak stakleno slovo s vinom.
- * Slovo se iscrta kad se naslov postavi i opet pri svakoj promjeni `replay` (npr. pri povratku na karticu).
- * Za čitač zaslona cijeli je naslov jedan zapis (`text`); oba dijela su skrivena od njega.
- */
-export function AnalizaTitle({ text, replay }: { text: string; replay: number }) {
-  // stil slova (font i ukras) bira se jednom, nasumično – ne mijenja se pri svakom iscrtavanju naslova
-  const [st] = useState(pickAndersen);
-  // visina graviranog slova (bez ukrasa); javi se tek kad se slovo složi, tj. kad se učita njegov font
-  const [initialH, setInitialH] = useState(0);
-  const first = Array.from(text)[0] || '';
-  const rest = text.slice(first.length);
-  const fontReady = useInitialFont(st, first);
-  // Ostatak sjedne osnovnom crtom na dno graviranog slova (kao naziv vina u analizi), pa se oboje čita kao jedna
-  // riječ: GlassTitle crta osnovnu crtu na REST * 0.92 od svog vrha, a dno slova je na INITIAL_TOP + initialH.
-  // (dok se slovo ne složi, ostatak stoji približno)
-  const marginTop = initialH ? Math.max(0, Math.round(initialH + INITIAL_TOP - REST * 0.92)) : 8;
-  return (
-    <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 3, paddingTop: ORNAMENT_ROOM }}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ paddingTop: INITIAL_TOP }}>
-        {fontReady ? (
-          // (boja vrijedi samo izvan weba, gdje je slovo običan tekst; na webu je gravirano zlatom)
-          <AndersenInitial letter={first} st={st} size={INITIAL} big replay={replay} color={C.gold} onHeight={setInitialH} />
-        ) : (
-          // dok font ne stigne: mjesto otprilike veličine slova (kao i u samom AndersenInitial)
-          <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.7 }} />
-        )}
-      </View>
-      <GlassTitle text={rest} size={REST} hidden style={{ flex: 1, marginTop }} />
     </View>
   );
 }

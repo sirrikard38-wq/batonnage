@@ -9,7 +9,8 @@ import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { C } from '../theme';
-import { boxed, H, Label, T, TapRow, useGold, useLines, usePlain } from './ui';
+import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
+import { boxed, H, T, TapRow, useGold, useLines, usePlain } from './ui';
 
 // isti crtež čaše kao uz nazive stavki u analizi
 const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
@@ -53,7 +54,28 @@ const DIM = WEB ? ({ transitionProperty: 'opacity, border-color, width', transit
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti). */
 type Gone = { d: Draft; key: string; name: string; sub: string; at: number; leaving: boolean };
 
-export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (id: string) => void }) {
+// Naslov „Nastavi analizu”: prvo slovo je Andersenovo gravirano slovo koje se iscrta pri svakom dolasku na karticu i
+// kad završi uvod (`replay`), ostatak slovima naslova – kao naslovi kategorija u analizi (Vidno, Mirisno…).
+const INITIAL = 40;
+function DraftsHeading({ text, replay }: { text: string; replay: number }) {
+  const [st] = useState(pickAndersen);
+  const first = Array.from(text)[0] || '';
+  const rest = text.slice(first.length);
+  const ready = useAndersenFont(st, INITIAL, first);
+  if (Platform.OS !== 'web') return <H size={26} center>{text}</H>;
+  return (
+    <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'center' }}>
+      <View aria-hidden style={{ marginBottom: 5, marginRight: 1 }}>
+        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
+      </View>
+      <H size={26} aria-hidden>
+        {rest}
+      </H>
+    </View>
+  );
+}
+
+export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0 }: { onOpen: (id: string) => void; replay?: number }) {
   const { t } = useT();
   const draft = useApp((s) => s.draft);
   const drafts = useApp((s) => s.drafts);
@@ -177,7 +199,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen }: { onOpen: (
       style={{ gap: 8 }}
     >
       <View style={[{ opacity: allLeaving ? 0 : 1 }, allLeaving ? DIM : SOFT]}>
-        <Label>{t('continueReview').toUpperCase()}</Label>
+        <DraftsHeading text={t('continueReview')} replay={replay} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {

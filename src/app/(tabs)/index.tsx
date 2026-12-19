@@ -5,9 +5,10 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { PlainCtx, T } from '../../components/ui';
-import { AnalizaTitle, GlassCard } from '../../components/AnalizaHero';
+import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
 import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { readLabel } from '../../logic/labelRead';
+import { useIntroDone } from '../../logic/intro';
 import { useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, takeLabelPhoto } from '../../store/photos';
@@ -19,7 +20,7 @@ import { claimNav, openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
 import { clearEdge, pushBackLayer } from '../../components/edgeBack';
 import { useT } from '../../i18n';
-import { allWines, draftWine, useApp } from '../../store';
+import { allWines, draftStarted, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
 /** Boja etikete u pozadini prema vrsti vina (kao na ikoni aplikacije). */
@@ -286,9 +287,23 @@ function ReviewTab() {
     if (p.vh !== undefined) setVh(Math.round(p.vh));
     setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
   }, []);
-  // Naslov i čaše zauzmu oko 60 % vidljive visine (naslov s mjestom za ukras slova i razmacima ~110, dva natpisa
-  // 60, razmak među čašama 16), pa je „Nastavi analizu” odmah ispod čaša i jasno se vidi.
-  const glassH = vh ? Math.max(92, Math.min(128, Math.floor((vh * 0.62 - 110 - 60 - 16) / 2))) : 120;
+  // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje točno u sredini zaslona: sredina karte – mjesto gdje se
+  // rubovi čaša susreću – je na pola visine zaslona. Naslov je iznad, započete analize odmah ispod. Čaše su što veće
+  // (najviše 128), ali tako da karta stane ispod naslova; na niskom zaslonu se smanje (najmanje 84).
+  // (karta = natpis 30 + čaša + razmak 16 + čaša + natpis 30, pa je pola karte čaša + 38)
+  const screenH = useWindowDimensions().height;
+  const [titleH, setTitleH] = useState(118);
+  const titleBottom = insets.top + 18 + titleH;
+  // kad ima započetih analiza, ispod karte moraju stati naslov „Nastavi analizu” i prvi red (iznad donje trake):
+  // razmak 16 + naslov ~40 + 8 + red 54 (+ malo zraka), pa se čaše na niskom zaslonu smanje
+  const hasDrafts = useApp((s) => [s.draft, ...s.drafts].some(draftStarted));
+  const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
+  const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
+  const glassH = Math.max(84, Math.min(128, roomAbove, roomBelow));
+  const cardGap = Math.max(10, Math.round(screenH / 2 - (glassH + 38) - titleBottom));
+  // gravirano prvo slovo naslova „Nastavi analizu” iscrta se pri svakom povratku na karticu i kad uvod završi
+  // (dotad bi se crtalo ispod uvoda, pa se ne bi vidjelo)
+  const introN = useIntroDone();
   // popis vina ostaje učitan i dok je analiza otvorena (samo je skriven): povratak na popis je trenutan,
   // bez ponovnog slaganja cijelog popisa i pozadine
   const chooser = useMemo(
@@ -302,10 +317,12 @@ function ReviewTab() {
             onScroll={(e) => measure({ y: e.nativeEvent.contentOffset.y })}
             contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
           >
-            {/* naslov s graviranim prvim slovom i „karta” s dvije čaše – svoje prirodne visine, bez rastezanja */}
-            <View style={{ gap: 10 }}>
-              <AnalizaTitle text={t('tabReview')} replay={visits} />
-              <View style={{ gap: 8 }}>
+            {/* naslov s graviranim prvim slovom i „karta” s dvije čaše u sredini zaslona */}
+            <View>
+              <View onLayout={(e) => setTitleH(Math.round(e.nativeEvent.layout.height))}>
+                <GlassTitle text={t('tabReview')} />
+              </View>
+              <View style={{ marginTop: cardGap, gap: 8 }}>
                 <GlassCard
                   glass={glassH}
                   width={Math.round(glassH * 0.84)}
@@ -331,11 +348,11 @@ function ReviewTab() {
             </View>
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
-            <StartedDrafts onOpen={openDraft} />
+            <StartedDrafts onOpen={openDraft} replay={visits + introN} />
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, busy, scanMsg, scan, measure, visits],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, busy, scanMsg, scan, measure, visits, introN],
   );
 
   return (

@@ -21,6 +21,41 @@ export const ANDERSEN: AndersenStyle[] = [
 
 let lastPick = -1;
 /** Nasumičan stil, ali ne isti kao zadnji put. */
+/**
+ * Je li font Andersenova stila spreman (web). Naslov (npr. „Nastavi analizu”) se slaže odmah pri pokretanju aplikacije, dok popis fontova
+ * (stylesheet s Google Fontsa) možda još nije stigao: tada `document.fonts.load` ne nađe ništa i vrati se odmah,
+ * pa bi slovo bilo izmjereno zamjenskim fontom (kućica manja od pravog slova, ukras i osnovna crta krivo).
+ * Zato se pita iznova dok font ne stigne (najviše nekoliko sekundi, pa se slovo složi s onim što ima).
+ */
+export function useAndersenFont(st: AndersenStyle, size: number, letter: string): boolean {
+  const [ready, setReady] = useState(() => Platform.OS !== 'web' || typeof document === 'undefined' || !document.fonts);
+  useEffect(() => {
+    if (ready) return;
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const font = `${st.cw} ${size}px ${st.cap}`;
+    const done = () => {
+      if (!gone) setReady(true);
+    };
+    // najdulje se čeka toliko – i kad preuzimanje fonta zapne (obećanje tada dugo ne javi ništa)
+    const limit = setTimeout(done, 4000);
+    const ask = () => {
+      document.fonts.load(font, letter).then((faces) => {
+        if (gone) return;
+        if (faces.length) done();
+        else timer = setTimeout(ask, 120);
+      }, done);
+    };
+    ask();
+    return () => {
+      gone = true;
+      clearTimeout(limit);
+      if (timer) clearTimeout(timer);
+    };
+  }, [ready, st, size, letter]);
+  return ready;
+}
+
 export function pickAndersen(): AndersenStyle {
   let i = Math.floor(Math.random() * ANDERSEN.length);
   if (i === lastPick) i = (i + 1 + Math.floor(Math.random() * (ANDERSEN.length - 1))) % ANDERSEN.length;
