@@ -8,7 +8,7 @@ import { C } from '../theme';
 import { H, T, useGold } from './ui';
 
 /**
- * Bodovi iz dnevnog kviza ovaj tjedan (bod za svaki točan odgovor), mali znak u desnom kutu Analize.
+ * Bodovi iz dnevnog kviza ovaj tjedan (bod za svaki točan odgovor), mali znak u desnom kutu Podruma.
  * Dodir otvori kratko objašnjenje s brojem bodova; zatvori se ponovnim dodirom ili sam nakon nekoliko sekundi.
  */
 export function WeekPoints() {
@@ -38,7 +38,8 @@ export function WeekPoints() {
         <T size={13} w={700} color={C.gold}>{pts}</T>
       </Pressable>
       {open ? (
-        <View accessibilityRole="alert" style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: 'rgba(24,12,22,.97)', zIndex: 20 }}>
+        // (oblačić ima punu podlogu: slova u njemu ne dobivaju tamni obrub žive pozadine – bio bi mutna mrlja)
+        <View accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
           <T size={11.5} color={C.muted}>{t('weekPointsHint')}</T>

@@ -94,7 +94,8 @@ function CellarTab() {
     {/* živa pozadina: kameni podrum s bačvama koje se pomiču s nagibom mobitela */}
     <LiveBackground kind="podrum" />
     <BatonScroll ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-      <Row gap={12}>
+      {/* zaglavlje je iznad ostatka stranice: oblačić s bodovima (ispod zvjezdice) ne smiju prekriti postavke */}
+      <Row gap={12} style={{ zIndex: 10 }}>
         <LogoMark size={34} accent={gold} />
         <H size={30} style={{ flex: 1 }}>bâtonnage</H>
         {/* bodovi iz kviza ovaj tjedan */}

@@ -47,6 +47,12 @@ Interaktivni prijedlozi (aplikacija se ne dira dok vlasnik ne odabere); kopije s
 - **Cijela aplikacija u 10 stilova** — `docs/proposals/stilovi-10.html`, artefakt „Bâtonnage u 10 stilova”: Loza-nit,
   List, Kap, Val, Podrumski luk, Bačva, Etiketa, Rez, Grozd, Oštrica (nepravilni oblici opisivi funkcijama; loza
   iza kutija povezuje dijelove zaslona, nikad preko slova); za svaki stil Analiza, Traži, Podrum i otvoreno vino.
+Odluke vlasnika (19. 12. 2026.): „Suton” mu se jako sviđa (dorađeno: boja 20 % blaža i 20 % više skupljena u
+odabrani kut; slika etikete ili „Skeniraj” iznad čaše) – gdje se ugrađuje, još nije rečeno. **Stranica vina iz
+Traži ostaje kakva je sada (čaša u pozadini)**; mijenjaju se samo loze s grozdovima uz svaku stavku: idu nepravilno,
+a grozdovi pokazuju koliko je analiza dalo koji odgovor (u izradi). Analiza: naslov s animiranim prvim slovom
+(Andersenovo gravirano slovo, iscrtava se pri svakom povratku na karticu), „Nastavi analizu” odmah ispod čaša,
+zamućenje pri dnu kad ih je više (u izradi).
 Načelo vlasnika: svaka kartica ima jednu svrhu i svoj izgled (Analiza – radi se analiza; Traži – nalaze se vina;
 Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više vizualno jasnog.
 
@@ -155,5 +161,6 @@ rm -rf dist && CI=1 EXPO_OFFLINE=1 npx expo export --platform web && rm -rf dist
 
 - Odgovori na hrvatskom; prije rada napisati kako je zadatak shvaćen; kad nešto nije jasno, prvo pitati.
 - Sve vizualno predlagati kao interaktivni prikaz (artefakt), ne opisom.
-- Nakon svake provjerene cjeline: commit, push, provjera da je objava prošla, ažuriranje pregleda.
+- **Commit i push najkasnije svakih ~10 minuta** čim je neka promjena gotova i provjerena – vlasnik prati napredak
+  na mobitelu; ne skupljati veće cjeline. Nakon toga: provjera da je objava prošla, ažuriranje pregleda.
 - Poruka poslana usred rada prekida korak u tijeku, ali se ništa ne gubi: sve ide na popis i radi se redom.

@@ -360,8 +360,8 @@ function buttonGlass() {
   return btn;
 }
 /**
- * Dvije čaše zrcalno kao na igraćoj karti, na prozirnoj podlozi: dolje uspravna živa čaša s vinom (stalno se
- * lagano njiše i prati nagib mobitela; pjenušac ima mjehuriće), gore ista čaša naopako – samo obrub, bez vina.
+ * Dvije čaše kao na igraćoj karti, na prozirnoj podlozi: dolje uspravna živa čaša s vinom (stalno se lagano
+ * njiše i prati nagib mobitela; pjenušac ima mjehuriće), gore ista čaša s istim vinom, središnje simetrična.
  * `hh` je visina jedne čaše, `gap` razmak među rubovima u sredini.
  */
 export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string } {
@@ -400,14 +400,15 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
       for (let q = 0; q < sub; q++) stepWine(p.wine, roll, dt / sub, 1.5, 0, stir, roll);
       paintGlass(g, p, t, pick.style.fill, pick.style.edge, 1, 0.9);
       if (pick.style.fizz) bubbles(g, p, t, dt);
-      // gornja polovica: ista čaša okrenuta za pola kruga oko sredine, samo obrub
+      // Gornja polovica: središnja simetrija kao na igraćoj karti – ista čaša, s istim vinom, okrenuta za pola kruga
+      // oko sredine karte (sjecište dijagonala povučenih između vrhova obiju čaša). Vino, valovi i mjehurići gornje
+      // čaše točna su slika donjih (mjehurići se ovdje samo crtaju, bez novog koraka: dt = 0).
       g.save();
       g.translate(w / 2, h / 2);
       g.rotate(Math.PI);
       g.translate(-w / 2, -h / 2);
-      g.translate(p.fx, p.fy);
-      g.scale(p.S, p.S);
-      drawGlass(g, sh, 0.9, p.S);
+      paintGlass(g, p, t, pick.style.fill, pick.style.edge, 1, 0.9);
+      if (pick.style.fizz) bubbles(g, p, t, 0);
       g.restore();
     },
   };
