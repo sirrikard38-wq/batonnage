@@ -69,6 +69,38 @@ const TILTERS = new Set<(t: number) => void>();
 let loop = 0;
 let lastTilt = 9;
 let lastTiltAt = 0;
+// Odsjaj prati nagib samo slovima koja se stvarno vide (slovo na skrivenoj kartici ili izvan zaslona miruje),
+// najviše 10 puta u sekundi i tek za promjenu veću od ~1° – mobitel u ruci stalno sitno drhti, a svako novo
+// crtanje graviranog slova (filtri, prijelazi) skupo je, osobito u Safariju.
+const SHOWN = new WeakMap<Element, (t: number) => void>();
+let watcher: IntersectionObserver | null = null;
+function watch(el: Element, f: (t: number) => void) {
+  if (typeof IntersectionObserver === 'undefined') {
+    TILTERS.add(f);
+    return;
+  }
+  if (!watcher)
+    watcher = new IntersectionObserver((list) => {
+      for (const e of list) {
+        const fn = SHOWN.get(e.target);
+        if (!fn) continue;
+        if (e.isIntersecting) {
+          TILTERS.add(fn);
+          if (lastTilt !== 9) fn(lastTilt);
+          if (!loop) loop = requestAnimationFrame(tick);
+        } else TILTERS.delete(fn);
+      }
+    });
+  SHOWN.set(el, f);
+  watcher.observe(el);
+}
+function unwatch(el: Element | null, f: (t: number) => void) {
+  TILTERS.delete(f);
+  if (el && watcher) {
+    watcher.unobserve(el);
+    SHOWN.delete(el);
+  }
+}
 function tick(now: number) {
   for (let i = RUN.length - 1; i >= 0; i--) {
     const { a, t0 } = RUN[i];
@@ -81,10 +113,10 @@ function tick(now: number) {
     }
     a.apply(k);
   }
-  if (now - lastTiltAt > 50) {
+  if (now - lastTiltAt > 100 && TILTERS.size && !document.hidden) {
     lastTiltAt = now;
     const t = Math.max(-1, Math.min(1, currentTilt() / 30));
-    if (Math.abs(t - lastTilt) > 0.01) {
+    if (Math.abs(t - lastTilt) > 0.035) {
       lastTilt = t;
       TILTERS.forEach((f) => f(t));
     }
@@ -93,6 +125,9 @@ function tick(now: number) {
 }
 function play(e: Engraved) {
   const now = performance.now();
+  // (ako se isto slovo još iscrtava – npr. brz povratak na karticu – stari krug se prekine, inače bi slovo na
+  // kraju starog kruga kratko skočilo unatrag)
+  for (let i = RUN.length - 1; i >= 0; i--) if (e.anims.includes(RUN[i].a)) RUN.splice(i, 1);
   e.anims.forEach((a) => {
     a.prep?.();
     a.apply(0);
@@ -138,7 +173,7 @@ function check(g: Group) {
  * `replay` – svaka promjena ponovo iscrta slovo (npr. kad se kategorija odabere dodirom na kotač).
  * `pos` + `twin` – položaj listanja kategorija i oznaka kategorije: slovo se iscrta čim pri listanju uđe na zaslon.
  */
-export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
   const group = useRef<Group | null>(null);
@@ -159,7 +194,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       el.innerHTML = '';
       el.appendChild(e.svg);
       eng.current = e;
-      TILTERS.add(e.tilt);
+      if (!still) watch(e.svg, e.tilt);
       e.tilt(lastTilt === 9 ? 0 : lastTilt);
       setBox({ w: e.W, h: e.H });
       hRef.current?.(e.H);
@@ -171,10 +206,10 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       .then(build);
     return () => {
       gone = true;
-      if (eng.current) TILTERS.delete(eng.current.tilt);
+      if (eng.current) unwatch(eng.current.svg, eng.current.tilt);
       eng.current = null;
     };
-  }, [letter, st, size, big]);
+  }, [letter, st, size, big, still]);
   // listanje kategorija: čim se slovo pojavi na zaslonu, iscrtava se (zajedno sa svojom kopijom u krugu)
   useEffect(() => {
     if (Platform.OS !== 'web' || !pos || twin === undefined) return;

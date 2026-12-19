@@ -279,6 +279,8 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   let lastScroll = scroll();
 
   return {
+    // dok loza raste ili puše vjetar od listanja, crta se u punom ritmu; inače (spori život listića) upola rjeđe
+    busy: () => age < 5 || warp > 1.03 || Math.abs(wind) > 0.3 || Math.abs(windV) > 1,
     draw(g, _w, _h, t, tilt, dt) {
       age += dt;
       now = t;

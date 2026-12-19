@@ -66,7 +66,7 @@ function DraftsHeading({ text, replay }: { text: string; replay: number }) {
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'center' }}>
       <View aria-hidden style={{ marginBottom: 5, marginRight: 1 }}>
-        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
+        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} still /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
       </View>
       <H size={26} aria-hidden>
         {rest}

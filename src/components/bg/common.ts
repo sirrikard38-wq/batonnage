@@ -3,7 +3,11 @@
 export type RGB = [number, number, number];
 /** Pravokutnik teksta na zaslonu (u koordinatama pozadine). */
 export type TextBox = { l: number; t: number; r: number; b: number };
-export type Scene = { draw: (g: CanvasRenderingContext2D, w: number, h: number, t: number, tilt: number, dt: number) => void };
+export type Scene = {
+  draw: (g: CanvasRenderingContext2D, w: number, h: number, t: number, tilt: number, dt: number) => void;
+  /** Miče li se scena upravo jače (npr. vjetar od listanja): ako ne, dovoljno je crtati upola rjeđe. */
+  busy?: () => boolean;
+};
 
 export const rgba = (c: RGB, a: number, m = 1) => `rgba(${Math.min(255, Math.round(c[0] * m))},${Math.min(255, Math.round(c[1] * m))},${Math.min(255, Math.round(c[2] * m))},${a})`;
 

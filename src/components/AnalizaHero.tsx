@@ -11,7 +11,7 @@ import { usePal } from './ui';
 
 /**
  * Naslov staklenim slovima; u slovima je vino u boji teme, s površinom koja se lagano njiše.
- * Na webu se crtež složi jednom, a val vina se pomiče izravno (u punom ritmu zaslona, bez ponovnog slaganja), pa
+ * Na webu se crtež složi jednom, a val vina se pomiče izravno (30 puta u sekundi, bez ponovnog slaganja), pa
  * teče glatko. Slova su jasna: čvrst svijetli rub stakla, odsjaj samo pri vrhu (bez izmaglice preko vina).
  * `style` se dodaje stilu omotača (npr. mjesto u retku). `hidden`: naslov je samo dio većeg naslova – nema svoju
  * ulogu ni natpis i skriven je od čitača zaslona, da se naslov ne pročita dvaput.
@@ -80,7 +80,8 @@ export function GlassTitle({ text, size = 54, style, hidden = false }: { text: s
     let off: (() => void) | null = null;
     run.current = {
       start: () => {
-        if (!off) off = onFrames(0, paint);
+        // val u slovima je spor i blag: 30 puta u sekundi je dovoljno glatko
+        if (!off) off = onFrames(33, paint);
       },
       stop: () => {
         off?.();
@@ -136,8 +137,8 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
     const cv = document.createElement('canvas');
-    // (oštro i na iPhoneu: puna gustoća zaslona – platno je malo)
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    // (dvostruka gustoća: oštro i na iPhoneu, a platno ostaje malo)
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(width * dpr);
     cv.height = Math.round(h * dpr);
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
@@ -160,8 +161,8 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
       start: () => {
         if (off) return;
         drawn = 0;
-        // u punom ritmu zaslona (vino je tekuće, mora teći glatko – 30 sličica u sekundi trza)
-        off = onFrames(0, paint);
+        // ~60 puta u sekundi (vino je tekuće, mora teći glatko – 30 trza; na zaslonima od 120 Hz svaka druga sličica)
+        off = onFrames(16, paint);
       },
       stop: () => {
         off?.();

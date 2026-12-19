@@ -43,20 +43,38 @@ function textProbe(host: HTMLElement) {
   let dirty = true;
   // koliko je sadržaj odskrolan (najveći pomični dio kartice) – loza na to lagano reagira
   let scrolled = 0;
+  // Dok se lista, položaji se NE mjere (mjerenje usred listanja tjera preglednik da sve preračuna i listanje
+  // trza): izmjereni pravokutnici samo se pomaknu za odmak od mjerenja. Mjeri se kad listanje stane.
+  let measuredAt = 0;
+  let lastScrollAt = -1e9;
+  let shifted: TextBox[] = [];
+  let shiftedBy = 0;
   const onScroll = (e: Event) => {
     dirty = true;
     const t = e.target as HTMLElement | null;
-    if (t && typeof t.scrollTop === 'number' && t.clientHeight > base0() * 0.5 && t.scrollHeight > t.clientHeight + 20) scrolled = t.scrollTop;
+    if (t && typeof t.scrollTop === 'number' && t.clientHeight > base0() * 0.5 && t.scrollHeight > t.clientHeight + 20) {
+      scrolled = t.scrollTop;
+      lastScrollAt = performance.now();
+    }
   };
   const base0 = () => host.clientHeight || 1;
   root.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const range = document.createRange();
   const read = () => {
     const now = performance.now();
-    // dok se skrola, ~7 puta u sekundi; inače rijetko (čitanje položaja teksta ne smije trzati crtanje)
-    if (now - at < (dirty ? 140 : 2500)) return boxes;
+    if (now - lastScrollAt < 220 || now - at < (dirty ? 140 : 2500)) {
+      const dy = scrolled - measuredAt;
+      if (!dy) return boxes;
+      if (dy !== shiftedBy) {
+        shiftedBy = dy;
+        shifted = boxes.map((b) => ({ l: b.l, r: b.r, t: b.t - dy, b: b.b - dy }));
+      }
+      return shifted;
+    }
     at = now;
     dirty = false;
+    measuredAt = scrolled;
+    shiftedBy = 0;
     const base = host.getBoundingClientRect();
     const out: TextBox[] = [];
     // dijelovi stranice izvan zaslona (npr. ostatak dugog popisa) preskaču se cijeli
@@ -180,6 +198,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
     // „zavirivanje ispod” (povratak sa stranice iznad): crta i pozadina zaslona koji još nije odabran – ako se vidi
     let peekKnown = false;
     let peekOn = false;
+    let skip = false;
     const off = onFrames(dim !== undefined ? SLOW : FAST, (now) => {
       // Podrum se vozi okretanjem mobitela kao volana; ostale pozadine prate nagib lijevo-desno
       const tilt = kind === 'podrum' ? readRoll() : readTilt();
@@ -196,6 +215,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim }: {
         }
         if (!peekOn) return;
       }
+      // mirna scena (bez vjetra i rasta) crta se upola rjeđe – manje posla dok se ništa jače ne miče
+      if (scene.busy && !scene.busy() && (skip = !skip)) return;
       const step = drawn ? Math.min(0.08, (now - drawn) / 1000) : 0.016;
       drawn = now;
       paint(now, tilt, step);
