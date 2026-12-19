@@ -32,6 +32,19 @@ dopuni nakon svake veće cjeline.
   Secrets, nikad u chat). Tada dodati: service worker, postavku „Obavijesti: Da / Ne”, dnevno slanje u podne
   (GitHub Action s rasporedom). Alternativa: preskočiti obavijesti.
 
+### 1.25 Prijedlozi izgleda koji se tek trebaju složiti (naručeno 19. 12. 2026.)
+Kao interaktivni prijedlozi, aplikacija se ne dira dok vlasnik ne odabere:
+- **„Bijela čaša”** (ime za referencu): otvoreno vino i analiza na bijeloj pozadini; iza je čaša baš tog vina (boja,
+  bistroća, mjehurići, suze) koja se gradi dok se ispunjava, najviše iz Vidnog; čaša kreće napola puna, a druga
+  polovica se puni u jednakim dijelovima prema broju pitanja na odabranoj razini.
+- **Potpuno novi izgled (radno „Suton”)**: bijela pozadina, naziv i slika na sredini, čaša u pozadini, oko nje Vidno,
+  Mirisno, Okusno, Zaključno; pri listanju se četvrtina zaslona s tom riječi pretapa u boju vina kao suton;
+  unutrašnjost čaše čisto bijela s „aurom” oko ruba.
+- **Cijela aplikacija u 10 stilova**: nepravilni oblici (trokuti, krivulje opisive funkcijama) i trs koji povezuje
+  kategorije, decentno; za svaki stil sve tri kartice i zaslon vina.
+Načelo vlasnika: svaka kartica ima jednu svrhu i svoj izgled (Analiza – radi se analiza; Traži – nalaze se vina;
+Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više vizualno jasnog.
+
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
@@ -56,6 +69,8 @@ dopuni nakon svake veće cjeline.
 | `76cd19e` | Kviz: 1585 različitih pitanja (prije 287), novi dnevni raspored |
 | `0f36397` | Zamućenje na rubu vodoravnih nizova gdje ima još elemenata (predlošci, sortiranje u Podrumu, fotografije vina, nazivi kategorija u Školi); jača i stišava se postupno |
 | `10288f8` | Nakon više od minute izbivanja s kartice: red predložaka od početka, sve rastvoreno zatvoreno (popis kriterija, „Moje analize”, opisi stavki i kotačići u otvorenoj analizi, postavke u Podrumu) |
+| `fbf54ad` … `65a2740` | Analiza bez tražilice: stakleni naslov, dvije čaše zrcalno („Skeniraj” – naopaka, samo obrub; „Nova analiza” – s vinom koje se njiše kao tekućina), započete analize pri dnu u magli; nasumičan raspored loze; Podrum: postavke na vrhu (vadičep + čep koji se razmaknu), akademija, kviz i bodovi, analize u skupinama Javno / Privatno s oznakom u boji vina, sortiranje bez natpisa; „Sommelierska akademija” s vremenom učenja |
+| (sljedeći) | Analiza: nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne do sljedeće stavke |
 
 ## 3. Kako stvari rade (za nastavak rada)
 

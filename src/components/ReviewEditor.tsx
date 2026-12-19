@@ -5,6 +5,7 @@ import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
+import { userBusy } from '../logic/idle';
 import { useTabResets } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { draftInfo, useApp, validateDraft } from '../store';
@@ -95,6 +96,30 @@ type ItemBlockProps = {
  * Jedna stavka analize (naslov, objašnjenje i odgovori). Slaže se iznova samo kad se promijeni baš ona
  * (odabrani odgovor, otvoreno objašnjenje…), a ne pri svakom dodiru bilo gdje u analizi ili promjeni kategorije.
  */
+/**
+ * Nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne tako da sljedeća stavka dođe u
+ * gornju trećinu zaslona – ali samo ako je sljedeća nisko ili izvan zaslona, nikad više od pola zaslona, ne ako
+ * je korisnik u međuvremenu sam dotaknuo zaslon, i ne kad je uključeno „manje kretanja”. Stavke s više odgovora
+ * (arome, mane…) se ne pomiču: tamo se bira više toga.
+ */
+function revealNext(key: string) {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  setTimeout(() => {
+    if (userBusy(200)) return;
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-item="${key}"]`)].find((e) => !e.closest('[inert]') && e.getBoundingClientRect().left >= -2 && e.getBoundingClientRect().left < window.innerWidth - 2);
+    const nextEl = el?.nextElementSibling as HTMLElement | null;
+    if (!el || !nextEl) return;
+    let sc: HTMLElement | null = el.parentElement;
+    while (sc && !(/auto|scroll/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight + 4)) sc = sc.parentElement;
+    if (!sc) return;
+    const vh = window.innerHeight;
+    const top = nextEl.getBoundingClientRect().top;
+    if (top < vh * 0.55) return;
+    sc.scrollBy({ top: Math.min(top - vh * 0.34, vh * 0.5), behavior: 'smooth' });
+  }, 340);
+}
+
 const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, groups, stage, adding, text, wordErr, onToggle, onStage, onAdding, onText, onAddCustom }: ItemBlockProps) {
   const { t } = useT();
   const pi = usePalAt(d);
@@ -103,7 +128,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
   const customs = chosen.filter((x) => x.startsWith('x:'));
   return (
             <Tone d={d}>
-            <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+            <View {...({ dataSet: { item: item.key } } as object)} style={{ alignItems: 'center', gap: 8, width: '100%' }}>
               {/* naziv stavke centriran ispod naziva kategorije; boca i čaša sa strane (četiri dodira u krug) */}
               <PourTitle
                 label={tr(item.label, lang)}
@@ -353,6 +378,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     const cur = values[item.key] || [];
     const next = item.multi ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : cur[0] === id ? [] : [id];
     latest.current.onChange({ values: { ...values, [item.key]: next } });
+    // prvi odgovor na stavku s jednim odgovorom: stranica se lagano pomakne do sljedeće stavke
+    if (!item.multi && !cur.length && next.length) revealNext(item.key);
   }, []);
   const addCustom = useCallback((item: Item) => {
     const v = latest.current.text.trim();
