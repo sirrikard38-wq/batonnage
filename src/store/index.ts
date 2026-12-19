@@ -6,6 +6,7 @@ import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
+import { cleanSaved } from './clean';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
@@ -648,6 +649,8 @@ export const useApp = create<AppState>()(
         if (from < 6 && s && typeof s === 'object') s = { ...(s as object), search: initialSearch };
         return s as AppState;
       },
+      // neispravan spremljeni zapis ne smije srušiti aplikaciju pri svakom otvaranju (vidi clean.ts)
+      merge: (saved, current) => ({ ...current, ...cleanSaved(saved) }) as AppState,
       storage: splitStorage(),
       partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
     }

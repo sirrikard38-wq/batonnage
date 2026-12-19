@@ -1,0 +1,98 @@
+// Spremljeni podaci se pri pokretanju očiste od neispravnih zapisa (prazan unos u popisu, polje starijeg oblika,
+// tekst umjesto popisa…), da jedan loš zapis ne može srušiti aplikaciju pri svakom otvaranju.
+// Ispravni zapisi prolaze nepromijenjeni; nepoznata polja ostaju kakva jesu.
+import type { Draft, Review, Template, Wine } from '../logic/types';
+import type { QuizState } from './index';
+
+const TYPES = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
+type Obj = Record<string, unknown>;
+
+const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
+const str = (x: unknown) => (typeof x === 'string' ? x : x == null ? '' : String(x));
+const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+const kind = <T extends string>(x: unknown, d: T): T => (typeof x === 'string' && TYPES.includes(x) ? (x as T) : d);
+
+/** Odgovori po stavkama (i vrijednosti predložaka): samo popisi teksta. */
+function answers(x: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!isObj(x)) return out;
+  for (const [k, v] of Object.entries(x)) if (Array.isArray(v)) out[k] = v.filter((s): s is string => typeof s === 'string');
+  return out;
+}
+
+function wine(x: unknown): Wine | null {
+  if (!isObj(x) || typeof x.id !== 'string' || !x.id) return null;
+  return { ...(x as unknown as Wine), name: str(x.name), producer: str(x.producer), sort: str(x.sort), region: str(x.region), type: kind(x.type, 'crno'), createdAt: num(x.createdAt) };
+}
+
+function review(x: unknown): Review | null {
+  if (!isObj(x) || typeof x.id !== 'string' || !x.id || typeof x.wineId !== 'string') return null;
+  return { ...(x as unknown as Review), values: answers(x.values), notes: str(x.notes), public: x.public !== false, createdAt: num(x.createdAt), updatedAt: num(x.updatedAt, num(x.createdAt)) };
+}
+
+function draft(x: unknown): Draft | null {
+  if (!isObj(x)) return null;
+  return {
+    ...(x as unknown as Draft),
+    wineId: typeof x.wineId === 'string' && x.wineId ? x.wineId : null,
+    type: kind(x.type, 'bijelo'),
+    year: str(x.year),
+    alcohol: str(x.alcohol),
+    price: str(x.price),
+    level: x.level === 1 || x.level === 3 ? x.level : 2,
+    glass: typeof x.glass === 'string' ? x.glass : null,
+    info: isObj(x.info) ? (x.info as Draft['info']) : undefined,
+    values: answers(x.values),
+    notes: str(x.notes),
+    public: x.public !== false
+  };
+}
+
+function template(x: unknown): Template | null {
+  if (!isObj(x) || typeof x.id !== 'string' || !x.id) return null;
+  return {
+    ...(x as unknown as Template),
+    name: str(x.name),
+    active: Array.isArray(x.active) ? x.active.filter((s): s is string => typeof s === 'string') : [],
+    vals: answers(x.vals),
+    modes: isObj(x.modes) ? (x.modes as Template['modes']) : {}
+  };
+}
+
+function quiz(x: unknown): QuizState | undefined {
+  if (!isObj(x)) return undefined;
+  return {
+    ...(x as unknown as QuizState),
+    day: str(x.day),
+    answers: Array.isArray(x.answers) ? (x.answers as number[]) : [],
+    score: num(x.score),
+    streak: num(x.streak),
+    lastDone: typeof x.lastDone === 'string' ? x.lastDone : null,
+    best: num(x.best),
+    daily: isObj(x.daily) ? (x.daily as Record<string, number>) : undefined
+  };
+}
+
+function list<T>(x: unknown, f: (y: unknown) => T | null): T[] | undefined {
+  return Array.isArray(x) ? x.map(f).filter((y): y is T => y !== null) : undefined;
+}
+
+/** Očišćeno spremljeno stanje (ključ koji se ne može popraviti izostavi se – vrijedi zadano). */
+export function cleanSaved(p: unknown): Obj {
+  if (!isObj(p)) return {};
+  const out: Obj = { ...p };
+  const put = (k: string, v: unknown) => {
+    if (v === undefined) delete out[k];
+    else out[k] = v;
+  };
+  if ('myWines' in p) put('myWines', list(p.myWines, wine));
+  if ('myReviews' in p) put('myReviews', list(p.myReviews, review));
+  if ('drafts' in p) put('drafts', list(p.drafts, draft));
+  if ('myTemplates' in p) put('myTemplates', list(p.myTemplates, template));
+  if ('draft' in p) put('draft', draft(p.draft) ?? undefined);
+  if ('quiz' in p) put('quiz', quiz(p.quiz));
+  if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
+  if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
+  for (const k of ['scanPhoto', 'scanFor']) if (k in p && p[k] !== null && typeof p[k] !== 'string') out[k] = null;
+  return out;
+}

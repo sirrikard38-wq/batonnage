@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
+import { CrashGuard } from '../components/CrashGuard';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
 import { appBack } from '../logic/nav';
@@ -38,14 +39,19 @@ async function newerVersion(): Promise<string | null> {
   const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
   if (!mine || !script) return null;
   const versionUrl = script.src.slice(0, script.src.indexOf('/_expo/')) + '/version.json';
+  // (sporo ili zaglavljeno pitanje mreži ne smije zadržati aplikaciju: nakon 4 s odustaje se do iduće provjere)
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const limit = setTimeout(() => ctl?.abort(), 4000);
   try {
-    const r = await fetch(versionUrl + '?t=' + Date.now(), { cache: 'no-store' });
+    const r = await fetch(versionUrl + '?t=' + Date.now(), { cache: 'no-store', signal: ctl?.signal });
     const j = (await r.json()) as { id?: string };
     if (!j.id || j.id === mine) return null;
     if (sessionStorage.getItem('bt-update-' + j.id)) return null; // samo jedan pokušaj po verziji
     return j.id;
   } catch {
     return null; // bez mreže – ništa
+  } finally {
+    clearTimeout(limit);
   }
 }
 
@@ -53,13 +59,58 @@ async function newerVersion(): Promise<string | null> {
 function reloadTo(id: string, quiet: boolean) {
   sessionStorage.setItem('bt-update-' + id, '1');
   if (quiet) sessionStorage.setItem(SKIP_INTRO, '1');
-  const cover = document.createElement('div');
-  cover.style.cssText = 'position:fixed;inset:0;background:#0D070D;z-index:2147483647';
-  document.body.appendChild(cover);
   const u = new URL(window.location.href);
   u.searchParams.set('v', id); // nova adresa zaobilazi spremljenu staru stranicu
+  // tamni pokrov skriva skok u novu stranicu, ali samo dok se aplikacija gleda (skrivenoj ne treba)
+  let cover: HTMLDivElement | null = null;
+  const showCover = () => {
+    if (cover) return;
+    cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;inset:0;background:#0D070D;z-index:2147483647';
+    document.body.appendChild(cover);
+  };
+  const hideCover = () => {
+    cover?.remove();
+    cover = null;
+  };
+  let tries = 0;
+  let gaveUp = false;
+  const go = () => {
+    tries += 1;
+    window.location.replace(u.toString());
+  };
+  // Pokrov nikad ne smije ostati kao crn zaslon: ako se nova stranica par sekundi nakon prijelaza (dok se aplikacija
+  // gleda) još nije učitala – npr. iPhone je prijelaz zadržao dok je aplikacija bila u pozadini – pokuša se još
+  // jednom; ako ni tada ne uspije, pokrov se makne i aplikacija ostaje u dosadašnjoj verziji (nova dolazi kasnije).
+  let timer = 0;
+  const watch = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (document.visibilityState !== 'visible') return; // pričeka da se aplikacija opet vidi
+      if (tries < 2) {
+        go();
+        watch();
+      } else {
+        hideCover();
+        gaveUp = true;
+      }
+    }, 4000);
+  };
+  if (document.visibilityState === 'visible') showCover();
+  document.addEventListener('visibilitychange', () => {
+    if (gaveUp || document.visibilityState !== 'visible') return;
+    showCover();
+    watch();
+  });
+  // (ako se preglednik ipak vrati na ovu staru stranicu iz spremljene kopije, bez pokrova)
+  window.addEventListener('pageshow', (e) => {
+    if ((e as PageTransitionEvent).persisted) hideCover();
+  });
   // nova stranica se učita na dnu povijesti (ispod nje ne ostaju unosi stare verzije – natrag ne može na njih)
-  void rewindToFloor().then(() => window.location.replace(u.toString()));
+  void rewindToFloor().then(() => {
+    go();
+    watch();
+  });
 }
 
 // Pri pokretanju: uvod ili ne? Nakon tihog prijelaza na novu verziju (aplikacija je već bila otvorena) – bez uvoda.
@@ -287,21 +338,27 @@ export default function RootLayout() {
   useEffect(() => {
     useApp.getState().loadCatalog();
   }, []);
+  // znak stražaru u index.html da se aplikacija pokrenula (inače bi nakon nekoliko sekundi pokazao poruku)
+  useEffect(() => {
+    if (isWeb) (window as unknown as { __BT_UP__?: boolean }).__BT_UP__ = true;
+  }, []);
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
   return (
-    <View style={{ flex: 1, backgroundColor: C.page, alignItems: 'center' }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: MAX_W, backgroundColor: C.bg }}>
-        <StatusBar style="light" />
-        {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
+    <CrashGuard>
+      <View style={{ flex: 1, backgroundColor: C.page, alignItems: 'center' }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: MAX_W, backgroundColor: C.bg }}>
+          <StatusBar style="light" />
+          {loaded ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} /> : null}
+        </View>
+        {intro ? (
+          <Splash gate={launchCheck} onDone={() => setIntro(false)} />
+        ) : (
+          <>
+            <TiltNotice />
+          </>
+        )}
       </View>
-      {intro ? (
-        <Splash gate={launchCheck} onDone={() => setIntro(false)} />
-      ) : (
-        <>
-          <TiltNotice />
-        </>
-      )}
-    </View>
+    </CrashGuard>
   );
 }
