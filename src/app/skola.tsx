@@ -55,7 +55,8 @@ export default function Skola() {
   useSwipeBack();
   // vrijeme provedeno u akademiji zbraja se dok je ova stranica otvorena (kako god se do nje došlo)
   useStudyClock();
-  const studied = useApp((s) => s.studySeconds);
+  // (samo cijele minute – prikaz je u minutama, a sat dodaje sekunde svakih 5 s)
+  const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const lines = useLines();
   const gold = useGold();
   const { t, lang } = useT();
@@ -107,7 +108,7 @@ export default function Skola() {
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Label>{t('schoolTitle').toUpperCase()}</Label>
-          <T size={12} color={C.muted}>{t('studyTime', { v: studyText(studied, lang) })}</T>
+          <T size={12} color={C.muted}>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T>
         </View>
       </Row>
       {/* dnevni kviz: 5 pitanja iz Škole */}

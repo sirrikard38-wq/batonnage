@@ -39,11 +39,12 @@ export function WeekPoints() {
       </Pressable>
       {open ? (
         // (oblačić ima punu podlogu: slova u njemu ne dobivaju tamni obrub žive pozadine – bio bi mutna mrlja)
-        <View accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
+        // (dodir na oblačić ga zatvori – dok je otvoren, leži preko vadičepa „Postavke” i ne smije progutati dodir)
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
           <T size={11.5} color={C.muted}>{t('weekPointsHint')}</T>
-        </View>
+        </Pressable>
       ) : null}
     </View>
   );

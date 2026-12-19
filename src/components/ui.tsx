@@ -368,6 +368,10 @@ type ChipProps = {
   accessibilityLabel?: string;
   /** Točka u ovoj boji ispred natpisa (izbor boje teme). */
   dot?: string;
+  /** Gumb je radnja, ne prekidač (npr. „U redu”, „Filteri”): `on` je samo izgled, čitač zaslona ne čuje „pritisnuto”. */
+  action?: boolean;
+  /** Gumb otvara i zatvara ploču (npr. „Filteri”): javlja je li otvorena. */
+  expanded?: boolean;
 };
 
 // Web: širinu gumba drži nevidljivi podebljani natpis iz CSS-a (odabir ne mijenja veličinu gumba ni pomiče redak),
@@ -401,7 +405,7 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot }: ChipProps) {
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded }: ChipProps) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
   const lit = !!on;
@@ -461,8 +465,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       }
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
-      // (web: gumb koji se uključuje i isključuje javlja svoje stanje čitaču zaslona)
-      {...({ 'aria-pressed': on === undefined ? undefined : !!on } as object)}
+      // (web: gumb koji se uključuje i isključuje javlja svoje stanje čitaču zaslona; radnja ne, ploča javlja otvorenost)
+      {...({ 'aria-pressed': on === undefined || action ? undefined : !!on, 'aria-expanded': expanded } as object)}
       accessibilityLabel={accessibilityLabel || label}
       // tamni obrub slova treba samo gumbu bez podloge (obrub i slova izravno na živoj pozadini) dok nije odabran
       {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}

@@ -857,7 +857,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   {suggestions(infoKey).map((g) => <Chip key={g} small label={g} onPress={() => commitInfo(infoKey, g)} />)}
                 </Row>
               ) : null}
-              <Chip small on label={t('ok')} onPress={() => commitInfo(infoKey)} />
+              <Chip small on action label={t('ok')} onPress={() => commitInfo(infoKey)} />
             </>
           )}
           {infoErr ? <T size={12} color={C.danger} center>{infoErr}</T> : null}
@@ -906,7 +906,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }}
                       style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: C.panel, padding: 0 }]}
                     />
-                    <Chip small on label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }} />
+                    <Chip small on action label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }} />
                   </View>
                 ) : null}
             </View>

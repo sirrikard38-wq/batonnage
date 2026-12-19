@@ -225,7 +225,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
   );
   return (
     <View style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
-      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} accessibilityState={{ busy }} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}>
+      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} accessibilityState={{ busy }} aria-busy={busy} aria-disabled={busy} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}>
         {word(scanLabel, true)}
         <View style={{ height: glass + gap / 2 }} />
       </Pressable>

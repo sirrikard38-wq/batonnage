@@ -370,8 +370,11 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   const p = bigGlass(w, hh, pick.kind, LEVEL[pick.kind]);
   // (čaša ispuni svoju polovicu: stopa na dnu, rub uz sredinu)
   const sh = p.wine.shape;
-  p.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 6) / (sh.sl + sh.bh + 2));
-  p.fy = h - 3;
+  // (stopa je elipsa visoka 4,5 jedinica čaše: mjesto za nju se ostavi u mjerilu i položaju, inače se odreže
+  // na donjem rubu – a kod gornje, okrenute čaše na gornjem)
+  const FOOT = 4.5;
+  p.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 5) / (sh.sl + sh.bh + FOOT + 2));
+  p.fy = h - FOOT * p.S - 1.5;
   const bubbles = fizz();
   let nudge = 0.8;
   let stir = 0;

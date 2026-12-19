@@ -69,11 +69,15 @@ function CellarTab() {
   };
   const setOutline = useApp((s) => s.setOutline);
   const quizLeft = useApp((s) => s.quiz.lastDone !== today());
-  const studied = useApp((s) => s.studySeconds);
+  // (samo cijele minute: sat akademije dodaje sekunde svakih 5 s, a Podrum se zbog toga ne smije iscrtavati iznova)
+  const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const scroller = useRef<ScrollViewInstance>(null);
   // čep na dnu postavki: zatvori ih i vrati stranicu na vrh (gdje je vadičep)
+  // (zatvaranjem postavki poništava se i „Sigurno? Dodirni ponovno za brisanje.” – inače bi jedan dodir pri
+  // idućem otvaranju obrisao sve)
   const closeSettings = () => {
     setSettingsOpen(false);
+    setConfirm(false);
     scroller.current?.scrollTo({ y: 0, animated: true });
   };
   const lines = useLines();
@@ -102,7 +106,7 @@ function CellarTab() {
         <WeekPoints />
       </Row>
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
-      <Pressable onPress={() => setSettingsOpen(!settingsOpen)} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
+      <Pressable onPress={() => { if (settingsOpen) setConfirm(false); setSettingsOpen(!settingsOpen); }} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} aria-expanded={settingsOpen} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
           <Corkscrew size={44} color={gold} open={settingsOpen} />
         </View>
@@ -186,7 +190,7 @@ function CellarTab() {
         <View style={{ flex: 1, gap: 2 }}>
           <H size={21}>{t('schoolTitle')}</H>
           <T size={12} color={C.muted}>{t('schoolSub')}</T>
-          {studied >= 60 ? <T size={12} color={C.gold} w={700}>{t('studyTime', { v: studyText(studied, lang) })}</T> : null}
+          {studiedMin >= 1 ? <T size={12} color={C.gold} w={700}>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T> : null}
         </View>
         <T size={18} color={C.gold}>→</T>
       </Pressable>

@@ -10,7 +10,7 @@ import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { readLabel } from '../../logic/labelRead';
 import { useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
-import { takeLabelPhoto } from '../../store/photos';
+import { deletePhoto, takeLabelPhoto } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
@@ -49,8 +49,14 @@ function ReviewTab() {
   // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
   const listBox = useRef<React.ComponentRef<typeof View>>(null);
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
+  // poruka skeniranja ispod čaša (provjera slike, čitanje etikete, greška)
+  const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   // čim se dodirne vino ili „Nova analiza”, popis počne blijedjeti – i dok se analiza još slaže
-  const leaveList = useCallback(() => animOut(listBox.current as unknown as HTMLElement | null, 'left', true), []);
+  // (poruka skeniranja pripada popisu: odlaskom s njega nestaje)
+  const leaveList = useCallback(() => {
+    setScanMsg(null);
+    animOut(listBox.current as unknown as HTMLElement | null, 'left', true);
+  }, []);
   // nastavak započete analize iz popisa „Nastavi analizu”
   const openDraft = useCallback(
     (id: string) => {
@@ -218,26 +224,43 @@ function ReviewTab() {
   // skeniranje etikete: prepoznato vino iz baze otvara analizu tog vina, nepoznato novu analizu s tom slikom
   // (i nazivom pročitanim s etikete)
   const [busy, setBusy] = useState(false);
-  const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const busyRef = useRef(false);
+  // je li kartica Analiza i dalje na vrhu (za kraj skeniranja, koje traje nekoliko sekundi)
+  const onTopRef = useRef(onTop);
+  useEffect(() => {
+    onTopRef.current = onTop;
+  });
   const scanNow = async () => {
-    if (busy || !claimNav()) return;
+    if (busyRef.current || !claimNav()) return;
+    busyRef.current = true;
     setBusy(true);
     setScanMsg(null);
-    const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
-    if (!res || 'error' in res) {
+    const seq = useApp.getState().openSeq;
+    try {
+      const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
+      if (!res || 'error' in res) {
+        setScanMsg(res && 'error' in res ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
+        return;
+      }
+      setScanMsg({ text: t('labelReading') });
+      const info = await readLabel(res.ocr || res.data);
+      const st = useApp.getState();
+      const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
+      setScanMsg(null);
+      // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je za vrijeme čitanja sam otvorio
+      // drugu analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
+      const stillHere = st.openSeq === seq && !st.reviewOpen && onTopRef.current;
+      if (!stillHere || !claimNav()) {
+        void deletePhoto(res.id);
+        return;
+      }
+      leaveList();
+      if (hit) startReview(hit.id, res.id);
+      else startNewReview(res.id, info.name || '');
+    } finally {
+      busyRef.current = false;
       setBusy(false);
-      setScanMsg(res && 'error' in res ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
-      return;
     }
-    setScanMsg({ text: t('labelReading') });
-    const info = await readLabel(res.ocr || res.data);
-    const st = useApp.getState();
-    const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
-    setBusy(false);
-    setScanMsg(null);
-    leaveList();
-    if (hit) startReview(hit.id, res.id);
-    else startNewReview(res.id, info.name || '');
   };
   const scanRef = useRef(scanNow);
   useEffect(() => {
@@ -246,6 +269,12 @@ function ReviewTab() {
   const scan = useCallback(() => void scanRef.current(), []);
   // pri svakom povratku na karticu Analiza prvo slovo naslova se iscrta iznova
   const visits = useTabVisits('index');
+  // stara poruka skeniranja (npr. greška) ne čeka na povratak na karticu
+  const [msgVisit, setMsgVisit] = useState(visits);
+  if (msgVisit !== visits) {
+    setMsgVisit(visits);
+    if (!busy && scanMsg) setScanMsg(null);
+  }
   // Visina vidljivog dijela, sadržaja i pomaka: veličina čaša prati vidljivu visinu, a zamućenje pri dnu pokazuje
   // da ispod ima još započetih analiza – stišava se kako se priđe kraju.
   const sizes = useRef({ vh: 0, ch: 0, y: 0 });
@@ -290,7 +319,14 @@ function ReviewTab() {
                     startNewReview(null);
                   }}
                 />
-                {scanMsg ? <T size={12} center color={scanMsg.bad ? C.danger : C.text2}>{scanMsg.text}</T> : null}
+                {/* (spremnik je uvijek tu, pa čitač zaslona javi svaku novu poruku; greška se javlja odmah) */}
+                <View accessibilityLiveRegion="polite">
+                  {scanMsg ? (
+                    <T size={12} center color={scanMsg.bad ? C.danger : C.text2} accessibilityRole={scanMsg.bad ? 'alert' : undefined}>
+                      {scanMsg.text}
+                    </T>
+                  ) : null}
+                </View>
               </View>
             </View>
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše

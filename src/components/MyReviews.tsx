@@ -58,7 +58,8 @@ export function MyReviews() {
   const visits = useTabVisits('podrum');
   const [front, setFront] = useState<{ visit: number; k: SortKey; sel: Partial<Record<FilterKey, string[]>> }>({ visit: visits, k: 'date', sel: {} });
   if (front.visit !== visits) setFront({ visit: visits, k: sort.k, sel });
-  const [shown, setShown] = useState(30);
+  // koliko se redaka pokazuje u svakoj skupini (svaka ima svoj „Prikaži još” na svom dnu)
+  const [shown, setShown] = useState({ public: 30, private: 30 });
 
   const rows = useMemo(() => {
     const byId = new Map(allWines(myWines, catalog).map((w) => [w.id, w]));
@@ -164,7 +165,8 @@ export function MyReviews() {
         <Svg width={18} height={18} viewBox="0 0 18 18" accessibilityLabel={t('sortBy')}>
           <Path d="M2 4.5h14M2 9h9.5M2 13.5h5" stroke={C.muted} strokeWidth={1.7} strokeLinecap="round" fill="none" />
         </Svg>
-        <EdgeScroll style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+        {/* (pri povratku je odabrano sortiranje prvo – red kreće od početka, inače bi ono ostalo lijevo izvan vidljivog) */}
+        <EdgeScroll key={`sort${front.visit}`} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
           {[...SORTS.filter(([k]) => k === front.k), ...SORTS.filter(([k]) => k !== front.k)].map(([k, l]) => (
             <Chip key={k} small label={t(l) + (sort.k === k ? (sort.desc ? ' ↓' : ' ↑') : '')} on={sort.k === k} onPress={() => setSort((s) => (s.k === k ? { k, desc: !s.desc } : { k, desc: k === 'date' || k === 'rating' || k === 'vintage' || k === 'price' }))} />
           ))}
@@ -173,8 +175,8 @@ export function MyReviews() {
       {/* filteri: gumb se pokaže tek kad ima po čemu filtrirati (inače bi otvorio prazan okvir) */}
       {FILTERS.some(([k]) => options[k].length > 1) || nSel ? (
       <Row gap={6} wrap>
-        <Chip small dashed={!nSel} on={nSel > 0} label={t('filters') + (nSel ? ` · ${nSel}` : '') + (open ? ' ▴' : ' ▾')} onPress={() => setOpen(!open)} />
-        {nSel ? <Chip small label={t('clearFilters')} onPress={() => setSel({})} /> : null}
+        <Chip small action expanded={open} dashed={!nSel} on={nSel > 0} label={t('filters') + (nSel ? ` · ${nSel}` : '') + (open ? ' ▴' : ' ▾')} onPress={() => setOpen(!open)} />
+        {nSel ? <Chip small action label={t('clearFilters')} onPress={() => setSel({})} /> : null}
       </Row>
       ) : null}
       {open ? (
@@ -195,11 +197,11 @@ export function MyReviews() {
         items.length ? (
           <View key={key} style={{ gap: 10 }}>
             <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.6 }}>{t(key).toUpperCase()} · {items.length}</T>
-            {items.slice(0, shown).map(row)}
+            {items.slice(0, shown[key]).map(row)}
+            {items.length > shown[key] ? <Chip dashed action label={t('showMore', { n: items.length - shown[key] })} onPress={() => setShown((q) => ({ ...q, [key]: q[key] + 30 }))} /> : null}
           </View>
         ) : null,
       )}
-      {Math.max(pub.length, priv.length) > shown ? <Chip dashed label={t('showMore', { n: Math.max(0, pub.length - shown) + Math.max(0, priv.length - shown) })} onPress={() => setShown(shown + 30)} /> : null}
     </View>
   );
 }

@@ -51,14 +51,19 @@ export default function Kviz() {
         </Pressable>
         <Label>{t('quizTitle').toUpperCase()}</Label>
       </Row>
-      {/* napredak: pet točaka, svaka u boji svog pitanja – prazna dok nije odgovoreno, puna kad je točno, crvena kad nije */}
+      {/* napredak: pet točaka, svaka u boji svog pitanja – prazna dok nije odgovoreno, puna kad je točno, a kad nije:
+          prazna s crvenim obrubom i „×” (oblikom, ne samo bojom – crvenkaste boje pitanja inače bi se miješale s crvenom) */}
       <Row gap={8} center>
         {qs.map((x, k) => {
           const a = answers[k];
           const has = a !== undefined && a !== null;
+          const wrong = has && a !== x.answer;
           const qc = qColour(k);
-          const fill = !has ? 'transparent' : a === x.answer ? qc : C.danger;
-          return <View key={k} style={{ width: k === i ? 24 : 13, height: 13, borderRadius: 7, backgroundColor: fill, borderWidth: 1.5, borderColor: has && a !== x.answer ? C.danger : qc }} />;
+          return (
+            <View key={k} style={{ width: k === i ? 24 : 13, height: 13, borderRadius: 7, backgroundColor: has && !wrong ? qc : 'transparent', borderWidth: 1.5, borderColor: wrong ? C.danger : qc, alignItems: 'center', justifyContent: 'center' }}>
+              {wrong ? <Text style={[body(700), { fontSize: 10, lineHeight: 11, color: C.danger }]}>×</Text> : null}
+            </View>
+          );
         })}
       </Row>
       {q && !(done && i >= qs.length) ? (
