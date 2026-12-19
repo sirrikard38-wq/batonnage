@@ -59,6 +59,45 @@ export function T({ size = 14, color, w = 400, center, style, ...rest }: TP) {
   return <Text {...rest} style={[body(w), { fontSize: size, lineHeight: Math.round(size * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, style]} />;
 }
 
+// mjerilo širine teksta za FitLine (zapamćeno po fontu, veličini, debljini i tekstu)
+let lineMeter: CanvasRenderingContext2D | null | undefined;
+const lineWidths = new Map<string, number>();
+function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number): number {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || !text) return 0;
+  // (kad se učita font, mjeri se iznova: zamjenski font ima drugačiju širinu)
+  const key = `${fontsTick}|${w}|${size}|${text}`;
+  const hit = lineWidths.get(key);
+  if (hit !== undefined) return hit;
+  if (lineMeter === undefined) lineMeter = document.createElement('canvas').getContext('2d');
+  if (!lineMeter) return 0;
+  lineMeter.font = `${w} ${size}px ${String(body(w).fontFamily)}`;
+  const width = lineMeter.measureText(text).width;
+  if (lineWidths.size > 200) lineWidths.clear();
+  lineWidths.set(key, width);
+  return width;
+}
+
+/**
+ * Tekst koji uvijek stane u jedan redak (npr. navod izvora podataka): ako je dulji od mjesta – zbog duljeg teksta
+ * (drugi izvor, drugi jezik) ili užeg zaslona – slova se smanje točno koliko treba, nikad ne prelazi u drugi redak.
+ */
+export function FitLine({ text, size = 12, min = 5, w = 400, color, center = true, style }: { text: string; size?: number; /** najmanja veličina slova */ min?: number; w?: 400 | 500 | 600 | 700; color?: string; center?: boolean; style?: StyleProp<TextStyle> }) {
+  const pal = usePal();
+  const [avail, setAvail] = useState(0);
+  const fonts = useFontsTick();
+  const natural = avail ? lineWidth(text, size, w, fonts) : 0;
+  // (mala rezerva: zaokruživanje širine slova u pregledniku)
+  const room = avail - 3;
+  const fs = natural > room && room > 0 ? Math.max(min, Math.floor(((size * room) / natural) * 10) / 10) : size;
+  return (
+    <View onLayout={(e) => setAvail(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
+      <Text numberOfLines={1} style={[body(w), { fontSize: fs, lineHeight: Math.round(fs * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, NOWRAP, style]}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 /** Mala oznaka velikim slovima. */
 export function Label({ children, color, style }: { children: React.ReactNode; color?: string; style?: StyleProp<TextStyle> }) {
   const pal = usePal();

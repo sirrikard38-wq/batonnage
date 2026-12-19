@@ -11,7 +11,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, H, PlainCtx, Row, T, TapRow, useGold, useLines } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, TapRow, useGold, useLines } from '../../components/ui';
 import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
 import { studyText } from '../../logic/study';
@@ -166,7 +166,8 @@ function CellarTab() {
           accent={gold}
           label={t('currency')}
         />
-        <T size={12} color={C.muted} center style={{ maxWidth: 320 }}>{t('offCredit')}</T>
+        {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
+        <FitLine text={t('offCredit')} size={12} color={C.muted} />
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </PourOut>
       {/* čep stoji odmah ispod vadičepa; kad se postavke otvore, vadičep i čep se razmaknu i postavke se rašire

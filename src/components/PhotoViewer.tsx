@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme';
-import { T, useGold, useLines } from './ui';
+import { FitLine, T, useGold, useLines } from './ui';
 
 /** Puna kvaliteta slike butelje iz baze (Open Food Facts nudi i izvornu veličinu: .full.jpg). */
 export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$/, '.full.jpg') : undefined);
@@ -32,7 +32,7 @@ export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string |
             {loaded !== src ? <ActivityIndicator color={gold} style={{ position: 'absolute' }} /> : null}
           </View>
         ) : null}
-        {caption ? <T size={10.5} color={C.dim} center>{caption}</T> : null}
+        {caption ? <FitLine text={caption} size={10.5} color={C.dim} /> : null}
         <View style={{ position: 'absolute', top: insets.top + 14, right: 18, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(20,11,20,0.8)' }}>
           <T size={20}>×</T>
         </View>
