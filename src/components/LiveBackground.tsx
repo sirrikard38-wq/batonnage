@@ -231,6 +231,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       if (!live.current) {
         if (!bgState.peek) {
           peekKnown = false;
+          // skrivena scena čija se slika promijenila (npr. nova bačva u podrumu) iscrta se jednom, nevidljivo
+          if (scene.stale?.()) paint(now, tilt, 0);
           return;
         }
         if (!peekKnown) {

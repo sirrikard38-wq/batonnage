@@ -1,10 +1,17 @@
-// Podrum: dugačak kameni podrum (oko 10 ekrana) s bačvama naslaganima po dvije, po tri, u piramide
-// i u velike redove, između njih stupovi sa svijećama – samo bačve, bez natpisa i bez boca.
-// Okret mobitela kao volana (samo ta os) vozi kroz podrum, polako i glatko, i to ukrug:
-// na kraju zida opet je njegov početak. Stražnji zid sa svodovima ide sporije (dubina).
+// Podrum: kameni podrum s bačvama – to je „Moj podrum”: bačvi je otprilike koliko i analiza (1 analiza ≈ 1 bačva).
+// Odstupanje do ±30 % izvuče se jednom po pokretanju aplikacije (pa je bačvi nekad više, nekad manje); dok je aplikacija
+// otvorena, svaka nova analiza doda jednu bačvu, a obrisana jednu odnese. Bez analiza podrum je prazan: samo zid sa
+// svodovima i stupovi sa svijećama.
+// Bačve se slažu uvijek istim redom, kao da se podrum gradi: po dvije, po tri, u piramide i u velike redove, između
+// skupina stupovi sa svijećama; svaka nova bačva dođe na kraj, a skupina se puni odozdo. Podrum je dugačak koliko
+// treba (najmanje malo više od ekrana): nakon zadnje bačve ide još prazan dio do idućeg stupa i tu se podrum nastavlja
+// svojim početkom, pa se vožnjom ukrug isti komad ponavlja bez šava – s malo bačvi taj se ekran stalno ponavlja, s puno
+// njih podrum je dugačak (najviše ~9000 px; iznad toga se ponavlja taj najdulji komad). Bez natpisa i bez boca.
+// Nova bačva dođe dok se podrum ne vidi (skrivena kartica se jednom iscrta, `stale`); dok se gleda, ništa se ne mijenja.
+// Okret mobitela kao volana (samo ta os) vozi kroz podrum, polako i glatko. Stražnji zid sa svodovima ide sporije (dubina).
+import { userBusy } from '../../logic/idle';
+import { useApp } from '../../store';
 import { layer, rnd, Scene } from './common';
-
-type Candle = { x: number; y: number; ph: number };
 
 /** Glava bačve gledana sprijeda (bačva leži na boku). */
 function barrel(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number, tone: number) {
@@ -62,15 +69,46 @@ function barrel(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number
   g.fill();
 }
 
-export function podrum(w: number, h: number): Scene {
-  const r = rnd(3);
-  // jedan krug podruma: 10 ekrana (na vrlo širokim zaslonima manje, da platno ne bude preveliko)
-  const PW = Math.round(Math.min(w * 10, 9000));
-  const floor = Math.round(h * 0.9);
+// --- koliko bačvi ---
+// Odstupanje (0,7–1,3) se izvuče jednom po pokretanju; broj bačvi pri prvom brojanju analiza je „sidro”, a od njega
+// svaka analiza više ili manje znači jednu bačvu više ili manje (uvijek unutar ±30 % broja analiza).
+const LUCK = 0.7 + Math.random() * 0.6;
+let anchor: [number, number] | null = null;
+function barrelsFor(n: number): number {
+  if (n <= 0) return 0;
+  if (!anchor) anchor = [n, Math.max(1, Math.round(n * LUCK))];
+  const b = anchor[1] + n - anchor[0];
+  return Math.max(Math.max(1, Math.round(n * 0.7)), Math.min(Math.round(n * 1.3), b));
+}
+/** Broj analiza u Mom podrumu. */
+const reviews = () => useApp.getState().myReviews.length;
+/** Jesu li spremljene analize već učitane (pri pokretanju mogu stići i nakon prvog crtanja). */
+const loaded = () => useApp.persist?.hasHydrated() ?? true;
 
-  // --- stražnji zid: svodovi i kamen (ide sporije od bačava) ---
-  const WK = 0.6;
-  const WW = Math.round(PW * WK);
+// sve bačve su iste veličine; nacrtane su jednom (u nekoliko nijansi drva) i samo se lijepe na mjesto
+const RAD = 31;
+const TONES = 10;
+const SO = 34; // središte bačve u njezinoj sličici
+let barrels: HTMLCanvasElement[] | null = null;
+function barrelImages(): HTMLCanvasElement[] {
+  if (!barrels) {
+    barrels = Array.from({ length: TONES }, (_, k) => {
+      const [c, g] = layer(SO * 2, SO * 2 + 4, 1);
+      barrel(g, SO, SO, RAD, 0.82 + ((k + 0.5) / TONES) * 0.36);
+      return c;
+    });
+  }
+  return barrels;
+}
+
+// stražnji zid ovisi samo o veličini ekrana: isti se koristi u svim podrumima te veličine (kartica, akademija, kviz)
+const WK = 0.6;
+let walls: { w: number; h: number; c: HTMLCanvasElement }[] = [];
+function wallImage(w: number, h: number, floor: number): HTMLCanvasElement {
+  const hit = walls.find((x) => x.w === w && x.h === h);
+  if (hit) return hit.c;
+  const r = rnd(3);
+  const WW = Math.round(Math.min(w * 10, 9000) * WK);
   const [wall, wg] = layer(WW, h, 1);
   const bgr = wg.createLinearGradient(0, 0, 0, h);
   bgr.addColorStop(0, '#140d0b');
@@ -111,92 +149,174 @@ export function podrum(w: number, h: number): Scene {
       wg.stroke();
     }
   }
+  // (pamte se dvije zadnje veličine: kartica i stranica iznad nje mogu biti različito visoke)
+  walls = [{ w, h, c: wall }, ...walls].slice(0, 2);
+  return wall;
+}
 
-  // --- prednji plan: bačve i stupovi sa svijećama ---
-  const [front, fg] = layer(PW, h, 1);
-  // pod
-  const fl = fg.createLinearGradient(0, floor, 0, h);
+/** Bačva na svom mjestu (y od vrha ekrana), nijansa i drvo ispod nje (greda reda ili podložak) – crta se prije nje. */
+type Barrel = { x: number; y: number; k: number; u?: [number, number, number, number, string] };
+/** Mjesto u podrumu: stup (sa svijećom, faza treperenja) ili skupina bačava (puni se redom: odozdo, slijeva). */
+type Slot = { x: number; flame?: number; b: Barrel[] };
+/** Komad podruma koji se ponavlja: duljina (počinje stupom, završava pred stupom), mjesta u njemu, bačve po mjestu. */
+type Piece = { L: number; slots: number; take: number[]; n: number };
+
+const PILLAR = 34;
+const MAXW = 9000;
+
+/** Raspored podruma: beskonačan niz mjesta, uvijek isti (podrum se gradi redom, ništa se ne premješta). */
+function planner(floor: number) {
+  const r = rnd(5);
+  const rt = rnd(11);
+  const rf = rnd(17);
+  const slots: Slot[] = [];
+  let x = 0;
+  let sinceP = 0;
+  const pillar = () => {
+    slots.push({ x, flame: rf() * 6.28, b: [] });
+    x += PILLAR + 22;
+    sinceP = 0;
+  };
+  pillar();
+  const more = () => {
+    const kind = r();
+    if (sinceP >= 2 && r() < 0.6) return pillar();
+    const b: Barrel[] = [];
+    const add = (cx: number, cy: number, u?: Barrel['u']) => b.push({ x: cx, y: cy, k: Math.floor(rt() * TONES), u });
+    let gw: number;
+    if (kind < 0.46) {
+      // po dvije ili po tri, u dva ili tri reda; ispod svakog reda drvena greda
+      const cols = 2 + Math.floor(r() * 2);
+      const rows = kind < 0.24 ? 2 : 3;
+      gw = cols * RAD * 2.04;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) add(x + RAD + i * RAD * 2.04, floor - RAD - 5 - j * RAD * 2 * 0.98, i ? undefined : [x - 4, floor - j * RAD * 2 * 0.98 - 5, gw + 8, 5, '#24170f']);
+    } else if (kind < 0.7) {
+      // piramida
+      const base = 3 + Math.floor(r() * 2);
+      gw = base * RAD * 2.02;
+      for (let k = 0; k < base; k++) for (let i = 0; i < base - k; i++) add(x + RAD + k * RAD + i * RAD * 2.02, floor - RAD - k * RAD * 1.74);
+    } else {
+      // veliki red, svaka bačva na svom podlošku
+      const n = 3 + Math.floor(r() * 2);
+      gw = n * RAD * 2.1;
+      for (let i = 0; i < n; i++) {
+        const cx = x + RAD + i * RAD * 2.1;
+        add(cx, floor - RAD - 8, [cx - RAD * 0.7, floor - 10, RAD * 1.4, 10, '#2a1a10']);
+      }
+    }
+    slots.push({ x, b });
+    x = Math.round(x + gw + 18 + r() * 26);
+    sinceP++;
+  };
+  /** Komad podruma za `want` bačvi: do prvog stupa iza zadnje bačve, a najmanje `min` dug (i najviše MAXW). */
+  const piece = (want: number, min: number): Piece => {
+    const take: number[] = [];
+    let placed = 0;
+    let lastP = 0;
+    for (let i = 0; ; i++) {
+      while (i >= slots.length) more();
+      const s = slots[i];
+      if (s.flame !== undefined && i > 0) {
+        if (s.x > MAXW) return cut(take, lastP || s.x);
+        if (placed >= want && s.x >= min) return cut(take, s.x);
+        lastP = s.x;
+      }
+      const t = Math.min(want - placed, s.b.length);
+      take.push(t);
+      placed += t;
+    }
+  };
+  const cut = (take: number[], L: number): Piece => {
+    let k = 0;
+    while (k < take.length && slots[k].x < L) k++;
+    const t = take.slice(0, k);
+    return { L, slots: k, take: t, n: t.reduce((a, b) => a + b, 0) };
+  };
+  return { slots, piece };
+}
+
+export function podrum(w: number, h: number): Scene {
+  const T0 = performance.now();
+  const floor = Math.round(h * 0.9);
+
+  // --- stražnji zid: svodovi i kamen (ide sporije od bačava, ima svoj krug) ---
+  const wall = wallImage(w, h, floor);
+  const WW = wall.width;
+
+  // --- pod: kameni red ploča, ide s bačvama ---
+  const FT = 56 * (Math.ceil(w / 56) + 2);
+  const [pod, pg] = layer(FT, h - floor, 1);
+  const fl = pg.createLinearGradient(0, 0, 0, h - floor);
   fl.addColorStop(0, '#120c0a');
   fl.addColorStop(1, '#070505');
-  fg.fillStyle = fl;
-  fg.fillRect(0, floor, PW, h - floor);
-  fg.strokeStyle = 'rgba(255,230,200,.05)';
-  for (let x = 0; x < PW; x += 56) {
-    fg.beginPath();
-    fg.moveTo(x, floor);
-    fg.lineTo(x - 18, h);
-    fg.stroke();
+  pg.fillStyle = fl;
+  pg.fillRect(0, 0, FT, h - floor);
+  pg.strokeStyle = 'rgba(255,230,200,.05)';
+  for (let x = 0; x <= FT; x += 56) {
+    pg.beginPath();
+    pg.moveTo(x, 0);
+    pg.lineTo(x - 18, h - floor);
+    pg.stroke();
   }
-  const candles: Candle[] = [];
-  const tone = () => 0.82 + r() * 0.36;
-  const pillar = (x: number) => {
-    const pw = 34;
-    const pg = fg.createLinearGradient(x, 0, x + pw, 0);
-    pg.addColorStop(0, '#2a1f1a');
-    pg.addColorStop(0.5, '#3a2c24');
-    pg.addColorStop(1, '#1c1411');
-    fg.fillStyle = pg;
-    fg.fillRect(x, 0, pw, floor);
-    fg.strokeStyle = 'rgba(0,0,0,.4)';
-    for (let y = 14; y < floor; y += 26) {
-      fg.beginPath();
-      fg.moveTo(x, y);
-      fg.lineTo(x + pw, y);
-      fg.stroke();
-    }
-    // željezni svijećnjak
-    const cy = Math.round(h * 0.42);
-    fg.fillStyle = '#1a1210';
-    fg.fillRect(x + pw / 2 - 9, cy + 16, 18, 4);
-    fg.fillStyle = '#e8dcc0';
-    fg.fillRect(x + pw / 2 - 3, cy, 6, 16);
-    candles.push({ x: x + pw / 2, y: cy, ph: r() * 6.28 });
-    return pw;
-  };
-  const stack = (x: number, cols: number, rows: number, rad: number) => {
-    for (let j = 0; j < rows; j++) {
-      // drvena greda ispod svakog reda
-      fg.fillStyle = '#24170f';
-      fg.fillRect(x - 4, floor - j * rad * 2 * 0.98 - 5, cols * rad * 2.04 + 8, 5);
-      for (let i = 0; i < cols; i++) barrel(fg, x + rad + i * rad * 2.04, floor - rad - 5 - j * rad * 2 * 0.98, rad, tone());
-    }
-    return cols * rad * 2.04;
-  };
-  const pyramid = (x: number, base: number, rad: number) => {
-    for (let k = 0; k < base; k++) for (let i = 0; i < base - k; i++) barrel(fg, x + rad + k * rad + i * rad * 2.02, floor - rad - k * rad * 1.74, rad, tone());
-    return base * rad * 2.02;
-  };
-  const bigRow = (x: number, n: number, rad: number) => {
-    for (let i = 0; i < n; i++) {
-      const cx = x + rad + i * rad * 2.1;
-      fg.fillStyle = '#2a1a10';
-      fg.fillRect(cx - rad * 0.7, floor - 10, rad * 1.4, 10);
-      barrel(fg, cx, floor - rad - 8, rad, tone());
-    }
-    return n * rad * 2.1;
-  };
-  // sve bačve su iste veličine
-  const RAD = 31;
-  // raspored: stup, pa skupine bačava, pa opet stup…; na kraju razmak do početka (krug)
-  let x = 0;
-  x += pillar(x) + 22;
-  let sinceP = 0;
-  while (x < PW - w * 0.55) {
-    const kind = r();
-    if (sinceP >= 2 && r() < 0.6) {
-      x += pillar(x) + 22;
-      sinceP = 0;
-      continue;
-    }
-    if (kind < 0.24) x += stack(x, 2 + Math.floor(r() * 2), 2, RAD);
-    else if (kind < 0.46) x += stack(x, 2 + Math.floor(r() * 2), 3, RAD);
-    else if (kind < 0.7) x += pyramid(x, 3 + Math.floor(r() * 2), RAD);
-    else x += bigRow(x, 3 + Math.floor(r() * 2), RAD);
-    x += 18 + r() * 26;
-    sinceP++;
+
+  // --- stup sa svijećnjakom (jedan, lijepi se gdje treba) ---
+  const candleY = Math.round(h * 0.42);
+  const [pil, ig] = layer(PILLAR, floor, 1);
+  const ipg = ig.createLinearGradient(0, 0, PILLAR, 0);
+  ipg.addColorStop(0, '#2a1f1a');
+  ipg.addColorStop(0.5, '#3a2c24');
+  ipg.addColorStop(1, '#1c1411');
+  ig.fillStyle = ipg;
+  ig.fillRect(0, 0, PILLAR, floor);
+  ig.strokeStyle = 'rgba(0,0,0,.4)';
+  ig.lineWidth = 2;
+  for (let y = 14; y < floor; y += 26) {
+    ig.beginPath();
+    ig.moveTo(0, y);
+    ig.lineTo(PILLAR, y);
+    ig.stroke();
   }
-  pillar(PW - w * 0.4);
-  stack(PW - w * 0.4 + 56, 2, 2, RAD);
+  ig.fillStyle = '#1a1210';
+  ig.fillRect(PILLAR / 2 - 9, candleY + 16, 18, 4);
+  ig.fillStyle = '#e8dcc0';
+  ig.fillRect(PILLAR / 2 - 3, candleY, 6, 16);
+
+  // --- bačve: traka uz pod (od vrha najviše piramide do poda), duga kao komad podruma ---
+  const top = floor - 232;
+  const BH = 242;
+  const plan = planner(floor);
+  const sprites = barrelImages();
+  const min = w + 80;
+  let piece = plan.piece(0, min);
+  let band: HTMLCanvasElement | null = null;
+  let built = -1;
+  let early = !loaded();
+  /** Složi komad podruma za `want` bačvi (traka s bačvama; stupovi i svijeće se crtaju u svakoj sličici). */
+  const build = (want: number) => {
+    const T1 = performance.now();
+    const next = plan.piece(want, min);
+    built = want;
+    // (iznad najduljeg komada nova analiza ništa ne mijenja)
+    if (band && next.L === piece.L && next.n === piece.n) return;
+    piece = next;
+    let bg: CanvasRenderingContext2D;
+    if (band && band.width === piece.L) {
+      bg = band.getContext('2d') as CanvasRenderingContext2D;
+      bg.clearRect(0, 0, band.width, BH);
+    } else [band, bg] = layer(piece.L, BH, 1);
+    for (let i = 0; i < piece.slots; i++) {
+      const s = plan.slots[i];
+      for (let j = 0; j < piece.take[i]; j++) {
+        const b = s.b[j];
+        if (b.u) {
+          bg.fillStyle = b.u[4];
+          bg.fillRect(b.u[0], b.u[1] - top, b.u[2], b.u[3]);
+        }
+        bg.drawImage(sprites[b.k], Math.round(b.x) - SO, Math.round(b.y) - SO - top);
+      }
+    }
+    if (process.env.EXPO_PUBLIC_STRESS === '1') stress(T1, 'komad');
+  };
 
   const [shade, sg] = layer(w, h, 1);
   // cijeli podrum malo prigušen, da slova na njemu budu čitljiva
@@ -208,13 +328,6 @@ export function podrum(w: number, h: number): Scene {
   sg.fillStyle = vg;
   sg.fillRect(0, 0, w, h);
 
-  const slice = (g: CanvasRenderingContext2D, img: HTMLCanvasElement, total: number, o: number) => {
-    const sx = ((o % total) + total) % total;
-    const first = Math.min(w, total - sx);
-    g.drawImage(img, sx, 0, first, h, 0, 0, first, h);
-    if (first < w) g.drawImage(img, 0, 0, w - first, h, first, 0, w - first, h);
-  };
-
   // svjetlo svijeće (radijalni prijelaz) nacrtano jednom
   const [glow, gl] = layer(340, 340, 1);
   const lg = gl.createRadialGradient(170, 170, 2, 170, 170, 170);
@@ -224,36 +337,105 @@ export function podrum(w: number, h: number): Scene {
   gl.fillStyle = lg;
   gl.fillRect(0, 0, 340, 340);
 
-  let off = PW * 0.02;
+  // samo za mjerenje (testna gradnja): koliko je trajalo slaganje i koliko je bačvi nacrtano
+  const stress = (t0: number, what: string) => {
+    const t1 = performance.now();
+    // (crtanje se dovrši preko sličice 1 × 1 iz svakog platna – čitanje samih platna usporilo bi ih)
+    const [, fg] = layer(1, 1, 1);
+    [wall, pod, pil, band, shade, glow].forEach((c) => c && fg.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1));
+    fg.getImageData(0, 0, 1, 1);
+    const W = window as unknown as { __podrum?: object[] };
+    (W.__podrum = W.__podrum || []).push({ what, ms: t1 - t0, msFlush: performance.now() - t0, barrels: piece.n, piece: piece.L, want: built, reviews: reviews(), luck: LUCK, w, h });
+  };
+
+  build(barrelsFor(reviews()));
+  if (process.env.EXPO_PUBLIC_STRESS === '1') stress(T0, 'scena');
+
+  /** Nacrtaj sliku (širine `total`, ponavlja se) od odmaka `o`, preko cijele širine ekrana. */
+  const strip = (g: CanvasRenderingContext2D, img: HTMLCanvasElement, total: number, hh: number, o: number, y: number) => {
+    let sx = ((o % total) + total) % total;
+    for (let dx = 0; dx < w - 0.01; ) {
+      const n = Math.min(w - dx, total - sx);
+      g.drawImage(img, sx, 0, n, hh, dx, y, n, hh);
+      dx += n;
+      sx = 0;
+    }
+  };
+
+  let off = piece.L * 0.02;
+  let woff = off * WK;
+  let foff = off % 56;
   let vel = 0;
-  const dust = Array.from({ length: 40 }, () => ({ x: r() * w, y: r() * h, v: 2 + r() * 4, p: r() * 6 }));
+  let pendingAt = 0;
+  const dr = rnd(23);
+  // (testna gradnja: skripte mogu postaviti pogled na zadano mjesto u podrumu)
+  if (process.env.EXPO_PUBLIC_STRESS === '1') {
+    (window as unknown as Record<string, unknown>).__podrumGo = (x: number) => {
+      off = ((x % piece.L) + piece.L) % piece.L;
+      woff = (off * WK) % WW;
+      foff = off % 56;
+      return { L: piece.L, n: piece.n, pillars: plan.slots.slice(0, piece.slots).filter((s) => s.flame !== undefined).map((s) => s.x) };
+    };
+  }
+  const dust = Array.from({ length: 40 }, () => ({ x: dr() * w, y: dr() * h, v: 2 + dr() * 4, p: dr() * 6 }));
   return {
+    // skrivena scena: ima li nova (ili obrisana) bačva – tada je LiveBackground jednom iscrta dok se ne vidi
+    // (pola sekunde nakon promjene – stranica otvorena iznad podruma tada ga je već sasvim prekrila – i ne usred dodira)
+    stale() {
+      if (barrelsFor(reviews()) === built) {
+        pendingAt = 0;
+        return false;
+      }
+      const now = performance.now();
+      if (!pendingAt) pendingAt = now;
+      return now - pendingAt > 500 && !userBusy();
+    },
     draw(g, _w, _h, t, tilt, dt) {
+      // nove bačve: dok se podrum ne vidi (sličica bez pomaka – priprema ili skriveno iscrtavanje) ili dok
+      // spremljene analize tek stižu (pri pokretanju)
+      if (dt === 0 || early) {
+        if (early) early = !loaded();
+        const want = barrelsFor(reviews());
+        if (want !== built) build(want);
+      }
+      const L = piece.L;
       // okret mobitela kao volana vozi kroz podrum: mali okret (do 8°) ništa, pa sve brže, najviše oko 13 %
       // ekrana u sekundi (dvaput po 40 % sporije nego prije); brzina se mijenja polako i glatko
       const DEAD = 8;
       const a = Math.abs(tilt) <= DEAD ? 0 : Math.min(1, (Math.abs(tilt) - DEAD) / 30);
       const target = Math.sign(tilt) * a * a * w * 0.1296;
       vel += (target - vel) * (1 - Math.exp(-dt / 0.9));
-      off = (((off + vel * dt) % PW) + PW) % PW;
-      slice(g, wall, WW, off * WK);
-      slice(g, front, PW, off);
+      off = (((off + vel * dt) % L) + L) % L;
+      woff = (((woff + vel * dt * WK) % WW) + WW) % WW;
+      foff = (((foff + vel * dt) % 56) + 56) % 56;
+      strip(g, wall, WW, h, woff, 0);
+      g.drawImage(pod, -foff, floor);
+      // stupovi (komad je uvijek širi od ekrana, pa se svaki vidi najviše jednom)
+      for (let i = 0; i < piece.slots; i++) {
+        const s = plan.slots[i];
+        if (s.flame === undefined) continue;
+        const x = (((s.x - off) % L) + L) % L;
+        if (x < w) g.drawImage(pil, x, 0);
+        else if (x - L > -PILLAR) g.drawImage(pil, x - L, 0);
+      }
+      if (band && piece.n) strip(g, band, L, BH, off, top);
       // svijeće: plamen i toplo svjetlo (samo one koje se vide)
       g.globalCompositeOperation = 'lighter';
-      for (const c of candles) {
-        let cx = c.x - off;
-        if (cx < -w) cx += PW;
-        if (cx > PW - w) cx -= PW;
-        if (cx < -160 || cx > w + 160) continue;
-        const f = 0.85 + Math.sin(t * 9 + c.ph) * 0.06 + Math.sin(t * 23 + c.ph) * 0.04;
-        // toplo svjetlo je jednom nacrtani krug; svaku sličicu samo se ponovi (jeftino)
-        g.globalAlpha = f;
-        g.drawImage(glow, cx - 170, c.y - 170, 340, 340);
-        g.globalAlpha = 1;
-        g.fillStyle = `rgba(255,212,130,${0.9 * f})`;
-        g.beginPath();
-        g.ellipse(cx, c.y - 5, 2.6 * f, 6 * f, 0, 0, Math.PI * 2);
-        g.fill();
+      for (let i = 0; i < piece.slots; i++) {
+        const s = plan.slots[i];
+        if (s.flame === undefined) continue;
+        const f = 0.85 + Math.sin(t * 9 + s.flame) * 0.06 + Math.sin(t * 23 + s.flame) * 0.04;
+        for (let cx = ((((s.x + PILLAR / 2 - off) % L) + L) % L) - L; cx < w + 170; cx += L) {
+          if (cx < -170) continue;
+          // toplo svjetlo je jednom nacrtani krug; svaku sličicu samo se ponovi (jeftino)
+          g.globalAlpha = f;
+          g.drawImage(glow, cx - 170, candleY - 170, 340, 340);
+          g.globalAlpha = 1;
+          g.fillStyle = `rgba(255,212,130,${0.9 * f})`;
+          g.beginPath();
+          g.ellipse(cx, candleY - 5, 2.6 * f, 6 * f, 0, 0, Math.PI * 2);
+          g.fill();
+        }
       }
       g.globalCompositeOperation = 'source-over';
       for (const d of dust) {
@@ -261,7 +443,7 @@ export function podrum(w: number, h: number): Scene {
         d.x += Math.sin(t + d.p) * 0.2 - vel * dt * 0.15;
         if (d.y < 0) {
           d.y = h;
-          d.x = r() * w;
+          d.x = dr() * w;
         }
         if (d.x < 0) d.x += w;
         if (d.x > w) d.x -= w;

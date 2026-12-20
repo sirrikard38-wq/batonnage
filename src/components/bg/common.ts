@@ -4,6 +4,8 @@ export type RGB = [number, number, number];
 /** Pravokutnik teksta na zaslonu (u koordinatama pozadine). */
 export type TextBox = { l: number; t: number; r: number; b: number };
 export type Scene = {
+  /** Promijenila se slika skrivene scene (npr. nova bačva u podrumu): iscrtaj je jednom, dok se ne vidi. */
+  stale?: () => boolean;
   draw: (g: CanvasRenderingContext2D, w: number, h: number, t: number, tilt: number, dt: number) => void;
   /** Miče li se scena upravo jače (npr. vjetar od listanja): ako ne, dovoljno je crtati upola rjeđe. */
   busy?: () => boolean;
