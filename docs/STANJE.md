@@ -55,6 +55,10 @@ a grozdovi pokazuju koliko je analiza dalo koji odgovor (u izradi). Analiza: nas
 zamućenje pri dnu kad ih je više (u izradi).
 Načelo vlasnika: svaka kartica ima jednu svrhu i svoj izgled (Analiza – radi se analiza; Traži – nalaze se vina;
 Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više vizualno jasnog.
+Oblici gumba Akademija + Kviz (artefakt „Akademija i kviz – 10 parova”, 20. 12.): vlasnik je izabrao parove 1 (Etiketa
+i ogrlica), 4 (Klada i hrastov list), 5 (Svitak i vrpca), 7 (Vosak i boca) i 10 (Ploča i medalja) – svih pet u
+postavkama Podruma, uz gumb koji svakim dodirom stavi drugi oblik; zadano je nasumičan par pri svakom ulasku u
+aplikaciju (u izradi).
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
@@ -98,6 +102,14 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `4acfdb1` | Podrum: kartica Sommelierske akademije samo s nazivom i vremenom učenja (manja, po sredini; oblik čeka izbor – prijedlog 10 parova Akademija + Kviz) |
 | `d430d64` | **Suton:** kotač s čašom na vrhu stranice vina i analize je maknut – središte je čaša u pozadini (`SutonStage` + `logic/stage.ts` + `bg/vino.ts`), kategorije u kutovima, svjetlo u boji vina iz kuta odabrane; vinske suze samo ponekad i na mrljama; mekše samo-listanje u Traži (`logic/glide.ts`); ukrasno slovo „N” uvijek iz praznog |
 | `01b38d1` | Podrum: sortiranje po više kategorija redom paljenja (¹²³), filtar koji bi ispraznio popis se ne upali (prozorčić s razlogom), sortiranje i filteri se pamte (`podrumView`) i nevidljivo preslažu |
+| `4efc904` | Podrum: Dnevni kviz kao zaseban gumb iste širine kao Sommelierska akademija (kviz više nije unutar Akademije; oblik obaju gumba čeka uvođenje izabranih parova) |
+| `0fb37c8` | Stranica vina: jedna loza puzavica kroz stavke kategorije (slijeva, prelazi nadesno, nepravilni zavoji) |
+| `97eac5e`, `33953d4` | Analiza: loza glatko (stalnih 30 crtanja/s, mekši vjetar), stabljike i listići prigušeni ispod svih slova (`data-textbox`); prvo slovo kategorije iscrta se iz praznog čim se pojavi na zaslonu (IntersectionObserver u Andersenu) |
+| `f9ae4e7`, `0f22e92` | Analiza: pješčani sat od vina kao gust sirup (`bg/kapi.ts`) – vidi odlomak u 3. |
+| `56e885d`, `d3efc4a`, `b4c159c` | Traži: kotačići (i Alkohol) se pouzdano potvrđuju; polja poznate duljine po tri i više u retku, u retku samo uskih polja jednake širine; Vrsta manjim slovima (Pjenušavo stane); filtri se pamte (`search` u spremištu), preslagivanje samo dok se kartica ne vidi; samo-listanje mekše i ostavlja kotačić cijelog na vidjelu |
+| `1619c2e` | Suton: bijela čaša putuje sa stranicom (crta se na platnu vrha) dok ne ode sa zaslona; tek onda se tiho pojavi tamna čaša u pozadini, i obratno |
+| `af359d9` | Analiza: listići loze rastu i pale se kroz ~3 s (od korijena prema vrhu); kapanje kreće s ruba vina; bilješke s 50 % ispune; vino brže prati nagib; pozadinska čaša 30 % manja; kategorije Sutona bliže sredini |
+| `0ff3a3a` | Podrum: broj bačvi razmjeran broju analiza (±30 % jednom po pokretanju), kratak podrum se ponavlja bez šava, nadogradnja samo dok se Podrum ne vidi, bez natpisa na bačvama |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -107,7 +119,7 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 - **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
   (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `pjenusavo`, `desertno`),
   `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Podrum: `podrumView` (sortiranje, filteri, Javno/Privatno)
-  se sprema. Tražilica (`search`) se sprema čim se spoji rad agenta za Traži (vidi odlomak o kartici).
+  se sprema. Tražilica (`search`) se sprema i ne poništava se (`cleanSaved` je čisti).
 - **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
@@ -141,6 +153,10 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
   `PageBackground`/`LiveBackground`). Posuda je iznutra bijela sa sjajem (crta se preko zatamnjenja – `Scene.post`),
   a kad sadržaj stranice dođe preko nje, bjelina se ugasi. Svjetlo u boji vina dolazi iz kuta odabrane kategorije i
   klizi pri listanju. Dodir čaše je zavrti. Oblik pozadinske čaše prati odabranu čašu (`WineLook.glass`).
+  Od `1619c2e`: bijela čaša se crta na vlastitom platnu pozornice (`stage.setCanvas`, rub sjaja 40 px) pa putuje sa
+  stranicom; tamna čaša u pozadini (0,7 × veličine, po sredini) pojavi se (τ 0,25 s) tek kad je pozornica cijela
+  izvan zaslona, i obratno – nikad obje odjednom. `paintGlass(g, fx, fy, S, white, t)` crta obje.
+  Riječi u kutovima: odmak `18 + round(W·0,075)` (oko 20 % bliže sredini).
 - **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
   1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
   (npr. čaša koja se puni u pješčanom satu).
