@@ -590,10 +590,10 @@ function twoLines(text: string, fonts: number): { lines: [string, string]; w: nu
  * Kako vrijednost stane u širinu `room` (px): u jednom retku (16 px, a po potrebi sitnije, do VALUE_MIN), inače u
  * dva retka (do 12 px), a tek kad ni to ne ide, u jednom retku od VALUE_MIN s trotočkom. `w` je širina najduljeg retka.
  */
-export function fitValue(text: string, room: number, fonts: number): { size: number; lines: string[]; w: number } {
-  const tw = textWidth(text, 16, 700, fonts);
-  if (tw <= room || room <= 0) return { size: 16, lines: [text], w: tw };
-  const one = half((16 * room) / tw);
+export function fitValue(text: string, room: number, fonts: number, max = 16): { size: number; lines: string[]; w: number } {
+  const tw = (textWidth(text, 16, 700, fonts) * max) / 16;
+  if (tw <= room || room <= 0) return { size: max, lines: [text], w: tw };
+  const one = Math.min(max, half((max * room) / tw));
   if (one >= VALUE_MIN) return { size: one, lines: [text], w: (tw * one) / 16 };
   const two = twoLines(text, fonts);
   const size2 = two ? Math.min(TWO_MAX, half((16 * room) / two.w)) : 0;
@@ -790,22 +790,24 @@ type PickChipProps = {
   compact?: boolean;
   /** Promjena bez prijelaza (vidi FieldShell). */
   still?: boolean;
+  /** Najveća veličina slova vrijednosti (zadano 16; npr. Vrsta malo manja, da „Pjenušavo” udobno stane). */
+  valueMax?: number;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Polje tražilice koje se ne upisuje, nego bira: dodir otvara popis mogućnosti ili kotačić ispod polja. */
-export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, compact, still, style }: PickChipProps) {
+export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, compact, still, valueMax = 16, style }: PickChipProps) {
   const fonts = useFontsTick();
   // usko polje: vrijednost u sredini, a samo kad bi došla do križića, malo ulijevo; preduga (npr. dug naziv sorte)
   // dobije sitnija slova ili ide u dva retka (fitValue), a tek onda trotočku
   const { side, reserve } = NARROW.value;
-  const fitIn = (width: number) => fitValue(value, width - side - reserve - 1, fonts);
+  const fitIn = (width: number) => fitValue(value, width - side - reserve - 1, fonts, valueMax);
   return (
     <FieldShell label={label} caption={caption} lit={value !== ''} active={open} onPress={onPress} onClear={onClear} button spoken={value ? `${label}: ${value}` : label} mark={open ? '▴' : '▾'} compact={compact} still={still} tall={compact ? (w) => fitIn(w).lines.length > 1 : undefined} style={style}>
       {({ color, width }) => {
         const fit = compact && value ? fitIn(width) : null;
         const shift = fit ? narrowShift(fit.w, width, NARROW.value) : 0;
-        const size = fit ? fit.size : 16;
+        const size = fit ? fit.size : valueMax;
         // (dva retka: cijela visina polja, retci se ne preklapaju)
         const two = !!fit && fit.lines.length > 1;
         return (

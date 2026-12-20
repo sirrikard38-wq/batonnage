@@ -148,7 +148,9 @@ function arrange(slots: Slot[], W: number): FieldRow[] {
   const done = new Set<number>();
   for (let a = 1; a < best.length; a++) {
     if (done.has(a) || best[a].length < 2) continue;
-    const group = best.map((_, i) => i).filter((i) => i >= a && best[i].length === best[a].length);
+    // (red samo od uskih polja – Alkohol, Ocjena, Cijena… – ne poravnava se s redom u kojem je široko polje)
+    const narrowRow = (i: number) => best[i].every((s) => !s.wide);
+    const group = best.map((_, i) => i).filter((i) => i >= a && best[i].length === best[a].length && narrowRow(i) === narrowRow(a));
     group.forEach((i) => done.add(i));
     if (group.length < 2) continue;
     const cols = best[a].map((_, j) => ({
@@ -160,6 +162,12 @@ function arrange(slots: Slot[], W: number): FieldRow[] {
     const cw = spread(cols, W);
     group.forEach((i) => (widths[i] = cw));
   }
+  // red samo od uskih polja (npr. Alkohol, Ocjena od, Cijena do): sva jednako široka, ako stanu
+  best.forEach((row, i) => {
+    if (row.length < 2 || row.some((s) => s.wide)) return;
+    const each = (W - GAP * (row.length - 1)) / row.length;
+    if (row.every((s) => s.min <= each)) widths[i] = row.map(() => each);
+  });
   return best.map((row, i) => {
     // usko polje samo u zadnjem retku: široko kao prvi stupac iznad njega (ne razvučeno preko cijelog retka)
     const last = i === best.length - 1 && i > 0 && row.length === 1 && !row[0].wide && best[i - 1].length > 1;
@@ -459,7 +467,7 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
                   TYPED.includes(k) ? (
                     <FieldChip key={k} label={t(LABEL[k])} value={fields[k]} onChangeText={fns[k].set} maxLength={MAX[k]} ghost={typing === k ? ghost : ''} onAccept={accept} onFocusChange={fns[k].focus} still={still} style={style} />
                   ) : (
-                    <PickChip key={k} label={t(LABEL[k])} caption={caption(k)} value={shown(k)} open={open === k} onPress={fns[k].toggle} onClear={fns[k].clear} compact still={still} style={style} />
+                    <PickChip key={k} label={t(LABEL[k])} caption={caption(k)} value={shown(k)} open={open === k} onPress={fns[k].toggle} onClear={fns[k].clear} compact still={still} valueMax={k === 'type' ? 14.5 : 16} style={style} />
                   ),
                 )}
               </View>
