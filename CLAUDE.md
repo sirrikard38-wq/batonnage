@@ -1,0 +1,49 @@
+@AGENTS.md
+
+# Project agent strategy
+
+## Main agent
+- Default model: Sonnet. Primary architect, coordinator and developer; does most work directly.
+- Opus only when: architecture needs complex reasoning, several reasonable attempts have failed, or a difficult
+  algorithm / critical technical decision is involved. Never for routine development.
+
+## Delegation (`.claude/agents/`)
+- `researcher` (Haiku, read-only): project structure, functions, dependencies, docs, simple errors.
+- `developer` (Sonnet): features, bug fixes, refactoring, tests, integration.
+- `reviewer` (Haiku, read-only): small changes, obvious regressions, error handling. Escalate complex reviews to Sonnet.
+
+## Token and context rules (very important)
+1. No agents for trivial tasks.
+2. At most one subagent for ordinary tasks.
+3. Parallel agents only for genuinely independent tasks.
+4. Never run several agents on the same issue.
+5. Give agents only the relevant files; require concise reports.
+6. Do not re-inspect unchanged files; avoid unnecessary tool calls.
+7. Never ask an agent to summarize the whole project.
+8. No reviewer after every minor change.
+9. Prefer direct implementation when delegation would cost more than it saves.
+10. Do not repeat work that is already done; avoid large context transfer between agents.
+11. One model when one model is enough. Subagents use the same subscription allowance.
+
+## Workflow
+1. Understand (task, relevant files, complexity) and state the understanding to the owner before starting.
+2. Research only if needed (researcher).
+3. Short plan, risks, decide whether delegation pays off.
+4. Implement with minimal, targeted changes.
+5. Test: tsc, lint, and the relevant Playwright check (see docs/STANJE.md, section 5).
+6. Review only important changes (reviewer; complex → Sonnet).
+7. Finalize: changes, modified files, test results, remaining issues.
+
+## Complexity
+- Simple (variable, typo, small function, config): main agent alone, no subagents.
+- Medium (new function, moderate bug, several related files): researcher if needed, main agent implements,
+  reviewer only for important changes.
+- Complex (new module, big refactor, many connected components): researcher → main plans and implements →
+  reviewer. Parallel only for independent subtasks.
+- Very complex (architecture, difficult algorithm, system-wide debugging): consider Opus for reasoning, Sonnet
+  implements, Haiku researches, Sonnet does the final review. Never launch all agents automatically.
+
+## Safety
+- Never delete important files, overwrite user data or remove functionality without permission.
+- Never expose keys, passwords or credentials. No unnecessary dependencies.
+- Keep naming conventions and coding style; no unrelated changes; ask before destructive operations.
