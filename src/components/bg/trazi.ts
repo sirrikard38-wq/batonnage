@@ -6,7 +6,8 @@
 // miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { accentRgba, layer, rnd, Scene } from './common';
-import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, wetWall, Wine } from './wine';
+import { hourglass } from './kapi';
+import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
 
 /** Vrsta vina u čašama: bira se nasumično pri otvaranju aplikacije, sve jednako moguće. */
 type Style = { id: string; fill: string; edge: string; drop: string; stream: string; fizz: boolean };
@@ -360,94 +361,31 @@ function buttonGlass() {
   return btn;
 }
 /**
- * Dvije čaše kao na igraćoj karti (gore okrenuta, dolje uspravna; otvori im se sastaju u sredini) – pješčani sat
- * od vina: vino je samo u jednoj čaši i kap po kap curi u drugu, bez obzira na pravu gravitaciju (kao da je ona
- * na drugoj strani). Svaka čaša drži vino uz svoje dno. Čaša koja se puni puni se vrlo polako, a ponekad se na
- * njenim stijenkama vide tragovi suza. Kad se napuni, vino se u njoj 5 s njiše normalno (prati nagib i pokret
- * mobitela), pa polako krene curiti natrag u drugu čašu. `hh` je visina jedne čaše, `gap` razmak među rubovima.
+ * Dvije čaše kao na igraćoj karti (gore okrenuta, dolje uspravna; rubovi im se dodiruju u sredini) – pješčani sat
+ * od vina (`hourglass` u kapi.ts): vino je samo u jednoj čaši i kap po kap prelazi u drugu po stijenkama, bez
+ * obzira na pravu gravitaciju (kao da je ona na drugoj strani). Svaka čaša drži vino uz svoje dno i njiše ga s
+ * nagibom i pokretom mobitela. Kad se čaša napuni, vino se u njoj 5 s njiše normalno, pa polako krene natrag.
+ * `hh` je visina jedne čaše, `gap` dodatna visina karte.
  */
 export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string } {
   const pick = buttonGlass();
   const h = hh * 2 + gap;
   const low = bigGlass(w, hh, pick.kind, LEVEL[pick.kind]);
-  // (čaša ispuni svoju polovicu: stopa na dnu, rub uz sredinu)
   const sh = low.wine.shape;
   // (stopa je elipsa visoka 4,5 jedinica čaše: mjesto za nju se ostavi u mjerilu i položaju, inače se odreže
   // na donjem rubu – a kod gornje, okrenute čaše na gornjem)
   const FOOT = 4.5;
-  low.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 5) / (sh.sl + sh.bh + FOOT + 2));
-  low.fy = h - FOOT * low.S - 1.5;
+  // rub čaše je točno u sredini karte (rubovi dviju čaša se dodiruju, pa kap po stijenci prelazi iz jedne u
+  // drugu), a stopa ostaje na karti
+  low.S = Math.min((w * 0.92) / (2 * sh.mw), (h / 2 - 1.5) / (sh.sl + sh.bh + FOOT));
+  low.fy = h / 2 + (sh.sl + sh.bh) * low.S;
   // gornja čaša: isti oblik i mjesto, crta se okrenuta oko sredine karte; ima svoje vino
   const up: Placed = { ...low, wine: makeWine(sh, LEVEL[pick.kind]) };
   const total = low.wine.amount;
-  // kap: koliko vina nosi i koliko često kaplje (~90 kapi, oko 40 s za cijelu čašu)
-  const UNIT = total / 90;
-  // (80 % sporije nego prije: kap se skuplja ~2 s, a pada pet puta sporije)
-  const EVERY = 2.1;
-  const REST = 5;
-  // na početku je vino nasumično u jednoj od dviju čaša
-  let src = Math.random() < 0.5 ? low : up;
-  let dst = src === low ? up : low;
-  dst.wine.amount = 0;
-  let rest = REST;
-  let clock = 0;
-  // kap koja se upravo skuplja na površini (0–1) i kapi u letu (udio puta, brzina)
-  let bead = 0;
-  type Fly = { from: Placed; to: Placed; k: number; v: number };
-  let flying: Fly[] = [];
-  // tragovi suza u čaši koja se puni (ne svaki put)
-  let tears = Math.random() < 0.5;
+  const sand = hourglass(w, h, low.S, low, up, LEVEL[pick.kind], pick.style.drop);
   const bubbles = fizz();
   const fill = pick.style.fill;
   const edge = pick.style.edge;
-  /** Sredina površine vina u čaši q, na zaslonu (gornja je okrenuta oko sredine karte). */
-  /** Na zaslonu (gornja čaša je okrenuta oko sredine karte). */
-  const toScreen = (q: Placed, x: number, y: number): Pt => {
-    const sx = q.fx + q.S * x;
-    const sy = q.fy + q.S * y;
-    return q === up ? [w - sx, h - sy] : [sx, sy];
-  };
-  /**
-   * Odakle kap kreće: s ruba vina uz stijenku – tamo gdje je površina najbliže rubu čaše (na strani na koju se vino
-   * nagnulo), nikad iz prazne strane čaše; gdje pada: na površinu vina druge čaše (njezina sredina). Jedinice čaše.
-   */
-  const surfaceEnds = (q: Placed): [Pt, Pt] | null => {
-    const B = q.wine.shape.bowl;
-    const gx = q.wine.gx;
-    const gy = q.wine.gy;
-    const c = q.wine.c;
-    const hits: Pt[] = [];
-    for (let i = 0; i < B.length; i++) {
-      const a = B[i];
-      const b = B[(i + 1) % B.length];
-      const da = a[0] * gx + a[1] * gy - c;
-      const db = b[0] * gx + b[1] * gy - c;
-      if (da <= 0 !== db <= 0) {
-        const k = da / (da - db);
-        hits.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
-      }
-    }
-    if (hits.length < 2) return null;
-    // krajnje točke duž površine
-    hits.sort((p1, p2) => p1[0] * gy - p1[1] * gx - (p2[0] * gy - p2[1] * gx));
-    return [hits[0], hits[hits.length - 1]];
-  };
-  const source = (q: Placed): Pt => {
-    const e = surfaceEnds(q);
-    const sh = q.wine.shape;
-    if (!e) return toScreen(q, 0, sh.bowlY - 3);
-    // (rub površine bliži rubu čaše; malo unutra od stijenke)
-    const p = e[0][1] < e[1][1] ? e[0] : e[1];
-    return toScreen(q, p[0] * 0.88, p[1] + 1.5);
-  };
-  const landing = (q: Placed): Pt => {
-    const e = surfaceEnds(q);
-    const sh = q.wine.shape;
-    if (!e) return toScreen(q, 0, sh.bowlY - 3);
-    return toScreen(q, (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2);
-  };
-  // spoj rubova dviju čaša (sredina karte): kap uvijek ide kroz njega, pa nikad ne izlazi iz čaša
-  const junction = (): Pt => [w / 2, h / 2];
   const paint = (g: CanvasRenderingContext2D, q: Placed, t: number, dt: number) => {
     g.save();
     if (q === up) {
@@ -459,7 +397,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
     g.translate(q.fx, q.fy);
     g.rotate(q.rot);
     g.scale(q.S, q.S);
-    if (q.wine.amount > UNIT * 0.3) drawWine(g, q.wine, fill, edge, t, 1, q.S);
+    if (q.wine.amount > total * 0.015) drawWine(g, q.wine, fill, edge, t, 1, q.S);
     drawGlass(g, q.wine.shape, 0.9, q.S);
     g.restore();
     if (pick.style.fizz && q.wine.amount > total * 0.15) bubbles(g, q, t, dt);
@@ -480,89 +418,10 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
         stepWine(low.wine, roll, dt / sub, 1.5, 0, rate, raw, acc.x, acc.z);
         stepWine(up.wine, roll, dt / sub, 1.5, 0, rate, raw, -acc.x, acc.z);
       }
-      // pješčani sat: odmor (puna čaša se njiše), pa kap po kap u drugu čašu
-      if (rest > 0) rest -= dt;
-      else if (src.wine.amount > UNIT * 0.5) {
-        clock += dt;
-        bead = Math.min(1, clock / EVERY);
-        if (clock >= EVERY) {
-          clock = 0;
-          bead = 0;
-          const amt = Math.min(UNIT, src.wine.amount);
-          src.wine.amount -= amt;
-          flying.push({ from: src, to: dst, k: 0, v: 0 });
-        }
-      } else if (!flying.length) {
-        // sve je preteklo: uloge se zamijene, puna čaša odmara pa kreće natrag
-        src.wine.amount = 0;
-        const t0 = src;
-        src = dst;
-        dst = t0;
-        rest = REST;
-        clock = 0;
-        bead = 0;
-        tears = Math.random() < 0.5;
-      }
       paint(g, low, t, dt);
       paint(g, up, t, dt);
-      // kapi: skupljanje na površini, pa let kroz sredinu sve brže prema drugoj čaši
-      g.fillStyle = fill;
-      if (rest <= 0 && src.wine.amount > UNIT * 0.5 && bead > 0) {
-        const [x, y] = source(src);
-        const dir = src === low ? -1 : 1;
-        const r = 1.8 + 2.1 * bead;
-        g.beginPath();
-        g.ellipse(x, y + dir * r * 0.9, r * 0.85, r * (1 + 0.5 * bead), 0, 0, Math.PI * 2);
-        g.fill();
-      }
-      const next: Fly[] = [];
-      for (const f of flying) {
-        // put: s ruba vina do spoja rubova, pa do površine vina druge čaše
-        const [ax, ay] = source(f.from);
-        const [jx, jy] = junction();
-        const [bx, by] = landing(f.to);
-        const l1 = Math.hypot(jx - ax, jy - ay);
-        const l2 = Math.hypot(bx - jx, by - jy);
-        const len = l1 + l2 || 1;
-        f.v += 36 * dt;
-        f.k += (f.v * dt) / len;
-        const along = f.k * len;
-        const first = along < l1;
-        const x0 = first ? ax : jx;
-        const y0 = first ? ay : jy;
-        const x1 = first ? jx : bx;
-        const y1 = first ? jy : by;
-        const seg = (first ? l1 : l2) || 1;
-        const kk = first ? along / seg : (along - l1) / seg;
-        if (f.k >= 1) {
-          f.to.wine.amount = Math.min(total, f.to.wine.amount + UNIT);
-          // pljusak: sitni val u sredini površine
-          const n = f.to.wine.wv.length;
-          f.to.wine.wv[Math.floor(n / 2)] += 2.2;
-          // ponekad se u čaši koja se puni pokažu tragovi suza (sloj na stijenci koji se cijedi)
-          const share = f.to.wine.amount / total;
-          if (tears && share > 0.35) {
-            tears = false;
-            const toRim = Math.max(0, f.to.wine.c - f.to.wine.shape.rimY - 3);
-            wetWall(f.to.wine, toRim * 0.55);
-          }
-          continue;
-        }
-        next.push(f);
-        const x = x0 + (x1 - x0) * kk;
-        const y = y0 + (y1 - y0) * kk;
-        const ux = (x1 - x0) / seg;
-        const uy = (y1 - y0) / seg;
-        // kap s repom prema mjestu odakle je pala (veća kap)
-        const r = 3.1;
-        const tail = Math.min(9, 2 + f.v * 0.012);
-        g.beginPath();
-        g.moveTo(x - ux * tail - uy * 0.01, y - uy * tail + ux * 0.01);
-        g.quadraticCurveTo(x - uy * r * 1.1, y + ux * r * 1.1, x + ux * r, y + uy * r);
-        g.quadraticCurveTo(x + uy * r * 1.1, y - ux * r * 1.1, x - ux * tail, y - uy * tail);
-        g.fill();
-      }
-      flying = next;
+      // kapi i jezičci vina po stijenkama (i koliko je vina u kojoj čaši)
+      sand.frame(g, dt, t);
     },
   };
 }

@@ -144,6 +144,14 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 - **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
   1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
   (npr. čaša koja se puni u pješčanom satu).
+- **Pješčani sat na Analizi (`components/bg/kapi.ts`, zove ga `glassCardScene` u `bg/trazi.ts`):** vino prelazi
+  iz čaše u čašu po stijenkama kao gust sirup: iz ruba površine uz stijenku izraste jezičac (malo s jedne, pa s druge
+  strane), na vrhu se skupi kap, vrat se rasteže u potezima (napola gumen) i pukne, a kap (suza, raznih veličina)
+  puže 1–1,8 px/s svojim hodom (zastane, ubrza, skrene, rastegne se) preko spoja rubova do vina druge čaše. Količina
+  u čašama ide za putom kapi (zbroj je uvijek isti; mijenja se u skokovima od 0,2 %, jer svaka promjena u `stepWine`
+  iznova traži kut do ruba). Pola ciklusa traje 2–3 min, najviše 4 kapi odjednom; prolazni val jezičac i kap samo
+  zalije, a pri dugom drmanju smiju dulje ostati pod vinom, da sat ne stane. Testna gradnja: `window.__kapi()`
+  (stanje, uz `__kapiObrisi` i obrisi nacrtanih oblika) i `__kapiBrzina` (ubrzani sat kapi).
 - **Vino u čaši (`components/bg/wine.ts`):** `stepWine` – nagib površine prati gravitaciju (opruga), a vodoravno
   ubrzanje mobitela (`readAccel()` u `logic/tilt.ts`, iz `DeviceMotionEvent.acceleration`; iPhone ima obrnute
   predznake) njiše vino u dvije osi (`sw`). Kutni zamah tog njihanja je vrtnja (`spin`): površina dobije vrtlog,
