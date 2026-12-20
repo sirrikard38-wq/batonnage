@@ -117,7 +117,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     const edge = foam > 0.05 ? css([255, 250, 236], 0.55 + 0.35 * foam) : css(rim, 0.9);
     g.translate(fx, fy);
     g.scale(S, S);
-    drawWine(g, wine, fill, edge, t, 0.5, S, 1.2 + 4.5 * foam);
+    drawWine(g, wine, fill, edge, t, 0.5, S, 1.2 + 4.5 * foam, white ? 1 : 0);
     if (L.bubbles && bubbles.length) {
       g.strokeStyle = 'rgba(255,246,220,.75)';
       g.lineWidth = 0.9 / S;
@@ -248,6 +248,8 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       let ax = acc.x;
       let az = acc.z;
       nextSwirl -= dt;
+      // (testna verzija: provjera smije isključiti samu vrtnju – da se vidi što ostane samo od nagiba ili mirovanja)
+      if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined' && (window as unknown as { __noSwirl?: boolean }).__noSwirl) nextSwirl = 5;
       if (nextSwirl <= 0 && swirlT < 0) swirlT = 0;
       if (swirlT >= 0) {
         swirlT += dt;
