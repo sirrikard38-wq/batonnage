@@ -11,7 +11,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, TapRow, useGold, useLines } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useGold, useLines } from '../../components/ui';
 import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
 import { studyText } from '../../logic/study';
@@ -68,7 +68,8 @@ function CellarTab() {
     setMotionNote(true);
   };
   const setOutline = useApp((s) => s.setOutline);
-  const quizLeft = useApp((s) => s.quiz.lastDone !== today());
+  const quiz = useApp((s) => s.quiz);
+  const quizLeft = quiz.lastDone !== today();
   // (samo cijele minute: sat akademije dodaje sekunde svakih 5 s, a Podrum se zbog toga ne smije iscrtavati iznova)
   const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const scroller = useRef<ScrollViewInstance>(null);
@@ -183,18 +184,18 @@ function CellarTab() {
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
       </Pressable>
-      {/* Sommelierska akademija: samo naziv i vrijeme učenja, u manjem okviru po sredini */}
-      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" accessibilityLabel={t('schoolTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-        <H size={19} center>{t('schoolTitle')}</H>
-        {studiedMin >= 1 ? <T size={12} color={C.gold} w={700} center>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T> : null}
-      </Pressable>
-      {/* podsjetnik na dnevni kviz dok nije riješen */}
-      {quizLeft ? (
-        <TapRow onPress={() => openPage('/kviz')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-          <T size={13} color={C.text2} style={{ flex: 1 }}>{t('quizReminder')}</T>
-          <T size={16} color={C.gold}>→</T>
-        </TapRow>
-      ) : null}
+      {/* Sommelierska akademija i Dnevni kviz: dva zasebna gumba iste širine, jedan ispod drugoga, po sredini
+          (stupac je širok koliko širi od njih, a oba ga ispune); u svakom samo naziv i jedan kratak redak */}
+      <View style={{ alignSelf: 'center', gap: 10 }}>
+        <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" accessibilityLabel={t('schoolTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+          <H size={19} center>{t('schoolTitle')}</H>
+          <T size={12} color={C.gold} w={700} center>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T>
+        </Pressable>
+        <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" accessibilityLabel={t('quizTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+          <H size={19} center>{t('quizTitle')}</H>
+          <T size={12} color={quizLeft ? C.gold : C.muted} w={700} center>{quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}</T>
+        </Pressable>
+      </View>
       <Row gap={10} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>

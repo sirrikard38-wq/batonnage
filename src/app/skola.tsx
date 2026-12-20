@@ -6,15 +6,14 @@ import { LessonTabs } from '../components/LessonTabs';
 import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
-import { Chip, H, Label, Row, T, useGold, useLines } from '../components/ui';
+import { Chip, H, Label, Row, T, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
-import { openPage, pageBack } from '../logic/nav';
+import { pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
 import { translate, useT } from '../i18n';
-import { today } from '../logic/quiz';
 import { studyText, useStudyClock } from '../logic/study';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
@@ -58,15 +57,12 @@ export default function Skola() {
   // (samo cijele minute – prikaz je u minutama, a sat dodaje sekunde svakih 5 s)
   const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const lines = useLines();
-  const gold = useGold();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const params = useLocalSearchParams<{ t?: string }>();
   const start = Math.max(0, IDS.indexOf(params.t || ''));
   const [grapeFocus, setGrapeFocus] = useState<string | null>(null);
-  const quiz = useApp((s) => s.quiz);
-  const quizDone = quiz.lastDone === today();
   const [idx, setIdx] = useState(start);
   const [pos] = useState(makePosChannel);
   const ref = useRef<ScrollViewInstance>(null);
@@ -98,7 +94,7 @@ export default function Skola() {
   const labels = useMemo(() => [...LESSONS.map((x) => tr(x.title, lang)), translate(lang, 'countriesTab'), translate(lang, 'grapesTab')], [lang]);
 
   return (
-    // Škola vina i kviz: tema Podruma, puno tamnija
+    // Škola vina: tema Podruma, puno tamnija
     <PageBackground kind="podrum">
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <View style={{ gap: 12, paddingBottom: 12 }}>
@@ -111,14 +107,6 @@ export default function Skola() {
           <T size={12} color={C.muted}>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T>
         </View>
       </Row>
-      {/* dnevni kviz: 5 pitanja iz Škole */}
-      <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: quizDone ? C.line : gold, backgroundColor: pressed ? C.panel2 : C.panel })}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <H size={20}>{t('quizTitle')}</H>
-          <T size={12} color={C.muted}>{quizDone ? t('quizDoneToday', { n: quiz.score, s: quiz.streak }) : t('quizSub')}</T>
-        </View>
-        <T size={18} color={C.gold}>→</T>
-      </Pressable>
       </View>
       {/* zalijepljena traka s lekcijama: malo prozirna, da se pozadina naslućuje, a sadržaj ispod nje ne smeta */}
       <View style={{ paddingHorizontal: 20, backgroundColor: 'rgba(20,11,20,.9)' }}>
