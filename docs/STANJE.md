@@ -90,6 +90,10 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `8c4f532` | Popravci iz pregleda (12 potvrđenih): brisanje podataka se ne smije zadržati u stanju „Sigurno?” nakon zatvaranja postavki, skeniranje ne otvara preko druge analize, oblačić s bodovima, „Prikaži još” po skupini, kviz (× u točkicama), stopa čaše, čitač zaslona |
 | `3233651` | Čaše u sredini zaslona, „Analiza” bez animiranog A, animirano N u „Nastavi analizu”, Podrum još 40 % sporiji |
 | `9270fcf` | Vino u čaši na Analizi: puni ritam, ubrzanje mobitela, vrtnja kao čaša u ruci (sloj na stijenci, suze); oštar naslov; 3–5 loza; čaše bliže naslovu |
+| `3232422` | Loze gore desno i gore lijevo uvijek; listanje je vjetar koji ubrzava vrijeme loze (listići brže rastu i padaju) |
+| `af28ddd` | Glatko listanje na Analizi (mjereno: ~2× manje zastoja): bez mjerenja položaja slova usred listanja, gravirano slovo rjeđe prati nagib, mirna pozadina upola rjeđe |
+| `c427141` | Čaše na Analizi kao pješčani sat od vina (kap po kap iz jedne u drugu, svaka drži vino uz svoje dno) |
+| `8ae8a23` | Pozadina otvorenog vina (stranica vina, analiza) je čaša tog vina kako ga opisuje analiza / prosjek analiza (`bg/vino.ts`, `logic/wineLook.ts`) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -202,6 +206,7 @@ rm -rf dist && CI=1 EXPO_OFFLINE=1 npx expo export --platform web && rm -rf dist
 
 - Odgovori na hrvatskom; prije rada napisati kako je zadatak shvaćen; kad nešto nije jasno, prvo pitati.
 - Sve vizualno predlagati kao interaktivni prikaz (artefakt), ne opisom.
-- **Commit i push najkasnije svakih ~10 minuta** čim je neka promjena gotova i provjerena – vlasnik prati napredak
-  na mobitelu; ne skupljati veće cjeline. Nakon toga: provjera da je objava prošla, ažuriranje pregleda.
+- **Commit i push nakon svakih ~15 % ukupnog posla** (i najkasnije svakih ~10 minuta) čim je neki dio gotov i
+  provjeren – vlasnik prati napredak na mobitelu; ne skupljati veće cjeline. Nakon toga: provjera da je objava
+  prošla, ažuriranje pregleda.
 - Poruka poslana usred rada prekida korak u tijeku, ali se ništa ne gubi: sve ide na popis i radi se redom.
