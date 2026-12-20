@@ -200,6 +200,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let gone = false;
+    let stopShow: (() => void) | null = null;
     const font = `${st.cw} ${size}px ${st.cap}`;
     const build = () => {
       const el = host.current as unknown as HTMLElement | null;
@@ -216,8 +217,25 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       hRef.current?.(e.H);
       // (zadržano slovo, i slovo kategorije koja nije na zaslonu, ostaje prazno; nikad se ne pokaže gotovo pa onda
       // iscrta ispočetka)
-      if (holdRef.current || (group.current && !onScreen(el))) blank(e);
-      else play(e);
+      const gr = group.current;
+      if (holdRef.current) blank(e);
+      else if (gr && !onScreen(el)) {
+        blank(e);
+        // stranica još nije na zaslonu (npr. analiza upravo doklizi zdesna, ili druga kategorija): slovo se iscrta
+        // čim se pojavi – ako ga listanje kategorija nije već pokrenulo
+        if (typeof IntersectionObserver !== 'undefined') {
+          const io = new IntersectionObserver((list) => {
+            if (!list.some((x) => x.isIntersecting)) return;
+            io.disconnect();
+            if (!gr.seen) {
+              gr.seen = true;
+              gr.members.forEach((m) => m.play());
+            }
+          });
+          io.observe(el);
+          stopShow = () => io.disconnect();
+        }
+      } else play(e);
     };
     // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)
     Promise.race([document.fonts.load(font, letter), new Promise((r) => setTimeout(r, 2500))])
@@ -225,6 +243,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       .then(build);
     return () => {
       gone = true;
+      stopShow?.();
       if (eng.current) unwatch(eng.current.svg, eng.current.tilt);
       eng.current = null;
     };
