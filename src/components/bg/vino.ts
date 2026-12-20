@@ -46,9 +46,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   void dim;
   const sh = glassShape(glassKindOf(look.current));
   const bowl = pathOf(sh);
-  // pozadinska čaša: u sredini zaslona, oko dvije trećine visine
+  // pozadinska čaša: u sredini zaslona (30 % manja nego prije – oko polovice visine zaslona)
   const tall = sh.sl + sh.bh + 8;
-  const S0 = Math.min((w * 0.8) / (2 * sh.mw), (h * 0.66) / tall);
+  const S0 = 0.7 * Math.min((w * 0.8) / (2 * sh.mw), (h * 0.66) / tall);
   const fx0 = w / 2;
   const fy0 = h / 2 + (tall * S0) / 2;
   // čaša u vrhu: cijela (rub, posuda, stalak i stopa), po sredini vrha; sa strane mjesto za kategorije u kutovima

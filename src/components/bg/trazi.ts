@@ -401,16 +401,53 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   const fill = pick.style.fill;
   const edge = pick.style.edge;
   /** Sredina površine vina u čaši q, na zaslonu (gornja je okrenuta oko sredine karte). */
-  const surface = (q: Placed): Pt => {
-    // gdje površina vina siječe os čaše – uvijek unutar posude, i kad je mobitel jako nagnut (prije se točka
-    // pri jačem nagibu pomaknula izvan čaše, pa je kapanje bilo izvan nje)
-    const sh = q.wine.shape;
-    const gy = Math.max(0.25, Math.abs(q.wine.gy));
-    const yy = Math.max(sh.rimY + 3, Math.min(sh.bowlY - 3, q.wine.c / gy));
-    const x = q.fx;
-    const y = q.fy + q.S * yy;
-    return q === up ? [w - x, h - y] : [x, y];
+  /** Na zaslonu (gornja čaša je okrenuta oko sredine karte). */
+  const toScreen = (q: Placed, x: number, y: number): Pt => {
+    const sx = q.fx + q.S * x;
+    const sy = q.fy + q.S * y;
+    return q === up ? [w - sx, h - sy] : [sx, sy];
   };
+  /**
+   * Odakle kap kreće: s ruba vina uz stijenku – tamo gdje je površina najbliže rubu čaše (na strani na koju se vino
+   * nagnulo), nikad iz prazne strane čaše; gdje pada: na površinu vina druge čaše (njezina sredina). Jedinice čaše.
+   */
+  const surfaceEnds = (q: Placed): [Pt, Pt] | null => {
+    const B = q.wine.shape.bowl;
+    const gx = q.wine.gx;
+    const gy = q.wine.gy;
+    const c = q.wine.c;
+    const hits: Pt[] = [];
+    for (let i = 0; i < B.length; i++) {
+      const a = B[i];
+      const b = B[(i + 1) % B.length];
+      const da = a[0] * gx + a[1] * gy - c;
+      const db = b[0] * gx + b[1] * gy - c;
+      if (da <= 0 !== db <= 0) {
+        const k = da / (da - db);
+        hits.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+      }
+    }
+    if (hits.length < 2) return null;
+    // krajnje točke duž površine
+    hits.sort((p1, p2) => p1[0] * gy - p1[1] * gx - (p2[0] * gy - p2[1] * gx));
+    return [hits[0], hits[hits.length - 1]];
+  };
+  const source = (q: Placed): Pt => {
+    const e = surfaceEnds(q);
+    const sh = q.wine.shape;
+    if (!e) return toScreen(q, 0, sh.bowlY - 3);
+    // (rub površine bliži rubu čaše; malo unutra od stijenke)
+    const p = e[0][1] < e[1][1] ? e[0] : e[1];
+    return toScreen(q, p[0] * 0.88, p[1] + 1.5);
+  };
+  const landing = (q: Placed): Pt => {
+    const e = surfaceEnds(q);
+    const sh = q.wine.shape;
+    if (!e) return toScreen(q, 0, sh.bowlY - 3);
+    return toScreen(q, (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2);
+  };
+  // spoj rubova dviju čaša (sredina karte): kap uvijek ide kroz njega, pa nikad ne izlazi iz čaša
+  const junction = (): Pt => [w / 2, h / 2];
   const paint = (g: CanvasRenderingContext2D, q: Placed, t: number, dt: number) => {
     g.save();
     if (q === up) {
@@ -471,7 +508,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
       // kapi: skupljanje na površini, pa let kroz sredinu sve brže prema drugoj čaši
       g.fillStyle = fill;
       if (rest <= 0 && src.wine.amount > UNIT * 0.5 && bead > 0) {
-        const [x, y] = surface(src);
+        const [x, y] = source(src);
         const dir = src === low ? -1 : 1;
         const r = 1.8 + 2.1 * bead;
         g.beginPath();
@@ -480,11 +517,23 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
       }
       const next: Fly[] = [];
       for (const f of flying) {
-        const [x0, y0] = surface(f.from);
-        const [x1, y1] = surface(f.to);
-        const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+        // put: s ruba vina do spoja rubova, pa do površine vina druge čaše
+        const [ax, ay] = source(f.from);
+        const [jx, jy] = junction();
+        const [bx, by] = landing(f.to);
+        const l1 = Math.hypot(jx - ax, jy - ay);
+        const l2 = Math.hypot(bx - jx, by - jy);
+        const len = l1 + l2 || 1;
         f.v += 36 * dt;
         f.k += (f.v * dt) / len;
+        const along = f.k * len;
+        const first = along < l1;
+        const x0 = first ? ax : jx;
+        const y0 = first ? ay : jy;
+        const x1 = first ? jx : bx;
+        const y1 = first ? jy : by;
+        const seg = (first ? l1 : l2) || 1;
+        const kk = first ? along / seg : (along - l1) / seg;
         if (f.k >= 1) {
           f.to.wine.amount = Math.min(total, f.to.wine.amount + UNIT);
           // pljusak: sitni val u sredini površine
@@ -500,10 +549,10 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
           continue;
         }
         next.push(f);
-        const x = x0 + (x1 - x0) * f.k;
-        const y = y0 + (y1 - y0) * f.k;
-        const ux = (x1 - x0) / len;
-        const uy = (y1 - y0) / len;
+        const x = x0 + (x1 - x0) * kk;
+        const y = y0 + (y1 - y0) * kk;
+        const ux = (x1 - x0) / seg;
+        const uy = (y1 - y0) / seg;
         // kap s repom prema mjestu odakle je pala (veća kap)
         const r = 3.1;
         const tail = Math.min(9, 2 + f.v * 0.012);

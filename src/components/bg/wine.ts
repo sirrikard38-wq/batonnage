@@ -297,7 +297,8 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
   let d = roll - w.ang.a;
   d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
   const before = w.ang.v;
-  w.ang.v += (14 * d - 2.6 * w.ang.v) * hs;
+  // (opruga dovoljno brza da vino ne kasni za nagibom, a i dalje se malo zaljulja)
+  w.ang.v += (30 * d - 3.8 * w.ang.v) * hs;
   w.ang.a += w.ang.v * hs;
   // tvrda granica: vino najviše dotakne sam kut ruba – ljuljanje ga nikad ne prebaci preko
   if (Math.abs(w.ang.a) > crit) {

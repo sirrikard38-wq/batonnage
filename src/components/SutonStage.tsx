@@ -111,7 +111,10 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   }, [stage]);
   const shown = dragAt ?? active;
   // riječi u kutovima smiju zauzeti po ~30 % širine (čaša je u sredini)
-  const room = W * 0.3 - 10;
+  // riječi su sa strane, ali ~20 % bliže sredini nego uz sam rub (korisnik: „mrvicu centriraj, recimo 20 %”)
+  const inset = 18 + Math.round(W * 0.075);
+  // (dulje riječi se malo smanje, da ni bliže sredini ne dodirnu čašu)
+  const room = W * 0.3 - 10 - (inset - 18) * 0.5;
   const size = (s: string) => Math.max(13, Math.min(21, room / (Array.from(s).length * 0.55)));
   return (
     <View ref={box} style={{ height: STAGE_H }}>
@@ -128,7 +131,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
             accessibilityRole="button"
             accessibilityLabel={l}
             accessibilityState={{ selected: active === i }}
-            style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: 18, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
+            style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: inset, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
           >
             <Text
               numberOfLines={1}

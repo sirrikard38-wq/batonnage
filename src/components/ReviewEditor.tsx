@@ -28,7 +28,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, useLines, usePalAt } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, useLines, usePalAt, usePlain } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -190,7 +190,11 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
   );
 });
 
+// bilješke u prozirnoj temi: okvir napola ispunjen (pozadina se nazire, a tekst se lako čita)
+const NOTES_FILL = 'rgba(28,15,25,0.5)';
+
 export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
+  const plain = usePlain();
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   const lines = useLines();
@@ -697,7 +701,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               placeholder={t('notesPh')}
               placeholderTextColor={C.dim}
               multiline
-              style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: C.panel, textAlignVertical: 'top' }]}
+              style={[body(400), { width: '100%', minHeight: 96, borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: plain ? NOTES_FILL : C.panel, textAlignVertical: 'top' }]}
             />
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}

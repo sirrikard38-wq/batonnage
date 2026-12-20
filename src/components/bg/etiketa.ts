@@ -408,7 +408,8 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
           g.drawImage(stemCv, 0, 0, w, h);
         } else corners.forEach((c, ci) => stems(g, c, ci));
       } else corners.forEach((c, ci) => stems(g, c, ci));
-      if (grow < 1) return void g.drawImage(sheen, w * (0.5 + tilt / 45) - 80, 0, 160, h);
+      // uvod: listić počne rasti tek kad loza naraste do njega, pa ~3 s lagano raste i pali se (nikad svi odjednom)
+      const intro = (u: number) => ease((age - 0.3 - 4 * Math.max(0, Math.min(1, u))) / 3);
       // listići: rastu, stoje, pa izblijede ili se otkinu i polako padnu
       for (const l of leaves) {
         step(l.life, ldt, true, windy, dt);
@@ -422,6 +423,8 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         let alpha = 1;
         let sc = 1;
         if (L.phase === 0) continue;
+        const inK = intro(l.u);
+        if (inK <= 0) continue;
         if (L.phase === 1) {
           const e = ease(L.t / GROW);
           sc = Math.max(0.05, e);
@@ -438,7 +441,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
           alpha = 1 - q * q;
         }
         l.cover += ((covered(x, y, l.r, boxes) ? 1 : 0) - l.cover) * k;
-        drawLeaf(g, x, y, a, l.r * sc, alpha * (1 - 0.75 * l.cover));
+        drawLeaf(g, x, y, a, l.r * sc * (0.15 + 0.85 * inK), alpha * inK * (1 - 0.75 * l.cover));
       }
       // grozdići: zrno po zrno narastu, stoje, pa izblijede
       for (const b of bunches) {
@@ -452,7 +455,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         const alpha = L.phase === 3 ? 1 - L.t / FADE : 1;
         const [bx, by] = place(b.ci, b.u, b.x, b.y);
         b.cover += ((covered(bx, by + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
-        const al = alpha * (1 - 0.75 * b.cover);
+        const al = alpha * intro(b.u) * (1 - 0.75 * b.cover);
         // grozdić se na vjetru malo zanjiše (donja zrna više)
         const swing = (bend(b.ci, b.u + 0.1) - bend(b.ci, b.u)) * 0.8;
         let n = 0;

@@ -186,7 +186,8 @@ function advance() {
   // najkraćim putem (preko ±180°), da okret naopako ne „vrti” vino unatrag
   let d = fullTarget - fullShown;
   d -= Math.round(d / 360) * 360;
-  fullShown += d * Math.min(1, dt * 4);
+  // (brže za mobitelom – vino u čaši ne smije kasniti za nagibom)
+  fullShown += d * Math.min(1, dt * 9);
   fullShown -= Math.round(fullShown / 360) * 360;
 }
 
