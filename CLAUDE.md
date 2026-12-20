@@ -9,7 +9,12 @@
 
 ## Delegation (`.claude/agents/`)
 - `researcher` (Haiku, read-only): project structure, functions, dependencies, docs, simple errors.
-- `developer` (Sonnet): features, bug fixes, refactoring, tests, integration.
+- `developer` (Haiku): simple and medium, clearly specified changes (small functions, UI/layout fixes, config, text).
+- `developer-pro` (Sonnet): complex work only – canvas/physics animation, algorithms, multi-file features, or what
+  the Haiku developer failed.
+- Model test (20. 12. 2026.): Haiku passed all three probe tasks – found every relevant file (plus one more),
+  found both planted review bugs with no false ones, and made a correct hook change (tsc + lint pass).
+  Rule: always pick the lowest model that is enough; escalate one step only after a real failure.
 - `reviewer` (Haiku, read-only): small changes, obvious regressions, error handling. Escalate complex reviews to Sonnet.
 
 ## Token and context rules (very important)
