@@ -2,16 +2,30 @@
 // obojenost, bistroća, rubna nijansa, suze, mjehurići i pjena (vidi logic/wineLook.ts). Kad se promijeni odgovor
 // (ili prosjek analiza), čaša se glatko prelije u novi izgled; u analizi vino raste s brojem odgovora. Vino prati
 // nagib i pokret mobitela (zavrti se kao čaša u ruci), a svakih desetak sekundi se samo lagano zavrti, da se vide
-// suze kakve piše u analizi. Iza čaše je tamna podloga s blagim sjajem u boji vina.
+// suze kakve piše u analizi; dodir čaše je isto zavrti.
+// „Suton”: čaša je središte vrha stranice (logic/stage.ts) – stoji točno iza njega, a četiri kategorije su u
+// kutovima vrha. Posuda je iznutra bijela, oko nje je mekan bijeli sjaj, a iz kuta odabrane kategorije dolazi
+// svjetlo u boji vina (pri listanju kategorija glatko klizi iz kuta u kut). Kad se stranica odlista i tekst dođe
+// preko čaše, bjelina se glatko ugasi (čaša je opet tamna i prozirna), da se tekst čita.
+// Iza čaše je tamna podloga s blagim sjajem u boji vina.
 import type { WineType } from '../../data/form';
+import type { Stage, StageInfo } from '../../logic/stage';
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import type { WineLook } from '../../logic/wineLook';
 import { accentRgba, RGB, Scene } from './common';
-import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, setLevel, setTears, stepWine } from './wine';
+import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, setLevel, setTears, stepWine } from './wine';
 
 const KIND: Record<WineType, GlassKind> = { crno: 'bordeaux', bijelo: 'bijelo', rose: 'bijelo', pjenusavo: 'flute', desertno: 'desert' };
+// čaša odabrana u analizi (data/glasses) → oblik pozadinske čaše; ostale (bez stalka, dekanter) prate vrstu vina
+const BY_GLASS: Record<string, GlassKind> = { iso: 'bijelo', tulipan: 'bijelo', bordeaux: 'bordeaux', kristal: 'bordeaux', burgundija: 'burgundy', flauta: 'flute', coupe: 'coupe', desertna: 'desert' };
+/** Oblik pozadinske čaše za ovo vino. */
+export const glassKindOf = (look: WineLook): GlassKind => (look.glass && BY_GLASS[look.glass]) || KIND[look.type] || 'bordeaux';
+
 // puna mjera vina: oko tri četvrtine posude (nikad do ruba)
 const FULL = 0.72;
+// bijeli sjaj oko posude (px) i razlučivost njegove slike
+const AURA = 30;
+const AURA_K = 2;
 
 const hex = (s: string): RGB => {
   const m = /^#?([0-9a-f]{6})$/i.exec(s.trim());
@@ -22,15 +36,32 @@ const hex = (s: string): RGB => {
 const css = (c: RGB, a: number) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a.toFixed(3)})`;
 const mixc = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const HAZE: RGB = [214, 204, 196];
+const smooth = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
 
-export function vinoScene(w: number, h: number, look: { current: WineLook }): Scene {
-  const kind = KIND[look.current.type] || 'bordeaux';
-  const sh = glassShape(kind);
-  // čaša u sredini zaslona, oko dvije trećine visine
+/**
+ * `stage` je vrh stranice (ako ga ima), `oy` gdje je pozadina na zaslonu (px od vrha prozora), `dim` koliko je
+ * pozadina zatamnjena (čaša se crta preko zatamnjenja, pa ga – kad nije bijela – oponaša sama).
+ */
+export function vinoScene(w: number, h: number, look: { current: WineLook }, stage?: { current: Stage | undefined }, oy = 0, dim = 0): Scene {
+  const sh = glassShape(glassKindOf(look.current));
+  const bowl = pathOf(sh);
+  // bez vrha: čaša u sredini zaslona, oko dvije trećine visine
   const tall = sh.sl + sh.bh + 8;
-  const S = Math.min((w * 0.8) / (2 * sh.mw), (h * 0.66) / tall);
-  const fx = w / 2;
-  const fy = h / 2 + (tall * S) / 2;
+  const S0 = Math.min((w * 0.8) / (2 * sh.mw), (h * 0.66) / tall);
+  let S = S0;
+  let fx = w / 2;
+  let fy = h / 2 + (tall * S0) / 2;
+  /** Čaša iza vrha: cijela (rub, posuda, stalak i stopa) u vrhu, po sredini – ništa od nje ne ide ispod teksta
+   *  stranice; sa strane ostaje mjesto za kategorije u kutovima. */
+  const FOOT = 4.5;
+  const place = (st: StageInfo) => {
+    S = Math.min((st.height * 0.9) / (sh.sl + sh.bh + FOOT), (w * 0.4) / (2 * sh.mw));
+    fx = w / 2;
+    fy = st.top - oy + st.height / 2 - (S * (sh.rimY + FOOT)) / 2;
+  };
   let level = FULL * look.current.fill;
   const wine = makeWine(sh, level);
   setTears(wine, look.current.tears);
@@ -41,9 +72,40 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }): Sc
   let haze = look.current.haze;
   let foam = look.current.foam;
   const bubbles: { x: number; y: number; ph: number }[] = [];
-  // sama vrtnja: svakih 11–16 s lagano zavrti čašu ~2,4 s
+  // sama vrtnja: svakih 11–16 s lagano zavrti čašu ~2,4 s (i na dodir čaše)
   let nextSwirl = 3 + Math.random() * 3;
   let swirlT = -1;
+  let swirlsSeen = stage?.current?.get().swirls ?? 0;
+  // vrh: čaša se pokaže tek kad se zna gdje je vrh (glatko), pa nikad ne skoči s krivog mjesta
+  let appear = stage?.current ? 0 : 1;
+  let white = 0;
+  let catShown = 0;
+  let catKnown = false;
+  let measureIn = 0;
+  let time = 0;
+  // bijeli sjaj oko posude: slika se složi jednom za svako mjerilo (zamućenje je skupo, crtanje gotove slike nije)
+  let aura: HTMLCanvasElement | null = null;
+  let auraS = 0;
+  const makeAura = (s: number): HTMLCanvasElement | null => {
+    if (typeof document === 'undefined') return null;
+    const bw = 2 * sh.mw * s;
+    const bh = sh.bh * s;
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil((bw + 2 * AURA) * AURA_K);
+    cv.height = Math.ceil((bh + 2 * AURA) * AURA_K);
+    const a = cv.getContext('2d');
+    if (!a) return null;
+    a.scale(AURA_K, AURA_K);
+    a.translate(AURA + bw / 2, AURA - sh.rimY * s);
+    a.scale(s, s);
+    a.fillStyle = '#FFFFFF';
+    a.shadowColor = 'rgba(255,255,255,0.85)';
+    a.shadowBlur = 24 * AURA_K;
+    a.fill(bowl);
+    a.shadowBlur = 9 * AURA_K;
+    a.fill(bowl);
+    return cv;
+  };
   // podloga: tamna, s blagim sjajem u boji vina iza čaše
   const base = (g: CanvasRenderingContext2D) => {
     const bg = g.createLinearGradient(0, 0, 0, h);
@@ -52,15 +114,37 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }): Sc
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
     const r = Math.max(w, h) * 0.55;
-    const gl = g.createRadialGradient(fx, h * 0.46, 10, fx, h * 0.46, r);
+    const cy = fy + (S * (sh.rimY + sh.bowlY)) / 2;
+    const gl = g.createRadialGradient(fx, cy, 10, fx, cy, r);
     gl.addColorStop(0, css(col, 0.16 + 0.1 * depth));
     gl.addColorStop(0.55, css(col, 0.05));
     gl.addColorStop(1, css(col, 0));
     g.fillStyle = gl;
     g.fillRect(0, 0, w, h);
   };
+  /** Suton: svjetlo u boji vina iz kuta odabrane kategorije (Vidno gore lijevo, pa u krug do Zaključno dolje lijevo). */
+  const dusk = (g: CanvasRenderingContext2D, st: StageInfo, k: number) => {
+    const top = st.top - oy;
+    const bot = top + st.height;
+    const C4: [number, number][] = [[0, top], [w, top], [w, bot], [0, bot]];
+    const f = ((catShown % 4) + 4) % 4;
+    const i0 = Math.floor(f) % 4;
+    const u = f - Math.floor(f);
+    const p0 = C4[i0];
+    const p1 = C4[(i0 + 1) % 4];
+    const cx = p0[0] + (p1[0] - p0[0]) * u;
+    const cy = p0[1] + (p1[1] - p0[1]) * u;
+    const R = Math.max(w, st.height) * 1.16;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+    gr.addColorStop(0, css(col, 0.736 * k));
+    gr.addColorStop(0.55, css(col, 0.24 * k));
+    gr.addColorStop(1, css(col, 0));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  };
   return {
     draw(g, _w, _h, t, _tilt, dt) {
+      time = t;
       const L = look.current;
       // izgled se prelije u novi (pola sekunde), vino dolijeva ili odlijeva (~1 s)
       const k = dt > 0 ? 1 - Math.exp(-dt / 0.5) : 1;
@@ -75,7 +159,40 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }): Sc
         setLevel(wine, level);
       }
       setTears(wine, L.tears);
+      // vrh stranice: gdje je (ponovno se izmjeri svakih pola sekunde – nešto iznad njega se možda učitalo),
+      // koja je kategorija i koliko je stranica odlistana
+      const sg = stage?.current;
+      if (sg && (measureIn -= dt) <= 0) {
+        measureIn = 0.5;
+        sg.measure();
+      }
+      const st = sg ? sg.get() : null;
+      if (st && st.known) {
+        place(st);
+        appear = dt > 0 ? Math.min(1, appear + dt / 0.35) : 1;
+        // svjetlo klizi do odabrane kategorije najkraćim putem (dok prst lista, prati ga)
+        const target = st.drag ?? st.cat;
+        if (!catKnown) {
+          catShown = target;
+          catKnown = true;
+        }
+        const d = ((((target - catShown) % 4) + 6) % 4) - 2;
+        catShown += d * (dt > 0 ? 1 - Math.exp(-dt / 0.16) : 1);
+        // bjelina se gasi kako sadržaj stranice dolazi preko posude
+        const bowlTop = fy + sh.rimY * S;
+        const bowlBot = fy + sh.bowlY * S;
+        const edge = st.top - oy + st.height - st.scroll;
+        white = 1 - smooth((bowlBot - edge) / Math.max(1, (bowlBot - bowlTop) * 0.8));
+        if (st.swirls !== swirlsSeen) {
+          swirlsSeen = st.swirls;
+          if (swirlT < 0) swirlT = 0;
+        }
+      } else if (!sg) {
+        appear = 1;
+        white = 0;
+      }
       base(g);
+      if (st && st.known) dusk(g, st, appear * (0.5 + 0.5 * white));
       // pokret: nagib, ubrzanje mobitela i povremena sama vrtnja
       const acc = readAccel();
       let ax = acc.x;
@@ -98,39 +215,80 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }): Sc
       const rate = (readRollRate() * Math.PI) / 180;
       const sub = Math.max(1, Math.ceil(dt / 0.017));
       for (let q = 0; q < sub; q++) stepWine(wine, roll, dt / sub, 1.2, 0, rate, raw, ax, az);
-      // vino: tamnije i punije što je obojenije, mliječnije što je mutnije
-      const body = mixc(mixc(col, [0, 0, 0], 0.28 * depth), HAZE, haze * 0.75);
-      const fill = css(body, 0.5 + 0.42 * depth);
-      const edge = foam > 0.05 ? css([255, 250, 236], 0.55 + 0.35 * foam) : css(rim, 0.9);
-      g.save();
-      g.translate(fx, fy);
-      g.scale(S, S);
-      drawWine(g, wine, fill, edge, t, 0.5, S, 1.2 + 4.5 * foam);
-      // mjehurići (pjenušac): s dna prema stvarnom gore
+      // mjehurići (pjenušac): nastaju i putuju ovdje, crtaju se s čašom
       if (L.bubbles) {
         if (dt > 0 && Math.random() < dt * L.bubbles.rate) bubbles.push({ x: (Math.random() - 0.5) * sh.mw * 0.5, y: sh.bowlY - 3, ph: Math.random() * 6 });
-        g.strokeStyle = 'rgba(255,246,220,.75)';
-        g.lineWidth = 0.9 / S;
         for (let i = bubbles.length - 1; i >= 0; i--) {
           const b = bubbles[i];
           b.x += (-wine.gx * 42 + Math.sin(t * 6 + b.ph) * 2.4) * dt;
           b.y += -wine.gy * 42 * dt;
-          if (!inWine(wine, b.x, b.y)) {
-            bubbles.splice(i, 1);
-            continue;
-          }
-          g.beginPath();
-          g.arc(b.x, b.y, L.bubbles.size * (1.4 / Math.max(0.6, S)), 0, Math.PI * 2);
-          g.stroke();
+          if (!inWine(wine, b.x, b.y)) bubbles.splice(i, 1);
         }
       } else bubbles.length = 0;
-      // čaša: jasan obrub (naglašeno, ali iza teksta)
-      drawGlass(g, sh, 0.62, S);
-      g.restore();
       // tanka zlatna crta okvira, kao na ostalim pozadinama
       g.strokeStyle = accentRgba(0.16);
       g.lineWidth = 1;
       g.strokeRect(10, 10, w - 20, h - 20);
+    },
+    // čaša i vino: preko zatamnjenja (bijela posuda mora ostati bijela); kad bjeline nema, čaša je prigušena kao
+    // i ostatak pozadine
+    post(g) {
+      if (appear <= 0) return;
+      const L = look.current;
+      g.save();
+      const alpha = appear * (1 - dim * (1 - white));
+      if (white > 0.01) {
+        if (!aura || Math.abs(auraS - S) > 0.01) {
+          aura = makeAura(S);
+          auraS = S;
+        }
+        if (aura) {
+          g.globalAlpha = alpha * white;
+          g.drawImage(aura, fx - sh.mw * S - AURA, fy + sh.rimY * S - AURA, aura.width / AURA_K, aura.height / AURA_K);
+        }
+      }
+      g.globalAlpha = alpha;
+      // vino: tamnije i punije što je obojenije, mliječnije što je mutnije
+      const body = mixc(mixc(col, [0, 0, 0], 0.28 * depth), HAZE, haze * 0.75);
+      // (na bijeloj posudi vino je punije, kao u pravoj čaši na svjetlu – inače bi bilo blijedo ružičasto)
+      const fill = css(body, (0.5 + 0.42 * depth) * (1 - white) + (0.86 + 0.12 * depth) * white);
+      const edge = foam > 0.05 ? css([255, 250, 236], 0.55 + 0.35 * foam) : css(rim, 0.9);
+      g.translate(fx, fy);
+      g.scale(S, S);
+      drawWine(g, wine, fill, edge, time, 0.5, S, 1.2 + 4.5 * foam);
+      if (L.bubbles && bubbles.length) {
+        g.strokeStyle = 'rgba(255,246,220,.75)';
+        g.lineWidth = 0.9 / S;
+        const r = L.bubbles.size * (1.4 / Math.max(0.6, S));
+        for (const b of bubbles) {
+          g.beginPath();
+          g.arc(b.x, b.y, r, 0, Math.PI * 2);
+          g.stroke();
+        }
+      }
+      // obris: svijetla crta na tamnom; na bijeloj posudi tamna crta (kao olovkom na papiru), a stalak i stopa
+      // (na tamnoj podlozi) ostaju svijetli
+      drawGlass(g, sh, 0.62 * (1 - white), S);
+      if (white > 0.01) {
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.lineWidth = 1.5 / S;
+        g.strokeStyle = `rgba(43,26,38,${(0.55 * white).toFixed(3)})`;
+        g.stroke(bowl);
+        g.beginPath();
+        g.ellipse(0, sh.rimY, sh.rw, Math.max(2, sh.rw * 0.12), 0, 0, Math.PI * 2);
+        g.stroke();
+        g.strokeStyle = `rgba(244,230,206,${(0.62 * white).toFixed(3)})`;
+        g.lineWidth = 1.4 / S;
+        g.beginPath();
+        g.moveTo(0, sh.bowlY);
+        g.lineTo(0, 0);
+        g.stroke();
+        g.beginPath();
+        g.ellipse(0, 0, sh.fw, 4.5, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
     },
   };
 }

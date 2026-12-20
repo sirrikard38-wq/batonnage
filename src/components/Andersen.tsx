@@ -136,6 +136,15 @@ function play(e: Engraved) {
   if (!loop) loop = requestAnimationFrame(tick);
 }
 
+/** Slovo prazno (ništa nacrtano) – npr. dok kartica nije na ekranu, da se pri povratku iscrta iz praznog. */
+function blank(e: Engraved) {
+  for (let i = RUN.length - 1; i >= 0; i--) if (e.anims.includes(RUN[i].a)) RUN.splice(i, 1);
+  e.anims.forEach((a) => {
+    a.prep?.();
+    a.apply(0);
+  });
+}
+
 // Slova naslova kategorija pri listanju: slovo se iscrta ČIM se pojavi na zaslonu (dok stranica još ulazi),
 // a ne tek kad listanje stane. Ista kategorija može biti na zaslonu dvaput (stranica i njena kopija na kraju
 // kruga) – ta se slova iscrtavaju zajedno, pa tihi skok s kopije na pravu stranicu ne prekida crtanje.
@@ -173,15 +182,17 @@ function check(g: Group) {
  * `replay` – svaka promjena ponovo iscrta slovo (npr. kad se kategorija odabere dodirom na kotač).
  * `pos` + `twin` – položaj listanja kategorija i oznaka kategorije: slovo se iscrta čim pri listanju uđe na zaslon.
  */
-export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false, hold = false, blankOn }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean; /** dok je true, slovo je prazno (npr. ispod uvoda); kad se pusti, iscrta se */ hold?: boolean; /** svaka promjena isprazni slovo (npr. kartica je otišla s ekrana) – sljedeće iscrtavanje kreće iz praznog */ blankOn?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
   const group = useRef<Group | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   // visina slova (bez ukrasa), da se ostatak naziva može postaviti na njegovo dno
   const hRef = useRef(onHeight);
+  const holdRef = useRef(hold);
   useEffect(() => {
     hRef.current = onHeight;
+    holdRef.current = hold;
   });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -198,7 +209,9 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       e.tilt(lastTilt === 9 ? 0 : lastTilt);
       setBox({ w: e.W, h: e.H });
       hRef.current?.(e.H);
-      play(e);
+      // (zadržano slovo ostaje prazno; nikad se ne pokaže gotovo pa onda iscrta ispočetka)
+      if (holdRef.current) blank(e);
+      else play(e);
     };
     // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)
     Promise.race([document.fonts.load(font, letter), new Promise((r) => setTimeout(r, 2500))])
@@ -228,8 +241,18 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       group.current = null;
     };
   }, [pos, twin]);
+  // pušteno slovo (npr. uvod je završio) se iscrta iz praznog
   useEffect(() => {
-    if (replay === undefined || replay < 0 || !eng.current) return;
+    if (hold || !eng.current) return;
+    play(eng.current);
+  }, [hold]);
+  // isprazni (npr. kartica je otišla s ekrana): pri povratku se slovo iscrtava iz praznog, bez bljeska gotovog slova
+  useEffect(() => {
+    if (blankOn === undefined || !eng.current) return;
+    blank(eng.current);
+  }, [blankOn]);
+  useEffect(() => {
+    if (replay === undefined || replay < 0 || !eng.current || holdRef.current) return;
     const g = group.current;
     if (g) {
       // već se iscrtava od trenutka kad je pri listanju ušlo na zaslon – ne kreće ispočetka kad listanje stane

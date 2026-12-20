@@ -6,7 +6,7 @@
 // miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { accentRgba, layer, rnd, Scene } from './common';
-import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
+import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, wetWall, Wine } from './wine';
 
 /** Vrsta vina u čašama: bira se nasumično pri otvaranju aplikacije, sve jednako moguće. */
 type Style = { id: string; fill: string; edge: string; drop: string; stream: string; fizz: boolean };
@@ -489,9 +489,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
           if (tears && share > 0.35) {
             tears = false;
             const toRim = Math.max(0, f.to.wine.c - f.to.wine.shape.rimY - 3);
-            f.to.wine.film = 1;
-            f.to.wine.climb = toRim * 0.55;
-            f.to.wine.calmFor = 0.01;
+            wetWall(f.to.wine, toRim * 0.55);
           }
           continue;
         }

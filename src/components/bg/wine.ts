@@ -126,6 +126,11 @@ export type Wine = {
   film: number;
   climb: number;
   calmFor: number;
+  /** Gdje na stijenci vino ostane (0–1 preko otvora, visina mrlje 0–1): nekoliko nepravilnih mrlja, nikad
+   *  jednoliko posvuda; nove za svaku vrtnju. */
+  patch: Float32Array;
+  /** Ostaje li sloj nakon vrtnje (i iz njega suze) – samo ponekad; inače se stijenka brzo osuši. */
+  keep: boolean;
   /** Suze koje cure iz sloja: položaj (0–1 preko otvora), kad je krenula, brzina i debljina. */
   legs: { u: number; born: number; v: number; w: number }[];
   /** Kakve su suze ovog vina (iz analize): broj, brzina (jedinice čaše/s), debljina i koliko dugo se sloj cijedi (s). */
@@ -133,6 +138,43 @@ export type Wine = {
 };
 
 export type Tears = { n: number; speed: number; width: number; hold: number };
+// koliko često sloj (i suze) ostane na stijenci nakon vrtnje
+const KEEP = 0.4;
+// mrlje vina na stijenci: 1–3, različite širine i visine, s mekanim ramenima i blago valovitim gornjim rubom
+// (kao mokar trag na staklu – ne oštri vrhovi); gdje mrlje nema, nema ni sloja ni suza
+const PATCH_N = 32;
+function makePatch(): Float32Array {
+  const p = new Float32Array(PATCH_N);
+  const k = 1 + Math.floor(Math.random() * 3);
+  for (let j = 0; j < k; j++) {
+    const c = 0.1 + Math.random() * 0.8;
+    const half = 0.07 + Math.random() * 0.16;
+    const soft = 0.035 + Math.random() * 0.04;
+    const ht = 0.35 + Math.random() * 0.5;
+    const ph = Math.random() * 6.28;
+    const fq = 7 + Math.random() * 6;
+    for (let i = 0; i < PATCH_N; i++) {
+      const x = i / (PATCH_N - 1);
+      const e = Math.max(0, Math.min(1, (half - Math.abs(x - c)) / soft));
+      const shoulder = e * e * (3 - 2 * e);
+      p[i] = Math.max(p[i], ht * shoulder * (0.9 + 0.1 * Math.sin(x * fq + ph)));
+    }
+  }
+  return p;
+}
+const patchAt = (p: Float32Array, u: number) => {
+  const f = Math.max(0, Math.min(PATCH_N - 1, u * (PATCH_N - 1)));
+  const i = Math.min(PATCH_N - 2, Math.floor(f));
+  return p[i] + (p[i + 1] - p[i]) * (f - i);
+};
+/** Stijenka mokra do `climb` iznad površine, sloj ostaje i cijedi se u suzama (npr. tragovi suza u čaši koja se puni). */
+export function wetWall(w: Wine, climb: number) {
+  w.patch = makePatch();
+  w.keep = true;
+  w.film = 1;
+  w.climb = climb;
+  w.calmFor = 0.01;
+}
 /** Obične suze (kad analiza ne kaže drukčije). */
 export const TEARS: Tears = { n: 9, speed: 14, width: 1.4, hold: 8 };
 const makeLegs = (t: Tears) =>
@@ -150,7 +192,7 @@ export function setTears(w: Wine, t: Tears) {
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0, sw: { x: 0, z: 0, vx: 0, vz: 0 }, spin: 0, ea: 0, film: 0, climb: 0, calmFor: -1, legs: makeLegs(TEARS), tears: TEARS };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0, sw: { x: 0, z: 0, vx: 0, vz: 0 }, spin: 0, ea: 0, film: 0, climb: 0, calmFor: -1, patch: makePatch(), keep: true, legs: makeLegs(TEARS), tears: TEARS };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
@@ -290,16 +332,20 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
   // sloj na stijenci: dok se vino vrti, penje se i ostaje (najviše koliko se popelo); kad se smiri, cijedi se
   const toRim = Math.max(0, w.c - w.shape.rimY - 3);
   if (w.spin > 0.3) {
+    // nova vrtnja (stijenka je bila suha): vino se lijepi na nova, nepravilna mjesta
+    if (w.film <= 0) w.patch = makePatch();
     w.climb = Math.max(w.climb, Math.min(toRim, w.spin * CLIMB * toRim));
     w.film = Math.min(1, w.film + h0 * 3 * w.spin);
     w.calmFor = -1;
   } else if (w.film > 0) {
     if (w.calmFor < 0) {
       w.calmFor = 0;
+      // sloj i suze ostanu samo ponekad; inače se stijenka brzo osuši
+      w.keep = Math.random() < KEEP;
       for (const l of w.legs) l.born = -1;
     }
     w.calmFor += h0;
-    w.film = Math.max(0, 1 - w.calmFor / w.tears.hold);
+    w.film = w.keep ? Math.max(0, 1 - w.calmFor / w.tears.hold) : Math.max(0, w.film - h0 / 0.8);
     if (w.film === 0) {
       w.climb = 0;
       w.calmFor = -1;
@@ -368,7 +414,8 @@ const bowlPath = (s: GlassShape) => {
   return p;
 };
 const PATHS = new WeakMap<GlassShape, Path2D>();
-const pathOf = (s: GlassShape) => {
+/** Obris posude kao put (zatvoren crtom ruba), u jedinicama čaše; isti put za isti oblik. */
+export const pathOf = (s: GlassShape) => {
   let p = PATHS.get(s);
   if (!p) PATHS.set(s, (p = bowlPath(s)));
   return p;
@@ -485,50 +532,75 @@ function drawFilm(g: CanvasRenderingContext2D, w: Wine, fill: string, t: number,
     const i = Math.min(n - 2, Math.floor(f));
     return y(i) + (y(i + 1) - y(i)) * (f - i);
   };
+  // koliko vina je na stijenci na mjestu x (mrlje): gdje ga nema, sloj se ne vidi
+  const cov = (x: number) => patchAt(w.patch, (x - x0) / (x1 - x0));
+  const edgeAt = (x: number, ys: number) => Math.min(ys, top * cov(x));
   const L = w.legs;
   const lx = (k: number) => x0 + L[k].u * (x1 - x0);
-  const draining = w.calmFor > 0.6 && top < -6;
+  const draining = w.keep && w.calmFor > 0.6 && top < -6;
   g.save();
   g.fillStyle = fill;
   g.strokeStyle = fill;
   const fa = Math.pow(1 - u, 0.6) * Math.min(1, w.film * 3);
-  g.globalAlpha = 0.24 * fa;
+  // sloj: od nepravilnog gornjeg ruba mrlja do površine
+  g.globalAlpha = 0.2 * fa;
   g.beginPath();
-  g.moveTo(x0, top);
-  if (draining) {
-    // gornji rub sloja: lukovi („prozori”) između suza
-    for (let k = 0; k < L.length; k++) {
-      if (!k) g.lineTo(lx(k), top + 1.5);
-      else g.quadraticCurveTo((lx(k - 1) + lx(k)) / 2, top - 2.6, lx(k), top + 1.5);
-    }
+  for (let i = 0; i < n; i++) {
+    const x = X(i);
+    const ty = edgeAt(x, y(i));
+    if (i) g.lineTo(x, ty);
+    else g.moveTo(x, ty);
   }
-  g.lineTo(x1, top);
   for (let i = n - 1; i >= 0; i--) g.lineTo(X(i), y(i));
   g.closePath();
   g.fill();
-  // gornji rub sloja (do kuda se vino popelo) – jasno vidljiva tanka crta, s lukovima dok se cijedi
-  g.globalAlpha = 0.55 * fa;
+  // gornji rub mrlja (do kuda se vino popelo): tanka crta, samo gdje vina ima
+  g.globalAlpha = 0.36 * fa;
   g.lineWidth = 1.1;
   g.beginPath();
-  g.moveTo(x0, top);
-  if (draining) {
-    for (let k = 0; k < L.length; k++) {
-      if (!k) g.lineTo(lx(k), top + 1.5);
-      else g.quadraticCurveTo((lx(k - 1) + lx(k)) / 2, top - 2.6, lx(k), top + 1.5);
+  let pen = false;
+  for (let i = 0; i < n; i++) {
+    const x = X(i);
+    if (cov(x) < 0.12) {
+      pen = false;
+      continue;
+    }
+    const ty = edgeAt(x, y(i));
+    if (pen) g.lineTo(x, ty);
+    else {
+      g.moveTo(x, ty);
+      pen = true;
     }
   }
-  g.lineTo(x1, top);
   g.stroke();
   if (draining) {
+    // suze: samo iz mrlja (gdje je vina dovoljno), s lukovima između susjednih
     g.globalAlpha = 0.5 * Math.pow(1 - u, 0.4);
     g.lineCap = 'round';
+    let prev = -1;
     for (let k = 0; k < L.length; k++) {
       const l = L[k];
+      const x = lx(k);
+      const c = cov(x);
+      if (c < 0.3) {
+        prev = -1;
+        continue;
+      }
+      const t0 = top * c;
+      if (prev >= 0 && L[k].u - L[prev].u < 0.25) {
+        const xp = lx(prev);
+        const tp = top * cov(xp);
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(xp, tp + 1.5);
+        g.quadraticCurveTo((xp + x) / 2, Math.min(tp, t0) - 2.6, x, t0 + 1.5);
+        g.stroke();
+      }
+      prev = k;
       if (l.born < 0) l.born = t + Math.random() * 1.2;
       const age = t - l.born;
       if (age < 0) continue;
-      const x = lx(k);
-      const tip = top + 2 + l.v * age * (1 + age * 0.08);
+      const tip = t0 + 2 + l.v * age * (1 + age * 0.08);
       // suza stigla do vina: stopi se, a s ruba sloja (dok ga ima) krene nova
       if (tip >= ySurf(x) - 1) {
         l.born = t + 0.3 + Math.random() * 1.2;
@@ -537,8 +609,8 @@ function drawFilm(g: CanvasRenderingContext2D, w: Wine, fill: string, t: number,
       const sway = Math.sin(k * 1.7 + age * 0.9) * 0.8;
       g.lineWidth = l.w * 0.9;
       g.beginPath();
-      g.moveTo(x, top + 1);
-      g.quadraticCurveTo(x + sway, (top + tip) / 2, x + sway * 0.6, tip - l.w);
+      g.moveTo(x, t0 + 1);
+      g.quadraticCurveTo(x + sway, (t0 + tip) / 2, x + sway * 0.6, tip - l.w);
       g.stroke();
       g.beginPath();
       g.ellipse(x + sway * 0.6, tip, l.w * 0.9, l.w * 1.3, 0, 0, Math.PI * 2);

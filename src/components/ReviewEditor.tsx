@@ -12,7 +12,8 @@ import { draftInfo, useApp, validateDraft } from '../store';
 import { matchCatalog } from '../logic/catalogMatch';
 import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
 import { body, C, head, paletteFor } from '../theme';
-import { Dial } from './Dial';
+import { SutonStage } from './SutonStage';
+import { makeStage, Stage } from '../logic/stage';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
 import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
@@ -67,6 +68,8 @@ type Props = {
   width: number;
   /** Slika spremljene recenzije (u uređivanju) – ne briše se dok se izmjene ne spreme. */
   keepPhoto?: string | null;
+  /** Vrh analize („Suton”): čaša u pozadini stoji iza njega i prati odabranu kategoriju. */
+  stage?: Stage;
 };
 
 /** Obrazac recenzije: čaša, kotač kategorija i stavke s ponuđenim odgovorima. */
@@ -187,7 +190,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
   );
 });
 
-export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto }: Props) {
+export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   const lines = useLines();
@@ -219,6 +222,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // nakon upisa ili odabira sam se otvori idući podatak koji nedostaje
   const [advance, setAdvance] = useState(false);
   const [pos] = useState(makePosChannel);
+  // (bez vrha izvana – npr. u testu – vrh ima svoj, samo pozadina ga tada ne vidi)
+  const [ownStage] = useState(makeStage);
+  const stage = stageIn || ownStage;
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [customText, setCustomText] = useState('');
   const [customErr, setCustomErr] = useState<string | null>(null);
@@ -274,8 +280,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     const its = items.filter((i) => i.cat === c);
     return { n: its.length, done: its.filter((i) => filled(i.key)).length };
   });
-  const total = items.length + 1;
-  const done = items.filter((i) => filled(i.key)).length + (draft.glass ? 1 : 0);
   // nova boja vina se glatko pretopi iz trenutne (ne upali se odjednom)
   const colour = useColourFade(wineColour(type, (draft.values.boja || [])[0]));
   const shape = (draft.glass && GLASS_BY_ID[draft.glass]) || defaultGlass(type);
@@ -285,8 +289,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const pFields = P(0.8);
   const pLevels = P(0.6);
   const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
-  // čaša na početku ima 10 % volumena, ostatak raste s ispunjenim stavkama
-  const fill = 0.1 + 0.9 * (total ? done / total : 0);
 
   const dropPhoto = (id?: string | null) => {
     if (id && id !== keepPhoto) deletePhoto(id);
@@ -953,17 +955,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         <GlassPicker value={draft.glass} onPick={(glass) => onChange({ glass })} lang={lang} title={t('glass').toUpperCase()} placeholder={t('chooseGlass')} width={width} />
       </Tone>
 
-      <Dial
+      {/* vrh: četiri kategorije u kutovima, a u sredini (u pozadini) čaša ovog vina */}
+      <SutonStage
+        stage={stage}
         labels={CATEGORIES.map((c) => tr(c, lang))}
         active={cat}
-        progress={perCat.map((p) => (p.n ? p.done / p.n : 0))}
-        counts={perCat.map((p) => p.n)}
         onPick={setCat}
         pos={pos}
-        glass={shape}
-        colour={colour}
-        level={fill}
-        sparkling={type === 'pjenusavo'}
+        progress={perCat.map((p) => (p.n ? p.done / p.n : 0))}
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>

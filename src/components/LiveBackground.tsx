@@ -20,7 +20,8 @@ import { RGB, Scene, setBgAccent, TextBox } from './bg/common';
 import { ACCENTS, C } from '../theme';
 import { etiketa } from './bg/etiketa';
 import { podrum } from './bg/podrum';
-import { vinoScene } from './bg/vino';
+import { glassKindOf, vinoScene } from './bg/vino';
+import type { Stage } from '../logic/stage';
 import type { WineLook } from '../logic/wineLook';
 import { lookFromAnswers } from '../logic/wineLook';
 
@@ -113,19 +114,21 @@ function textProbe(host: HTMLElement) {
 const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.32, vino: 0.12 };
 const NO_LOOK: WineLook = lookFromAnswers('crno', {});
 
-export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, look }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number; /** izgled vina za pozadinu „vino” */ look?: WineLook }) {
+export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, look, stage }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number; /** izgled vina za pozadinu „vino” */ look?: WineLook; /** vrh otvorenog vina: čaša stoji iza njega („Suton”) */ stage?: Stage }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
   const col = useRef<RGB>(colour);
   const lookRef = useRef<WineLook>(look || NO_LOOK);
+  const stageRef = useRef<Stage | undefined>(stage);
   const live = useRef(focused);
   useEffect(() => {
     col.current = colour;
     if (look) lookRef.current = look;
+    stageRef.current = stage;
     live.current = focused;
   });
-  // vrsta vina određuje oblik čaše: nova vrsta = nova scena
-  const vinoType = look?.type;
+  // vrsta vina (i odabrana čaša) određuje oblik čaše: novi oblik = nova scena
+  const vinoType = look ? glassKindOf(look) : undefined;
 
   // nagib prati postavku „Pristup pokretu”: dok je uključena, senzori se slušaju (iPhoneovo dopuštenje traži se
   // drugdje, tiho na prvi dodir); dok je isključena, pozadine miruju
@@ -165,6 +168,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       scene.draw(g, w, h, now / 1000, tilt, step);
       g.fillStyle = shade;
       g.fillRect(0, 0, w, h);
+      scene.post?.(g);
       // za mjerenje glatkoće (samo kad ga test uključi)
       const stats = (window as unknown as { __bgStats?: Record<string, number> }).__bgStats;
       if (stats) stats[kind] = (stats[kind] || 0) + 1;
@@ -182,7 +186,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
       // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
       // (korak 0 = priprema: scena se pokaže, a ništa se ne pokreće – npr. čaša nacrtana crtom čeka dolazak)
       if (still) paint(6000, 0, 6);
@@ -275,7 +279,7 @@ const PAGE_DIM: Record<BgKind, number> = { etiketa: 0.5, podrum: 0.55, case: 0.6
  * Stranica otvorena iznad kartica (vino, analiza, Škola, kviz): ista živa pozadina kao kartica iz koje
  * se dolazi, samo puno tamnija – da recenzija i tekst dođu do izražaja.
  */
-export function PageBackground({ kind, children, look }: { kind: BgKind; children: React.ReactNode; /** izgled vina za pozadinu „vino” */ look?: WineLook }) {
+export function PageBackground({ kind, children, look, stage }: { kind: BgKind; children: React.ReactNode; /** izgled vina za pozadinu „vino” */ look?: WineLook; /** vrh otvorenog vina („Suton”) */ stage?: Stage }) {
   const box = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
   const was = useRef<boolean | null>(null);
@@ -318,7 +322,7 @@ export function PageBackground({ kind, children, look }: { kind: BgKind; childre
   }, [focused]);
   return (
     <View ref={box} style={{ flex: 1 }}>
-      <LiveBackground kind={kind} dim={PAGE_DIM[kind]} look={look} />
+      <LiveBackground kind={kind} dim={PAGE_DIM[kind]} look={look} stage={stage} />
       {children}
     </View>
   );

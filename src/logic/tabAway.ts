@@ -38,6 +38,12 @@ export function tabsSettled(shown: string) {
 // izlazak iz aplikacije (druga aplikacija, zaključan zaslon): i trenutna kartica je sada skrivena
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('visibilitychange', () => {
+    // povratak u aplikaciju je i povratak na trenutnu karticu (npr. ukrasno slovo se tada iscrta iz praznog)
+    if (document.visibilityState === 'visible') {
+      if (current) visits.set(current, (visits.get(current) || 0) + 1);
+      notify();
+      return;
+    }
     if (document.visibilityState !== 'hidden') return;
     pendingHide.forEach(bumpHide);
     pendingHide.clear();

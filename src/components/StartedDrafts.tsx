@@ -54,10 +54,12 @@ const DIM = WEB ? ({ transitionProperty: 'opacity, border-color, width', transit
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti). */
 type Gone = { d: Draft; key: string; name: string; sub: string; at: number; leaving: boolean };
 
-// Naslov „Nastavi analizu”: prvo slovo je Andersenovo gravirano slovo koje se iscrta pri svakom dolasku na karticu i
-// kad završi uvod (`replay`), ostatak slovima naslova – kao naslovi kategorija u analizi (Vidno, Mirisno…).
+// Naslov „Nastavi analizu”: prvo slovo je Andersenovo gravirano slovo koje se iscrta pri svakom dolasku na karticu
+// (`replay`) i kad završi uvod (`hold` se pusti) – uvijek iz praznog: dok kartica nije na ekranu (`blankOn`) i dok
+// traje uvod, slovo je prazno, pa se nikad ne vidi gotovo slovo koje onda bljesne i krene ispočetka. Ostatak su
+// slova naslova – kao naslovi kategorija u analizi (Vidno, Mirisno…).
 const INITIAL = 40;
-function DraftsHeading({ text, replay }: { text: string; replay: number }) {
+function DraftsHeading({ text, replay, hold, blankOn }: { text: string; replay: number; hold?: boolean; blankOn?: number }) {
   const [st] = useState(pickAndersen);
   const first = Array.from(text)[0] || '';
   const rest = text.slice(first.length);
@@ -66,7 +68,7 @@ function DraftsHeading({ text, replay }: { text: string; replay: number }) {
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'center' }}>
       <View aria-hidden style={{ marginBottom: 5, marginRight: 1 }}>
-        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} still /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
+        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} hold={hold} blankOn={blankOn} still /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
       </View>
       <H size={26} aria-hidden>
         {rest}
@@ -75,7 +77,7 @@ function DraftsHeading({ text, replay }: { text: string; replay: number }) {
   );
 }
 
-export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0 }: { onOpen: (id: string) => void; replay?: number }) {
+export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, hold, blankOn }: { onOpen: (id: string) => void; replay?: number; /** slovo naslova prazno (npr. dok traje uvod) */ hold?: boolean; /** promjena isprazni slovo naslova (kartica je otišla s ekrana) */ blankOn?: number }) {
   const { t } = useT();
   const draft = useApp((s) => s.draft);
   const drafts = useApp((s) => s.drafts);
@@ -200,7 +202,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0 }:
       style={{ gap: 8 }}
     >
       <View aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1 }, SOFT]}>
-        <DraftsHeading text={t('continueReview')} replay={replay} />
+        <DraftsHeading text={t('continueReview')} replay={replay} hold={hold} blankOn={blankOn} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {

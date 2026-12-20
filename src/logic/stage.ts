@@ -1,0 +1,61 @@
+// Vrh otvorenog vina (stranica vina, analiza): pozadinska čaša je središte, a četiri kategorije stoje u kutovima
+// vrha. Vrh stranice (SutonStage) ovdje javlja gdje je na zaslonu (kad je stranica na vrhu), koja je kategorija
+// odabrana (i gdje je dok se kategorije listaju prstom) i koliko je stranica odlistana; pozadina (bg/vino.ts) to
+// čita u svakoj sličici – bez ponovnog crtanja stranice.
+
+export type StageInfo = {
+  /** Odabrana kategorija (0 Vidno, 1 Mirisno, 2 Okusno, 3 Zaključno). */
+  cat: number;
+  /** Položaj kategorija dok ih prst lista (0–3, i između); null kad se ne lista. */
+  drag: number | null;
+  /** Vrh i visina vrha stranice na zaslonu kad je stranica odlistana na vrh (px od vrha prozora). */
+  top: number;
+  height: number;
+  /** Koliko je stranica odlistana (px). */
+  scroll: number;
+  /** Zna li se već gdje je vrh (prije prvog mjerenja čaša se ne crta na krivom mjestu). */
+  known: boolean;
+  /** Raste pri svakom dodiru čaše (čaša se tada zavrti). */
+  swirls: number;
+};
+
+export type Stage = {
+  get: () => StageInfo;
+  setCat: (i: number) => void;
+  setDrag: (p: number | null) => void;
+  setBox: (top: number, height: number) => void;
+  setScroll: (y: number) => void;
+  swirl: () => void;
+  /** Vrh stranice se zna izmjeriti sam (položaj se može promijeniti kad se nešto iznad njega učita). */
+  setMeasure: (f: (() => void) | null) => void;
+  measure: () => void;
+};
+
+export function makeStage(): Stage {
+  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, known: false, swirls: 0 };
+  let measure: (() => void) | null = null;
+  return {
+    get: () => s,
+    setCat: (i) => {
+      s.cat = i;
+    },
+    setDrag: (p) => {
+      s.drag = p;
+    },
+    setBox: (top, height) => {
+      s.top = top;
+      s.height = height;
+      s.known = height > 0;
+    },
+    setScroll: (y) => {
+      s.scroll = y;
+    },
+    swirl: () => {
+      s.swirls++;
+    },
+    setMeasure: (f) => {
+      measure = f;
+    },
+    measure: () => measure?.(),
+  };
+}

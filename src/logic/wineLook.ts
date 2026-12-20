@@ -22,6 +22,8 @@ export type WineLook = {
   foam: number;
   /** Koliko je čaša puna: 0–1 pune mjere (puna mjera je oko tri četvrtine čaše). */
   fill: number;
+  /** Čaša iz koje se pije (id iz data/glasses): pozadinska čaša je tog oblika. */
+  glass?: string | null;
 };
 
 // refleksije (nijanse na rubu vina)
@@ -76,7 +78,7 @@ function build(type: WineType, pick: (key: string) => string | undefined, mean: 
  * Izgled iz odgovora jedne analize. `level` je razina analize: čaša je na početku napola puna, a svaki odgovoreni
  * dio te razine dolije jednak dio druge polovice (vino se gradi dok se analiza ispunjava).
  */
-export function lookFromAnswers(type: WineType, values: Record<string, string[]>, level?: Level): WineLook {
+export function lookFromAnswers(type: WineType, values: Record<string, string[]>, level?: Level, glass?: string | null): WineLook {
   const first = (key: string) => (values[key] || [])[0];
   let fill = 1;
   if (level) {
@@ -85,11 +87,11 @@ export function lookFromAnswers(type: WineType, values: Record<string, string[]>
     fill = items.length ? 0.5 + (0.5 * done) / items.length : 1;
   }
   const tearsChosen = values.suze || [];
-  return build(type, first, (key) => rank(key, type, first(key)), (id) => (tearsChosen.includes(id) ? 1 : 0), fill);
+  return { ...build(type, first, (key) => rank(key, type, first(key)), (id) => (tearsChosen.includes(id) ? 1 : 0), fill), glass };
 }
 
 /** Izgled iz svih analiza vina: najčešća boja i refleksija, srednja obojenost i bistroća, udjeli opisa suza. */
-export function lookFromReviews(type: WineType, reviews: Review[]): WineLook {
+export function lookFromReviews(type: WineType, reviews: Review[], glass?: string | null): WineLook {
   const counts = (key: string) => {
     const m = new Map<string, number>();
     for (const r of reviews) for (const v of r.values[key] || []) m.set(v, (m.get(v) || 0) + 1);
@@ -121,5 +123,5 @@ export function lookFromReviews(type: WineType, reviews: Review[]): WineLook {
   const withTears = reviews.filter((r) => (r.values.suze || []).length > 0);
   const tc = counts('suze');
   const share = (id: string) => (withTears.length ? (tc.get(id) || 0) / withTears.length : 0);
-  return build(type, pick, mean, share, 1);
+  return { ...build(type, pick, mean, share, 1), glass };
 }

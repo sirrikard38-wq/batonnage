@@ -8,6 +8,7 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
 import { pageBack } from '../../logic/nav';
 import { lookFromAnswers } from '../../logic/wineLook';
+import { makeStage } from '../../logic/stage';
 import { useT } from '../../i18n';
 import type { Draft } from '../../logic/types';
 import { allWines, draftFromReview, useApp } from '../../store';
@@ -27,7 +28,9 @@ export default function EditReview() {
   const wine = review ? allWines(myWines, catalog).find((w) => w.id === review.wineId) : undefined;
   const [draft, setDraft] = useState<Draft | null>(review && wine ? draftFromReview(review, wine.type) : null);
   // u pozadini čaša tog vina kako ga opisuje ova analiza (mijenja se dok se analiza uređuje)
-  const look = useMemo(() => (draft ? lookFromAnswers(wine?.type || draft.type, draft.values, draft.level) : undefined), [draft, wine?.type]);
+  const look = useMemo(() => (draft ? lookFromAnswers(wine?.type || draft.type, draft.values, draft.level, draft.glass) : undefined), [draft, wine?.type]);
+  // vrh analize: čaša u pozadini stoji iza njega („Suton”)
+  const [stage] = useState(makeStage);
 
   const back = pageBack;
   if (!review || !wine || !draft) {
@@ -40,7 +43,7 @@ export default function EditReview() {
   }
   return (
     // vlastita analiza: u pozadini čaša tog vina kako ga ova analiza opisuje
-    <PageBackground kind="vino" look={look}>
+    <PageBackground kind="vino" look={look} stage={stage}>
     <BatonScroll key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
@@ -51,6 +54,7 @@ export default function EditReview() {
         onChange={(p) => setDraft({ ...draft, ...p })}
         mode="edit"
         width={width}
+        stage={stage}
         onExit={back}
         keepPhoto={review.photo}
         onSave={(pub, rating) => {

@@ -10,7 +10,8 @@ import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { readLabel } from '../../logic/labelRead';
 import { useIntroDone } from '../../logic/intro';
 import { lookFromAnswers } from '../../logic/wineLook';
-import { useTabVisits } from '../../logic/tabAway';
+import { makeStage } from '../../logic/stage';
+import { useTabHides, useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, takeLabelPhoto } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
@@ -45,7 +46,9 @@ function ReviewTab() {
   // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
-  const look = useMemo(() => (wine ? lookFromAnswers(wine.type || draft.type, draft.values, draft.level) : undefined), [wine, draft.type, draft.values, draft.level]);
+  const look = useMemo(() => (wine ? lookFromAnswers(wine.type || draft.type, draft.values, draft.level, draft.glass) : undefined), [wine, draft.type, draft.values, draft.level, draft.glass]);
+  // vrh otvorene analize: čaša u pozadini stoji iza njega („Suton”)
+  const [stage] = useState(makeStage);
   // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
   const listBox = useRef<React.ComponentRef<typeof View>>(null);
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
@@ -147,6 +150,7 @@ function ReviewTab() {
             onChange={setDraft}
             mode="new"
             width={width}
+            stage={stage}
             // natrag (povlačenje udesno na prvoj kategoriji, gumb ← ili natrag u pregledniku): na popis vina; nacrt ostaje
             onExit={exitReview}
             backButton
@@ -154,7 +158,7 @@ function ReviewTab() {
           />
         </BatonScroll>
       ) : null,
-    [editorWine, draft, openSeq, width, insets.top, setDraft, exitReview, saveReview],
+    [editorWine, draft, openSeq, width, insets.top, setDraft, exitReview, saveReview, stage],
   );
 
   // skriveni dio se ne može ni fokusirati (npr. strelicama na tipkovnici iPhonea): preglednik ga preskače
@@ -269,6 +273,8 @@ function ReviewTab() {
   const scan = useCallback(() => void scanRef.current(), []);
   // pri svakom povratku na karticu Analiza prvo slovo naslova se iscrta iznova
   const visits = useTabVisits('index');
+  // kartica je otišla s ekrana: ukrasno slovo naslova se isprazni (pri povratku se iscrtava iz praznog)
+  const hides = useTabHides('index');
   // stara poruka skeniranja (npr. greška) ne čeka na povratak na karticu
   const [msgVisit, setMsgVisit] = useState(visits);
   if (msgVisit !== visits) {
@@ -351,12 +357,12 @@ function ReviewTab() {
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
             <View style={{ marginTop: draftsGap }}>
-              <StartedDrafts onOpen={openDraft} replay={visits + introN} />
+              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} />
             </View>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN, hides],
   );
 
   return (
@@ -366,7 +372,7 @@ function ReviewTab() {
     <View style={{ flex: 1 }}>
     {/* živa pozadina: na popisu tamna vinska etiketa sa zlatnom lozom; dok je analiza otvorena, čaša tog vina koja
         se gradi s odgovorima (boja, bistroća, suze, mjehurići; vino raste s brojem odgovora) */}
-    {wine ? <LiveBackground kind="vino" look={look} /> : <LiveBackground kind="etiketa" />}
+    {wine ? <LiveBackground kind="vino" look={look} stage={stage} /> : <LiveBackground kind="etiketa" />}
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>

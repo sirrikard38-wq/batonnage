@@ -6,6 +6,7 @@ import { Key, useT } from '../i18n';
 import { convert, currency, money } from '../logic/money';
 import type { Review, Wine } from '../logic/types';
 import { FieldKey, hasFields, isWineType, norm, WineFields } from '../logic/wineFilter';
+import { glideIntoView } from '../logic/glide';
 import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
 import { C } from '../theme';
@@ -79,8 +80,8 @@ function Panel({ children, reveal }: { children: React.ReactNode; reveal?: boole
         if (!WEB || !node || !node.animate || node.dataset.shown) return;
         node.dataset.shown = '1';
         node.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
-        // popis ili kotačić ne smije ostati ispod ruba zaslona
-        if (reveal) requestAnimationFrame(() => node.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+        // popis ili kotačić ne smije ostati ispod ruba zaslona: stranica se do njega mekano i polako pomakne
+        if (reveal) requestAnimationFrame(() => glideIntoView(node));
       }}
       testID="search-panel"
       {...boxed(plain)}

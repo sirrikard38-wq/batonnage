@@ -7,7 +7,8 @@ import { openPage, pageBack } from '../../logic/nav';
 import { PageBackground } from '../../components/LiveBackground';
 import { lookFromReviews } from '../../logic/wineLook';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Dial } from '../../components/Dial';
+import { SutonStage } from '../../components/SutonStage';
+import { makeStage } from '../../logic/stage';
 import { MiniGlass } from '../../components/Glass';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
@@ -25,7 +26,6 @@ import type { Review } from '../../logic/types';
 import { body, C, MAX_W, paletteFor } from '../../theme';
 
 const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
-const NO_PROGRESS = [0, 0, 0, 0];
 
 /**
  * Stranica jedne kategorije (naslov i stavke s lozama). Zapamćena: crta se iznova samo kad se promijene
@@ -80,7 +80,9 @@ export default function WinePage() {
   const sel = useMemo(() => (year ? revs.filter((r) => r.year === year) : revs), [revs, year]);
   const sum = useMemo(() => wineSummary(sel), [sel]);
   // čaša u pozadini: ovo vino kako ga opisuju analize (odabrane berbe) – boja, bistroća, suze, mjehurići
-  const look = useMemo(() => (type ? lookFromReviews(type, sel) : undefined), [type, sel]);
+  const look = useMemo(() => (type ? lookFromReviews(type, sel, sum.glass) : undefined), [type, sel, sum.glass]);
+  // vrh stranice: čaša u pozadini stoji iza njega, kategorije su u kutovima („Suton”)
+  const [stage] = useState(makeStage);
   const allSum = useMemo(() => wineSummary(revs), [revs]);
   // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
   const draftLevel = useApp((s) => s.draft.level);
@@ -103,7 +105,6 @@ export default function WinePage() {
     () => (type ? [0, 1, 2, 3].map((c) => <CatPage key={c} c={c} items={items} sel={sel} type={type} active={active} stages={stages} onToggle={toggle} colour={colour} vineW={width - 40} />) : []),
     [type, items, sel, active, stages, toggle, colour, width],
   );
-  const counts = useMemo(() => [0, 1, 2, 3].map((c) => items.filter((i) => i.cat === c).length), [items]);
   const mine = useMemo(() => myReviews.filter((r) => r.wineId === id), [myReviews, id]);
   // vlastite fotografije ovog vina (iz recenzija), najnovije prve
   const ownPhotos = useMemo(() => Array.from(new Set([...revs].sort((x, y) => y.updatedAt - x.updatedAt).map((r) => r.photo).filter(Boolean) as string[])), [revs]);
@@ -117,7 +118,6 @@ export default function WinePage() {
       </View>
     );
   }
-  const glass = (sum.glass && GLASS_BY_ID[sum.glass]) || defaultGlass(wine.type);
   const price = PRICES.find((p) => p.id === sum.price);
   const dots = [0, 1, 2, 3].map((c) => items.some((i) => i.cat === c && active.includes(i.key)));
   const typeLabel = WINE_TYPES.find((x) => x.id === wine.type);
@@ -125,7 +125,7 @@ export default function WinePage() {
 
   return (
     // u pozadini čaša baš ovog vina, kako ga u prosjeku opisuju analize
-    <PageBackground kind="vino" look={look}>
+    <PageBackground kind="vino" look={look} stage={stage}>
     <Tone wine={colour} d={1}>
     <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
@@ -193,19 +193,8 @@ export default function WinePage() {
         })}
       </View>
 
-      <Dial
-        labels={dialLabels}
-        active={cat}
-        progress={NO_PROGRESS}
-        counts={counts}
-        dots={dots}
-        onPick={setCat}
-        pos={pos}
-        glass={glass}
-        colour={colour}
-        level={sel.length ? 0.86 : 0.1}
-        sparkling={wine.type === 'pjenusavo'}
-      />
+      {/* vrh: četiri kategorije u kutovima, a u sredini (u pozadini) čaša ovog vina */}
+      <SutonStage stage={stage} labels={dialLabels} active={cat} onPick={setCat} pos={pos} dots={dots} />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
         <Pager width={width} index={cat} onIndex={setCat} pages={pages} pos={pos} />
