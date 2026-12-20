@@ -11,7 +11,7 @@ import { accentRgba, layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
-type Leaf = { ci: number; u: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number; g: number; d: number } | null; cover: number };
+type Leaf = { ci: number; u: number; x: number; y: number; a: number; r: number; life: Life; fall: { x: number; y: number; a: number; v: number; g: number; d: number; t: number } | null; cover: number };
 type Bunch = { ci: number; u: number; x: number; y: number; n: number; life: Life; cover: number };
 
 // Mjesta s kojih loza može rasti: fx 0 lijevi / 1 desni rub, fy visina (udio zaslona), vd 1 raste prema dolje,
@@ -68,6 +68,11 @@ function arrangement(): Placed[] {
 const GROW = 3.2;
 const FADE = 2.6;
 const FALL = 6;
+// mekani početak i kraj (rast i blijeđenje bez „iskakanja”)
+const ease = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
 
 /** Točka i smjer na krivulji loze (kubne Bezierove dionice). */
 function cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): [number, number, number] {
@@ -167,9 +172,13 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   let windV = 0;
   // izglađena brzina listanja (px/s) – iz nje i vjetar i ubrzanje vremena, da sve bude glatko kao povjetarac
   let gust = 0;
-  // koliko brže teče vrijeme loze (1 = normalno, do 7 pri brzom listanju) i to „ubrzano” vrijeme
+  // jačina vjetra 0–1 (raste u ~0,6 s, smiruje se u ~1,4 s): iz nje rastu njihanje i treperenje, nikad naglo
+  let windy = 0;
+  // koliko brže teče život loze (rast, stajanje, nestajanje listića: 1 = normalno, najviše ~2,5 pri brzom listanju)
   let warp = 1;
-  let wt = 0;
+  // faze njihanja (stvarno vrijeme; na vjetru se samo malo ubrzaju – bez skokova u fazi)
+  let rockPh = 0;
+  let flutPh = 0;
   const hist: { t: number; v: number }[] = [];
   const windAt = (tt: number) => {
     if (!hist.length) return 0;
@@ -240,14 +249,15 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
    * Životni ciklus: rast, stajanje (dugo), pa nestajanje ili pad, odmor; sve sporo. `windy` (0–1) je vjetar od
    * listanja: u vjetru se listić prije otkine i češće padne nego što izblijedi.
    */
-  const step = (L: Life, dt: number, canFall: boolean, windy = 0) => {
-    L.t += dt;
+  const step = (L: Life, dt: number, canFall: boolean, windy = 0, real = dt) => {
+    // (pad listića teče u stvarnom vremenu – listić nikad ne „proleti”)
+    L.t += L.phase === 4 ? real : dt;
     if (L.phase === 0 && L.t >= 0) L.phase = 1;
     else if (L.phase === 1 && L.t >= GROW) {
       L.phase = 2;
       L.t = 0;
       L.dur = 12 + r() * 20;
-    } else if (L.phase === 2 && (L.t >= L.dur || (canFall && windy > 0.2 && r() < windy * 0.08 * dt))) {
+    } else if (L.phase === 2 && (L.t >= L.dur || (canFall && windy > 0.25 && r() < windy * 0.035 * real))) {
       L.phase = canFall && r() < 0.5 + 0.45 * windy ? 4 : 3;
       L.t = 0;
     } else if ((L.phase === 3 && L.t >= FADE) || (L.phase === 4 && L.t >= FALL)) {
@@ -275,12 +285,14 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     g.stroke();
     g.restore();
   };
+  // zasebno platno za stabljike (da se ispod slova mogu prigušiti)
+  let stemCv: HTMLCanvasElement | null = null;
+  let stemG: CanvasRenderingContext2D | null = null;
   let age = 0;
   let lastScroll = scroll();
 
   return {
-    // dok loza raste ili puše vjetar od listanja, crta se u punom ritmu; inače (spori život listića) upola rjeđe
-    busy: () => age < 5 || warp > 1.03 || Math.abs(wind) > 0.3 || Math.abs(windV) > 1,
+    // (uvijek u istom ritmu: preskakanje sličica kad je loza mirna vidjelo se kao trzanje)
     draw(g, _w, _h, t, tilt, dt) {
       age += dt;
       now = t;
@@ -291,16 +303,18 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       // skok (druga stranica, povratak na vrh) nije pokret prstom
       if (Math.abs(ds) > 400) ds = 0;
       const vel = dt > 0 ? ds / Math.max(dt, 0.016) : 0;
-      // brzina listanja izglađena (~0,2 s): vjetar i ubrzano vrijeme rastu i padaju glatko, bez trzaja
-      gust += (vel - gust) * (1 - Math.exp(-dt / 0.2));
-      const windy = Math.min(1, Math.abs(gust) / 1400);
+      // brzina listanja izglađena (~0,45 s): vjetar i ubrzano vrijeme rastu i padaju glatko, bez trzaja
+      gust += (vel - gust) * (1 - Math.exp(-dt / 0.45));
+      const gw = Math.min(1, Math.abs(gust) / 1400);
+      windy += (gw - windy) * (1 - Math.exp(-dt / (gw > windy ? 0.6 : 1.4)));
       // sadržaj ide gore (skrola se dolje) → grane se povinu prema gore, i obratno
       const target = Math.max(-1, Math.min(1, -gust / 1400)) * BREEZE;
-      // vrijeme loze: brže dok se lista (razmjerno brzini), pa se polako vrati na normalno
-      const want = 1 + 6 * windy;
-      warp += (want - warp) * (1 - Math.exp(-dt / (want > warp ? 0.3 : 0.9)));
+      // život loze: malo brži dok se lista (razmjerno brzini), pa se polako vrati na normalno
+      const want = 1 + 1.5 * windy;
+      warp += (want - warp) * (1 - Math.exp(-dt / (want > warp ? 0.8 : 2)));
       const ldt = dt * warp;
-      wt += ldt;
+      rockPh += dt * (1 + 0.5 * windy);
+      flutPh += dt * (1 + 0.7 * windy);
       const h1 = Math.min(dt, 0.05);
       windV += (32 * (target - wind) - 7 * windV) * h1;
       wind += windV * h1;
@@ -333,11 +347,12 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       // loza (stabljika i vitica) – na početku polako izraste, poslije se jedva primjetno njiše
       const grow = Math.min(1, age / 4);
       g.lineCap = 'round';
-      corners.forEach((c, ci) => {
+      /** Stabljika, grančice i vitica loze ci. */
+      const stems = (g: CanvasRenderingContext2D, c: (typeof corners)[number], ci: number) => {
         g.save();
         g.translate(c.x0, c.y0 + off[ci].dy);
         g.scale(c.dir * c.sc, c.vd * c.sc);
-        g.rotate(Math.sin(wt * 0.35 + c.dir) * (0.02 + 0.025 * windy));
+        g.rotate(Math.sin(rockPh * 0.35 + c.dir) * (0.02 + 0.02 * windy));
         // (povijanje je u pikselima zaslona prema dolje – u koordinatama loze ovisi o mjerilu i o tome raste li prema gore)
         const vs = c.sc * c.vd;
         g.strokeStyle = accentRgba(0.5);
@@ -370,29 +385,56 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
           g.stroke();
         }
         g.restore();
-      });
+      };
+      // loza se izmiče slovima: stabljika i vitica se crtaju na zasebno platno, s kojega se ispod slova izbriše
+      // većina (ostane ~22 %, kao i kod listića), pa tek onda na pozadinu
+      if (boxes.length) {
+        if (!stemCv || stemCv.width !== Math.round(w * dpr) || stemCv.height !== Math.round(h * dpr)) {
+          stemCv = document.createElement('canvas');
+          stemCv.width = Math.round(w * dpr);
+          stemCv.height = Math.round(h * dpr);
+          stemG = stemCv.getContext('2d');
+        }
+        const sg = stemG;
+        if (sg && stemCv) {
+          sg.setTransform(dpr, 0, 0, dpr, 0, 0);
+          sg.clearRect(0, 0, w, h);
+          sg.lineCap = 'round';
+          corners.forEach((c, ci) => stems(sg, c, ci));
+          sg.globalCompositeOperation = 'destination-out';
+          sg.fillStyle = 'rgba(0,0,0,0.78)';
+          for (const bx of boxes) sg.fillRect(bx.l - 4, bx.t - 2, bx.r - bx.l + 8, bx.b - bx.t + 4);
+          sg.globalCompositeOperation = 'source-over';
+          g.drawImage(stemCv, 0, 0, w, h);
+        } else corners.forEach((c, ci) => stems(g, c, ci));
+      } else corners.forEach((c, ci) => stems(g, c, ci));
       if (grow < 1) return void g.drawImage(sheen, w * (0.5 + tilt / 45) - 80, 0, 160, h);
       // listići: rastu, stoje, pa izblijede ili se otkinu i polako padnu
       for (const l of leaves) {
-        step(l.life, ldt, true, windy);
+        step(l.life, ldt, true, windy, dt);
         const L = l.life;
         let [x, y] = place(l.ci, l.u, l.x, l.y);
         // (otkinut u vjetru: jače se njiše i vjetar ga nosi u stranu, od loze prema sredini)
-        if (L.phase === 4 && !l.fall) l.fall = { x, y, a: l.a, v: 6 + r() * 6, g: windy, d: corners[l.ci].dir };
+        if (L.phase === 4 && !l.fall) l.fall = { x, y, a: l.a, v: 6 + r() * 6, g: windy, d: corners[l.ci].dir, t: 0 };
         if (L.phase !== 4) l.fall = null;
         // listić se na vjetru zakrene i zatreperi (jače dok se lista)
-        let a = l.a + Math.sin(wt * 0.8 + l.x) * (0.06 + 0.1 * windy) + (bend(l.ci, l.u) / BREEZE) * 0.3 * corners[l.ci].dir;
+        let a = l.a + Math.sin(flutPh * 0.8 + l.x) * (0.06 + 0.08 * windy) + (bend(l.ci, l.u) / BREEZE) * 0.3 * corners[l.ci].dir;
         let alpha = 1;
         let sc = 1;
         if (L.phase === 0) continue;
-        if (L.phase === 1) sc = Math.max(0.05, L.t / GROW);
-        if (L.phase === 3) alpha = 1 - L.t / FADE;
+        if (L.phase === 1) {
+          const e = ease(L.t / GROW);
+          sc = Math.max(0.05, e);
+          alpha = e;
+        }
+        if (L.phase === 3) alpha = 1 - ease(L.t / FADE);
         if (L.phase === 4 && l.fall) {
           const f = l.fall;
-          const q = L.t / FALL;
-          x = f.x + Math.sin(L.t * 0.9) * (10 + 16 * f.g) + f.d * f.g * 14 * L.t;
-          y = f.y + f.v * L.t + 4 * L.t * L.t * 0.5;
-          a = f.a + L.t * (0.5 + 0.9 * f.g);
+          f.t = L.t;
+          const q = f.t / FALL;
+          x = f.x + Math.sin(f.t * 0.9) * (10 + 16 * f.g) + f.d * f.g * 14 * f.t;
+          y = f.y + f.v * f.t + 4 * f.t * f.t * 0.5;
+          a = f.a + f.t * (0.5 + 0.9 * f.g);
           alpha = 1 - q * q;
         }
         l.cover += ((covered(x, y, l.r, boxes) ? 1 : 0) - l.cover) * k;
@@ -403,7 +445,10 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         step(b.life, ldt, false);
         const L = b.life;
         if (L.phase === 0) continue;
-        const shown = L.phase === 1 ? Math.ceil((L.t / GROW) * b.n) : b.n;
+        const prog = L.phase === 1 ? (L.t / GROW) * b.n : b.n;
+        const shown = Math.ceil(prog);
+        // (zrno koje upravo raste se mekano pojavi, ne iskoči)
+        const last = L.phase === 1 ? ease(prog - Math.floor(prog) || 1) : 1;
         const alpha = L.phase === 3 ? 1 - L.t / FADE : 1;
         const [bx, by] = place(b.ci, b.u, b.x, b.y);
         b.cover += ((covered(bx, by + 8, 14, boxes) ? 1 : 0) - b.cover) * k;
@@ -415,11 +460,12 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
           for (let i = 0; i < 4 - row && n < shown; i++, n++) {
             const gx = bx + (i - (3 - row) / 2) * 5 + swing * row * 0.5;
             const gy = by + row * 4.4;
+            const ga = n === shown - 1 ? al * last : al;
             g.beginPath();
             g.arc(gx, gy, 2.3, 0, Math.PI * 2);
-            g.fillStyle = accentRgba(0.22 * al);
+            g.fillStyle = accentRgba(0.22 * ga);
             g.fill();
-            g.strokeStyle = accentRgba(0.6 * al);
+            g.strokeStyle = accentRgba(0.6 * ga);
             g.lineWidth = 0.9;
             g.stroke();
           }

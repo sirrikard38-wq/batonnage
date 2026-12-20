@@ -148,7 +148,7 @@ function blank(e: Engraved) {
 // Slova naslova kategorija pri listanju: slovo se iscrta ČIM se pojavi na zaslonu (dok stranica još ulazi),
 // a ne tek kad listanje stane. Ista kategorija može biti na zaslonu dvaput (stranica i njena kopija na kraju
 // kruga) – ta se slova iscrtavaju zajedno, pa tihi skok s kopije na pravu stranicu ne prekida crtanje.
-type Member = { visible: () => boolean; play: () => void };
+type Member = { visible: () => boolean; play: () => void; blank: () => void };
 type Group = { seen: boolean; members: Set<Member> };
 const GROUPS = new WeakMap<PosChannel, Map<string | number, Group>>();
 function groupOf(pos: PosChannel, twin: string | number): Group {
@@ -170,8 +170,11 @@ function check(g: Group) {
   g.members.forEach((m) => {
     if (!any && m.visible()) any = true;
   });
-  if (!any) g.seen = false;
-  else if (!g.seen) {
+  if (!any) {
+    // (otišlo sa zaslona: slovo se isprazni, pa se pri sljedećem dolasku iscrtava iz praznog – nikad ne bljesne gotovo)
+    if (g.seen) g.members.forEach((m) => m.blank());
+    g.seen = false;
+  } else if (!g.seen) {
     g.seen = true;
     g.members.forEach((m) => m.play());
   }
@@ -204,13 +207,16 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       const e = engrave(letter, st, size, !!big, LOOK);
       el.innerHTML = '';
       el.appendChild(e.svg);
+      // (za pozadinu je slovo natpis: loza se izmiče i njemu)
+      el.setAttribute('data-textbox', '1');
       eng.current = e;
       if (!still) watch(e.svg, e.tilt);
       e.tilt(lastTilt === 9 ? 0 : lastTilt);
       setBox({ w: e.W, h: e.H });
       hRef.current?.(e.H);
-      // (zadržano slovo ostaje prazno; nikad se ne pokaže gotovo pa onda iscrta ispočetka)
-      if (holdRef.current) blank(e);
+      // (zadržano slovo, i slovo kategorije koja nije na zaslonu, ostaje prazno; nikad se ne pokaže gotovo pa onda
+      // iscrta ispočetka)
+      if (holdRef.current || (group.current && !onScreen(el))) blank(e);
       else play(e);
     };
     // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)
@@ -227,7 +233,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
   useEffect(() => {
     if (Platform.OS !== 'web' || !pos || twin === undefined) return;
     const g = groupOf(pos, twin);
-    const me: Member = { visible: () => onScreen(host.current), play: () => void (eng.current && play(eng.current)) };
+    const me: Member = { visible: () => onScreen(host.current), play: () => void (eng.current && play(eng.current)), blank: () => void (eng.current && blank(eng.current)) };
     g.members.add(me);
     // (slovo koje je već na zaslonu ne crta se iznova na prvi pomak)
     if (me.visible()) g.seen = true;

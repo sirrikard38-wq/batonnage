@@ -87,10 +87,20 @@ function textProbe(host: HTMLElement) {
       acceptNode(n) {
         if (n.nodeType === 3) return n.nodeValue && n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
         const el = n as Element;
-        // skriveni dijelovi (npr. popis vina dok je otvorena analiza) nisu na ekranu
-        if (el.tagName === 'CANVAS' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.getAttribute('aria-hidden') === 'true') return NodeFilter.FILTER_REJECT;
+        if (el.tagName === 'CANVAS' || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+        // skriveni dijelovi (npr. proziran popis vina dok je otvorena analiza) nisu na ekranu; ukrasni natpisi koje
+        // čitač zaslona preskače (stakleni naslov, ostatak naslova uz gravirano slovo) se vide – loza se i njima izmiče
+        if (el.getAttribute('aria-hidden') === 'true') {
+          const cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < 0.05) return NodeFilter.FILTER_REJECT;
+        }
         const q = el.getBoundingClientRect();
         if (q.bottom < base.top || q.top > base.bottom || q.right < base.left || q.left > base.right) return NodeFilter.FILTER_REJECT;
+        // crtež koji je natpis (gravirano prvo slovo): cijeli njegov okvir
+        if (el.getAttribute('data-textbox')) {
+          out.push({ l: q.left - base.left, t: q.top - base.top, r: q.right - base.left, b: q.bottom - base.top });
+          return NodeFilter.FILTER_REJECT;
+        }
         return NodeFilter.FILTER_SKIP;
       },
     });
