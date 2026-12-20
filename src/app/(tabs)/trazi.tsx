@@ -1,6 +1,6 @@
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
-import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
 import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -14,13 +14,13 @@ import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineSearch } from '../../components/WineSearch';
 import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFields } from '../../logic/wineFilter';
-import { onTabReset, useTabResets, useTabVisits } from '../../logic/tabAway';
+import { useTabHides } from '../../logic/tabAway';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
 import type { Review, Template, Wine } from '../../logic/types';
-import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine } from '../../store';
+import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine, useHydrated } from '../../store';
 import { body, C } from '../../theme';
 
 // okviri na Traži su 10 % prozirni, da se kroz njih nazire pozadina s čašama (slova ostaju puna)
@@ -144,23 +144,23 @@ function SearchTab() {
   const [viewer, setViewer] = useState<{ uri: string; fallback?: string } | null>(null);
 
   const groupName = (g: number) => (g < 0 ? t('general') : CATEGORIES[g][lang]);
-  // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju u kraći red
-  // Predlošci koji su bili uključeni kad se s Traži otišlo, pri povratku (unutar minute) stoje na početku svog
-  // reda – ne premještaju se odmah pri odabiru, da red ne skače pod prstom.
-  const visits = useTabVisits('trazi');
-  const resets = useTabResets('trazi');
-  // (isto vrijedi i za odabrane odgovore u kriterijima: pri povratku stoje na početku svog reda)
-  const [front, setFront] = useState<{ visit: number; ids: string[]; vals: Record<string, string[]> }>({ visit: visits, ids: [], vals: {} });
-  if (front.visit !== visits) setFront({ visit: visits, ids: activeTemplates(s), vals: s.vals });
-  // nakon više od minute odsutnosti: tražilica je prazna (to radi spremište), zatvara se popis kriterija (i vraća
-  // na zadanu razinu), a red predložaka kreće od početka (izvorni redoslijed, odskrolan na prvi – ključ niza)
-  const [seenReset, setSeenReset] = useState(resets);
-  if (seenReset !== resets) {
-    setSeenReset(resets);
+  // Ništa odabrano se ne poništava (ni nakon dugog izbivanja, ni pri povratku u aplikaciju; tražilica se i sprema).
+  // Kad kartica nestane s ekrana (druga kartica ili izlazak iz aplikacije), nevidljivo se presloži: uključeni
+  // predlošci i odabrani odgovori u kriterijima na početak svog reda, red predložaka odlistan na početak, a
+  // rastvoreno (polje tražilice s kotačićem ili popisom, popis kriterija) zatvoreno – pri povratku se ništa ne miče.
+  // Pri samom odabiru red se ne preslaže, da ne skače pod prstom. (Pri pokretanju je odabrano već na početku:
+  // spremljena tražilica stigne malo nakon prvog crtanja.)
+  const hides = useTabHides('trazi');
+  const hydrated = useHydrated();
+  const frontKey = `${hides}|${hydrated}`;
+  const [front, setFront] = useState(() => ({ key: frontKey, ids: activeTemplates(s), vals: s.vals }));
+  if (front.key !== frontKey) setFront({ key: frontKey, ids: activeTemplates(s), vals: s.vals });
+  const [seenHide, setSeenHide] = useState(hides);
+  if (seenHide !== hides) {
+    setSeenHide(hides);
     setPicker(false);
-    setLvl(draftLevel);
-    setShown(30);
   }
+  // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju u kraći red
   const tplRows = useMemo(() => {
     const rows: Template[][] = [BUILTIN_TEMPLATES.slice(0, 10), BUILTIN_TEMPLATES.slice(10)];
     myTemplates.forEach((tp) => (rows[0].length <= rows[1].length ? rows[0] : rows[1]).push(tp));
@@ -180,7 +180,6 @@ function SearchTab() {
   const setFields = useCallback((f: WineFields) => setSearch({ f, q: '' }), [setSearch]);
   // poništavanje: prazna polja, bez predložaka i bez kriterija
   const resetSearch = useCallback(() => setSearch({ f: EMPTY_FIELDS, q: '', active: [], vals: {}, modes: {}, tpl: null, tpls: [] }), [setSearch]);
-  useEffect(() => onTabReset('trazi', () => useApp.getState().resetSearch()), []);
   // (cijena se upisuje u odabranoj valuti)
   const money = useApp((x) => x.currency);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,13 +230,13 @@ function SearchTab() {
           </Pressable>
         </View>
       ) : null}
-      <WineSearch key={resets} fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} />
+      <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} closeKey={hides} />
 
       <View style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
         {/* predlošci u dva reda koji se pomiču zajedno; na kraju jedan „Spremi kao predložak” */}
         {/* na rubu iza kojeg ima još predložaka zamućenje naznači da se red može listati dalje */}
-        <EdgeScroll key={resets} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
+        <EdgeScroll home={hides} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
           <View style={{ gap: 8 }}>
             {tplRows.map((row, ri) => (
               <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>

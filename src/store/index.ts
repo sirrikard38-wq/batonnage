@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
@@ -76,7 +77,13 @@ function splitStorage<S>(): PersistStorage<S> {
           const state: Record<string, unknown> = {};
           for (const k of parsed.keys as string[]) {
             const part = await AsyncStorage.getItem(`${name}:${k}`);
-            if (part !== null) state[k] = JSON.parse(part);
+            if (part === null) continue;
+            // (dio koji se ne da pročitati preskoči se – ostali spremljeni podaci ostaju)
+            try {
+              state[k] = JSON.parse(part);
+            } catch {
+              /* preskoči */
+            }
           }
           return { state: state as S, version: parsed.version };
         }
@@ -657,17 +664,26 @@ export const useApp = create<AppState>()(
         if (from < 4) s = migrateDemo(s);
         // prozirni okviri postali su zadani: jednom se uključe svima (puni se i dalje mogu odabrati u postavkama)
         if (from < 5 && s && typeof s === 'object') s = { ...(s as object), traziPlain: true };
-        // tražilica (polja, predlošci, kriteriji) se više ne sprema: pri svakom pokretanju kreće prazna
+        // (stari zapisi tražilice iz vremena kad se nije pazilo na oblik kreću prazni; od verzije 6 se sprema i čisti)
         if (from < 6 && s && typeof s === 'object') s = { ...(s as object), search: initialSearch };
         return s as AppState;
       },
       // neispravan spremljeni zapis ne smije srušiti aplikaciju pri svakom otvaranju (vidi clean.ts)
       merge: (saved, current) => ({ ...current, ...cleanSaved(saved) }) as AppState,
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumView: s.podrumView })
+      // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, search: s.search, podrumView: s.podrumView })
     }
   )
 );
+
+/** Jesu li spremljeni podaci učitani (stižu malo nakon prvog crtanja aplikacije). */
+export const useHydrated = () =>
+  useSyncExternalStore(
+    (f) => useApp.persist.onFinishHydration(f),
+    () => useApp.persist.hasHydrated(),
+    () => true
+  );
 
 // isti popis za isti ulaz (ne stvara se novi niz pri svakom crtanju – izračuni ostaju zapamćeni)
 // vlastita vina su prva, pa primjeri (privremeno, SHOW_DEMO), pa vina iz baze (bez onih koja su već prepisana u vlastita)

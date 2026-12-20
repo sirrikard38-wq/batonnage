@@ -1,7 +1,9 @@
 // Spremljeni podaci se pri pokretanju očiste od neispravnih zapisa (prazan unos u popisu, polje starijeg oblika,
 // tekst umjesto popisa…), da jedan loš zapis ne može srušiti aplikaciju pri svakom otvaranju.
 // Ispravni zapisi prolaze nepromijenjeni; nepoznata polja ostaju kakva jesu.
-import type { Draft, Review, Template, Wine } from '../logic/types';
+import { CRIT_BY_KEY } from '../logic/criteria';
+import type { Draft, Review, SearchMode, SearchState, Template, Wine } from '../logic/types';
+import { FIELD_KEYS, FieldKey, readFields, WineFields } from '../logic/wineFilter';
 import type { PodrumView, QuizState } from './index';
 
 const TYPES = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
@@ -84,6 +86,31 @@ function podrumView(x: unknown): PodrumView | undefined {
   return { sorts, sel: answers(x.sel), show: { pub: show.pub !== false, priv: show.priv !== false } };
 }
 
+// polja s kotačića: samo vrijednosti oblika kakve kotačić daje (inače polje ostane prazno)
+const WHEEL_FIELD: Partial<Record<FieldKey, RegExp>> = { year: /^\d{4}$/, alc: /^\d{1,2}([.,]\d{1,2})?$/, rating: /^\d([.,]\d{1,2})?$/, price: /^\d{1,7}$/ };
+
+/** Tražilica: polja (uvijek svih osam, kao tekst), poznati kriteriji, odgovori, načini i uključeni predlošci. */
+function search(x: unknown): SearchState | undefined {
+  if (!isObj(x)) return undefined;
+  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+  const f = readFields(isObj(x.f) ? (x.f as Partial<WineFields>) : null, typeof x.q === 'string' ? x.q : '');
+  for (const k of FIELD_KEYS) {
+    const re = WHEEL_FIELD[k];
+    f[k] = re ? (re.test(f[k]) ? f[k] : '') : f[k].slice(0, 80);
+  }
+  const modes: Record<string, SearchMode> = {};
+  if (isObj(x.modes)) for (const [k, v] of Object.entries(x.modes)) if (v === 'any' || v === 'all') modes[k] = v;
+  return {
+    q: '',
+    f,
+    active: [...new Set(strs(x.active))].filter((k) => Object.prototype.hasOwnProperty.call(CRIT_BY_KEY, k)),
+    vals: answers(x.vals),
+    modes,
+    tpl: typeof x.tpl === 'string' ? x.tpl : null,
+    tpls: Array.isArray(x.tpls) ? strs(x.tpls) : undefined
+  };
+}
+
 function list<T>(x: unknown, f: (y: unknown) => T | null): T[] | undefined {
   return Array.isArray(x) ? x.map(f).filter((y): y is T => y !== null) : undefined;
 }
@@ -102,6 +129,7 @@ export function cleanSaved(p: unknown): Obj {
   if ('myTemplates' in p) put('myTemplates', list(p.myTemplates, template));
   if ('draft' in p) put('draft', draft(p.draft) ?? undefined);
   if ('quiz' in p) put('quiz', quiz(p.quiz));
+  if ('search' in p) put('search', search(p.search));
   if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
   if ('podrumView' in p) put('podrumView', podrumView(p.podrumView));
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;

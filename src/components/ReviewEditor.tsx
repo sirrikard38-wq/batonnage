@@ -873,8 +873,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{w.title.toUpperCase()}</T>
                 {/* kotačić lijevo-desno (kao valuta): vrijednost u sredini; kad stane, nakon trena se zatvori i otvori iduće što nedostaje */}
                 <HWheel
+                  key={w.key}
                   items={w.items.map((it, i) => ({ value: String(i), big: it.label, small: '' }))}
-                  value={String(w.index >= 0 ? w.index : w.start)}
+                  // (dok ništa nije odabrano, kotačić stoji na početnoj vrijednosti, ali ona ne svijetli kao odabrana)
+                  value={w.index >= 0 ? String(w.index) : ''}
+                  start={String(w.start)}
                   onPick={(v) => {
                     const i = Number(v);
                     w.pick(i);

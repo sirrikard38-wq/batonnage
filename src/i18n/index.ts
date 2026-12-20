@@ -4,7 +4,7 @@ import { useApp } from '../store';
 const S = {
   hr: {
     tabReview: 'Analiza', tabFind: 'Pronađi', tabSearch: 'Traži', tabCellar: 'Podrum',
-    newReview: 'Nova analiza', chooseWine: 'Odaberi ili dodaj novo\u00A0vino.', searchWine: 'Naziv, sorta, vinarija…', searchBy: 'Traži vino', searchReset: 'Poništi tražilicu', fName: 'Naziv', fSort: 'Sorta', fType: 'Vrsta', fProducer: 'Vinarija', fYear: 'Berba', fAlc: 'Postotak alkohola', fRating: 'Ocjena', fPrice: 'Cijena', fRatingFrom: 'Ocjena od', fPriceTo: 'Cijena do', didYouMean: 'Jesi li mislio:', andUp: 'i više', orLess: 'i manje',
+    newReview: 'Nova analiza', chooseWine: 'Odaberi ili dodaj novo\u00A0vino.', searchWine: 'Naziv, sorta, vinarija…', searchBy: 'Traži vino', searchReset: 'Poništi tražilicu', fName: 'Naziv', fSort: 'Sorta', fType: 'Vrsta', fProducer: 'Vinarija', fYear: 'Berba', fAlc: 'Alkohol', fRating: 'Ocjena', fPrice: 'Cijena', fRatingFrom: 'Ocjena od', fPriceTo: 'Cijena do', didYouMean: 'Jesi li mislio:', andUp: 'i više', orLess: 'i manje',
     addWine: '+ Nova analiza', changeWine: 'Promijeni vino', demo: 'primjer',
     year: 'Berba', alcohol: 'Alkohol', price: 'Cijena', choosePrice: 'odaberi', glass: 'Čaša', chooseGlass: 'odaberi čašu iz koje piješ',
     public: 'Javno', private: 'Privatno', save: 'Spremi', saveReview: 'Spremi analizu', saveChanges: 'Spremi izmjene', delete: 'Obriši analizu', confirmDelete: 'Sigurno obrisati? Dodirni ponovno.',
@@ -48,7 +48,7 @@ const S = {
   },
   en: {
     tabReview: 'Analysis', tabFind: 'Find', tabSearch: 'Search', tabCellar: 'Cellar',
-    newReview: 'New analysis', chooseWine: 'Pick a wine or add a new\u00A0one.', searchWine: 'Name, grape, winery…', searchBy: 'Find a wine', searchReset: 'Reset search', fName: 'Name', fSort: 'Grape', fType: 'Type', fProducer: 'Winery', fYear: 'Vintage', fAlc: 'Alcohol %', fRating: 'Rating', fPrice: 'Price', fRatingFrom: 'Rating from', fPriceTo: 'Price up to', didYouMean: 'Did you mean:', andUp: 'and up', orLess: 'or less',
+    newReview: 'New analysis', chooseWine: 'Pick a wine or add a new\u00A0one.', searchWine: 'Name, grape, winery…', searchBy: 'Find a wine', searchReset: 'Reset search', fName: 'Name', fSort: 'Grape', fType: 'Type', fProducer: 'Winery', fYear: 'Vintage', fAlc: 'Alcohol', fRating: 'Rating', fPrice: 'Price', fRatingFrom: 'Rating from', fPriceTo: 'Price up to', didYouMean: 'Did you mean:', andUp: 'and up', orLess: 'or less',
     addWine: '+ New analysis', changeWine: 'Change wine', demo: 'sample',
     year: 'Vintage', alcohol: 'Alcohol', price: 'Price', choosePrice: 'choose', glass: 'Glass', chooseGlass: 'choose the glass you drink from',
     public: 'Public', private: 'Private', save: 'Save', saveReview: 'Save analysis', saveChanges: 'Save changes', delete: 'Delete analysis', confirmDelete: 'Delete for sure? Tap again.',

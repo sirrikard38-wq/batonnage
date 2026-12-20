@@ -72,9 +72,19 @@ function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTi
   if (!lineMeter) return 0;
   lineMeter.font = `${w} ${size}px ${String(body(w).fontFamily)}`;
   const width = lineMeter.measureText(text).width;
-  if (lineWidths.size > 200) lineWidths.clear();
+  if (lineWidths.size > 800) lineWidths.clear();
   lineWidths.set(key, width);
   return width;
+}
+
+/**
+ * Širina teksta u fontu aplikacije (px), s razmakom među slovima (`spacing`, kao letterSpacing). Na webu se mjeri
+ * (`fontsTick` iz `useFontsTick`: kad se učita font, mjeri se iznova), drugdje je procjena.
+ */
+export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, spacing = 0): number {
+  if (!text) return 0;
+  const m = lineWidth(text, size, w, fontsTick);
+  return (m || text.length * size * 0.62) + spacing * text.length;
 }
 
 /**
@@ -372,6 +382,8 @@ type ChipProps = {
   action?: boolean;
   /** Gumb otvara i zatvara ploču (npr. „Filteri”): javlja je li otvorena. */
   expanded?: boolean;
+  /** Dug natpis (npr. naziv vina iz baze) ide u više redaka – gumb nikad nije širi od mjesta u kojem stoji. */
+  wrap?: boolean;
 };
 
 // Web: širinu gumba drži nevidljivi podebljani natpis iz CSS-a (odabir ne mijenja veličinu gumba ni pomiče redak),
@@ -405,7 +417,7 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded }: ChipProps) {
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded, wrap }: ChipProps) {
   const pal = usePal();
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
   const lit = !!on;
@@ -473,6 +485,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
         paddingHorizontal: small ? 11 : 12,
+        ...(wrap ? { maxWidth: '100%' as const, paddingVertical: 6 } : null),
         borderRadius: 999,
         borderWidth: 1,
         borderStyle: dashed ? 'dashed' : 'solid',
@@ -492,12 +505,12 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {WEB ? (
-        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
+        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
       ) : (
         // širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak
         <View>
-          <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
-          <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, NOWRAP]}>{label}</Text>
+          <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, wrap ? null : NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
+          <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
         </View>
       )}
     </Pressable>
@@ -505,7 +518,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
 }
 
 const FIELD_FADE = (WEB ? { transitionProperty: 'opacity', transitionDuration: '0.18s' } : {}) as object;
-const FIELD_INPUT = (WEB ? { outlineStyle: 'none' } : {}) as object;
+// (predug upis u polju koje nije u fokusu završi trotočkom, a ne usred slova)
+const FIELD_INPUT = (WEB ? { outlineStyle: 'none', textOverflow: 'ellipsis' } : {}) as object;
 // razmak upisanog od ruba polja (mjesto za križić) i mjerilo širine teksta u polju (za ponuđeni nastavak)
 const FIELD_PAD = 28;
 let meter: CanvasRenderingContext2D | null | undefined;
@@ -534,16 +548,83 @@ type ShellProps = {
   spoken?: string;
   /** Znak desno dok je polje prazno (npr. strelica popisa). */
   mark?: string;
+  /** Usko polje (vrijednost poznate duljine): križić i znak su uz sam rub, a natpis se odmakne od njih samo koliko treba. */
+  compact?: boolean;
+  /** Promjena bez prijelaza (npr. polje se zatvori dok se kartica ne vidi – pri povratku se ništa ne smije micati). */
+  still?: boolean;
+  /** Vrijednost zauzima cijelu visinu polja (npr. u dva retka): natpis iznad nje se tada ne vidi. */
+  tall?: (width: number) => boolean;
   style?: StyleProp<ViewStyle>;
   children: (c: { color: string; ink: string; k: number; width: number }) => React.ReactNode;
 };
+
+// Usko polje (vrijednost poznate duljine): križić (glif ~8,5 px) stoji u zoni od 22 px uz desni rub, u visini
+// vrijednosti (ispod natpisa iznad nje), a znak popisa (~5,5 px) 10 px od ruba. Tekst ostaje u sredini; samo kad bi
+// došao do njih, pomakne se ulijevo koliko treba. Mjere su od unutarnjeg ruba (unutar obruba od 1 px).
+const NARROW_X = 22;
+const NARROW_MARK = 10;
+/** Rezerva zdesna (px) i razmak slijeva za vrijednost i za natpis praznog polja u uskom polju. */
+export const NARROW = { value: { side: 6, reserve: 18 }, label: { side: 8, reserve: 19 }, caption: { side: 7, spacing: 0.8 } };
+/** Najmanja slova (px) preduge vrijednosti u uskom polju (inače 16). */
+export const VALUE_MIN = 11;
+// vrijednost u dva retka: najveća slova (dva retka zauzmu cijelu visinu polja, bez natpisa iznad vrijednosti)
+const TWO_MAX = 12;
+const half = (x: number) => Math.floor(x * 2 + 1e-6) / 2;
+
+/** Dva retka s najkraćim duljim retkom (lom iza razmaka ili crtice); null ako se ne može lomiti. */
+function twoLines(text: string, fonts: number): { lines: [string, string]; w: number } | null {
+  let best: { lines: [string, string]; w: number } | null = null;
+  for (let i = 1; i < text.length; i++) {
+    const sp = text[i] === ' ';
+    if (!sp && text[i - 1] !== '-') continue;
+    const a = text.slice(0, i).trim();
+    const b = text.slice(sp ? i + 1 : i).trim();
+    if (!a || !b) continue;
+    const w = Math.max(textWidth(a, 16, 700, fonts), textWidth(b, 16, 700, fonts));
+    if (!best || w < best.w) best = { lines: [a, b], w };
+  }
+  return best;
+}
+
+/**
+ * Kako vrijednost stane u širinu `room` (px): u jednom retku (16 px, a po potrebi sitnije, do VALUE_MIN), inače u
+ * dva retka (do 12 px), a tek kad ni to ne ide, u jednom retku od VALUE_MIN s trotočkom. `w` je širina najduljeg retka.
+ */
+export function fitValue(text: string, room: number, fonts: number): { size: number; lines: string[]; w: number } {
+  const tw = textWidth(text, 16, 700, fonts);
+  if (tw <= room || room <= 0) return { size: 16, lines: [text], w: tw };
+  const one = half((16 * room) / tw);
+  if (one >= VALUE_MIN) return { size: one, lines: [text], w: (tw * one) / 16 };
+  const two = twoLines(text, fonts);
+  const size2 = two ? Math.min(TWO_MAX, half((16 * room) / two.w)) : 0;
+  if (two && size2 >= VALUE_MIN && size2 > one) return { size: size2, lines: two.lines, w: (two.w * size2) / 16 };
+  const size = Math.max(VALUE_MIN, one);
+  return { size, lines: [text], w: Math.min(room, (tw * size) / 16) };
+}
+
+/** Najmanja širina (px) u kojoj vrijednost stane cijela (`fitValue` je ne skrati). */
+export function valueRoom(text: string, fonts: number): number {
+  const two = twoLines(text, fonts);
+  return (Math.min(textWidth(text, 16, 700, fonts), two ? two.w : Infinity) * VALUE_MIN) / 16;
+}
+
+/**
+ * Pomak teksta širine `tw` ulijevo u polju unutarnje širine `w`, da mu desni rub ostane `reserve` px od ruba
+ * (predug tekst – npr. dug naziv sorte – stane točno do te granice i završi trotočkom).
+ */
+export function narrowShift(tw: number, w: number, { side, reserve }: { side: number; reserve: number }): number {
+  if (w <= 0) return 0;
+  const need = (tw - w) / 2 + reserve;
+  if (need <= 0) return 0;
+  return Math.min(need, (reserve - side) / 2 + Math.max(0, (w - tw - side - reserve) / 2));
+}
 
 /**
  * Ljuska polja tražilice: izgleda kao odgovor u analizi. Prazno pokazuje svoj natpis; kad ima vrijednost,
  * „zasvijetli” (ista tekuća ispuna kao odabrani odgovor), s malim natpisom iznad vrijednosti i križićem koji
  * briše samo to polje.
  */
-function FieldShell({ label, caption, lit, active, onPress, onClear, button, spoken, mark, style, children }: ShellProps) {
+function FieldShell({ label, caption, lit, active, onPress, onClear, button, spoken, mark, compact, still, tall, style, children }: ShellProps) {
   const pal = usePal();
   const plain = useContext(PlainCtx);
   const k = useLit(lit, 500);
@@ -552,9 +633,15 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   const offLine = useLines().chip;
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
+  const fonts = useFontsTick();
   // natpis je u sredini dok je polje prazno; dok je otvoreno ili ima vrijednost, sitan je iznad vrijednosti
   const up = lit || active;
   const liquid = !!sz;
+  const fade = still ? null : FIELD_FADE;
+  // (usko polje: natpis se odmakne od znaka popisa desno)
+  const labelShift = compact && sz ? narrowShift(textWidth(label, 14, 500, fonts), sz.w - 2, NARROW.label) : 0;
+  // vrijednost u dva retka zauzme i mjesto natpisa iznad nje (natpis se ne vidi, vrijednost je dovoljno jasna)
+  const capOff = lit && !!tall && !!sz && tall(sz.w - 2);
   return (
     <View
       onLayout={(e) => {
@@ -583,19 +670,20 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
         {...(button ? { accessibilityRole: 'button' as const, accessibilityLabel: spoken || label, 'aria-expanded': active } : { accessible: false, focusable: false })}
         style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 23 }}
       />
-      <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, FIELD_FADE]}>
+      <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.label.side : 10, right: (compact ? NARROW.label.side : 10) + 2 * labelShift, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, fade]}>
         <Text numberOfLines={1} style={[body(500), { fontSize: 14, color: offText }, NOWRAP]}>{label}</Text>
       </View>
-      <View pointerEvents="none" style={[{ position: 'absolute', left: 10, right: 10, top: 6, alignItems: 'center', opacity: up ? 1 : 0 }, FIELD_FADE]}>
-        <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: 1, color: k > 0 ? mix(pal.selText, ink, k) : pal.selText, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
+      <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.caption.side : 10, right: compact ? NARROW.caption.side : 10, top: 6, alignItems: 'center', opacity: up && !capOff ? 1 : 0 }, fade]}>
+        <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: compact ? NARROW.caption.spacing : 1, color: k > 0 ? mix(pal.selText, ink, k) : pal.selText, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
       </View>
       {children({ color: k >= 1 ? ink : mix(C.text, ink, k), ink, k, width: sz ? sz.w - 2 : 0 })}
       {lit ? (
-        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: 2, top: 0, bottom: 0, width: 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} hitSlop={compact ? { right: 6, top: 4, bottom: 4 } : undefined} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: compact ? 0 : 2, top: compact ? 12 : 0, bottom: 0, width: compact ? NARROW_X : 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
           <Text style={[body(600), { fontSize: 17, lineHeight: 20, color: ink, opacity: 0.6 * k }]}>×</Text>
         </Pressable>
       ) : mark ? (
-        <View pointerEvents="none" style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}>
+        // (usko polje: dok je natpis gore, znak je u visini vrijednosti – ne dira natpis)
+        <View pointerEvents="none" style={{ position: 'absolute', right: compact ? NARROW_MARK : 12, top: compact && up ? 12 : 0, bottom: 0, justifyContent: 'center' }}>
           <Text style={[body(600), { fontSize: 11, color: active ? pal.selText : C.dim }]}>{mark}</Text>
         </View>
       ) : null}
@@ -616,11 +704,13 @@ type FieldChipProps = {
   /** Prihvati ponuđeno (dodir na nastavak ili tipka Traži). */
   onAccept?: () => void;
   onFocusChange?: (focused: boolean) => void;
+  /** Promjena bez prijelaza (vidi FieldShell). */
+  still?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Polje tražilice u koje se piše. Dok se piše, uz napisano može stajati ponuđeni nastavak (dodir ga prihvaća). */
-export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, ghost, onAccept, onFocusChange, style }: FieldChipProps) {
+export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, ghost, onAccept, onFocusChange, still, style }: FieldChipProps) {
   const [focus, setFocus] = useState(false);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   // (kad se učita font, širine se mjere iznova)
@@ -628,7 +718,7 @@ export const FieldChip = React.memo(function FieldChip({ label, caption, value, 
   // brojevi: samo znamenke (godina) ili znamenke s jednim zarezom ili točkom
   const clean = (t: string) => (kind === 'int' ? t.replace(/\D/g, '') : kind === 'dec' ? t.replace(/[^\d.,]/g, '').replace(/^(\d*[.,]\d*).*$/, '$1') : t);
   return (
-    <FieldShell label={label} caption={caption} lit={value.trim() !== ''} active={focus} onPress={() => input.current?.focus()} onClear={() => onChangeText('')} style={style}>
+    <FieldShell label={label} caption={caption} lit={value.trim() !== ''} active={focus} onPress={() => input.current?.focus()} onClear={() => onChangeText('')} still={still} style={style}>
       {({ color, ink, width }) => {
         // ponuđeni nastavak stoji odmah iza napisanog: polje se s desne strane suzi za širinu nastavka, pa napisano
         // i nastavak zajedno ostaju u sredini
@@ -696,18 +786,36 @@ type PickChipProps = {
   open: boolean;
   onPress: () => void;
   onClear: () => void;
+  /** Usko polje za vrijednost poznate duljine (vidi FieldShell). */
+  compact?: boolean;
+  /** Promjena bez prijelaza (vidi FieldShell). */
+  still?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Polje tražilice koje se ne upisuje, nego bira: dodir otvara popis mogućnosti ili kotačić ispod polja. */
-export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, style }: PickChipProps) {
+export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, compact, still, style }: PickChipProps) {
+  const fonts = useFontsTick();
+  // usko polje: vrijednost u sredini, a samo kad bi došla do križića, malo ulijevo; preduga (npr. dug naziv sorte)
+  // dobije sitnija slova ili ide u dva retka (fitValue), a tek onda trotočku
+  const { side, reserve } = NARROW.value;
+  const fitIn = (width: number) => fitValue(value, width - side - reserve - 1, fonts);
   return (
-    <FieldShell label={label} caption={caption} lit={value !== ''} active={open} onPress={onPress} onClear={onClear} button spoken={value ? `${label}: ${value}` : label} mark={open ? '▴' : '▾'} style={style}>
-      {({ color }) => (
-        <View pointerEvents="none" style={{ height: 44, paddingTop: 13, paddingHorizontal: FIELD_PAD, alignItems: 'center', justifyContent: 'center' }}>
-          <Text numberOfLines={1} style={[body(700), { fontSize: 16, color, maxWidth: '100%' }, NOWRAP]}>{value}</Text>
-        </View>
-      )}
+    <FieldShell label={label} caption={caption} lit={value !== ''} active={open} onPress={onPress} onClear={onClear} button spoken={value ? `${label}: ${value}` : label} mark={open ? '▴' : '▾'} compact={compact} still={still} tall={compact ? (w) => fitIn(w).lines.length > 1 : undefined} style={style}>
+      {({ color, width }) => {
+        const fit = compact && value ? fitIn(width) : null;
+        const shift = fit ? narrowShift(fit.w, width, NARROW.value) : 0;
+        const size = fit ? fit.size : 16;
+        // (dva retka: cijela visina polja, retci se ne preklapaju)
+        const two = !!fit && fit.lines.length > 1;
+        return (
+          <View pointerEvents="none" style={{ height: 44, paddingTop: two ? 0 : 13, paddingLeft: compact ? side : FIELD_PAD, paddingRight: compact ? side + 2 * shift : FIELD_PAD, alignItems: 'center', justifyContent: 'center' }}>
+            {(fit ? fit.lines : [value]).map((line, i) => (
+              <Text key={i} numberOfLines={1} style={[body(700), { fontSize: size, lineHeight: two ? Math.ceil(size * 1.42) : undefined, color, maxWidth: '100%' }, NOWRAP]}>{line}</Text>
+            ))}
+          </View>
+        );
+      }}
     </FieldShell>
   );
 });

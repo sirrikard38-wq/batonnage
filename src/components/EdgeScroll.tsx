@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Platform, ScrollView, ScrollViewProps, StyleProp, View, ViewStyle } from 'react-native';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Platform, ScrollView, ScrollViewInstance, ScrollViewProps, StyleProp, View, ViewStyle } from 'react-native';
 
 // Vodoravni niz koji se lista (predlošci, sortiranje, fotografije, nazivi kategorija): na rubu iza kojeg ima
 // još elemenata zamućenje naznači da se može dalje – desno dok ih ima desno, lijevo čim se niz odskrola.
@@ -15,9 +15,10 @@ function ensureCss() {
   const mask = (to: string) => `linear-gradient(${to},#000 0%,rgba(0,0,0,.7) 35%,rgba(0,0,0,.25) 70%,transparent 100%)`;
   const side = (id: string, to: string) =>
     `[data-edgeblur="${id}"]{-webkit-mask-image:${mask(to)};mask-image:${mask(to)};background:linear-gradient(${to},rgba(13,7,13,.55),rgba(13,7,13,0))}`;
-  // (prozirnost dolazi iz stila elementa – ovdje je samo njezin mekani prijelaz)
+  // (prozirnost dolazi iz stila elementa – ovdje je samo njezin mekani prijelaz; „instant” = bez prijelaza)
   st.textContent =
     '[data-edgeblur]{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);transition:opacity .45s ease-out}' +
+    '[data-edgeblur][data-instant]{transition:none}' +
     side('l', 'to right') +
     side('r', 'to left') +
     side('b', 'to top') +
@@ -35,22 +36,40 @@ export function edgeLevel(dist: number): number {
 }
 
 /** Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun). Dodire propušta. */
-export function EdgeBlur({ side, level, width = 52 }: { side: 'l' | 'r' | 'b'; level: number; width?: number }) {
+export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r' | 'b'; level: number; width?: number; /** promjena bez prijelaza */ instant?: boolean }) {
   if (WEB) ensureCss();
   // 'b': donji rub okomitog popisa (ispod ima još sadržaja) – `width` je tada visina
   const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0 };
-  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level }} />;
+  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant ? '1' : undefined } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level }} />;
 }
 
-/** Vodoravni ScrollView sa zamućenim rubovima tamo gdje ima još sadržaja. */
-export function EdgeScroll({ children, style, edge, onScroll, onContentSizeChange, ...rest }: Omit<ScrollViewProps, 'horizontal' | 'style'> & { style?: StyleProp<ViewStyle>; /** širina zamućenog ruba */ edge?: number }) {
-  const [more, setMore] = useState({ l: 0, r: 0 });
+/**
+ * Vodoravni ScrollView sa zamućenim rubovima tamo gdje ima još sadržaja.
+ * `home`: kad se promijeni, niz je odmah (bez animacije, i zamućenje bez prijelaza) na početku – npr. dok se
+ * kartica ne vidi, da pri povratku sve već stoji na mjestu.
+ */
+export function EdgeScroll({ children, style, edge, home, onScroll, onContentSizeChange, ...rest }: Omit<ScrollViewProps, 'horizontal' | 'style'> & { style?: StyleProp<ViewStyle>; /** širina zamućenog ruba */ edge?: number; home?: number }) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const [more, setMore] = useState({ l: 0, r: 0, instant: false });
+  // (veličine i u stanju: pri vraćanju na početak zamućenje se namjesti već pri crtanju)
+  const [size, setSize] = useState({ cw: 0, vw: 0 });
   const m = useRef({ x: 0, cw: 0, vw: 0 });
+  const [seenHome, setSeenHome] = useState(home);
+  if (home !== seenHome) {
+    setSeenHome(home);
+    setMore({ l: 0, r: size.vw > 0 ? edgeLevel(size.cw - size.vw) : 0, instant: true });
+  }
+  useLayoutEffect(() => {
+    if (home === undefined) return;
+    m.current.x = 0;
+    ref.current?.scrollTo({ x: 0, animated: false });
+  }, [home]);
   const update = () => {
     const { x, cw, vw } = m.current;
     const l = edgeLevel(x);
     const r = vw > 0 ? edgeLevel(cw - vw - x) : 0;
-    setMore((q) => (q.l === l && q.r === r ? q : { l, r }));
+    setMore((q) => (q.l === l && q.r === r ? q : { l, r, instant: false }));
+    setSize((s) => (s.cw === cw && s.vw === vw ? s : { cw, vw }));
   };
   return (
     <View
@@ -61,6 +80,7 @@ export function EdgeScroll({ children, style, edge, onScroll, onContentSizeChang
       }}
     >
       <ScrollView
+        ref={ref}
         horizontal
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
@@ -78,8 +98,8 @@ export function EdgeScroll({ children, style, edge, onScroll, onContentSizeChang
       >
         {children}
       </ScrollView>
-      <EdgeBlur side="l" level={more.l} width={edge} />
-      <EdgeBlur side="r" level={more.r} width={edge} />
+      <EdgeBlur side="l" level={more.l} width={edge} instant={more.instant} />
+      <EdgeBlur side="r" level={more.r} width={edge} instant={more.instant} />
     </View>
   );
 }
