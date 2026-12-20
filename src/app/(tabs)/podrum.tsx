@@ -183,16 +183,10 @@ function CellarTab() {
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
       </Pressable>
-      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: plain ? 'transparent' : C.panel2, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z M12 6.5v13" fill="none" stroke={gold} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <H size={21}>{t('schoolTitle')}</H>
-          <T size={12} color={C.muted}>{t('schoolSub')}</T>
-          {studiedMin >= 1 ? <T size={12} color={C.gold} w={700}>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T> : null}
-        </View>
-        <T size={18} color={C.gold}>→</T>
+      {/* Sommelierska akademija: samo naziv i vrijeme učenja, u manjem okviru po sredini */}
+      <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" accessibilityLabel={t('schoolTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
+        <H size={19} center>{t('schoolTitle')}</H>
+        {studiedMin >= 1 ? <T size={12} color={C.gold} w={700} center>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T> : null}
       </Pressable>
       {/* podsjetnik na dnevni kviz dok nije riješen */}
       {quizLeft ? (
