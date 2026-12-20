@@ -189,8 +189,9 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0 }:
   });
 
   if (!view.length) return null;
-  // kad se gasi i zadnja kućica, s njom se gasi i natpis iznad
-  const allLeaving = view.every((x) => x.gone?.leaving);
+  // „Nastavi analizu” postoji samo dok ima barem jedna analiza za nastaviti: kad se obriše i zadnja, natpis se
+  // odmah ugasi (ostaje samo „Obrisano · Vrati”), a „Vrati” ga opet upali
+  const noneLive = live.length === 0;
   return (
     <View
       ref={(el) => {
@@ -198,7 +199,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0 }:
       }}
       style={{ gap: 8 }}
     >
-      <View style={[{ opacity: allLeaving ? 0 : 1 }, allLeaving ? DIM : SOFT]}>
+      <View aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1 }, SOFT]}>
         <DraftsHeading text={t('continueReview')} replay={replay} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

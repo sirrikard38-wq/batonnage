@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';
 import { EDGE, isIOS, stackedScreen, useDrag } from '../../components/swipe';
-import { tabChanged } from '../../logic/tabAway';
+import { tabChanged, tabsSettled } from '../../logic/tabAway';
 import { claimNav } from '../../logic/nav';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
@@ -200,6 +200,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       s.style.visibility = k === i ? '' : 'hidden';
     });
     setBgMoving(false);
+    // kartice koje su sada skrivene smiju se nevidljivo presložiti (za povratak je sve već namješteno)
+    const name = state.routes[i]?.name;
+    if (name) tabsSettled(name);
   };
   /** Ekrani na pomaku dx: odabrani prati prst, susjed (ako ga ima) dolazi s ruba. */
   const place = (from: number, to: number | null, dx: number, width: number) => {
