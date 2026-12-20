@@ -1,6 +1,11 @@
-// Izgled vina u čaši u pozadini, iz analize: boja, obojenost, bistroća, refleksije, suze (s gustoćom), mjehurići
-// i pjena. Za analizu u izradi iz njenih odgovora (uživo, vino „raste” s brojem odgovora), za stranicu vina iz svih
-// analiza tog vina (prosjek: za boju najčešći odgovor, za stupnjevane stavke srednja vrijednost, za suze udjeli).
+// Izgled vina u čaši u pozadini, iz analize – svaki odgovor svake stavke Vidnog jasno se vidi na čaši (bg/vino.ts):
+// boja (nijansa vina), obojenost (svijetlo i prozirno → tamna, gusta jezgra), bistroća (mliječno s česticama i mekim
+// rubom → kristalno prozirno, oštar rub, odsjaji, vidi se staklo kroz vino), refleksije (rub vina u toj nijansi),
+// fluidnost (koliko je vino teško i kako se miče), suze, a kod pjenušca pjena (nema / kratkotrajna / ovratnik /
+// obilna) i mjehurići (broj nizova, veličina, trajnost). Za analizu u izradi iz njenih odgovora (uživo, vino „raste”
+// s brojem odgovora), za stranicu vina iz svih analiza tog vina (prosjek: za boju najčešći odgovor, za stupnjevane
+// stavke srednja vrijednost, za suze udjeli). Stavka bez odgovora ima srednji izgled koji nije ni jedan od odgovora,
+// pa se svaki odabir na čaši vidi.
 import { ITEM_BY_KEY, optionsFor, visibleItems, type Level, type WineType } from '../data/form';
 import { WINE_COLOURS, wineColour } from '../data/glasses';
 import type { Tears } from '../components/bg/wine';
@@ -13,12 +18,14 @@ export type WineLook = {
   rim: string | null;
   /** Obojenost 0 (slabo) – 1 (vrlo intenzivno). */
   depth: number;
-  /** Zamućenje 0 (sjajno) – ~0,45 (maglićasto). */
-  haze: number;
+  /** Bistroća 0 (maglićasto) – 1 (sjajno). */
+  clarity: number;
+  /** Gustoća 0 (tanko) – 1 (rastezljivo). */
+  thick: number;
   tears: Tears;
-  /** Mjehurići (pjenušac): koliko u sekundi i koliki; null = mirno vino. */
-  bubbles: { rate: number; size: number } | null;
-  /** Pjena na površini 0–1 (pjenušac). */
+  /** Mjehurići (pjenušac), svako 0–1: broj, veličina (0 poveliki – 1 najsitniji), trajnost; null = mirno vino. */
+  bubbles: { count: number; size: number; persist: number } | null;
+  /** Pjena 0 (nema) – 1 (obilna); trećine su kratkotrajna i ovratnik. */
   foam: number;
   /** Koliko je čaša puna: 0–1 pune mjere (puna mjera je oko tri četvrtine čaše). */
   fill: number;
@@ -26,13 +33,15 @@ export type WineLook = {
   glass?: string | null;
 };
 
-// refleksije (nijanse na rubu vina)
+// refleksije (nijanse na rubu vina): međusobno jasno različite, da se svaki odgovor vidi
 const REFLEX: Record<string, string> = {
-  zelene: '#B9C46A', svjetloslamnate: '#EFDC8A', staro_zlato: '#C8902E', topaz: '#C9B24A',
-  blagoruzicaste: '#F6C3CC', bakrene: '#D98A5A', zivahnoruzicaste: '#F0758F', ljubicastoruzicaste: '#C46A9A',
-  plavoljubicaste: '#5A2A6E', ljubicaste: '#6E2152', granatne: '#A6462E', ciglaste: '#9A4A2A'
+  zelene: '#8DBE5A', svjetloslamnate: '#F4E7A6', staro_zlato: '#C98A22', topaz: '#C9B436',
+  blagoruzicaste: '#F7BFD0', bakrene: '#D27A45', zivahnoruzicaste: '#F2577F', ljubicastoruzicaste: '#B25AA6',
+  plavoljubicaste: '#5B46B8', ljubicaste: '#9A2E8C', granatne: '#D3582E', ciglaste: '#8E5A34'
 };
 
+// stavka bez odgovora: između dva odgovora (ni jedan odabir ne izgleda kao „ništa”)
+const UNSET = 0.4;
 /** Položaj odabranog odgovora stupnjevane stavke: 0 (prvi) – 1 (zadnji); undefined ako nema odgovora. */
 function rank(key: string, type: WineType, id: string | undefined): number | undefined {
   const item = ITEM_BY_KEY[key];
@@ -54,22 +63,20 @@ function tearsOf(share: (id: string) => number, viscosity: number | undefined): 
 
 function build(type: WineType, pick: (key: string) => string | undefined, mean: (key: string) => number | undefined, share: (id: string) => number, fill: number): WineLook {
   const sparkling = type === 'pjenusavo';
-  const depth = mean('obojenost');
-  const clarity = mean('bistroca');
-  const count = mean('mj_broj');
-  const size = mean('mj_velicina');
-  const foam = mean('pjena');
+  const or = (k: number | undefined, d = UNSET) => (k === undefined ? d : k);
   const boja = pick('boja');
   const rim = pick('refleksije');
   return {
     type,
     colour: boja && WINE_COLOURS[boja] ? WINE_COLOURS[boja] : wineColour(type),
     rim: rim ? REFLEX[rim] || null : null,
-    depth: depth === undefined ? 0.55 : depth,
-    haze: clarity === undefined ? 0.08 : lerp(0.45, 0, clarity),
+    depth: or(mean('obojenost')),
+    clarity: or(mean('bistroca')),
+    thick: or(mean('fluidnost')),
     tears: tearsOf(share, mean('fluidnost')),
-    bubbles: sparkling ? { rate: lerp(6, 34, count === undefined ? 0.5 : count), size: lerp(2.4, 0.9, size === undefined ? 0.5 : size) } : null,
-    foam: sparkling ? (foam === undefined ? 0.4 : foam) : 0,
+    bubbles: sparkling ? { count: or(mean('mj_broj'), 0.45), size: or(mean('mj_velicina'), 0.45), persist: or(mean('mj_trajnost'), 0.55) } : null,
+    // (bez odgovora: između kratkotrajne i ovratnika)
+    foam: sparkling ? or(mean('pjena'), 0.5) : 0,
     fill
   };
 }

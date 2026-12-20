@@ -610,12 +610,18 @@ const RAW = new Float32Array(128);
 const LIFT = new Float32Array(128);
 
 /**
+ * Dodatni slojevi vina (npr. izgled iz analize u bg/vino.ts): crtaju se preko ispune, ispod crte površine. g je na
+ * površini (os y prema stvarnom dolje) i odrezan posudom; površina je `n` točaka od `x0` do `x1` na visini `y(i)`.
+ */
+export type WineLayers = (g: CanvasRenderingContext2D, x0: number, x1: number, n: number, y: (i: number) => number) => void;
+
+/**
  * Nacrtaj vino (g je već pomaknut i skaliran na čašu). `fill`/`edge` su boje vina i površine;
  * `waveAmp` koliko su valovi vidljivi. Uz vino se crta i mokra stijenka (sloj i suze, vidi `Wall`); `light` kaže
  * koliko je svijetlo iza čaše (0 tamno – 1 bijela posuda), jer se tanak sloj na svijetlom vidi po boji, a na
- * tamnom po odsjaju.
+ * tamnom po odsjaju; `layers` su dodatni slojevi preko ispune.
  */
-export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1, edgeW = 1.2, light = 0) {
+export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1, edgeW = 1.2, light = 0, layers?: WineLayers) {
   const s = w.shape;
   // koliko posuda seže uz površinu: površina se crta točno preko posude, pa se vino nigdje ne odreže; i gdje
   // površina siječe posudu (tetiva xa–xb)
@@ -772,6 +778,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   g.lineTo(x1, 4000);
   g.closePath();
   g.fill();
+  layers?.(g, x0, x1, n, y);
   g.beginPath();
   for (let i = 0; i < n; i++) {
     if (i) g.lineTo(X(i), y(i));
