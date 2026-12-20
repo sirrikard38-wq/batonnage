@@ -94,6 +94,10 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 | `af28ddd` | Glatko listanje na Analizi (mjereno: ~2× manje zastoja): bez mjerenja položaja slova usred listanja, gravirano slovo rjeđe prati nagib, mirna pozadina upola rjeđe |
 | `c427141` | Čaše na Analizi kao pješčani sat od vina (kap po kap iz jedne u drugu, svaka drži vino uz svoje dno) |
 | `8ae8a23` | Pozadina otvorenog vina (stranica vina, analiza) je čaša tog vina kako ga opisuje analiza / prosjek analiza (`bg/vino.ts`, `logic/wineLook.ts`) |
+| `65de11d` | „Nastavi analizu” samo dok ima analiza za nastaviti; znak „kartica skrivena” (`useTabHides`) za nevidljivo preslagivanje |
+| `4acfdb1` | Podrum: kartica Sommelierske akademije samo s nazivom i vremenom učenja (manja, po sredini; oblik čeka izbor – prijedlog 10 parova Akademija + Kviz) |
+| `d430d64` | **Suton:** kotač s čašom na vrhu stranice vina i analize je maknut – središte je čaša u pozadini (`SutonStage` + `logic/stage.ts` + `bg/vino.ts`), kategorije u kutovima, svjetlo u boji vina iz kuta odabrane; vinske suze samo ponekad i na mrljama; mekše samo-listanje u Traži (`logic/glide.ts`); ukrasno slovo „N” uvijek iz praznog |
+| `01b38d1` | Podrum: sortiranje po više kategorija redom paljenja (¹²³), filtar koji bi ispraznio popis se ne upali (prozorčić s razlogom), sortiranje i filteri se pamte (`podrumView`) i nevidljivo preslažu |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -102,7 +106,8 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
   `src/app/(tabs)/_layout.tsx`.
 - **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
   (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `pjenusavo`, `desertno`),
-  `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Tražilica (`search`) se ne sprema.
+  `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Podrum: `podrumView` (sortiranje, filteri, Javno/Privatno)
+  se sprema. Tražilica (`search`) se sprema čim se spoji rad agenta za Traži (vidi odlomak o kartici).
 - **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
@@ -120,10 +125,25 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
 - **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
   `components/WineSearch.tsx`.
-- **Izbivanje s kartice (`logic/tabAway.ts`):** nakon više od minute izvan kartice ona se vraća na početno stanje –
-  filteri i predlošci prazni, red predložaka na početku, sve rastvoreno zatvoreno (`useTabResets(tab)` + stanje koje
-  se uskladi pri iscrtavanju). Postavke i odgovori u otvorenoj analizi se ne diraju. Sve novo što se rastvara na
-  kartici treba se zatvoriti na isti način.
+- **Odlazak s kartice i povratak (`logic/tabAway.ts`):** filteri, predlošci, sortiranje i unosi se NIKAD ne
+  poništavaju (vlasnik, 20. 12.: „nemoj restartati filtre … samo sortiraj odabrane na vidljivo prvo mjesto”).
+  Preslagivanje (odabrano na početak reda, vodoravni nizovi na početak) radi se samo dok se kartica NE vidi –
+  `useTabHides(tab)` raste kad je prijelaz na drugu karticu završio (`tabsSettled` iz `settle` u
+  `(tabs)/_layout.tsx`) ili kad aplikacija ode u pozadinu; „ta animacija nikada ne smije biti vidljiva”.
+  `useTabVisits(tab)` raste pri povratku na karticu i pri povratku u aplikaciju (za ono što se treba dogoditi na
+  dolasku, npr. iscrtavanje ukrasnog slova – koje se prije toga isprazni na `useTabHides`). `useTabResets(tab)`
+  (više od minute izvan kartice) smije samo zatvoriti rastvoreno, i to po mogućnosti dok se kartica ne vidi.
+- **Suton – vrh otvorenog vina (`components/SutonStage.tsx`, `logic/stage.ts`, `bg/vino.ts`):** stranica vina i
+  analiza imaju na vrhu „pozornicu” (280 px) s četiri kategorije u kutovima (Vidno gore lijevo, Mirisno gore desno,
+  Okusno dolje desno, Zaključno dolje lijevo; dodir odabire, u analizi tanka crta ispunjenosti). Pozadinska čaša
+  (cijela: rub, posuda, stalak, stopa) stoji točno iza pozornice – pozornica javlja svoj položaj, odabranu
+  kategoriju, listanje prstom i odlistanost kroz `Stage` (objekt iz `makeStage()`, dijele ga stranica i
+  `PageBackground`/`LiveBackground`). Posuda je iznutra bijela sa sjajem (crta se preko zatamnjenja – `Scene.post`),
+  a kad sadržaj stranice dođe preko nje, bjelina se ugasi. Svjetlo u boji vina dolazi iz kuta odabrane kategorije i
+  klizi pri listanju. Dodir čaše je zavrti. Oblik pozadinske čaše prati odabranu čašu (`WineLook.glass`).
+- **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
+  1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
+  (npr. čaša koja se puni u pješčanom satu).
 - **Vino u čaši (`components/bg/wine.ts`):** `stepWine` – nagib površine prati gravitaciju (opruga), a vodoravno
   ubrzanje mobitela (`readAccel()` u `logic/tilt.ts`, iz `DeviceMotionEvent.acceleration`; iPhone ima obrnute
   predznake) njiše vino u dvije osi (`sw`). Kutni zamah tog njihanja je vrtnja (`spin`): površina dobije vrtlog,
