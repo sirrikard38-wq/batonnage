@@ -13,6 +13,7 @@ import { MiniGlass } from '../../components/Glass';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
 import { StatRow } from '../../components/StatRow';
+import { VINE_PAD } from '../../components/Vine';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
@@ -28,8 +29,11 @@ import { body, C, MAX_W, paletteFor } from '../../theme';
 const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
 
 /**
- * Stranica jedne kategorije (naslov i stavke s lozama). Zapamćena: crta se iznova samo kad se promijene
- * njezini podaci (odabrano godište, razina, boja, faza neke stavke) – ne i kad se samo prelista na drugu kategoriju.
+ * Stranica jedne kategorije (naslov i stavke). Kroz sve stavke ide JEDNA loza-puzavica: kreće slijeva na vrhu,
+ * u svakoj stavci prelazi preko širine s grozdovima i niz rub se spušta do sljedeće (stavke naizmjence počinju
+ * slijeva i zdesna); svaka stavka crta svoj dio, a stavke se dodiruju (bez razmaka), pa je loza neprekinuta.
+ * Zapamćena: crta se iznova samo kad se promijene njezini podaci (odabrano godište, razina, boja, faza neke
+ * stavke) – ne i kad se samo prelista na drugu kategoriju.
  */
 const CatPage = memo(function CatPage({ c, items, sel, type, active, stages, onToggle, colour, vineW }: { c: number; items: Item[]; sel: Review[]; type: WineType; active: string[]; stages: Record<string, PourStage>; onToggle: (key: string) => void; colour: string; vineW: number }) {
   const { t, lang } = useT();
@@ -38,16 +42,16 @@ const CatPage = memo(function CatPage({ c, items, sel, type, active, stages, onT
   const nf = its.filter((i) => active.includes(i.key)).length;
   const noData = t('noData');
   return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 16, alignItems: 'center' }}>
+    <View style={{ paddingHorizontal: VINE_PAD, paddingTop: 12, paddingBottom: 24, alignItems: 'center' }}>
       <Tone d={0.2}>
-        <View style={{ alignItems: 'center', gap: 2 }}>
+        <View style={{ alignItems: 'center', gap: 2, marginBottom: 4 }}>
           <H size={28}>{tr(CATEGORIES[c], lang)}</H>
           <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''}</T>
         </View>
       </Tone>
       {its.map((item, idx) => (
         <Tone key={item.key} d={itemD(idx)}>
-          <StatRow item={item} stat={stats[idx]} filtered={active.includes(item.key)} stage={stages[item.key] || 0} onToggle={onToggle} lang={lang} noData={noData} colour={colour} vineW={vineW} />
+          <StatRow item={item} stat={stats[idx]} filtered={active.includes(item.key)} stage={stages[item.key] || 0} onToggle={onToggle} lang={lang} noData={noData} colour={colour} vineW={vineW} idx={idx} count={its.length} />
         </Tone>
       ))}
     </View>
@@ -102,7 +106,7 @@ export default function WinePage() {
   const colour = useColourFade(fadeTarget);
   // četiri stranice kategorija: iste dok se ne promijene podaci (listanje kategorija ih ne gradi iznova)
   const pages = useMemo(
-    () => (type ? [0, 1, 2, 3].map((c) => <CatPage key={c} c={c} items={items} sel={sel} type={type} active={active} stages={stages} onToggle={toggle} colour={colour} vineW={width - 40} />) : []),
+    () => (type ? [0, 1, 2, 3].map((c) => <CatPage key={c} c={c} items={items} sel={sel} type={type} active={active} stages={stages} onToggle={toggle} colour={colour} vineW={width - 2 * VINE_PAD} />) : []),
     [type, items, sel, active, stages, toggle, colour, width],
   );
   const mine = useMemo(() => myReviews.filter((r) => r.wineId === id), [myReviews, id]);
