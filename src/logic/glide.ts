@@ -15,7 +15,7 @@ const GLIDE_MS = 720;
 // (polagano kreće, mekano staje)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
-export function glideIntoView(el: HTMLElement, { margin = 12, share = 0.9 }: { margin?: number; share?: number } = {}) {
+export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { margin?: number; share?: number } = {}) {
   const sc = scrollParentOf(el);
   if (!sc) return;
   const r = el.getBoundingClientRect();
