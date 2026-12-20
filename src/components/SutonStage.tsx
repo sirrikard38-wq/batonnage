@@ -7,14 +7,17 @@ import { C, head, MAX_W } from '../theme';
 import type { PosChannel } from './parts';
 import { usePalAt } from './ui';
 
-// „Suton” – vrh otvorenog vina (stranica vina, analiza): umjesto kotača s čašom, središte je velika čaša u pozadini
-// (bg/vino.ts), koja stoji točno iza ovog vrha. Četiri kategorije su u kutovima: Vidno gore lijevo, Mirisno gore
+// „Suton” – vrh otvorenog vina (stranica vina, analiza): umjesto kotača s čašom, središte je velika čaša na platnu
+// u samom vrhu (crta je bg/vino.ts, isto vino kao u pozadini): putuje sa stranicom, a kad vrh ode sa zaslona, čaša
+// se tiho prebaci u pozadinu. Četiri kategorije su u kutovima: Vidno gore lijevo, Mirisno gore
 // desno, Okusno dolje desno, Zaključno dolje lijevo (u krug, kao nekad na kotaču). Dodir na riječ odabire
 // kategoriju; odabrana je bijela i malo veća, a iz njezina kuta dolazi svjetlo u boji vina. Dodir čaše je zavrti.
 // U analizi ispod svake riječi tanka crta pokazuje koliko je te kategorije ispunjeno.
 
 /** Visina vrha: u njega stane cijela čaša (rub, posuda, stalak i stopa). */
 export const STAGE_H = 280;
+// koliko platno s čašom viri iznad i ispod vrha (za mekani sjaj oko posude)
+const GLOW = 40;
 const WEB = Platform.OS === 'web';
 const SPOT = [
   { top: 0, left: 0 },
@@ -76,9 +79,33 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     stage.setMeasure(measure);
     sc?.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', measure);
+    // platno u samom vrhu (iza riječi u kutovima): na njemu je bijela čaša – putuje sa stranicom kao i sve ostalo
+    // na njoj (bez zaostajanja za listanjem); crta ga pozadina (bg/vino.ts) u svom ritmu
+    const cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true');
+    // (malo viši od vrha – gore i dolje po GLOW px –, da mekani sjaj oko čaše nigdje ne bude ravno odrezan)
+    cv.style.cssText = `position:absolute;left:0;top:${-GLOW}px;width:100%;height:calc(100% + ${2 * GLOW}px);pointer-events:none;display:block`;
+    el.insertBefore(cv, el.firstChild);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      const W2 = Math.round(r.width * dpr);
+      const H2 = Math.round((r.height + 2 * GLOW) * dpr);
+      if (W2 > 0 && H2 > 0 && (cv.width !== W2 || cv.height !== H2)) {
+        cv.width = W2;
+        cv.height = H2;
+      }
+    };
+    fit();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    stage.setCanvas(cv, dpr);
     return () => {
       sc?.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
+      ro?.disconnect();
+      stage.setCanvas(null);
+      cv.remove();
       stage.setMeasure(null);
     };
   }, [stage]);
