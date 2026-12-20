@@ -122,6 +122,11 @@ aplikaciju (u izradi).
   se sprema. Tražilica (`search`) se sprema i ne poništava se (`cleanSaved` je čisti).
 - **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
+  **Pjenušavo:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
+  mjehurići (`components/pjena.tsx`, `Foam`): jedan tajmer 250 ms, samo ispune na zaslonu i izvan `LiquidPause`, pomak
+  rade WAAPI animacije; ~1 u 1,5–3 s po ispuni. Svaki ~500. rođeni (razmak ≥300, zatim p = 1/200) izleti iz ispune
+  ~38 px iznad u fiksnom sloju na `document.body` i pukne. Reduced motion: ništa. Nativno: ništa.
+  STRESS gradnja izlaže `window.__pjena = { count, escapes, force() }`.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).

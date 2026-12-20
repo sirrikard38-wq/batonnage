@@ -84,7 +84,7 @@ function YearChip({ n, on, onPress }: { n: number; on: boolean; onPress: () => v
   const lines = useLines();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={String(n)} hitSlop={{ top: 6, bottom: 6 }} style={{ flex: 1, minWidth: 0, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
-      <LiquidView fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
+      <LiquidView bubbly fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
       <Text style={[body(on ? 700 : 500), { fontSize: 12, color: on ? pal.ink : C.text2 }]}>{n}</Text>
     </Pressable>
   );
@@ -157,7 +157,7 @@ export function Seceri({ lang }: { lang: Lang }) {
               <T size={12} color={C.muted}>{g}</T>
             </Row>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
-              <LiquidView fill={on ? pal.sel : null} style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: on ? 'transparent' : C.line2 }} />
+              <LiquidView bubbly fill={on ? pal.sel : null} style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: on ? 'transparent' : C.line2 }} />
             </View>
           </Pressable>
         );

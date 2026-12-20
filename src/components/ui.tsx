@@ -3,6 +3,7 @@ import { Platform, Pressable, PressableProps, StyleProp, Text, TextInput, TextPr
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentPalette, ACCENTS, body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
+import { Foam } from './pjena';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
 import { useApp } from '../store';
@@ -332,7 +333,7 @@ function LiquidFill({ w, h, k, fill, seed, drops, boost }: { w: number; h: numbe
 }
 
 /** Bilo koji ispunjeni oblik (značka, traka, točkica) kao tekućina; bez `fill` je obična prazna podloga. */
-export function LiquidView({ fill, style, children }: { fill?: string | null; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+export function LiquidView({ fill, style, children, bubbly }: { fill?: string | null; style?: StyleProp<ViewStyle>; children?: React.ReactNode; bubbly?: boolean }) {
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
   return (
@@ -346,6 +347,7 @@ export function LiquidView({ fill, style, children }: { fill?: string | null; st
       }}
     >
       {sz && fill ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={fill} seed={seed} drops={NO_DROPS} /> : null}
+      {sz && fill && bubbly ? <Foam w={sz.w} h={sz.h} colour={fill} /> : null}
       {children}
     </View>
   );
@@ -501,7 +503,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       })}
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
+      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {WEB ? (
@@ -663,7 +665,7 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
         style
       ]}
     >
-      {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} /></View> : null}
+      {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /></View> : null}
       {/* dodir bilo gdje na polju (ispod sadržaja; križić je zaseban gumb pored, ne unutar ovoga) */}
       <Pressable
         onPress={onPress}

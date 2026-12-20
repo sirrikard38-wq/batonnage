@@ -949,7 +949,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </View>
               <Animated.View style={{ opacity: countsFade }}>
                 {/* odabrana razina: značka s brojem je „tekuća” */}
-                <LiquidView fill={on ? pLevels.sel : null} style={{ minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                <LiquidView bubbly fill={on ? pLevels.sel : null} style={{ minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
                 </LiquidView>
               </Animated.View>
