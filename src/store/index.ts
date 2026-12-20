@@ -15,6 +15,13 @@ import type { AccentId } from '../theme';
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
 /**
+ * „Moje analize” u Podrumu: upaljena sortiranja (redom paljenja: prvo je glavno), odabrane vrijednosti filtera po
+ * skupinama i prekidači Javno / Privatno. Ne poništava se (ni nakon izbivanja ni nakon ponovnog pokretanja).
+ */
+export type PodrumView = { sorts: { k: string; desc: boolean }[]; sel: Record<string, string[]>; show: { pub: boolean; priv: boolean } };
+export const initialPodrumView: PodrumView = { sorts: [], sel: {}, show: { pub: true, priv: true } };
+
+/**
  * Trajno spremanje koje ne usporava aplikaciju ni s jako puno recenzija:
  * - svaki dio stanja (recenzije, vina, nacrt, tražilica…) je pod svojim ključem i zapisuje se samo kad se promijeni
  *   (klik u recenziji ne prepisuje sve recenzije),
@@ -285,6 +292,9 @@ type AppState = {
   /** Boja teme: naglasna boja aplikacije, nazvana po vrsti vina (zadano bijelo = zlatna). */
   accent: AccentId;
   setAccent: (a: AccentId) => void;
+  /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
+  podrumView: PodrumView;
+  setPodrumView: (patch: Partial<PodrumView>) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   /** Isprazni tražilicu: polja, predloške i kriterije. */
   resetSearch: () => void;
@@ -615,6 +625,8 @@ export const useApp = create<AppState>()(
       setOutline: (outline) => set({ outline }),
       accent: 'bijelo',
       setAccent: (accent) => set({ accent }),
+      podrumView: initialPodrumView,
+      setPodrumView: (patch) => set({ podrumView: { ...get().podrumView, ...patch } }),
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -631,7 +643,7 @@ export const useApp = create<AppState>()(
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: null, tpls: activeTemplates(get().search).filter((x) => x !== id) } }),
       resetAll: () => {
         deleteAllPhotos();
-        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null });
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null, podrumView: initialPodrumView });
       }
     }),
     {
@@ -652,7 +664,7 @@ export const useApp = create<AppState>()(
       // neispravan spremljeni zapis ne smije srušiti aplikaciju pri svakom otvaranju (vidi clean.ts)
       merge: (saved, current) => ({ ...current, ...cleanSaved(saved) }) as AppState,
       storage: splitStorage(),
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumView: s.podrumView })
     }
   )
 );

@@ -81,8 +81,8 @@ function CellarTab() {
     scroller.current?.scrollTo({ y: 0, animated: true });
   };
   const lines = useLines();
-  // nakon više od minute odsutnosti s kartice: sortiranje i filteri mojih analiza kreću ispočetka,
-  // a rastvorene postavke se zatvore (same postavke ostaju kakve jesu)
+  // nakon više od minute odsutnosti s kartice rastvorene postavke se zatvore (same postavke ostaju kakve jesu);
+  // sortiranje i filteri mojih analiza se ne poništavaju (pamte se u spremištu)
   const podrumResets = useTabResets('podrum');
   const [seenReset, setSeenReset] = useState(podrumResets);
   if (seenReset !== podrumResets) {
@@ -205,8 +205,8 @@ function CellarTab() {
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
       ) : null}
-      {/* moje analize: javno / privatno, sortiranje i filteri */}
-      <MyReviews key={podrumResets} />
+      {/* moje analize: javno / privatno, sortiranje i filteri (ne poništavaju se ni nakon dugog izbivanja) */}
+      <MyReviews />
 
     </BatonScroll>
     {/* upozorenje pri isključivanju pristupa pokretu: što se time gubi (i da pristup služi samo tome) */}

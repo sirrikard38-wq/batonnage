@@ -2,7 +2,7 @@
 // tekst umjesto popisa…), da jedan loš zapis ne može srušiti aplikaciju pri svakom otvaranju.
 // Ispravni zapisi prolaze nepromijenjeni; nepoznata polja ostaju kakva jesu.
 import type { Draft, Review, Template, Wine } from '../logic/types';
-import type { QuizState } from './index';
+import type { PodrumView, QuizState } from './index';
 
 const TYPES = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
 type Obj = Record<string, unknown>;
@@ -73,6 +73,17 @@ function quiz(x: unknown): QuizState | undefined {
   };
 }
 
+/** „Moje analize” u Podrumu: sortiranja s ključem i smjerom (svako najviše jednom), filteri kao popisi teksta, prekidači da / ne. */
+function podrumView(x: unknown): PodrumView | undefined {
+  if (!isObj(x)) return undefined;
+  const sorts: PodrumView['sorts'] = [];
+  for (const s of Array.isArray(x.sorts) ? x.sorts : []) {
+    if (isObj(s) && typeof s.k === 'string' && typeof s.desc === 'boolean' && !sorts.some((q) => q.k === s.k)) sorts.push({ k: s.k, desc: s.desc });
+  }
+  const show = isObj(x.show) ? x.show : {};
+  return { sorts, sel: answers(x.sel), show: { pub: show.pub !== false, priv: show.priv !== false } };
+}
+
 function list<T>(x: unknown, f: (y: unknown) => T | null): T[] | undefined {
   return Array.isArray(x) ? x.map(f).filter((y): y is T => y !== null) : undefined;
 }
@@ -92,6 +103,7 @@ export function cleanSaved(p: unknown): Obj {
   if ('draft' in p) put('draft', draft(p.draft) ?? undefined);
   if ('quiz' in p) put('quiz', quiz(p.quiz));
   if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
+  if ('podrumView' in p) put('podrumView', podrumView(p.podrumView));
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
   for (const k of ['scanPhoto', 'scanFor']) if (k in p && p[k] !== null && typeof p[k] !== 'string') out[k] = null;
   return out;
