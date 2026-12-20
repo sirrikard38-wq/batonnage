@@ -4,6 +4,7 @@
 import { CRIT_BY_KEY } from '../logic/criteria';
 import type { Draft, Review, SearchMode, SearchState, Template, Wine } from '../logic/types';
 import { FIELD_KEYS, FieldKey, readFields, WineFields } from '../logic/wineFilter';
+import { isShapeId } from '../logic/podrumShape';
 import type { PodrumView, QuizState } from './index';
 
 const TYPES = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
@@ -133,6 +134,9 @@ export function cleanSaved(p: unknown): Obj {
   if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
   if ('podrumView' in p) put('podrumView', podrumView(p.podrumView));
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
+  // oblik Akademije i kviza: samo poznati par ili „Slijepo kušanje” (inače zadano); nasumični par se ne sprema
+  if ('podrumShape' in p && p.podrumShape !== 'blind' && !isShapeId(p.podrumShape)) delete out.podrumShape;
+  delete out.blindShape;
   for (const k of ['scanPhoto', 'scanFor']) if (k in p && p[k] !== null && typeof p[k] !== 'string') out[k] = null;
   return out;
 }

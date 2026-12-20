@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
-import { openPage } from '../../logic/nav';
 import React, { memo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -11,7 +10,9 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useGold, useLines } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useGold, useLines, usePal, usePlain } from '../../components/ui';
+import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
+import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
 import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
 import { studyText } from '../../logic/study';
@@ -69,6 +70,11 @@ function CellarTab() {
   };
   const setOutline = useApp((s) => s.setOutline);
   const quiz = useApp((s) => s.quiz);
+  // oblik Akademije i kviza: odabrani par ili (Slijepo kušanje) nasumični par ovog ulaska u aplikaciju
+  const shapePref = useApp((s) => s.podrumShape);
+  const shape = useApp((s) => (s.podrumShape === 'blind' ? s.blindShape : s.podrumShape));
+  const setShapePref = useApp((s) => s.setPodrumShape);
+  const blindTasting = useApp((s) => s.blindTasting);
   const quizLeft = quiz.lastDone !== today();
   // (samo cijele minute: sat akademije dodaje sekunde svakih 5 s, a Podrum se zbog toga ne smije iscrtavati iznova)
   const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
@@ -154,6 +160,16 @@ function CellarTab() {
             <Chip small label={t('outlineBlack')} accessibilityLabel={`${t('outline')}: ${t('outlineBlack')}`} on={outline === 'black'} onPress={() => setOutline('black')} />
           </Row>
         </View>
+        {/* oblik Akademije i kviza: pet parova ili Slijepo kušanje (nasumičan par; svaki dodir daje drugi) */}
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('studyShape')}</H>
+          {[SHAPE_IDS.slice(0, 3), SHAPE_IDS.slice(3)].map((row, i) => (
+            <Row key={i} gap={8} center>
+              {row.map((id) => <ShapeChoice key={id} id={id} on={shapePref === id} label={`${t('studyShape')}: ${t(`shape_${id}`)}`} onPress={() => setShapePref(id)} />)}
+            </Row>
+          ))}
+          <Chip small label={t('blindTasting')} accessibilityLabel={`${t('studyShape')}: ${t('blindTasting')}`} on={shapePref === 'blind'} onPress={blindTasting} />
+        </View>
         {/* pristup pokretu: Da = pozadine prate nagib mobitela (bez ikakvog upita aplikacije), Ne = pozadine miruju */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('motion')}</H>
@@ -184,18 +200,16 @@ function CellarTab() {
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
       </Pressable>
-      {/* Sommelierska akademija i Dnevni kviz: dva zasebna gumba iste širine, jedan ispod drugoga, po sredini
-          (stupac je širok koliko širi od njih, a oba ga ispune); u svakom samo naziv i jedan kratak redak */}
-      <View style={{ alignSelf: 'center', gap: 10 }}>
-        <Pressable onPress={() => openPage('/skola')} accessibilityRole="button" accessibilityLabel={t('schoolTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-          <H size={19} center>{t('schoolTitle')}</H>
-          <T size={12} color={C.gold} w={700} center>{t('studyTime', { v: studyText(studiedMin * 60, lang) })}</T>
-        </Pressable>
-        <Pressable onPress={() => openPage('/kviz')} accessibilityRole="button" accessibilityLabel={t('quizTitle')} {...boxed(plain)} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 22, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: gold, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-          <H size={19} center>{t('quizTitle')}</H>
-          <T size={12} color={quizLeft ? C.gold : C.muted} w={700} center>{quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}</T>
-        </Pressable>
-      </View>
+      {/* Sommelierska akademija i Dnevni kviz: par oblika iste širine, jedan ispod drugoga, po sredini (oblik se bira
+          u postavkama; mjesto je uvijek iste visine, pa promjena oblika ništa ne pomiče) */}
+      <StudyPair
+        shape={shape}
+        schoolTitle={t('schoolTitle')}
+        studyLine={t('studyTime', { v: studyText(studiedMin * 60, lang) })}
+        quizTitle={t('quizTitle')}
+        quizLine={quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}
+        quizWaiting={quizLeft}
+      />
       <Row gap={10} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
@@ -227,6 +241,37 @@ function CellarTab() {
     </View>
     </FocusPause>
     </PlainCtx.Provider>
+  );
+}
+
+/** Sličica para u postavkama: odabrani je ispunjen bojom teme (kao odabrani gumb), ostali samo s obrubom. */
+function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; label: string; onPress: () => void }) {
+  const gold = useGold();
+  const pal = usePal();
+  const plain = usePlain();
+  const lines = useLines();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on }}
+      {...({ 'aria-pressed': on } as object)}
+      style={({ pressed }) => ({
+        width: 84,
+        height: 58,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: on ? gold : lines.chip,
+        backgroundColor: on ? gold : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.75 : 1,
+        ...(on ? { shadowColor: gold, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+      })}
+    >
+      <ShapeThumb shape={id} width={66} color={on ? pal.ink : C.text2} />
+    </Pressable>
   );
 }
 

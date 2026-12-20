@@ -12,6 +12,7 @@ import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
 import type { AccentId } from '../theme';
+import { PodrumShape, randomShape, ShapeId } from '../logic/podrumShape';
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
@@ -302,6 +303,13 @@ type AppState = {
   /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
   podrumView: PodrumView;
   setPodrumView: (patch: Partial<PodrumView>) => void;
+  /** Oblik Akademije i kviza u Podrumu: jedan od parova ili „Slijepo kušanje” (zadano). */
+  podrumShape: PodrumShape;
+  setPodrumShape: (s: ShapeId) => void;
+  /** Par za „Slijepo kušanje”: nasumičan pri svakom ulasku u aplikaciju (ne sprema se). */
+  blindShape: ShapeId;
+  /** Dodir na „Slijepo kušanje”: odmah drugi par (različit od onoga koji se vidi). */
+  blindTasting: () => void;
   setSearch: (patch: Partial<SearchState>) => void;
   /** Isprazni tražilicu: polja, predloške i kriterije. */
   resetSearch: () => void;
@@ -634,6 +642,13 @@ export const useApp = create<AppState>()(
       setAccent: (accent) => set({ accent }),
       podrumView: initialPodrumView,
       setPodrumView: (patch) => set({ podrumView: { ...get().podrumView, ...patch } }),
+      podrumShape: 'blind',
+      setPodrumShape: (podrumShape) => set({ podrumShape }),
+      blindShape: randomShape(),
+      blindTasting: () => {
+        const s = get();
+        set({ podrumShape: 'blind', blindShape: randomShape(s.podrumShape === 'blind' ? s.blindShape : s.podrumShape) });
+      },
       setReviewPublic: (id, pub) => set({ myReviews: get().myReviews.map((r) => (r.id === id ? { ...r, public: pub } : r)) }),
       deleteReview: (id) => {
         deletePhoto(get().myReviews.find((r) => r.id === id)?.photo);
@@ -650,7 +665,7 @@ export const useApp = create<AppState>()(
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: null, tpls: activeTemplates(get().search).filter((x) => x !== id) } }),
       resetAll: () => {
         deleteAllPhotos();
-        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null, podrumView: initialPodrumView });
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null, podrumView: initialPodrumView, podrumShape: 'blind' });
       }
     }),
     {
@@ -672,7 +687,7 @@ export const useApp = create<AppState>()(
       merge: (saved, current) => ({ ...current, ...cleanSaved(saved) }) as AppState,
       storage: splitStorage(),
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, search: s.search, podrumView: s.podrumView })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, search: s.search, podrumView: s.podrumView, podrumShape: s.podrumShape })
     }
   )
 );
