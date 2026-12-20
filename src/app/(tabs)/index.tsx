@@ -9,6 +9,7 @@ import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
 import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { readLabel } from '../../logic/labelRead';
 import { useIntroDone } from '../../logic/intro';
+import { lookFromAnswers } from '../../logic/wineLook';
 import { useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, takeLabelPhoto } from '../../store/photos';
@@ -23,9 +24,6 @@ import { useT } from '../../i18n';
 import { allWines, draftStarted, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
-/** Boja etikete u pozadini prema vrsti vina (kao na ikoni aplikacije). */
-const LABEL_RGB: Record<string, [number, number, number]> = { crno: [139, 35, 67], bijelo: [176, 138, 52], rose: [184, 82, 96], pjenusavo: [168, 140, 70], desertno: [181, 110, 40] };
-const labelColour = (type?: string | null): [number, number, number] => LABEL_RGB[type || 'crno'] || LABEL_RGB.crno;
 
 function ReviewTab() {
   const { t, lang } = useT();
@@ -47,6 +45,7 @@ function ReviewTab() {
   // vino analize u izradi (za novo vino složeno od upisanih podataka; pravo vino nastaje pri spremanju)
   const current = useMemo(() => draftWine(draft, myWines, catalog), [draft, myWines, catalog]);
   const wine = reviewOpen ? current : undefined;
+  const look = useMemo(() => (wine ? lookFromAnswers(wine.type || draft.type, draft.values, draft.level) : undefined), [wine, draft.type, draft.values, draft.level]);
   // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
   const listBox = useRef<React.ComponentRef<typeof View>>(null);
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
@@ -365,8 +364,9 @@ function ReviewTab() {
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
     <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
-    {/* živa pozadina: tamna vinska etiketa sa zlatnom lozom; dok se ocjenjuje vino, u boji tog vina */}
-    <LiveBackground kind="etiketa" colour={wine ? labelColour(draft.type) : undefined} />
+    {/* živa pozadina: na popisu tamna vinska etiketa sa zlatnom lozom; dok je analiza otvorena, čaša tog vina koja
+        se gradi s odgovorima (boja, bistroća, suze, mjehurići; vino raste s brojem odgovora) */}
+    {wine ? <LiveBackground kind="vino" look={look} /> : <LiveBackground kind="etiketa" />}
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>

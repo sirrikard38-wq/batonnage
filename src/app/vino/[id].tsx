@@ -5,6 +5,7 @@ import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
 import { openPage, pageBack } from '../../logic/nav';
 import { PageBackground } from '../../components/LiveBackground';
+import { lookFromReviews } from '../../logic/wineLook';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dial } from '../../components/Dial';
 import { MiniGlass } from '../../components/Glass';
@@ -78,6 +79,8 @@ export default function WinePage() {
   // odabrano godište (ili sva): zbroj i stavke računaju se samo kad se ono promijeni
   const sel = useMemo(() => (year ? revs.filter((r) => r.year === year) : revs), [revs, year]);
   const sum = useMemo(() => wineSummary(sel), [sel]);
+  // čaša u pozadini: ovo vino kako ga opisuju analize (odabrane berbe) – boja, bistroća, suze, mjehurići
+  const look = useMemo(() => (type ? lookFromReviews(type, sel) : undefined), [type, sel]);
   const allSum = useMemo(() => wineSummary(revs), [revs]);
   // razina (kao u recenziji): prikazane su samo stavke te razine i nižih; zadano ona iz recenzije
   const draftLevel = useApp((s) => s.draft.level);
@@ -121,8 +124,8 @@ export default function WinePage() {
   const pFar = paletteFor(colour, 1);
 
   return (
-    // ista čaša kao u Traži, puno tamnija – recenzija dolazi do izražaja
-    <PageBackground kind="case">
+    // u pozadini čaša baš ovog vina, kako ga u prosjeku opisuju analize
+    <PageBackground kind="vino" look={look}>
     <Tone wine={colour} d={1}>
     <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>

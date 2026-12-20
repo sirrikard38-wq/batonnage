@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
@@ -7,6 +7,7 @@ import { Btn, T, useLines } from '../../components/ui';
 import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
 import { pageBack } from '../../logic/nav';
+import { lookFromAnswers } from '../../logic/wineLook';
 import { useT } from '../../i18n';
 import type { Draft } from '../../logic/types';
 import { allWines, draftFromReview, useApp } from '../../store';
@@ -25,6 +26,8 @@ export default function EditReview() {
   const deleteReview = useApp((s) => s.deleteReview);
   const wine = review ? allWines(myWines, catalog).find((w) => w.id === review.wineId) : undefined;
   const [draft, setDraft] = useState<Draft | null>(review && wine ? draftFromReview(review, wine.type) : null);
+  // u pozadini čaša tog vina kako ga opisuje ova analiza (mijenja se dok se analiza uređuje)
+  const look = useMemo(() => (draft ? lookFromAnswers(wine?.type || draft.type, draft.values, draft.level) : undefined), [draft, wine?.type]);
 
   const back = pageBack;
   if (!review || !wine || !draft) {
@@ -36,8 +39,8 @@ export default function EditReview() {
     );
   }
   return (
-    // vlastita analiza: tema Podruma, puno tamnija
-    <PageBackground kind="podrum">
+    // vlastita analiza: u pozadini čaša tog vina kako ga ova analiza opisuje
+    <PageBackground kind="vino" look={look}>
     <BatonScroll key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>

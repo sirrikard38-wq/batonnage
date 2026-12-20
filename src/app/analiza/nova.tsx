@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
 import { pageBack } from '../../logic/nav';
+import { lookFromAnswers } from '../../logic/wineLook';
 import { ReviewEditor } from '../../components/ReviewEditor';
 import { Btn, T, useLines } from '../../components/ui';
 import { useT } from '../../i18n';
@@ -27,6 +28,8 @@ export default function NewAnalysis() {
   const catalog = useApp((s) => s.catalog);
   const openSeq = useApp((s) => s.openSeq);
   const wine = draftWine(draft, myWines, catalog);
+  // čaša u pozadini gradi se s analizom: boja, bistroća, suze… kako se odgovara; vino raste s brojem odgovora
+  const look = useMemo(() => lookFromAnswers(wine?.type || draft.type, draft.values, draft.level), [wine?.type, draft.type, draft.values, draft.level]);
   const back = pageBack;
   if (!wine) {
     return (
@@ -38,7 +41,7 @@ export default function NewAnalysis() {
   }
   return (
     // ista pozadina kao Traži (odakle se dolazi), puno tamnija
-    <PageBackground kind="case">
+    <PageBackground kind="vino" look={look}>
     <BatonScroll key={`nova:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>

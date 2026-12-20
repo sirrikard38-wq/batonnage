@@ -128,16 +128,29 @@ export type Wine = {
   calmFor: number;
   /** Suze koje cure iz sloja: položaj (0–1 preko otvora), kad je krenula, brzina i debljina. */
   legs: { u: number; born: number; v: number; w: number }[];
+  /** Kakve su suze ovog vina (iz analize): broj, brzina (jedinice čaše/s), debljina i koliko dugo se sloj cijedi (s). */
+  tears: Tears;
 };
 
-const LEGS = 9;
-const makeLegs = () => Array.from({ length: LEGS }, (_, i) => ({ u: (i + 0.5) / LEGS + (Math.random() - 0.5) * 0.06, born: -1, v: 10 + Math.random() * 8, w: 1 + Math.random() * 0.9 }));
+export type Tears = { n: number; speed: number; width: number; hold: number };
+/** Obične suze (kad analiza ne kaže drukčije). */
+export const TEARS: Tears = { n: 9, speed: 14, width: 1.4, hold: 8 };
+const makeLegs = (t: Tears) =>
+  Array.from({ length: t.n }, (_, i) => ({ u: (i + 0.5) / t.n + (Math.random() - 0.5) * (0.5 / t.n), born: -1, v: t.speed * (0.75 + Math.random() * 0.5), w: t.width * (0.75 + Math.random() * 0.5) }));
+
+/** Kakve suze ostavlja ovo vino (npr. kad se promijeni odgovor u analizi). */
+export function setTears(w: Wine, t: Tears) {
+  const o = w.tears;
+  if (o.n === t.n && Math.abs(o.speed - t.speed) < 0.2 && Math.abs(o.width - t.width) < 0.05 && Math.abs(o.hold - t.hold) < 0.2) return;
+  w.tears = t;
+  w.legs = makeLegs(t);
+}
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
 export function makeWine(shape: GlassShape, level: number, waves = 32): Wine {
   const c = shape.bowlY - (shape.bowlY - shape.rimY) * level;
   const amount = area(clipHalf(shape.bowl, 0, 1, c));
-  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0, sw: { x: 0, z: 0, vx: 0, vz: 0 }, spin: 0, ea: 0, film: 0, climb: 0, calmFor: -1, legs: makeLegs() };
+  return { shape, amount, ang: { a: 0, v: 0 }, wh: new Float32Array(waves), wv: new Float32Array(waves), gx: 0, gy: 1, c, crit: { amount: -1, a: Math.PI }, side: 1, full: amount, spilled: 0, fast: 0, tw: 0, wf: 1, slosh: 0, sw: { x: 0, z: 0, vx: 0, vz: 0 }, spin: 0, ea: 0, film: 0, climb: 0, calmFor: -1, legs: makeLegs(TEARS), tears: TEARS };
 }
 
 /** Promijeni količinu (npr. točenje): `level` kao kod makeWine. */
@@ -187,7 +200,7 @@ const FAST_FADE = 0.5;
  */
 // Vrtnja: vlastita frekvencija vodoravnog njihanja (rad/s, ~1,1 Hz), prigušenje, koliko ubrzanje (u g) nagne
 // površinu, najveći nagib od njihanja (rad), kutni zamah pri kojem je vrtnja puna, koliko se vino pri punoj vrtnji
-// popne uz stijenku (dio visine od površine do ruba), dubina vrtloga (jedinice čaše) i trajanje cijeđenja sloja (s).
+// popne uz stijenku (dio visine od površine do ruba) i dubina vrtloga (jedinice čaše); koliko se sloj cijedi kaže `tears`.
 const SW_W = 7;
 const SW_Z = 0.09;
 const SW_G = 1;
@@ -195,7 +208,6 @@ const SW_MAX = 0.55;
 const SW_SPIN = 0.6;
 const CLIMB = 0.75;
 const DIP = 10;
-const DRAIN = 8;
 
 export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 0, rate = 0, rawRoll = roll, ax = 0, az = 0) {
   const h0 = Math.min(dt, 0.05);
@@ -287,7 +299,7 @@ export function stepWine(w: Wine, roll: number, dt: number, wave = 0.3, spill = 
       for (const l of w.legs) l.born = -1;
     }
     w.calmFor += h0;
-    w.film = Math.max(0, 1 - w.calmFor / DRAIN);
+    w.film = Math.max(0, 1 - w.calmFor / w.tears.hold);
     if (w.film === 0) {
       w.climb = 0;
       w.calmFor = -1;
@@ -369,7 +381,7 @@ const RAW = new Float32Array(128);
  * Nacrtaj vino (g je već pomaknut i skaliran na čašu). `fill`/`edge` su boje vina i površine;
  * `waveAmp` koliko su valovi vidljivi.
  */
-export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1) {
+export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, t: number, waveAmp = 1, scale = 1, edgeW = 1.2) {
   const s = w.shape;
   // koliko posuda seže uz površinu: površina se crta točno preko posude, pa se vino nigdje ne odreže
   const ex = Math.cos(w.ea);
@@ -451,7 +463,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
     else g.moveTo(X(i), y(i));
   }
   g.strokeStyle = edge;
-  g.lineWidth = 1.2 / scale;
+  g.lineWidth = edgeW / scale;
   g.stroke();
   g.restore();
 }
@@ -463,7 +475,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
  */
 function drawFilm(g: CanvasRenderingContext2D, w: Wine, fill: string, t: number, x0: number, x1: number, n: number, y: (i: number) => number) {
   if (w.film <= 0 || w.climb <= 1) return;
-  const u = w.calmFor < 0 ? 0 : Math.min(1, w.calmFor / DRAIN);
+  const u = w.calmFor < 0 ? 0 : Math.min(1, w.calmFor / w.tears.hold);
   const top = -w.climb * (1 - Math.pow(u, 1.5));
   if (top > -1.5) return;
   const X = (i: number) => x0 + (i / (n - 1)) * (x1 - x0);
