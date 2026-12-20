@@ -1,4 +1,5 @@
-// Škola odmah nakon otvaranja iz Podruma: brzo listanje i dodir na udaljenu kategoriju – ima li praznih stranica
+// Sommelierska akademija (bivša „Škola vina”) odmah nakon otvaranja iz Podruma: brzo listanje i dodir na udaljenu
+// kategoriju – ima li praznih stranica
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 }); const p = await ctx.newPage();
@@ -17,8 +18,11 @@ const { chromium, devices } = require('playwright');
   const stop = async (label) => { const r = await p.evaluate(() => { const r = window.__rec; window.__rec = null; return r; }); const blankMs = r.dt.reduce((s, d, i) => s + (r.blank[i] > 0 ? d : 0), 0); const long = r.dt.filter((d) => d > 34); console.log(`${label}: sličica ${r.dt.length}, dugih ${long.length} [${long.slice(0, 10).join(', ')}], prazna stranica u kadru ${blankMs} ms`); };
   const swipe = async (dir, ms = 160) => { const y = 480; const x0 = dir > 0 ? 320 : 70; const steps = 10; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] }); for (let k = 1; k <= steps; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - dir * 25 * k, y }] }); await p.waitForTimeout(ms / steps); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const title = () => p.evaluate(() => { const e = [...document.querySelectorAll('div[dir=auto]')].filter((d) => getComputedStyle(d).fontSize === '34px' && !d.closest('[inert]')).map((d) => [d.innerText, d.getBoundingClientRect().left]).filter(([, l]) => l >= 0 && l < 380)[0]; return e ? e[0] : null; });
-  const sk = await p.evaluate(() => { const e = [...document.querySelectorAll('[role=button]')].find((e) => /Škola vina/.test(e.innerText) && e.checkVisibility({ visibilityProperty: true })); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  await start(); await p.touchscreen.tap(sk[0], sk[1]); await p.waitForTimeout(650); await stop('otvaranje Škole (0,65 s)');
+  // (Škola se sada zove „Sommelierska akademija”; podsjetnik na kviz ispod nje kaže „…iz Sommelierske akademije”,
+  // pa se traži točan naziv, ne samo „akademij”)
+  const sk = await p.evaluate(() => { const e = [...document.querySelectorAll('[role=button]')].find((e) => /Sommelierska akademija/.test(e.innerText) && e.checkVisibility({ visibilityProperty: true })); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  if (!sk) throw new Error('nema gumba „Sommelierska akademija” u Podrumu');
+  await start(); await p.touchscreen.tap(sk[0], sk[1]); await p.waitForTimeout(650); await stop('otvaranje Akademije (0,65 s)');
   // odmah, tri brza listanja zaredom
   await start(); await swipe(1); await p.waitForTimeout(450); await swipe(1); await p.waitForTimeout(450); await swipe(1); await p.waitForTimeout(900); await stop('tri brza listanja odmah nakon otvaranja'); console.log('   sada:', await title());
   // dodir na udaljenu kategoriju (prva)

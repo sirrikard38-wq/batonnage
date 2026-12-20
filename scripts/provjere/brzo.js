@@ -23,7 +23,6 @@ const { chromium, devices } = require('playwright');
 
   // 2) dva prsta odjednom: „+ Nova analiza” i kartica Traži
   [x, y] = await centre(p.getByRole('button', { name: 'Nova analiza' }).first());
-  const h2 = (await st()).hist;
   await multi([[x, y], [195, 630]]); await p.waitForTimeout(1500);
   s = await st(); expect('dva prsta odjednom (Nova analiza + Traži) → samo jedno', !(s.editor && s.path === '/trazi'), s);
   if (s.editor) { await p.goBack(); await p.waitForTimeout(1200); }
@@ -57,15 +56,20 @@ const { chromium, devices } = require('playwright');
   // 7) mahnito lupkanje po traci kartica (30 dodira, 25 ms razmaka), pa mirovanje
   for (let k = 0; k < 30; k++) { await p.touchscreen.tap([65, 195, 325][(k * 7) % 3], 630); await p.waitForTimeout(25); }
   await p.waitForTimeout(1500); s = await st(); expect('lupkanje po karticama → jedna kartica, ništa zaglavljeno', ['/', '/trazi', '/podrum'].includes(s.path) && s.topOk, s);
-  const shown = await p.evaluate(() => [...document.querySelectorAll('[role=tab],[role=button]')].filter((e) => e.getBoundingClientRect().top > 600 && /ANALIZA|TRAŽI|PODRUM/.test(e.innerText)).map((e) => e.innerText.trim() + ':' + getComputedStyle(e.querySelector('div[dir=auto]')).color));
-  console.log('traka:', shown.join(' | '));
+  // traka kartica: svaka oznaka ima sivi natpis i preko njega zlatni koji svijetli samo na odabranoj kartici
+  // (traka počinje točno na y = 600, pa se gleda sve od 590 naniže)
+  const shown = await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].filter((e) => e.getBoundingClientRect().top > 590 && /ANALIZA|TRAŽI|PODRUM/.test(e.innerText)).map((e) => { const lit = [...e.querySelectorAll('div[dir=auto]')].map((d) => Number(getComputedStyle(d.parentElement).opacity)); return e.innerText.trim().split('\n')[0] + ':' + (lit.length > 1 ? lit[lit.length - 1].toFixed(2) : '?'); }));
+  console.log('traka (svjetlo oznake):', shown.join(' | '));
+  const litTab = shown.filter((x) => Number(x.split(':')[1]) > 0.5).map((x) => x.split(':')[0]);
+  expect('lupkanje po karticama → svijetli samo oznaka odabrane kartice', litTab.length === 1 && litTab[0] === ({ '/': 'ANALIZA', '/trazi': 'TRAŽI', '/podrum': 'PODRUM' })[s.path], { svijetli: litTab, path: s.path });
 
-  // 8) Podrum → Škola vina: dvostruki dodir, pa kviz dvostruki dodir
+  // 8) Podrum → Sommelierska akademija (bivša „Škola vina”, i dalje na /skola): dvostruki dodir → jedna stranica
+  // (podsjetnik na kviz ispod nje kaže „…iz Sommelierske akademije”, pa se traži točan naziv)
   await p.touchscreen.tap(325, 630); await p.waitForTimeout(1200);
-  const sk = p.locator('[role=button]').filter({ hasText: 'Škola vina' }).first(); [x, y] = await centre(sk); const h8 = (await st()).hist;
+  const sk = p.locator('[role=button]').filter({ hasText: 'Sommelierska akademija' }).first(); [x, y] = await centre(sk);
   await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); await p.waitForTimeout(1700);
-  s = await st(); const nb8 = await backs(); expect(`dvostruki dodir na Školu → jedna stranica (koraka natrag: ${nb8})`, s.path === '/skola' && nb8 === 1, s);
-  s = await st(); expect('natrag iz Škole → Podrum', s.path === '/podrum' && s.topOk, s);
+  s = await st(); const nb8 = await backs(); expect(`dvostruki dodir na Akademiju → jedna stranica (koraka natrag: ${nb8})`, s.path === '/skola' && nb8 === 1, s);
+  s = await st(); expect('natrag iz Akademije → Podrum', s.path === '/podrum' && s.topOk, s);
 
   // 9) spremanje analize: dvostruki dodir na „Spremi”
   await p.touchscreen.tap(65, 630); await p.waitForTimeout(1200);
@@ -76,4 +80,6 @@ const { chromium, devices } = require('playwright');
   const after = await p.evaluate(() => window.__bat.useApp.getState().myReviews.length);
   s = await st(); expect(`dvostruki dodir na Spremi → najviše jedna nova analiza (${before} → ${after})`, after - before <= 1 && s.topOk, s);
   console.log('neuspjelo:', fail.length ? fail : 'ništa'); console.log('errors', errs); await b.close();
+  // neuspjela provjera (ili pogreška na stranici) vidi se i u izlaznom kodu, ne samo u ispisu
+  if (fail.length || errs.length) process.exitCode = 1;
 })();
