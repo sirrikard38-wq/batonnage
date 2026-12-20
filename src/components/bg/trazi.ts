@@ -361,10 +361,11 @@ function buttonGlass() {
   return btn;
 }
 /**
- * Dvije čaše kao na igraćoj karti (gore okrenuta, dolje uspravna; rubovi im se dodiruju u sredini) – pješčani sat
- * od vina (`hourglass` u kapi.ts): vino je samo u jednoj čaši i kap po kap prelazi u drugu po stijenkama, bez
- * obzira na pravu gravitaciju (kao da je ona na drugoj strani). Svaka čaša drži vino uz svoje dno i njiše ga s
- * nagibom i pokretom mobitela. Kad se čaša napuni, vino se u njoj 5 s njiše normalno, pa polako krene natrag.
+ * Dvije čaše kao na igraćoj karti (gore okrenuta, dolje uspravna; između rubova je prazan razmak) – pješčani sat
+ * od vina (`hourglass` u kapi.ts): vino je samo u jednoj čaši i kap po kap prelazi u drugu (puže uz stijenku do
+ * ruba, rastegne se u nit preko razmaka, pukne i padne u drugu čašu), bez obzira na pravu gravitaciju (kao da je
+ * ona prema čaši koja se puni). Svaka čaša drži vino uz svoje dno i njiše ga s nagibom i pokretom mobitela. Kad se
+ * čaša napuni, vino se u njoj 5 s njiše normalno, pa polako krene natrag.
  * `hh` je visina jedne čaše, `gap` dodatna visina karte.
  */
 export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string } {
@@ -375,10 +376,10 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   // (stopa je elipsa visoka 4,5 jedinica čaše: mjesto za nju se ostavi u mjerilu i položaju, inače se odreže
   // na donjem rubu – a kod gornje, okrenute čaše na gornjem)
   const FOOT = 4.5;
-  // rub čaše je točno u sredini karte (rubovi dviju čaša se dodiruju, pa kap po stijenci prelazi iz jedne u
-  // drugu), a stopa ostaje na karti
-  low.S = Math.min((w * 0.92) / (2 * sh.mw), (h / 2 - 1.5) / (sh.sl + sh.bh + FOOT));
-  low.fy = h / 2 + (sh.sl + sh.bh) * low.S;
+  // čaša ispuni svoju polovicu karte: stopa na dnu, rub uz sredinu – između rubova dviju čaša ostaje prazan razmak
+  // (~25 px), preko kojeg se kap rastegne u nit i pada iz jedne u drugu
+  low.S = Math.min((w * 0.92) / (2 * sh.mw), (hh - 5) / (sh.sl + sh.bh + FOOT + 2));
+  low.fy = h - FOOT * low.S - 1.5;
   // gornja čaša: isti oblik i mjesto, crta se okrenuta oko sredine karte; ima svoje vino
   const up: Placed = { ...low, wine: makeWine(sh, LEVEL[pick.kind]) };
   const total = low.wine.amount;
