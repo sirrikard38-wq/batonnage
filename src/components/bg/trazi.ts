@@ -382,7 +382,8 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   const total = low.wine.amount;
   // kap: koliko vina nosi i koliko često kaplje (~90 kapi, oko 40 s za cijelu čašu)
   const UNIT = total / 90;
-  const EVERY = 0.42;
+  // (80 % sporije nego prije: kap se skuplja ~2 s, a pada pet puta sporije)
+  const EVERY = 2.1;
   const REST = 5;
   // na početku je vino nasumično u jednoj od dviju čaša
   let src = Math.random() < 0.5 ? low : up;
@@ -401,8 +402,13 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   const edge = pick.style.edge;
   /** Sredina površine vina u čaši q, na zaslonu (gornja je okrenuta oko sredine karte). */
   const surface = (q: Placed): Pt => {
-    const x = q.fx + q.S * q.wine.gx * q.wine.c;
-    const y = q.fy + q.S * q.wine.gy * q.wine.c;
+    // gdje površina vina siječe os čaše – uvijek unutar posude, i kad je mobitel jako nagnut (prije se točka
+    // pri jačem nagibu pomaknula izvan čaše, pa je kapanje bilo izvan nje)
+    const sh = q.wine.shape;
+    const gy = Math.max(0.25, Math.abs(q.wine.gy));
+    const yy = Math.max(sh.rimY + 3, Math.min(sh.bowlY - 3, q.wine.c / gy));
+    const x = q.fx;
+    const y = q.fy + q.S * yy;
     return q === up ? [w - x, h - y] : [x, y];
   };
   const paint = (g: CanvasRenderingContext2D, q: Placed, t: number, dt: number) => {
@@ -467,7 +473,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
       if (rest <= 0 && src.wine.amount > UNIT * 0.5 && bead > 0) {
         const [x, y] = surface(src);
         const dir = src === low ? -1 : 1;
-        const r = 1.2 + 1.4 * bead;
+        const r = 1.8 + 2.1 * bead;
         g.beginPath();
         g.ellipse(x, y + dir * r * 0.9, r * 0.85, r * (1 + 0.5 * bead), 0, 0, Math.PI * 2);
         g.fill();
@@ -477,7 +483,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
         const [x0, y0] = surface(f.from);
         const [x1, y1] = surface(f.to);
         const len = Math.hypot(x1 - x0, y1 - y0) || 1;
-        f.v += 900 * dt;
+        f.v += 36 * dt;
         f.k += (f.v * dt) / len;
         if (f.k >= 1) {
           f.to.wine.amount = Math.min(total, f.to.wine.amount + UNIT);
@@ -498,8 +504,8 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
         const y = y0 + (y1 - y0) * f.k;
         const ux = (x1 - x0) / len;
         const uy = (y1 - y0) / len;
-        // kap s repom prema mjestu odakle je pala
-        const r = 2.1;
+        // kap s repom prema mjestu odakle je pala (veća kap)
+        const r = 3.1;
         const tail = Math.min(9, 2 + f.v * 0.012);
         g.beginPath();
         g.moveTo(x - ux * tail - uy * 0.01, y - uy * tail + ux * 0.01);
