@@ -82,8 +82,8 @@ function build(type: WineType, pick: (key: string) => string | undefined, mean: 
 }
 
 /**
- * Izgled iz odgovora jedne analize. `level` je razina analize: čaša je na početku napola puna, a svaki odgovoreni
- * dio te razine dolije jednak dio druge polovice (vino se gradi dok se analiza ispunjava).
+ * Izgled iz odgovora jedne analize. `level` je razina analize: čaša se puni najviše do pola dosadašnjeg punjenja –
+ * na početku je u njoj 15 % toga, a svaka odgovorena stavka dolije jednak dio ostalih 85 %.
  */
 export function lookFromAnswers(type: WineType, values: Record<string, string[]>, level?: Level, glass?: string | null): WineLook {
   const first = (key: string) => (values[key] || [])[0];
@@ -91,7 +91,8 @@ export function lookFromAnswers(type: WineType, values: Record<string, string[]>
   if (level) {
     const items = visibleItems(type, level);
     const done = items.filter((i) => (values[i.key] || []).length > 0).length;
-    fill = items.length ? 0.5 + (0.5 * done) / items.length : 1;
+    // najviše pola pune čaše: na početku 15 % toga, ostalih 85 % razmjerno odgovorenim stavkama (vlasnik, 21. 12.)
+    fill = items.length ? 0.5 * (0.15 + (0.85 * done) / items.length) : 1;
   }
   const tearsChosen = values.suze || [];
   return { ...build(type, first, (key) => rank(key, type, first(key)), (id) => (tearsChosen.includes(id) ? 1 : 0), fill), glass };
