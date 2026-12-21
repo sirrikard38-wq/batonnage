@@ -8,11 +8,15 @@
 // se ne diže sam – koji se polako cijedi i suši; ostaje samo ponekad i samo na dijelovima stijenke, a iz njih s
 // gornjeg ruba cure tanke suze s kapljicom na dnu (vidi `Wall`).
 
+import { GLASSES } from '../../data/glasses';
+
 export type Pt = [number, number];
-export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
+/** Prvih šest su ručno oblikovani; ostali (iso…kristal) izvedeni su iz crteža u data/glasses.ts (`fromDrawing`). */
+export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert' | 'iso' | 'tulipan' | 'bez_stalka' | 'dekanter' | 'kristal';
+type HandKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
 
 /** Oblik čaše (mjere u jedinicama čaše; ishodište = sredina stope, gore je negativno). */
-const SHAPES: Record<GlassKind, { rw: number; mw: number; bh: number; sl: number; fw: number }> = {
+const SHAPES: Record<HandKind, { rw: number; mw: number; bh: number; sl: number; fw: number }> = {
   bordeaux: { rw: 40, mw: 44, bh: 120, sl: 95, fw: 32 },
   burgundy: { rw: 36, mw: 58, bh: 112, sl: 88, fw: 34 },
   bijelo: { rw: 30, mw: 37, bh: 112, sl: 96, fw: 29 },
@@ -40,10 +44,93 @@ export type GlassShape = {
   bh: number;
   sl: number;
   fw: number;
+  /** Čaša bez stalka i stope (bez stalka, dekanter): crta se samo posuda. */
+  noStem?: boolean;
+  /** Brušene crte na posudi (kristal), u jedinicama čaše. */
+  cuts?: Pt[][];
 };
 
+// Čaše izvedene iz crteža (data/glasses.ts, 120 × 200): jedinica čaše = 1,1 točke crteža, ishodište je sredina stope.
+// foot = visina stope u crtežu, fw = polovica širine stope (jedinice crteža); bez stope čaša stoji na dnu posude.
+const DRAWN: Record<string, { foot?: number; fw?: number }> = {
+  iso: { foot: 179, fw: 20 },
+  tulipan: { foot: 187, fw: 18 },
+  bez_stalka: {},
+  dekanter: {},
+  kristal: { foot: 184, fw: 22 },
+};
+const DK = 1.1;
+
+/** Točke puta (M, L, H, V, C, Z; apsolutne koordinate): kubne krivulje uzorkovane u poligon. */
+function samplePath(d: string, steps = 22): Pt[][] {
+  const subs: Pt[][] = [];
+  let cur: Pt[] = [];
+  let x = 0;
+  let y = 0;
+  const tok = d.match(/[MLHVCZ]|-?\d*\.?\d+/g) || [];
+  let i = 0;
+  const num = () => parseFloat(tok[i++]);
+  let cmd = '';
+  while (i < tok.length) {
+    if (/[A-Z]/.test(tok[i])) cmd = tok[i++];
+    if (cmd === 'Z') continue;
+    if (cmd === 'M') {
+      x = num();
+      y = num();
+      cur = [[x, y]];
+      subs.push(cur);
+      cmd = 'L';
+    } else if (cmd === 'L') {
+      x = num();
+      y = num();
+      cur.push([x, y]);
+    } else if (cmd === 'H') {
+      x = num();
+      cur.push([x, y]);
+    } else if (cmd === 'V') {
+      y = num();
+      cur.push([x, y]);
+    } else if (cmd === 'C') {
+      const a: Pt = [num(), num()];
+      const b: Pt = [num(), num()];
+      const e: Pt = [num(), num()];
+      bez([x, y], a, b, e, steps, cur);
+      x = e[0];
+      y = e[1];
+    }
+  }
+  return subs;
+}
+
+/** Oblik posude iz crteža čaše u data/glasses.ts: unutarnji put (`inner`) postane poligon posude. */
+function fromDrawing(kind: GlassKind): GlassShape {
+  const g = GLASSES.find((q) => q.id === kind);
+  const dr = DRAWN[kind];
+  if (!g || !dr) return glassShape('bordeaux');
+  const pts = samplePath(g.inner)[0];
+  let top = Infinity;
+  let bot = -Infinity;
+  for (const p of pts) {
+    top = Math.min(top, p[1]);
+    bot = Math.max(bot, p[1]);
+  }
+  const noStem = dr.foot === undefined;
+  const foot = noStem ? bot + 2 : (dr.foot as number);
+  const map = (p: Pt): Pt => [(p[0] - 60) * DK, (p[1] - foot) * DK];
+  const bowl = pts.map(map);
+  let mw = 0;
+  let rw = 0;
+  for (const p of bowl) {
+    mw = Math.max(mw, Math.abs(p[0]));
+    if (Math.abs(p[1] - bowl[0][1]) < 1e-6) rw = Math.max(rw, Math.abs(p[0]));
+  }
+  const cuts = g.extra && kind === 'kristal' ? samplePath(g.extra).map((c) => c.map(map)) : undefined;
+  return { kind, bowl, rimY: (top - foot) * DK, bowlY: (bot - foot) * DK, rw, mw, bh: (bot - top) * DK, sl: (foot - bot) * DK, fw: (dr.fw || 0) * DK, noStem, cuts };
+}
+
 export function glassShape(kind: GlassKind): GlassShape {
-  const S = SHAPES[kind];
+  if (!(kind in SHAPES)) return fromDrawing(kind);
+  const S = SHAPES[kind as HandKind];
   const top = -(S.sl + S.bh);
   const bot = -S.sl;
   const bowl: Pt[] = [[-S.rw, top]];
@@ -1258,13 +1345,22 @@ export function drawGlass(g: CanvasRenderingContext2D, s: GlassShape, alpha = 0.
   g.beginPath();
   g.ellipse(0, s.rimY, s.rw, Math.max(2, s.rw * 0.12), 0, 0, Math.PI * 2);
   g.stroke();
-  g.beginPath();
-  g.moveTo(0, s.bowlY);
-  g.lineTo(0, 0);
-  g.stroke();
-  g.beginPath();
-  g.ellipse(0, 0, s.fw, 4.5, 0, 0, Math.PI * 2);
-  g.stroke();
+  if (!s.noStem) {
+    g.beginPath();
+    g.moveTo(0, s.bowlY);
+    g.lineTo(0, 0);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(0, 0, s.fw, 4.5, 0, 0, Math.PI * 2);
+    g.stroke();
+  }
+  if (s.cuts) {
+    g.lineWidth = 0.9 / scale;
+    g.strokeStyle = `rgba(244,230,206,${alpha * 0.55})`;
+    g.beginPath();
+    for (const c of s.cuts) c.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])));
+    g.stroke();
+  }
   g.strokeStyle = `rgba(255,255,255,${alpha * 0.4})`;
   g.lineWidth = 2.4 / scale;
   g.beginPath();

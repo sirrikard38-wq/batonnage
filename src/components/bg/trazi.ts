@@ -1,13 +1,15 @@
-// Traži: jedna velika čaša s vinom koje se preljeva lijevo-desno s nagibom mobitela (i kapa kad je
-// mobitel naopako, wine.ts). Pri svakom otvaranju aplikacije nasumično, sve jednako moguće:
-//  · oblik čaše (Bordeaux, Burgundy, za bijelo, flûte, coupe, desertna),
+// Traži: jedna velika čaša (10 % manja nego prije) s vinom koje se preljeva lijevo-desno s nagibom mobitela (i kapa
+// kad je mobitel naopako, wine.ts). Vino je u 3D kao na stranici vina (tamnija jezgra, svjetliji rub uz stijenke,
+// površina kao elipsa sa svijetlom crtom, odsjaj). Pri svakom otvaranju aplikacije nasumično, sve jednako moguće:
+//  · oblik čaše – svih 10 iz analize (data/glasses.ts: ISO, Bordeaux, Burgundija, tulipan, flauta, coupe, bez stalka,
+//    dekanter, kristalni pehar, desertna),
 //  · vrsta vina (crno, bijelo, rosé, pjenušavo s mjehurićima, desertno),
-//  · dodatak (mirno, valovi, miris koji se diže, talog, čaša koja se nacrta jednom crtom);
-// miris se može pojaviti i uz ostale dodatke. Ista kombinacija ne dolazi dvaput zaredom.
+//  · dodatak (mirno, valovi, talog, čaša koja se nacrta jednom crtom).
+// Ista kombinacija ne dolazi dvaput zaredom.
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { accentRgba, layer, rnd, Scene } from './common';
 import { hourglass } from './kapi';
-import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine } from './wine';
+import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine, WineLayers } from './wine';
 
 /** Vrsta vina u čašama: bira se nasumično pri otvaranju aplikacije, sve jednako moguće. */
 type Style = { id: string; fill: string; edge: string; drop: string; stream: string; fizz: boolean };
@@ -53,18 +55,19 @@ const rimOf = (p: Placed): [Pt, Pt] => {
   const at = (x: number, y: number): Pt => [p.fx + (x * c - y * sn) * p.S, p.fy + (x * sn + y * c) * p.S];
   return [at(-s.rw, s.rimY), at(s.rw, s.rimY)];
 };
-function bigGlass(w: number, h: number, kind: GlassKind, level: number, room = 0): Placed {
+/** `shrink`: koliko je čaša manja od najveće moguće; ostaje na istoj sredini zaslona. */
+function bigGlass(w: number, h: number, kind: GlassKind, level: number, shrink = 1): Placed {
   const sh = glassShape(kind);
-  const S = Math.min((w * 0.86) / (2 * sh.mw), (h * (0.8 - room)) / (sh.sl + sh.bh + 6));
-  return { wine: makeWine(sh, level), fx: w / 2, fy: h * 0.9, S, rot: 0 };
+  const S0 = Math.min((w * 0.86) / (2 * sh.mw), (h * 0.8) / (sh.sl + sh.bh + 6));
+  return { wine: makeWine(sh, level), fx: w / 2, fy: h * 0.9 - (1 - shrink) * 0.5 * (sh.sl + sh.bh) * S0, S: S0 * shrink, rot: 0 };
 }
 /** Nacrtaj čašu s vinom (wave = koliko se vide valovi). */
-function paintGlass(g: CanvasRenderingContext2D, p: Placed, t: number, fill = session().style.fill, edge = session().style.edge, wave = 0.4, alpha = 0.7) {
+function paintGlass(g: CanvasRenderingContext2D, p: Placed, t: number, fill = session().style.fill, edge = session().style.edge, wave = 0.4, alpha = 0.7, layers?: WineLayers) {
   g.save();
   g.translate(p.fx, p.fy);
   g.rotate(p.rot);
   g.scale(p.S, p.S);
-  drawWine(g, p.wine, fill, edge, t, wave, p.S);
+  drawWine(g, p.wine, fill, edge, t, wave, p.S, 1.2, 0, layers);
   drawGlass(g, p.wine.shape, alpha, p.S);
   g.restore();
 }
@@ -129,42 +132,152 @@ function fizz() {
   };
 }
 
-/** Pramenovi mirisa iznad ruba čaše, prema stvarnom gore. */
-function aroma() {
-  const wisps = Array.from({ length: 5 }, (_, i) => ({ ph: i / 5, x: (i - 2) * 0.25 }));
-  return (g: CanvasRenderingContext2D, p: Placed, t: number, dt: number, len: number) => {
-    const [a, b] = rimOf(p);
-    const mx = (a[0] + b[0]) / 2;
-    const my = (a[1] + b[1]) / 2;
-    const r = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
-    const roll = (readFullRoll() * Math.PI) / 180;
-    const gx = Math.sin(roll);
-    const gy = Math.cos(roll);
-    wisps.forEach((q, i) => {
-      q.ph = (q.ph + dt * 0.07) % 1;
+/** Boja iz 'rgba(r,g,b,a)'. */
+const rgbaOf = (c: string): [number, number, number, number] => {
+  const m: string[] = c.match(/[\d.]+/g) || [];
+  return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]];
+};
+const mix = (a: number[], b: number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const css = (c: number[], a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+
+/** Polovina širine posude na dubini y (jedinice čaše). */
+function halfAt(bowl: Pt[], y: number) {
+  let r = 0;
+  for (let i = 0; i < bowl.length; i++) {
+    const a = bowl[i];
+    const b = bowl[(i + 1) % bowl.length];
+    if (a[1] > y !== b[1] > y) r = Math.max(r, Math.abs(a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])));
+  }
+  return r;
+}
+
+/**
+ * Vino u 3D kao na stranici vina (bg/vino.ts): tamnija jezgra i svjetliji rub uz stijenke (deblji i tanji sloj vina),
+ * pojas refleksije uz staklo, odsjaj na stijenci, površina kao elipsa sa svijetlom crtom. Boje su iz boje vina
+ * (STYLES) kakva se vidi na tamnoj podlozi. Crta se preko ispune, ispod crte površine (drawWine → layers).
+ */
+function wine3d(p: Placed, st: Style): WineLayers {
+  const [r, gg, b, a] = rgbaOf(st.fill);
+  const back = [16, 9, 9];
+  const eff = mix(back, [r, gg, b], a);
+  const e = rgbaOf(st.edge);
+  const core = mix(eff, [8, 3, 5], 0.42);
+  const mid = mix(eff, core, 0.35);
+  const wall = mix(eff, [e[0], e[1], e[2]], 0.5).map((v) => Math.min(255, v * 1.12));
+  const rim = mix(eff, [e[0], e[1], e[2]], 0.75);
+  const pale = mix([e[0], e[1], e[2]], [255, 250, 236], 0.5);
+  return (g, x0, x1, n, yAt) => {
+    const w = p.wine;
+    const sh = w.shape;
+    const X = (i: number) => x0 + (i / (n - 1)) * (x1 - x0);
+    const ySurf = (x: number) => {
+      const f = Math.max(0, Math.min(n - 1, ((x - x0) / (x1 - x0)) * (n - 1)));
+      const i = Math.min(n - 2, Math.floor(f));
+      return yAt(i) + (yAt(i + 1) - yAt(i)) * (f - i);
+    };
+    const bowl = pathOf(sh);
+    // ---- unutar vina (odrezano površinom), u koordinatama čaše ----
+    g.save();
+    g.beginPath();
+    g.moveTo(x0, 4000);
+    for (let i = 0; i < n; i++) g.lineTo(X(i), yAt(i));
+    g.lineTo(x1, 4000);
+    g.closePath();
+    g.clip();
+    g.rotate(w.ea);
+    g.translate(-w.gx * w.c, -w.gy * w.c);
+    const ys = w.c / Math.max(0.3, w.gy);
+    const H = Math.max(4, sh.bowlY - ys);
+    const hw = (y: number) => halfAt(sh.bowl, Math.min(sh.bowlY - 0.5, y));
+    // tijelo vina: tamnije u sredini (deblji sloj), svjetlije uz stijenke
+    const rx = Math.max(6, hw(ys + H * 0.25) * 0.94);
+    g.save();
+    g.translate(0, ys + H * 0.42);
+    g.scale(rx, H * 0.8);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, css(core, 0.95));
+    gr.addColorStop(0.45, css(mid, 0.93));
+    gr.addColorStop(0.7, css(eff, 0.9));
+    gr.addColorStop(0.88, css(wall, 0.88));
+    gr.addColorStop(1, css(wall, 0.85));
+    g.fillStyle = gr;
+    g.fillRect(-3, -3, 6, 6);
+    g.restore();
+    // pojas refleksije uz stijenke u rubnoj nijansi
+    g.lineJoin = 'round';
+    g.strokeStyle = css(rim, 0.3);
+    g.lineWidth = 15;
+    g.stroke(bowl);
+    g.strokeStyle = css(rim, 0.4);
+    g.lineWidth = 7.5;
+    g.stroke(bowl);
+    g.strokeStyle = css(rim, 0.55);
+    g.lineWidth = 3.2;
+    g.stroke(bowl);
+    // odsjaj na stražnjoj stijenci: svijetla pruga s desne strane
+    const sy0 = ys + 3;
+    const sy1 = sh.bowlY - H * 0.22;
+    if (sy1 > sy0 + 6) {
       g.beginPath();
-      for (let j = 0; j <= 24; j++) {
-        const u = j / 24;
-        const along = u * len * q.ph * 1.4;
-        const side = q.x * r * 1.6 + Math.sin(u * 5 + t * 0.8 + i) * 14 * u * Math.min(1, r / 60);
-        const x = mx - gx * along + gy * side;
-        const y = my - gy * along - gx * side;
-        if (j) g.lineTo(x, y);
-        else g.moveTo(x, y);
-      }
-      g.strokeStyle = `rgba(244,230,206,${0.22 * Math.sin(Math.PI * q.ph)})`;
-      g.lineWidth = 1.4;
+      g.moveTo(hw(sy0) * 0.6, sy0);
+      g.quadraticCurveTo(hw((sy0 + sy1) / 2) * 0.68, (sy0 + sy1) / 2, hw(sy1) * 0.5, sy1);
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(255,255,255,.2)';
+      g.lineWidth = 4.2;
       g.stroke();
-    });
+      g.strokeStyle = 'rgba(255,255,255,.4)';
+      g.lineWidth = 1.2;
+      g.stroke();
+    }
+    g.restore();
+    // ---- površina (g je na površini): elipsa između stijenki sa svijetlom crtom ----
+    const ex = Math.cos(w.ea);
+    const ey = -Math.sin(w.ea);
+    let xl = Infinity;
+    let xr = -Infinity;
+    for (let i = 0; i < sh.bowl.length; i++) {
+      const q = sh.bowl[i];
+      const o = sh.bowl[(i + 1) % sh.bowl.length];
+      const da = q[0] * w.gx + q[1] * w.gy - w.c;
+      const db = o[0] * w.gx + o[1] * w.gy - w.c;
+      if (da >= 0 === db >= 0) continue;
+      const k = da / (da - db);
+      const u = (q[0] + (o[0] - q[0]) * k) * ex + (q[1] + (o[1] - q[1]) * k) * ey;
+      if (u < xl) xl = u;
+      if (u > xr) xr = u;
+    }
+    if (!(xr > xl)) return;
+    const mx = (xl + xr) / 2;
+    const rr = (xr - xl) / 2;
+    g.fillStyle = css(pale, 0.2);
+    g.beginPath();
+    g.ellipse(mx, ySurf(mx), rr, Math.max(1.5, rr * 0.12), 0, 0, Math.PI * 2);
+    g.fill();
+    g.lineCap = 'round';
+    g.strokeStyle = css(pale, 0.5);
+    g.lineWidth = 1.05;
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (i) g.lineTo(X(i), yAt(i) + 1.7);
+      else g.moveTo(X(i), yAt(i) + 1.7);
+    }
+    g.stroke();
   };
 }
 
-type Variant = 'mirno' | 'valovi' | 'miris' | 'talog' | 'crta';
-const VARIANTS: Variant[] = ['mirno', 'valovi', 'miris', 'talog', 'crta'];
+type Variant = 'mirno' | 'valovi' | 'talog' | 'crta';
+const VARIANTS: Variant[] = ['mirno', 'valovi', 'talog', 'crta'];
+// čaše Analize i čaše-gumba (pješčani sat): stara šestorka, ne mijenja se
 const KINDS: GlassKind[] = ['bordeaux', 'burgundy', 'bijelo', 'flute', 'coupe', 'desert'];
+// čaše u pozadini Traži: svih 10 iz analize (data/glasses.ts), jednako moguće
+const TRAZI_KINDS: GlassKind[] = ['iso', 'bordeaux', 'burgundy', 'tulipan', 'flute', 'coupe', 'bez_stalka', 'dekanter', 'kristal', 'desert'];
+// id čaše iz analize → oblik (stari nazivi oblika vrijede i u adresi)
+const BY_ID: Record<string, GlassKind> = { burgundija: 'burgundy', flauta: 'flute', desertna: 'desert' };
+/** Čaša u pozadini Traži je 10 % manja (mjerilo). */
+const TRAZI_SCALE = 0.9;
 /** Koliko je čaša puna (udio visine posude) – vitke čaše više, široke manje. */
 // (plitka coupe je punjena manje, inače bi vino već kod malog nagiba bilo uz rub)
-const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.42, desert: 0.5 };
+const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.42, desert: 0.5, iso: 0.47, tulipan: 0.42, bez_stalka: 0.45, dekanter: 0.27, kristal: 0.48 };
 
 // čaša nacrtana jednom crtom: koliko traje crtanje i punjenje (s), i nakon koliko odsutnosti se crta ponovno
 const LINE_S = 4;
@@ -182,14 +295,21 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
   const v = st.variant;
   const kind = st.kind;
   const F = frame(w, h, dpr);
-  const p = bigGlass(w, h, kind, v === 'talog' ? LEVEL[kind] + 0.06 : LEVEL[kind], v === 'miris' || st.aroma ? 0.16 : 0);
+  const p = bigGlass(w, h, kind, v === 'talog' ? LEVEL[kind] + 0.06 : LEVEL[kind], TRAZI_SCALE);
+  const layers = wine3d(p, st.style);
   const drip = dripper();
   const r = rnd(9);
   const bubbles = fizz();
-  const smell = aroma();
-  const withAroma = v === 'miris' || st.aroma;
   const withFizz = st.style.fizz;
-  const sediment = Array.from({ length: 80 }, () => ({ x: (r() - 0.5) * 16, y: p.wine.shape.bowlY - 3 - r() * 6, vx: 0, vy: 0 }));
+  // talog na početku uz dno, unutar vina (posuda može biti uska ili šiljasta)
+  const sediment = Array.from({ length: 80 }, () => {
+    let q = { x: 0, y: p.wine.shape.bowlY - 3, vx: 0, vy: 0 };
+    for (let i = 0; i < 20; i++) {
+      q = { x: (r() - 0.5) * 16, y: p.wine.shape.bowlY - 3 - r() * 6, vx: 0, vy: 0 };
+      if (inWine(p.wine, q.x, q.y)) break;
+    }
+    return q;
+  });
   let lastAng = 0;
   // crtanje crtom počinje kad se dođe na Traži, i ponovno samo nakon više od 10 s odsutnosti
   // (tijek se zbraja iz koraka stvarno nacrtanih sličica: dok kartice klize i pozadina miruje, crta ne preskače)
@@ -239,18 +359,20 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
         g.save();
         g.translate(p.fx, p.fy);
         g.scale(p.S, p.S);
-        if (fill > 0) drawWine(g, wine, st.style.fill, st.style.edge, t, 0.4, p.S);
+        if (fill > 0) drawWine(g, wine, st.style.fill, st.style.edge, t, 0.4, p.S, 1.2, 0, layers);
         const s = wine.shape;
         const path = new Path2D();
         s.bowl.forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
-        path.moveTo(0, s.bowlY);
-        path.lineTo(0, 0);
-        path.moveTo(-s.fw, 0);
-        path.lineTo(s.fw, 0);
+        if (!s.noStem) {
+          path.moveTo(0, s.bowlY);
+          path.lineTo(0, 0);
+          path.moveTo(-s.fw, 0);
+          path.lineTo(s.fw, 0);
+        }
         // (crtkanje točno duljine obrisa: crta napreduje jednoliko kroz svih LINE_S sekundi)
         if (!outlineLen) {
           for (let i = 1; i < s.bowl.length; i++) outlineLen += Math.hypot(s.bowl[i][0] - s.bowl[i - 1][0], s.bowl[i][1] - s.bowl[i - 1][1]);
-          outlineLen += Math.abs(s.bowlY) + 2 * s.fw + 2;
+          if (!s.noStem) outlineLen += Math.abs(s.bowlY) + 2 * s.fw + 2;
         }
         g.setLineDash([outlineLen, outlineLen]);
         g.lineDashOffset = outlineLen * (1 - draw);
@@ -265,12 +387,11 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
         }
         g.restore();
         if (fill > 0.2 && withFizz) bubbles(g, p, t, dt);
-        if (fill > 0.5 && withAroma) smell(g, p, t, dt, h * 0.3);
         if (fill > 0.2) drip(g, [p], rollDeg, dt, w, h);
         g.drawImage(F.over, 0, 0, w, h);
         return;
       }
-      paintGlass(g, p, t, v === 'talog' && st.style.id === 'crno' ? 'rgba(110,26,50,.62)' : st.style.fill, st.style.edge, v === 'valovi' ? 1 : 0.4);
+      paintGlass(g, p, t, v === 'talog' && st.style.id === 'crno' ? 'rgba(110,26,50,.62)' : st.style.fill, st.style.edge, v === 'valovi' ? 1 : 0.4, 0.7, layers);
       if (withFizz) bubbles(g, p, t, dt);
       if (v === 'talog') {
         // talog se slegne prema stvarnom dolje; trzaj mobitelom ga podigne
@@ -298,7 +419,6 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
         }
         g.restore();
       }
-      if (withAroma) smell(g, p, t, dt, h * 0.3);
       drip(g, [p], rollDeg, dt, w, h);
       g.drawImage(F.over, 0, 0, w, h);
     },
@@ -307,7 +427,7 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
 
 // oblik čaše, vrsta vina i dodatak biraju se jednom po otvaranju aplikacije (ista kombinacija ne dvaput zaredom)
 const LAST = 'bt-trazi-tema';
-type Session = { kind: GlassKind; style: Style; variant: Variant; aroma: boolean };
+type Session = { kind: GlassKind; style: Style; variant: Variant };
 let current: Session | null = null;
 const any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 function session(): Session {
@@ -320,20 +440,20 @@ function session(): Session {
   } catch {
     // pohrana nedostupna – svejedno nasumično
   }
-  // za provjeru u adresi: ?casa=<oblik>&vino=<crno|bijelo|rose|pjenusavo|desertno>&dodatak=<mirno|valovi|miris|talog|crta>&miris=1|0
-  const qk = q?.get('casa') as GlassKind | null;
+  // za provjeru u adresi: ?casa=<id čaše>&vino=<crno|bijelo|rose|pjenusavo|desertno>&dodatak=<mirno|valovi|talog|crta>
+  // (stari 'miris' se ignorira)
+  const qc = q?.get('casa') || '';
+  const qk = (BY_ID[qc] || qc) as GlassKind | '';
   const qs = q?.get('vino');
   const qv = (q?.get('dodatak') || (q?.get('tema') === 'jedna' ? 'mirno' : q?.get('tema'))) as Variant | null;
-  const qm = q?.get('miris');
   // oblik čaše je svaki put drugi: bira se među svima osim prošlog, pa su svi jednako česti
   const lastKind = last.split('/')[0];
   const roll = (): Session => {
     const variant = qv && VARIANTS.includes(qv) ? qv : any(VARIANTS);
     return {
-      kind: qk && KINDS.includes(qk) ? qk : any(KINDS.filter((k) => k !== lastKind)),
+      kind: qk && TRAZI_KINDS.concat('bijelo').includes(qk) ? qk : any(TRAZI_KINDS.filter((k) => k !== lastKind)),
       style: STYLES.find((x) => x.id === qs) || any(STYLES),
       variant,
-      aroma: qm ? qm === '1' : variant !== 'miris' && Math.random() < 0.35,
     };
   };
   let s = roll();
@@ -439,4 +559,20 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
 /** Pozadina za Traži: čaša odabrana za ovo otvaranje aplikacije (`instant` za stranice otvorene iznad kartica). */
 export function traziScene(w: number, h: number, dpr: number, instant = false): Scene {
   return oneGlass(w, h, dpr, instant);
+}
+
+// (testna gradnja: pomoć za provjeru oblika čaša i nasumičnog izbora)
+if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
+  (window as unknown as { __trazi?: unknown }).__trazi = {
+    glassShape,
+    makeWine,
+    stepWine,
+    inWine,
+    TRAZI_KINDS,
+    pick: () => {
+      current = null;
+      const s = session();
+      return s.kind;
+    },
+  };
 }

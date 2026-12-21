@@ -179,6 +179,14 @@ aplikaciju (napravljeno, `5b5447e`).
 - **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
   1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
   (npr. čaša koja se puni u pješčanom satu).
+- **Pozadina Traži (`bg/trazi.ts`, oblici u `bg/wine.ts`):** pri otvaranju aplikacije bira se jedna od **svih 10 čaša** iz
+  analize (`TRAZI_KINDS`, jednaka šansa, nikad ista dvaput zaredom; `?casa=<id iz data/glasses.ts>`), 10 % manja nego
+  prije (`TRAZI_SCALE`, ostaje na sredini). Oblici koji nisu bili ručno nacrtani (iso, tulipan, bez stalka, dekanter,
+  kristal) izvode se iz `inner` puta u `data/glasses.ts` (`fromDrawing`: kubne krivulje → poligon posude, 1,1 točke crteža
+  = 1 jedinica čaše); bez stalka i dekanter nemaju stalak (`noStem`), kristal ima brušene crte (`cuts`). Starih 6 oblika
+  je nepromijenjeno; pješčani sat i Analiza i dalje koriste samo njih (`KINDS`). **Miris je maknut** iz Traži (dodaci:
+  mirno, valovi, talog, crta). Vino je u 3D (`wine3d`: tamnija jezgra, svjetliji rub, pojas refleksije, površina kao
+  elipsa sa svijetlom crtom, odsjaj) u boji odabranog stila vina.
 - **Pješčani sat na Analizi (`components/bg/kapi.ts`, zove ga `glassCardScene` u `bg/trazi.ts`):** svaka čaša
   ispuni svoju polovicu karte (stopa na dnu, rub uz sredinu) pa je između rubova prazan razmak (~25 px, oko 20 %
   visine čaše; kao prije `c427141` – vlasnik, 20. 12.: „neka bude između čaša prostora”). Vino prelazi iz čaše u čašu
