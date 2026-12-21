@@ -93,7 +93,7 @@ aplikaciju (napravljeno, `5b5447e`).
 | `90a4bf2` | Akademija, Razvojni stupanj: natpis „zrelost” iznad krivulje i kapljice (bio je prekriven) |
 | `8c4f532` | Popravci iz pregleda (12 potvrđenih): brisanje podataka se ne smije zadržati u stanju „Sigurno?” nakon zatvaranja postavki, skeniranje ne otvara preko druge analize, oblačić s bodovima, „Prikaži još” po skupini, kviz (× u točkicama), stopa čaše, čitač zaslona |
 | `3233651` | Čaše u sredini zaslona, „Analiza” bez animiranog A, animirano N u „Nastavi analizu”, Podrum još 40 % sporiji |
-| `9270fcf` | Vino u čaši na Analizi: puni ritam, ubrzanje mobitela, vrtnja kao čaša u ruci (sloj na stijenci, suze); oštar naslov; 3–5 loza; čaše bliže naslovu |
+| `9270fcf` | Vino u čaši na Analizi: puni ritam, ubrzanje mobitela, vrtnja kao čaša u ruci (sloj na stijenci, suze); oštar naslov; 3–5 loza (od 21. 12. 4–6, barem tri u praznom prostoru oko čaša); čaše bliže naslovu |
 | `3232422` | Loze gore desno i gore lijevo uvijek; listanje je vjetar koji ubrzava vrijeme loze (listići brže rastu i padaju) |
 | `af28ddd` | Glatko listanje na Analizi (mjereno: ~2× manje zastoja): bez mjerenja položaja slova usred listanja, gravirano slovo rjeđe prati nagib, mirna pozadina upola rjeđe |
 | `c427141` | Čaše na Analizi kao pješčani sat od vina (kap po kap iz jedne u drugu, svaka drži vino uz svoje dno) |

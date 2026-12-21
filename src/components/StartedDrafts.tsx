@@ -65,11 +65,18 @@ function DraftsHeading({ text, replay, hold, blankOn }: { text: string; replay: 
   const first = Array.from(text)[0] || '';
   const rest = text.slice(first.length);
   const ready = useAndersenFont(st, INITIAL, first);
+  // slovo se pusti tek ~0,35 s nakon kraja uvoda (uvod tada više ne prekriva zaslon), pa se iscrta polako
+  const [late, setLate] = useState(!hold);
+  useEffect(() => {
+    if (hold) return;
+    const id = setTimeout(() => setLate(true), 350);
+    return () => clearTimeout(id);
+  }, [hold]);
   if (Platform.OS !== 'web') return <H size={26} center>{text}</H>;
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end', alignSelf: 'center' }}>
       <View aria-hidden style={{ marginBottom: 5, marginRight: 1 }}>
-        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} hold={hold} blankOn={blankOn} still /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
+        {ready ? <AndersenInitial letter={first} st={st} size={INITIAL} replay={replay} hold={hold || !late} blankOn={blankOn} pace={2.2} still /> : <View style={{ width: INITIAL * 0.7, height: INITIAL * 0.8 }} />}
       </View>
       <H size={26} aria-hidden>
         {rest}

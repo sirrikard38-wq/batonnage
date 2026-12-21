@@ -1,6 +1,6 @@
 // Analiza: tamna, zrnata vinska etiketa, elegantna kao razglednica – zlatna loza s grančicama uz rubove.
-// Raspored loza je pri svakom otvaranju aplikacije drugačiji (tri do pet od šest mjesta uz rubove i u kutovima,
-// svaka druge veličine); gore desno i gore lijevo (uz naslov i čaše) loza je uvijek – puni prazan prostor. Kad se
+// Raspored loza je pri svakom otvaranju aplikacije drugačiji (četiri do šest od šest mjesta uz rubove i u kutovima,
+// svaka druge veličine); gore desno je uvijek, a barem tri uvijek pune prazan prostor oko čaša i naslova. Kad se
 // sadržaj skrola, loza lagano zaostaje (paralaksa), a grane se povijaju u smjeru pomicanja kao na povjetarcu: prvo
 // bliže korijenu, pa prema vrhu, i nakon njihanja se smire. Skrolanje ujedno ubrzava vrijeme loze (što brže, to
 // više): listići brže rastu, vjetar ih otkida i nosi dok padaju – glatko, a kad listanje stane, sve se polako smiri.
@@ -16,7 +16,8 @@ type Bunch = { ci: number; u: number; x: number; y: number; n: number; life: Lif
 
 // Mjesta s kojih loza može rasti: fx 0 lijevi / 1 desni rub, fy visina (udio zaslona), vd 1 raste prema dolje,
 // −1 prema gore; w koliko je često, sc raspon veličine, dy koliko se mjesto smije nasumično pomaknuti gore-dolje (px).
-// Gore desno (od kuta) i gore lijevo (ispod naslova) loza je uvijek (MUST): puni prazan prostor uz naslov i čaše.
+// Gore desno (od kuta) je uvijek, a uz nju uvijek barem tri loze u praznom prostoru oko čaša (MUST: gore lijevo ispod
+// naslova, sredina lijevo i sredina desno – vlasnik, 21. 12.); donja dva mjesta dodaju se nasumično.
 type Spot = { id: string; fx: 0 | 1; fy: number; vd: 1 | -1; w: number; sc: [number, number]; dy: number };
 const SPOTS: Spot[] = [
   { id: 'gd', fx: 1, fy: 0.02, vd: 1, w: 1, sc: [0.75, 0.95], dy: 20 },
@@ -26,11 +27,11 @@ const SPOTS: Spot[] = [
   { id: 'sl', fx: 0, fy: 0.52, vd: 1, w: 1, sc: [0.5, 0.7], dy: 60 },
   { id: 'gl', fx: 0, fy: 0.17, vd: 1, w: 1, sc: [0.58, 0.72], dy: 24 },
 ];
-const MUST = ['gd', 'gl'];
+const MUST = ['gd', 'gl', 'sd', 'sl'];
 type Placed = { fx: 0 | 1; fy: number; dy: number; vd: 1 | -1; sc: number };
 const LAST_ARR = 'bt-loza';
 let arr: Placed[] | null = null;
-/** Raspored loza za ovo otvaranje aplikacije: tri, četiri ili pet mjesta, nasumično (ne isti raspored dvaput zaredom). */
+/** Raspored loza za ovo otvaranje aplikacije: četiri, pet ili šest mjesta, nasumično (ne isti raspored dvaput zaredom). */
 function arrangement(): Placed[] {
   if (arr) return arr;
   let last = '';
@@ -39,8 +40,8 @@ function arrangement(): Placed[] {
   } catch {
     // pohrana nedostupna – svejedno nasumično
   }
-  // koliko loza ovaj put: tri, četiri ili pet (jednako često)
-  const count = 3 + Math.floor(Math.random() * 3);
+  // koliko loza ovaj put: četiri, pet ili šest (jednako često)
+  const count = 4 + Math.floor(Math.random() * 3);
   const roll = () => {
     const pool = SPOTS.filter((x) => !MUST.includes(x.id));
     const out: Spot[] = SPOTS.filter((x) => MUST.includes(x.id));

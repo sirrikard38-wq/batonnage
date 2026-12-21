@@ -137,7 +137,7 @@ function measure(letter: string, font: string, weight: number, size: number) {
 
 let UID = 0;
 /** Napravi gravirano slovo: `big` je za naziv vina (bogat ukras), inače mali ukras za naslov kategorije. */
-export function engrave(letter: string, st: AndersenStyle, size: number, big: boolean, look?: OutlineLook): Engraved {
+export function engrave(letter: string, st: AndersenStyle, size: number, big: boolean, look?: OutlineLook, pace = 1): Engraved {
   const uid = 'ae' + ++UID;
   const mm = measure(letter, st.cap, st.cw, size);
   const W = Math.max(6, mm.l + mm.r);
@@ -164,8 +164,9 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
   // u obrisu ukrasi nemaju punjenje ni šrafuru
   const FILL = OL ? 'none' : DARK;
   const font = { x: f2(mm.l), y: f2(mm.asc), 'font-size': size, 'font-family': st.cap.replace(/"/g, "'"), 'font-weight': st.cw };
-  const D = (ms: number) => ms * (big ? 1 : 0.6);
-  const T = (ms: number) => ms * (big ? 1 : 0.7);
+  // (pace > 1: sporije iscrtavanje, npr. naslov „Nastavi analizu” – da se crtanje stvarno vidi)
+  const D = (ms: number) => ms * (big ? 1 : 0.6) * pace;
+  const T = (ms: number) => ms * (big ? 1 : 0.7) * pace;
   let ck = 0;
   const clip = (d: string) => {
     const id = uid + 'c' + ck++;

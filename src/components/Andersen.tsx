@@ -185,7 +185,7 @@ function check(g: Group) {
  * `replay` – svaka promjena ponovo iscrta slovo (npr. kad se kategorija odabere dodirom na kotač).
  * `pos` + `twin` – položaj listanja kategorija i oznaka kategorije: slovo se iscrta čim pri listanju uđe na zaslon.
  */
-export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false, hold = false, blankOn }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean; /** dok je true, slovo je prazno (npr. ispod uvoda); kad se pusti, iscrta se */ hold?: boolean; /** svaka promjena isprazni slovo (npr. kartica je otišla s ekrana) – sljedeće iscrtavanje kreće iz praznog */ blankOn?: number }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false, hold = false, blankOn, pace = 1 }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean; /** dok je true, slovo je prazno (npr. ispod uvoda); kad se pusti, iscrta se */ hold?: boolean; /** svaka promjena isprazni slovo (npr. kartica je otišla s ekrana) – sljedeće iscrtavanje kreće iz praznog */ blankOn?: number; /** koliko puta sporije se iscrtava (1 = uobičajeno) */ pace?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
   const group = useRef<Group | null>(null);
@@ -205,7 +205,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
     const build = () => {
       const el = host.current as unknown as HTMLElement | null;
       if (gone || !el) return;
-      const e = engrave(letter, st, size, !!big, LOOK);
+      const e = engrave(letter, st, size, !!big, LOOK, pace);
       el.innerHTML = '';
       el.appendChild(e.svg);
       // (za pozadinu je slovo natpis: loza se izmiče i njemu)
@@ -247,7 +247,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       if (eng.current) unwatch(eng.current.svg, eng.current.tilt);
       eng.current = null;
     };
-  }, [letter, st, size, big, still]);
+  }, [letter, st, size, big, still, pace]);
   // listanje kategorija: čim se slovo pojavi na zaslonu, iscrtava se (zajedno sa svojom kopijom u krugu)
   useEffect(() => {
     if (Platform.OS !== 'web' || !pos || twin === undefined) return;
