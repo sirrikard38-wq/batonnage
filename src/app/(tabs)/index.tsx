@@ -301,8 +301,8 @@ function ReviewTab() {
     setFogW(q.fr ? Math.max(16, Math.min(full, Math.round(q.vh - (q.dy + q.fr - q.y)))) : full);
   }, []);
   // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje oko sredine zaslona, vodoravno točno u sredini; naslov je
-  // iznad, započete analize ispod. Čaše su što veće (najviše 128), ali tako da karta stane ispod naslova; na niskom
-  // zaslonu se smanje (najmanje 84; samo kad inače prvi red započetih analiza ne bi stao, do 64).
+  // iznad, započete analize ispod. Čaše su što veće (najviše 154 – od 21. 12. 20 % veće), ali tako da karta stane ispod
+  // naslova; na niskom zaslonu se smanje (najmanje 101; samo kad inače prvi red započetih analiza ne bi stao, do 64).
   // (karta = natpis 30 + čaša + razmak 16 + čaša + natpis 30, pa je pola karte čaša + 38)
   const screenH = useWindowDimensions().height;
   const [titleH, setTitleH] = useState(118);
@@ -321,7 +321,7 @@ function ReviewTab() {
   // (od dna karte do dna prvog reda: razmak 8 ispod karte, 16 u popisu, draftsGap, pa naslov i prvi red)
   const [firstRow, setFirstRow] = useState(0);
   const rowGap = firstRow ? 8 + 16 + draftsGap + firstRow : 0;
-  let glassH = Math.max(84, Math.min(128, roomAbove, roomBelow));
+  let glassH = Math.max(101, Math.min(154, roomAbove, roomBelow));
   if (hasDrafts && vh && rowGap) while (glassH > 64 && titleBottom + gapFor(glassH) + 2 * glassH + 76 + rowGap > vh - 20) glassH--;
   const cardGap = gapFor(glassH);
   const onFirstRow = useCallback(

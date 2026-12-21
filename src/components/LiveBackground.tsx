@@ -121,8 +121,8 @@ function textProbe(host: HTMLElement) {
 
 /** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
 /** Koliko se koja pozadina zatamni, da se tekst preko nje čita (0 = nimalo). */
-// (Traži: od 21. 12. 20 % tamnije – vidi se 0,68 × 0,8 ≈ 0,54 pozadine, vlasnik: „preblještavo”)
-const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.46, vino: 0.12 };
+// (Traži: 21. 12. 20 % pa još 15 % tamnije – vidi se 0,68 × 0,8 × 0,85 ≈ 0,46 pozadine)
+const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.54, vino: 0.12 };
 const NO_LOOK: WineLook = lookFromAnswers('crno', {});
 
 export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, look, stage }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number; /** izgled vina za pozadinu „vino” */ look?: WineLook; /** vrh otvorenog vina: čaša stoji iza njega („Suton”) */ stage?: Stage }) {
@@ -286,7 +286,8 @@ function screensOf(el: HTMLElement | null): { top: HTMLElement; under: HTMLEleme
 }
 
 /** Koliko su zatamnjene pozadine stranica otvorenih iznad kartica (tekst je tamo glavni). */
-const PAGE_DIM: Record<BgKind, number> = { etiketa: 0.5, podrum: 0.55, case: 0.6, vino: 0.26 };
+// (vino = nova analiza, otvorena analiza i stranica vina: 21. 12. 15 % tamnije – vidi se 0,74 × 0,85 ≈ 0,63)
+const PAGE_DIM: Record<BgKind, number> = { etiketa: 0.5, podrum: 0.55, case: 0.6, vino: 0.37 };
 
 /**
  * Stranica otvorena iznad kartica (vino, analiza, Škola, kviz): ista živa pozadina kao kartica iz koje
