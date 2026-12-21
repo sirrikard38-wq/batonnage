@@ -5,7 +5,7 @@
 //    staklo (Beer–Lambert): slabo obojeno je svijetlo i prozirno, vrlo intenzivno ima tamnu, gustu jezgru;
 //  · refleksije: pojas uz stijenke i crta površine u toj nijansi;
 //  · bistroća: maglićasto je mliječno, s lebdećim česticama i mekim rubom; što je bistrije, to je prozirnije – kroz
-//    vino se vide dno posude i vrh stalka – a sjajno ima oštar svijetli rub, svjetlo u vinu i odsjaje;
+//    vino se vidi dno posude – a sjajno ima oštar svijetli rub, svjetlo u vinu i odsjaje;
 //  · fluidnost: gusto vino se miče teže i sporije, s debljim rubom uz staklo; pri promjeni se čaša zavrti;
 //  · pjenušac: mjehurići se dižu u nizovima (broj nizova, veličina, trajnost), a pjena na površini je kratkotrajna
 //    (otočići koji nastaju i nestaju), ovratnik uz staklo ili obilna kapa.
@@ -275,20 +275,10 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     g.strokeStyle = css(rimC, ra);
     g.lineWidth = 3.2;
     g.stroke(bowl);
-    // kroz bistro vino se vidi staklo: vrh stalka u dnu posude, dno posude i odsjaj na stražnjoj stijenci
+    // kroz bistro vino se vidi staklo: dno posude i odsjaj na stražnjoj stijenci (bez šiljka stalka u vinu – vlasnik)
     if (see > 0.02) {
       const by = sh.bowlY;
-      const hd = Math.min(17, H * 0.5);
       const line = mixc(LIGHT, PENCIL, wt);
-      g.beginPath();
-      g.moveTo(-2.6, by + 1);
-      g.quadraticCurveTo(-3.1, by - hd * 0.45, 0, by - hd);
-      g.quadraticCurveTo(3.1, by - hd * 0.45, 2.6, by + 1);
-      g.fillStyle = `rgba(255,255,255,${(0.42 * see).toFixed(3)})`;
-      g.fill();
-      g.lineWidth = 1.3;
-      g.strokeStyle = css(line, 0.62 * see);
-      g.stroke();
       const ey = by - 5;
       const erx = hw(ey) * 0.9;
       g.beginPath();
