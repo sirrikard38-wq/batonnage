@@ -26,47 +26,12 @@ const TabsBlob = React.memo(function TabsBlob({ L, R, top, bot, amp, lead, fill 
 });
 
 /**
- * Nazivi kategorija s pozadinom od „tekućine” koja klizi razmjerno povlačenju stranica:
- * rastegne se za kretanjem, lagano se njiše, a pri brzom povlačenju iz nje iskoči par kapljica.
- * Gdje pozadina prelazi preko slova, ona postaju tamna (drugi sloj teksta, odrezan na pozadinu).
+ * Kapljica pod nazivima (zasebno): dva ruba na oprugama i kapljice; u svakoj sličici osvježava se samo ona, ne cijela
+ * traka naziva (21. 12.: Akademija je zapinjala jer se pri listanju cijela traka slagala iznova po nekoliko puta u
+ * sličici). Metu čita iz `getTgt`, a `setKick` daje roditelju funkciju koja petlju pokrene kad se meta pomakne.
  */
-export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; index: number; pos: PosChannel; onPick: (i: number) => void }) {
-  const pal = usePal();
-  const lines = useLines();
-  const [p, setP] = useState<number | null>(null);
-  const [box, setBox] = useState<{ x: number; w: number }[]>([]);
-  const ref = useRef<ScrollViewInstance>(null);
-  // rubovi: koliko je odskrolano i koliko je sadržaja, da se zna ima li još naziva lijevo ili desno
-  const [sx, setSx] = useState(0);
-  const [cw, setCw] = useState(0);
-  const [vw, setVw] = useState(0);
+const TabsLiquid = React.memo(function TabsLiquid({ getTgt, setKick, cw, fill, topRow }: { getTgt: () => { x: number; w: number } | null; setKick: (f: () => void) => void; cw: number; fill: string; topRow: React.ReactNode }) {
   const [fr, setFr] = useState<Frame | null>(null);
-  const tgt = useRef<{ x: number; w: number } | null>(null);
-  useEffect(() => pos.sub(setP), [pos]);
-
-  const at = Math.max(0, Math.min(labels.length - 1, p ?? index));
-  const i0 = Math.floor(at);
-  const f = at - i0;
-  const a = box[i0];
-  const b = box[Math.min(labels.length - 1, i0 + 1)] || a;
-  const x = a ? a.x + (b.x - a.x) * f : 0;
-  const w = a ? a.w + (b.w - a.w) * f : 0;
-  const ready = !!a;
-
-  // petlja tekućine radi samo dok se tekućina kreće; nova meta je ponovno pokrene
-  const kick = useRef<() => void>(() => {});
-  useEffect(() => {
-    tgt.current = ready ? { x, w } : null;
-    kick.current();
-  }, [ready, x, w]);
-
-  // redak naziva klizi istovremeno s pozadinom (odabrani naziv u sredini, koliko rubovi dopuštaju)
-  useEffect(() => {
-    if (!ready || !vw || !cw) return;
-    const want = Math.max(0, Math.min(cw - vw, x + w / 2 - vw / 2));
-    ref.current?.scrollTo({ x: want, animated: false });
-  }, [ready, x, w, vw, cw]);
-
   // tekućina: dva ruba na oprugama (prednji brži, stražnji kasni pa se kapljica rastegne)
   useEffect(() => {
     let raf = 0;
@@ -86,7 +51,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     const REST = [300, 14] as const;
     let running = false;
     const step = (now: number) => {
-      const tg = tgt.current;
+      const tg = getTgt();
       if (!tg) {
         running = false;
         return;
@@ -160,18 +125,104 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         setFr({ L: tL, R: tR, t: now / 1000, v: 0, tw: tg.w, drops: [] });
       }
     };
-    kick.current = () => {
+    const kick = () => {
       if (running) return;
       running = true;
       last = 0;
       raf = requestAnimationFrame(step);
     };
-    kick.current();
+    setKick(kick);
+    kick();
     return () => {
       cancelAnimationFrame(raf);
-      kick.current = () => {};
+      setKick(() => {});
     };
-  }, []);
+  }, [getTgt, setKick]);
+
+  // oblik kapljice u ovoj sličici
+  if (!fr || !cw) return null;
+  const stretch = Math.max(0, fr.R - fr.L - fr.tw);
+  const sq = Math.min(5, stretch * 0.12); // kad se rastegne, malo se stanji
+  const amp = 1 + Math.min(2.5, Math.abs(fr.v) / 200);
+  const lead = Math.max(-0.22, Math.min(0.22, fr.v / 2500));
+  return (
+    <>
+      <Svg pointerEvents="none" width={cw} height={TOTAL} style={{ position: 'absolute', top: 0, left: 0 }}>
+        <TabsBlob L={fr.L} R={fr.R} top={PT + sq / 2} bot={PT + H - sq / 2} amp={amp} lead={lead} fill={fill} />
+        {fr.drops.filter((d) => d.age >= 0).map((d, k) => (
+          <Circle key={k} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / DROP_LIFE) * 0.5)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / DROP_LIFE)} />
+        ))}
+      </Svg>
+      <View pointerEvents="none" style={{ position: 'absolute', top: PT, left: fr.L, width: Math.max(0, fr.R - fr.L), height: H, borderRadius: H / 2, overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', top: 0, left: -fr.L, flexDirection: 'row', gap: GAP }}>{topRow}</View>
+      </View>
+    </>
+  );
+});
+
+/**
+ * Nazivi kategorija s pozadinom od „tekućine” koja klizi razmjerno povlačenju stranica:
+ * rastegne se za kretanjem, lagano se njiše, a pri brzom povlačenju iz nje iskoči par kapljica.
+ * Gdje pozadina prelazi preko slova, ona postaju tamna (drugi sloj teksta, odrezan na pozadinu).
+ * Položaj stranica (svaki pomak prsta) ne slaže traku iznova: meta kapljice i pomak retka naziva računaju se izravno.
+ */
+export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; index: number; pos: PosChannel; onPick: (i: number) => void }) {
+  const pal = usePal();
+  const lines = useLines();
+  const [box, setBox] = useState<{ x: number; w: number }[]>([]);
+  const ref = useRef<ScrollViewInstance>(null);
+  // rubovi: koliko je odskrolano i koliko je sadržaja, da se zna ima li još naziva lijevo ili desno
+  // (sx se osvježi samo kad se promijeni jačina zamućenja ruba)
+  const [sx, setSx] = useState(0);
+  const [cw, setCw] = useState(0);
+  const [vw, setVw] = useState(0);
+  const tgt = useRef<{ x: number; w: number } | null>(null);
+  const kick = useRef<() => void>(() => {});
+  const live = useRef({ p: null as number | null, index, box: [] as { x: number; w: number }[], vw: 0, cw: 0, n: labels.length, sx: 0 });
+  const [getTgt] = useState(() => () => tgt.current);
+  const [setKick] = useState(() => (f: () => void) => {
+    kick.current = f;
+  });
+  // meta kapljice iz položaja stranica (ili odabrane) i pomak retka naziva (odabrani u sredini, koliko rubovi dopuštaju)
+  const [retarget] = useState(() => (force: boolean) => {
+    const s = live.current;
+    const at = Math.max(0, Math.min(s.n - 1, s.p ?? s.index));
+    const i0 = Math.floor(at);
+    const f = at - i0;
+    const a = s.box[i0];
+    if (!a) {
+      tgt.current = null;
+      return;
+    }
+    const b = s.box[Math.min(s.n - 1, i0 + 1)] || a;
+    const x = a.x + (b.x - a.x) * f;
+    const w = a.w + (b.w - a.w) * f;
+    const prev = tgt.current;
+    const moved = !prev || Math.abs(prev.x - x) > 0.01 || Math.abs(prev.w - w) > 0.01;
+    if (moved) {
+      tgt.current = { x, w };
+      kick.current();
+    }
+    if ((moved || force) && s.vw && s.cw) {
+      const want = Math.max(0, Math.min(s.cw - s.vw, x + w / 2 - s.vw / 2));
+      if (Math.abs(want - s.sx) > 0.5) {
+        s.sx = want;
+        ref.current?.scrollTo({ x: want, animated: false });
+      }
+    }
+  });
+  useEffect(
+    () =>
+      pos.sub((v) => {
+        live.current.p = v;
+        retarget(false);
+      }),
+    [pos, retarget],
+  );
+  useEffect(() => {
+    Object.assign(live.current, { index, box, vw, cw, n: labels.length });
+    retarget(true);
+  }, [index, box, vw, cw, labels.length, retarget]);
 
   // Dva retka naziva (donji s rubovima i dodirom, gornji tamnim slovima preko kapljice) slože se jednom:
   // dok kapljica klizi, po sličici se mijenjaju samo njezin oblik i izrez gornjeg retka.
@@ -210,28 +261,6 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     [labels, ink],
   );
 
-  // oblik kapljice u ovoj sličici
-  let liquid: React.ReactNode = null;
-  if (ready && fr && cw) {
-    const stretch = Math.max(0, fr.R - fr.L - fr.tw);
-    const sq = Math.min(5, stretch * 0.12); // kad se rastegne, malo se stanji
-    const amp = 1 + Math.min(2.5, Math.abs(fr.v) / 200);
-    const lead = Math.max(-0.22, Math.min(0.22, fr.v / 2500));
-    liquid = (
-      <>
-        <Svg pointerEvents="none" width={cw} height={TOTAL} style={{ position: 'absolute', top: 0, left: 0 }}>
-          <TabsBlob L={fr.L} R={fr.R} top={PT + sq / 2} bot={PT + H - sq / 2} amp={amp} lead={lead} fill={pal.sel} />
-          {fr.drops.filter((d) => d.age >= 0).map((d, k) => (
-            <Circle key={k} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / DROP_LIFE) * 0.5)} fill={pal.sel} fillOpacity={Math.max(0, 1 - d.age / DROP_LIFE)} />
-          ))}
-        </Svg>
-        <View pointerEvents="none" style={{ position: 'absolute', top: PT, left: fr.L, width: Math.max(0, fr.R - fr.L), height: H, borderRadius: H / 2, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', top: 0, left: -fr.L, flexDirection: 'row', gap: GAP }}>{topRow}</View>
-        </View>
-      </>
-    );
-  }
-
   return (
     <View onLayout={(e) => setVw(Math.round(e.nativeEvent.layout.width))}>
       <ScrollView
@@ -239,12 +268,16 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         horizontal
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSx(e.nativeEvent.contentOffset.x)}
+        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const x = e.nativeEvent.contentOffset.x;
+          live.current.sx = x;
+          if (edgeLevel(x) !== edgeLevel(sx) || (vw && cw && edgeLevel(cw - vw - x) !== edgeLevel(cw - vw - sx))) setSx(x);
+        }}
         onContentSizeChange={(cwNew) => setCw(Math.round(cwNew))}
       >
         <View style={{ paddingTop: PT, paddingBottom: PB }}>
           {baseRow}
-          {liquid}
+          <TabsLiquid getTgt={getTgt} setKick={setKick} cw={cw} fill={pal.sel} topRow={topRow} />
         </View>
       </ScrollView>
       {/* na rubu iza kojeg ima još naziva: zamućenje (isto kao u ostalim nizovima koji se listaju) */}
