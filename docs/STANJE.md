@@ -123,7 +123,15 @@ aplikaciju (napravljeno, `5b5447e`).
 | `473fac4` | **Popravak:** u novoj analizi bez stalka, dekanter, kristalni pehar i desertna crtali su tuđi oblik (pogrešna tablica u `bg/vino.ts`) – oblik sad dolazi iz same čaše (`kind` u `data/glasses.ts`, obavezan), desertna se crta prema svom crtežu; provjera `scripts/provjere/case-oblik.js`; Traži pozadina 20 % tamnija |
 | `7c902cb` | **Veličina slova** (Podrum → Postavke, iznad „Pristup pokretu”): crta s 5 točkica 0–20 % po 5, zadano +10 %, pamti se (`textScale`); svi `Text`/`TextInput` idu kroz `components/Txt.tsx` (fontSize, lineHeight, letterSpacing × faktor), mjerila širine (`lineWidth`, `fieldTextWidth`) i oblici oko teksta (StudyShapes, polja tražilice, kotačići, kružići, brojevi razina…) rastu s njim; detektor: 0 stvarnih nalaza na 33 scene × 0/5/10/15/20 × 320/390/430 |
 | `7a174c6` | Analiza: čaše 20 % veće (najviše 154, najmanje 101), isti odnos razmaka; pozadine Traži i stranica „vino” (nova/otvorena analiza, stranica vina) 15 % tamnije; pozadinska čaša je na vrhu već na 40 % i raste do 100 % mekom krivuljom na 50 % duljem putu; riječi kategorija u pozadini: gornje ~2 cm iznad ruba čaše (uvijek na zaslonu), donje na dnu, nikad u čaši; u pozadini svijetli četvrtina odabrane kategorije |
-| (ovaj) | **Listanje bez trzaja:** visina okvira stranica (Pager) uvijek iz stvarnog položaja listanja (prst, zastoj, dovršetak), dok je prst na zaslonu stranica se ne lijepi sama; svjetlo kategorije ne skoči natrag pri puštanju; pozadinska čaša i riječi kategorija vide se samo ispod crte vrha; donje riječi jednako daleko ispod čaše kao gornje iznad; sve riječi iste veličine, samo odabrana veća; provjera `scripts/provjere/slajdanje.js` |
+| `a12e8d4`, `a41f8f4` | **Listanje bez trzaja:** visina okvira stranica (Pager) uvijek iz stvarnog položaja listanja (prst, zastoj, dovršetak), dok je prst na zaslonu stranica se ne lijepi sama; svjetlo kategorije ne skoči natrag pri puštanju; pozadinska čaša i riječi kategorija vide se samo ispod crte vrha; donje riječi jednako daleko ispod čaše kao gornje iznad; sve riječi iste veličine, samo odabrana veća; provjera `scripts/provjere/slajdanje.js` |
+| `e571dc1` | **Veličina slova:** klizač s obrisima grozda od najmanjeg do najvećeg, pun grozd prati prst i raste razmjerno, pri puštanju sklizne na korak; povlačenje klizača i mjenjača ocjene ne pomiče kartice (`data-noswipe`) |
+| `cca7928` | Nova analiza: pozadinska čaša i riječi kategorija skriveni na vrhu; pojavljuju se (0 → 40 %) kad je ispod crte vrha otkrivena trećina zaslona, dalje do 100 % listanjem |
+| `ff1cfae` | Riječi kategorija (Vidno, Mirisno, Okusno, Zaključno) 15 % veće, odabrana 40 % veća i raste prema rubu zaslona (nikad u čašu); isto u pozadini |
+| `6d9e844`, `33736a6` | Pjenušava tema: 50 % više mjehurića, rađaju se 70 % češće, 10 % šanse da mjehurić izleti malo iznad okvira i pukne |
+| `74d2f81` | **Popravak listanja (vlasnik: „sve gdje ima slajdanje se poremetilo”):** okvir koji se lista (ScrollView, „magnetno” listanje) više ne mijenja visinu dok se lista – visok je kao najviša stranica, a razmjernu visinu dobiva omotač koji obrezuje; zaštita od lijepljenja dok prst stoji prati prst na razini prozora (najviše 2,5 s) |
+| `5d12e4f` | **Analiza – novo prelijevanje** (prototip „Prelijevanje suzama”, nova inačica): kapi izravno iz tekućine, sloj i suze tek nakon stvarnog njihanja, suze ishlape, greben curi i rasteže se, trag blijedi od početka, novi niz suza tek kad je prethodni nestao barem 60 % (`bg/kapi.ts`) |
+| `078b6de` | **Veličina slova 0–35 %** (po 5, zadano 10): kotačići (mjesto za vrijednost najviše ~38 % širine, natpisi se po potrebi smanje), razine na stranici vina (`useLevelFit`), u Podrumu prekidač Javno/Privatno ispod teksta uz velika slova na uskom zaslonu |
+| `c5a818c` | Akademija: traka s nazivima lekcija (`LessonTabs`) pri listanju više se ne slaže iznova u svakoj sličici – pomiče se samo meta kapljice i redak naziva, kapljica je zaseban dio |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -147,7 +155,11 @@ aplikaciju (napravljeno, `5b5447e`).
   navigacije odjednom).
 - **Listač stranica (`Pager` u `components/parts.tsx`):** stranica koja uđe u kadar a nije složena složi se
   odmah (`ensure`); `light` = lagane stranice se sve slože ubrzo nakon otvaranja (Škola); dodir na udaljenu
-  kategoriju tiho stane uz nju pa klizne jedan korak.
+  kategoriju tiho stane uz nju pa klizne jedan korak. Visina: okvir koji se lista (ScrollView s „magnetnim”
+  listanjem, CSS scroll-snap) na webu je visok kao najviša izmjerena stranica i **ne smije mijenjati veličinu dok se
+  lista** (na iPhoneu to remeti listanje – 21. 12.); razmjernu visinu (prema stvarnom položaju, `liveH`) dobiva
+  omotač s `overflow: hidden` oko njega, izravno na elementu. Dok je prst na zaslonu (praćeno na razini prozora),
+  stranica se ne lijepi sama za najbližu.
 - **Kviz:** `src/logic/quiz.ts`. Do kviz-dana 17. 12. 2026. stari raspored; od 18. 12. (`SWITCH`) sva pitanja
   idu u jednom stalnom krugu (`cycle()`), pet na dan, svaka vrsta ravnomjerno raspoređena. Dan kviza počinje u
   podne. Pitanja: 70 ručno pisanih, pitanja iz Škole (`data/svijet.ts`) i pitanja iz baze činjenica
@@ -291,7 +303,7 @@ za ispis svih pitanja).
 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json /tmp/snimke
 ```
 
-**Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Škola: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.)
+**Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Škola: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Provjerava i da okvir koji se lista ne mijenja veličinu dok se lista. Prst se oponaša u stranici (s isključenim scroll-snapom); prava gesta preko CDP-a (`Input.synthesizeScrollGesture`, dodir) u Chromiumu bez zaslona ne lista stranice ni stare inačice, pa nije mjerodavna.
 
 **Čaše u novoj analizi (obavezno nakon svake izmjene u `bg/wine.ts`, `bg/vino.ts`, `data/glasses.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/case-oblik.js <port>` na STRESS gradnji – klikne svih 10 čaša i provjeri da se svaka crta svojim oblikom (21. 12. su bez stalka, dekanter, kristal i desertna crtali tuđi oblik, a nijedan test to nije uhvatio). Svaka čaša u `data/glasses.ts` ima obavezan `kind` (oblik u pozadinama) – bez njega `tsc` ne prolazi.
 
