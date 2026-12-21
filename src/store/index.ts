@@ -303,12 +303,12 @@ type AppState = {
   /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
   podrumView: PodrumView;
   setPodrumView: (patch: Partial<PodrumView>) => void;
-  /** Oblik Akademije i kviza u Podrumu: jedan od parova ili „Slijepo kušanje” (zadano). */
+  /** Oblik Akademije i kviza u Podrumu: jedan od parova ili „Nasumično” (zadano). */
   podrumShape: PodrumShape;
   setPodrumShape: (s: ShapeId) => void;
-  /** Par za „Slijepo kušanje”: nasumičan pri svakom ulasku u aplikaciju (ne sprema se). */
+  /** Par za „Nasumično”: nasumičan pri svakom ulasku u aplikaciju (ne sprema se). */
   blindShape: ShapeId;
-  /** Dodir na „Slijepo kušanje”: odmah drugi par (različit od onoga koji se vidi). */
+  /** Dodir na „Nasumično”: odmah drugi par (različit od onoga koji se vidi). */
   blindTasting: () => void;
   setSearch: (patch: Partial<SearchState>) => void;
   /** Isprazni tražilicu: polja, predloške i kriterije. */

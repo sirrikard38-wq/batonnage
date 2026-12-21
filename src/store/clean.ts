@@ -134,7 +134,7 @@ export function cleanSaved(p: unknown): Obj {
   if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
   if ('podrumView' in p) put('podrumView', podrumView(p.podrumView));
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
-  // oblik Akademije i kviza: samo poznati par ili „Slijepo kušanje” (inače zadano); nasumični par se ne sprema
+  // oblik Akademije i kviza: samo poznati par ili „Nasumično” (inače zadano); nasumični par se ne sprema
   if ('podrumShape' in p && p.podrumShape !== 'blind' && !isShapeId(p.podrumShape)) delete out.podrumShape;
   delete out.blindShape;
   for (const k of ['scanPhoto', 'scanFor']) if (k in p && p[k] !== null && typeof p[k] !== 'string') out[k] = null;

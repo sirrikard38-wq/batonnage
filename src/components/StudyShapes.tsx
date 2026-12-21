@@ -12,7 +12,8 @@ import { LiquidPause } from './liquid';
 import { boxed, useFontsTick, useGold, usePal, usePlain, tint } from './ui';
 
 type Deco = { d: string; k: 'l' | 's' | 'ff' };
-type Shape = { w: number; h: number; d: string; deco: Deco[]; tc: [number, number]; fit: [number, number]; len: number };
+type Shape = { w: number; h: number; d: string; deco: Deco[]; tc: [number, number]; fit: [number, number]; len: number; rules?: boolean };
+// (rules: uz naslov s obje strane po dvije tanke crte, kao na etiketi boce)
 
 // ——— pomagala za crtanje (kao u prijedlogu) ———
 type Pt = [number, number];
@@ -112,7 +113,7 @@ function wax(): Shape {
 }
 function bottle(): Shape {
   const d = 'M5 2H182C192 2 195 16 204 16H218V14H226V36H223.4L223.4 39.5A1.6 1.6 0 0 1 220.2 39.5L220.2 36H218V34H215.6L215.6 37.6A1.5 1.5 0 0 1 212.6 37.6L212.6 34H209.4L209.4 35.8A1.3 1.3 0 0 1 206.8 35.8L206.8 34H204C195 34 192 48 182 48H5Q2 48 2 45V5Q2 2 5 2Z';
-  return { w: 228, h: 50, d, deco: [{ d: 'M218 16V34', k: 'l' }, { d: 'M196.5 8.5Q199.5 13 198 18.5Q196.6 24 199.2 28.5Q201 33 198 40', k: 'l' }, { d: 'M206 19.5H215', k: 'l' }], tc: [114, 26.5], fit: [144, 141], len: 550.48 };
+  return { w: 228, h: 50, d, deco: [{ d: 'M218 16V34', k: 'l' }, { d: 'M196.5 8.5Q199.5 13 198 18.5Q196.6 24 199.2 28.5Q201 33 198 40', k: 'l' }, { d: 'M206 19.5H215', k: 'l' }], tc: [114, 26.5], fit: [144, 141], len: 550.48, rules: true };
 }
 
 // 10 · natpisna ploča s „ušima” i medalja na vrpci s lovorom
@@ -259,6 +260,8 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const f1 = fitSize(S1, w1, sh.fit[0] - 2);
   const f2 = fitSize(S2, w2, sh.fit[1] - 2);
   const half = Math.min(sh.tc[0], sh.w - sh.tc[0]);
+  // crte uz naslov: koliko stane u širinu natpisa uz razmak do slova (najviše 22 px)
+  const ruleLen = sh.rules ? Math.min(22, Math.floor((sh.fit[0] - (w1 * f1) / S1) / 2 - RULE_GAP)) : 0;
   const fill = plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
   return (
     <Pressable
@@ -289,10 +292,29 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
         {glint !== null ? <Path d={sh.d} fill="none" stroke={mix(gold, '#FFFFFF', 0.55)} strokeWidth={2} strokeLinecap="round" opacity={0.85} strokeDasharray={[sh.len * 0.05, sh.len * 0.95]} strokeDashoffset={glint} /> : null}
       </Svg>
       <View pointerEvents="none" style={{ position: 'absolute', left: sh.tc[0] - half, width: 2 * half, top: sh.tc[1] - (LH1 + MT2 + LH2) / 2, alignItems: 'center' }}>
-        <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text }, NOWRAP]}>{title}</Text>
+        {sh.rules ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Rules len={ruleLen} color={gold} />
+            <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text, marginHorizontal: RULE_GAP }, NOWRAP]}>{title}</Text>
+            <Rules len={ruleLen} color={gold} />
+          </View>
+        ) : (
+          <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text }, NOWRAP]}>{title}</Text>
+        )}
         <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2, color: tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
       </View>
     </Pressable>
+  );
+}
+const RULE_GAP = 7;
+/** Dvije tanke usporedne crte (ukras etikete); prekratke se ne crtaju. */
+function Rules({ len, color }: { len: number; color: string }) {
+  if (len < 6) return null;
+  return (
+    <View style={{ width: len, gap: 2.5 }}>
+      <View style={{ height: 1, backgroundColor: color, opacity: 0.75 }} />
+      <View style={{ height: 1, backgroundColor: color, opacity: 0.75 }} />
+    </View>
   );
 }
 const TRANSITION = (Platform.OS === 'web' ? { transitionProperty: 'transform', transitionDuration: '0.14s', transitionTimingFunction: 'ease' } : {}) as object;

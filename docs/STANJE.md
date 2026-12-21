@@ -112,7 +112,7 @@ aplikaciju (napravljeno, `5b5447e`).
 | `0ff3a3a` | Podrum: broj bačvi razmjeran broju analiza (±30 % jednom po pokretanju), kratak podrum se ponavlja bez šava, nadogradnja samo dok se Podrum ne vidi, bez natpisa na bačvama |
 | `0993679` | Analiza: između čaša opet razmak; kap puže do ruba, visi, rastegne se u nit preko razmaka, pukne, padne u drugu čašu i sklizne u vino |
 | `61b548c` | Vinske suze samo gdje je vino stvarno smočilo stijenku (nagib, vrtnja); suha strana i mirno vino bez suza; greben, lukovi, spore noge s kapljicom |
-| `5b5447e` | Podrum: Akademija i Kviz u pet izabranih oblika (`StudyShapes.tsx`, `logic/podrumShape.ts`, `podrumShape` u spremištu); izbor u postavkama i Slijepo kušanje; zadano nasumično pri ulasku |
+| `5b5447e` | Podrum: Akademija i Kviz u pet izabranih oblika (`StudyShapes.tsx`, `logic/podrumShape.ts`, `podrumShape` u spremištu); izbor u postavkama i „Nasumično” (prije „Slijepo kušanje”); zadano nasumično pri ulasku; kod Voska i boce naslov kviza ima dvostruke crte kao etiketa |
 | `f7f7bd0` | Tema Pjenušavo: mjehurići u odabranoj ispuni, ~svaki 500. izleti ~1 cm i pukne (`pjena.tsx`) |
 | `6f865ad` | Vino u čaši jasno prati odgovore Vidnog (bistroća, obojenost, boja, refleksije, pjena, mjehurići) na bijeloj i tamnoj čaši (`WineLayers` u `drawWine`) |
 | `dcbdc5b` | Sitnice: 24 preklapanja/rezanja popravljeno; A6 (najdulji nazivi vina) djelomično – skraćuje se s … |

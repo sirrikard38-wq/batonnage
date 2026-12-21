@@ -70,7 +70,7 @@ function CellarTab() {
   };
   const setOutline = useApp((s) => s.setOutline);
   const quiz = useApp((s) => s.quiz);
-  // oblik Akademije i kviza: odabrani par ili (Slijepo kušanje) nasumični par ovog ulaska u aplikaciju
+  // oblik Akademije i kviza: odabrani par ili (Nasumično) nasumični par ovog ulaska u aplikaciju
   const shapePref = useApp((s) => s.podrumShape);
   const shape = useApp((s) => (s.podrumShape === 'blind' ? s.blindShape : s.podrumShape));
   const setShapePref = useApp((s) => s.setPodrumShape);
@@ -160,7 +160,7 @@ function CellarTab() {
             <Chip small label={t('outlineBlack')} accessibilityLabel={`${t('outline')}: ${t('outlineBlack')}`} on={outline === 'black'} onPress={() => setOutline('black')} />
           </Row>
         </View>
-        {/* oblik Akademije i kviza: pet parova ili Slijepo kušanje (nasumičan par; svaki dodir daje drugi) */}
+        {/* oblik Akademije i kviza: pet parova ili Nasumično (nasumičan par; svaki dodir daje drugi) */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('studyShape')}</H>
           {[SHAPE_IDS.slice(0, 3), SHAPE_IDS.slice(3)].map((row, i) => (

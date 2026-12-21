@@ -1,9 +1,9 @@
-// Oblik Sommelierske akademije i Dnevnog kviza u Podrumu: pet parova oblika ili „Slijepo kušanje”
-// (nasumičan par pri svakom ulasku u aplikaciju; svaki dodir na „Slijepo kušanje” daje drugi).
+// Oblik Sommelierske akademije i Dnevnog kviza u Podrumu: pet parova oblika ili „Nasumično”
+// (nasumičan par pri svakom ulasku u aplikaciju; svaki dodir na „Nasumično” daje drugi).
 
 export const SHAPE_IDS = ['label', 'oak', 'scroll', 'wax', 'tablet'] as const;
 export type ShapeId = (typeof SHAPE_IDS)[number];
-/** Izbor u postavkama: jedan od parova ili 'blind' (Slijepo kušanje – zadano). */
+/** Izbor u postavkama: jedan od parova ili 'blind' (Nasumično – zadano). */
 export type PodrumShape = ShapeId | 'blind';
 
 export const isShapeId = (x: unknown): x is ShapeId => typeof x === 'string' && (SHAPE_IDS as readonly string[]).includes(x);
