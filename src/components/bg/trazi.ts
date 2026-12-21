@@ -192,9 +192,12 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
   const sediment = Array.from({ length: 80 }, () => ({ x: (r() - 0.5) * 16, y: p.wine.shape.bowlY - 3 - r() * 6, vx: 0, vy: 0 }));
   let lastAng = 0;
   // crtanje crtom počinje kad se dođe na Traži, i ponovno samo nakon više od 10 s odsutnosti
-  let drawStart: number | null = null;
+  // (tijek se zbraja iz koraka stvarno nacrtanih sličica: dok kartice klize i pozadina miruje, crta ne preskače)
+  let elapsed = -1;
   let lastSeen = -Infinity;
   let filled = false;
+  let lastFill = -1;
+  let outlineLen = 0;
   return {
     draw(g, _w, _h, t, _tilt, dt) {
       const rollDeg = readFullRoll();
@@ -205,19 +208,20 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
       if (v === 'crta') {
         // čaša se nacrta jednom crtom i napuni kad se dođe na Traži, pa ostane; ponovno se crta samo ako se
         // na Traži vrati nakon više od 10 s (sličica s dt = 0 je priprema prije prvog dolaska, bez crtanja)
-        let elapsed: number;
         if (instant || dt >= 1) elapsed = LINE_S + FILL_S;
-        else if (dt === 0) elapsed = drawStart === null ? 0 : t - drawStart;
-        else {
-          if (drawStart === null || t - lastSeen > AWAY_S) drawStart = t;
+        else if (dt > 0) {
+          if (elapsed < 0 || t - lastSeen > AWAY_S) elapsed = 0;
+          else elapsed += Math.min(dt, 0.05);
           lastSeen = t;
-          elapsed = t - drawStart;
         }
-        draw = Math.min(1, elapsed / LINE_S);
-        fill = Math.max(0, Math.min(1, (elapsed - LINE_S) / FILL_S));
+        const e = Math.max(0, elapsed);
+        draw = Math.min(1, e / LINE_S);
+        // razina raste u sitnim koracima (1/80 – ne vidi se): kut do ruba računa se samo kad se razina promijeni
+        fill = Math.max(0, Math.min(1, Math.round(((e - LINE_S) / FILL_S) * 80) / 80));
         // dok se puni, razina raste; kad je puna, vino je slobodno (može malo iscuriti i ponovno se napuniti)
         if (fill < 1) {
-          setLevel(wine, LEVEL[kind] * fill);
+          if (fill !== lastFill) setLevel(wine, LEVEL[kind] * fill);
+          lastFill = fill;
           filled = false;
         } else if (!filled) {
           setLevel(wine, LEVEL[kind]);
@@ -243,8 +247,13 @@ function oneGlass(w: number, h: number, dpr: number, instant = false): Scene {
         path.lineTo(0, 0);
         path.moveTo(-s.fw, 0);
         path.lineTo(s.fw, 0);
-        g.setLineDash([1400]);
-        g.lineDashOffset = 1400 * (1 - draw);
+        // (crtkanje točno duljine obrisa: crta napreduje jednoliko kroz svih LINE_S sekundi)
+        if (!outlineLen) {
+          for (let i = 1; i < s.bowl.length; i++) outlineLen += Math.hypot(s.bowl[i][0] - s.bowl[i - 1][0], s.bowl[i][1] - s.bowl[i - 1][1]);
+          outlineLen += Math.abs(s.bowlY) + 2 * s.fw + 2;
+        }
+        g.setLineDash([outlineLen, outlineLen]);
+        g.lineDashOffset = outlineLen * (1 - draw);
         g.strokeStyle = GOLD(0.75);
         g.lineWidth = 1.4 / p.S;
         g.stroke(path);
