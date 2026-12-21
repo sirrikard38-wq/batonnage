@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { body, C, head, HEAD_FAMILY, mix } from '../theme';
-import { glassCardScene } from './bg/trazi';
+import { CARD_PAD, glassCardScene } from './bg/trazi';
 import { onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
 import { usePal } from './ui';
@@ -139,14 +139,16 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
     const cv = document.createElement('canvas');
     // (dvostruka gustoća: oštro i na iPhoneu, a platno ostaje malo)
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(width * dpr);
+    // (platno je s obje strane za CARD_PAD šire od karte: kad se par čaša okreće, ne smije se odrezati)
+    const cw = width + 2 * CARD_PAD;
+    cv.width = Math.round(cw * dpr);
     cv.height = Math.round(h * dpr);
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     cv.setAttribute('aria-hidden', 'true');
     el.appendChild(cv);
     const g = cv.getContext('2d');
     if (!g) return;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, CARD_PAD * dpr, 0);
     const scene = glassCardScene(width, glass, gap);
     el.setAttribute('data-glass', scene.kind + '/' + scene.wine);
     let drawn = 0;
@@ -197,7 +199,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
         <View style={{ height: glass + gap / 2 }} />
         {word(newLabel, true)}
       </Pressable>
-      <View ref={host} pointerEvents="none" style={{ position: 'absolute', top: LABEL, width, height: h }} />
+      <View ref={host} pointerEvents="none" style={{ position: 'absolute', top: LABEL, left: 40 - CARD_PAD, width: width + 2 * CARD_PAD, height: h }} />
     </View>
   );
 }

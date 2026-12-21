@@ -118,7 +118,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `dcbdc5b` | Sitnice: 24 preklapanja/rezanja popravljeno; A6 (najdulji nazivi vina) djelomično – skraćuje se s … |
 | `969a429`, `2787cf6` | Claude Code: `CLAUDE.md` (pravila štednje) i agenti u `.claude/agents/` – researcher, reviewer, developer (Haiku), developer-pro (Sonnet) |
 | `642c890`, `3b951e1` | Stres-test: brže sortiranje/filteri u Podrumu i Traži; Podrum bez znaka sortiranja |
-| `a0bf4b1` + (ovaj) | Nova analiza: čaša do pola dosadašnjeg (15 % + 85 % razmjerno); **nove vinske suze** (povezan sloj, obli lukovi, kapi 1 s nakon linije, brzina po kapi 1,3–2,2×) u svim čašama iz `bg/wine.ts` |
+| `a0bf4b1` + `368ff52` | Nova analiza: čaša do pola dosadašnjeg (15 % + 85 % razmjerno); **nove vinske suze** (povezan sloj, obli lukovi, kapi 1 s nakon linije, brzina po kapi 1,3–2,2×) u svim čašama iz `bg/wine.ts` |
+| (ovaj) | **Analiza – prelijevanje suzama** (prototip „Prelijevanje suzama”): vino iz gornje čaše kroz suze (povezan sloj, kapi prate zaobljenje, stijenka je granica), na rubu 60 % nit / 40 % kap, pad u luku; kad se gornja isprazni, par se okrene; vino s dubinom; platno karte s obje strane `CARD_PAD` šire |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -194,23 +195,20 @@ aplikaciju (napravljeno, `5b5447e`).
   mirno, valovi, talog, crta). Vino je u 3D (`wine3d`: tamnija jezgra, svjetliji rub, pojas refleksije, površina kao
   elipsa sa svijetlom crtom, odsjaj) u boji odabranog stila vina.
 - **Pješčani sat na Analizi (`components/bg/kapi.ts`, zove ga `glassCardScene` u `bg/trazi.ts`):** svaka čaša
-  ispuni svoju polovicu karte (stopa na dnu, rub uz sredinu) pa je između rubova prazan razmak (~25 px, oko 20 %
-  visine čaše; kao prije `c427141` – vlasnik, 20. 12.: „neka bude između čaša prostora”). Vino prelazi iz čaše u čašu
-  kao gust sirup, a „gravitacija” kapi je prema čaši koja se puni: iz ruba površine uz unutarnju stijenku izraste
-  jezičac – s one strane na koju je vino nagnuto (pri nagibu mobitela samo s te strane, nikad iz suhog dijela), a kad
-  miruje naizmjence s jedne pa druge – na vrhu se skupi kap, vrat se rasteže u potezima (napola gumen) i pukne, a kap
-  puže 1–1,8 px/s svojim hodom (zastane, ubrza, skrene, rastegne se) do ruba. Na rubu se prevali preko usne, visi i
-  naraste (1,8–3,2 s), pa se lijeno rastegne u tanku gumenu nit preko razmaka (2–6 s; vrat se stanji, kap se
-  izduži); nit pukne – gornji dio se kao guma trzne natrag na rub i upije, donji ostatak postane sitna kapljica – a
-  kap pada ubrzano (90 px/s², uz otpor zraka) ravno prema drugoj čaši, na istoj strani: udari u površinu vina
-  (spljošti se, sitni val, polako utone) ili u rub/stijenku (razmaže se, ostavi mokri trag i sklizne do vina).
-  Količina u čašama ide za putom kapi (zbroj je uvijek isti; mijenja se u skokovima od 0,2 %, jer svaka promjena u
-  `stepWine` iznova traži kut do ruba). Sav tijek kapi ide 1,3 × brže od izvornih mjera (`TEMPO`, 21. 12.); pola ciklusa traje oko 1,5–2,5 min, najviše 4 kapi odjednom (sitne kapljice od niti
-  se ne broje); prolazni val jezičac i kap samo zalije, a pri dugom drmanju smiju dulje ostati pod vinom, da sat ne
-  stane. Kap je uvijek na stijenci ili unutar obrisa svoje čaše, a u zraku samo u razmaku između rubova. Testna
-  gradnja: `window.__kapi()` (stanje s fazama `skuplja`, `vrat`, `puze`, `stapa`, `rub`, `nit`, `pada`, `utapa`,
-  razmak i rubovi u `geo`, udaljenost vina do ruba lijevo/desno u `doRuba`; uz `__kapiObrisi` i obrisi nacrtanih
-  oblika) i `__kapiBrzina` (ubrzani sat kapi).
+  ispuni svoju polovicu karte (stopa na dnu, rub uz sredinu), između rubova je prazan razmak (~25 px). Vino je uvijek
+  u gornjoj (okrenutoj) čaši i kroz 150 s prijeđe u donju **kroz vinske suze** (odobreni prototip `prelijevanje`):
+  na stijenci gornje čaše povezan sloj (od stijenke do stijenke, zaglađen, obli lukovi oko suza, prozirnost traga
+  ≥ 0,35), iz lukova stalno nastaju suze (prva 1 s nakon što se linija oblikuje), svaka svojom brzinom 1,3–2,2×; kap
+  raste na luku, ljepljivo klizi prema rubu i ostavlja nogu (trag = njezin put). Put prati zaobljenje čaše (meridijan:
+  isti udio poluširine na svakoj visini, uz malo vijuganja), stijenka je granica. Na usni ruba 60 % kapi visi pa se
+  rastegne u gumenu nit koja pukne (ostatak se trzne natrag), 40 % kratko visi i kapne; pad je ubrzan, u blagom luku
+  prema sredini, unutar otvora donje čaše; udar je krug na površini, ponekad sitni pljusak. Kad se gornja isprazni i
+  nema kapi u zraku, cijeli par se okrene za 180° (1,8 s, u sredini 0,58×; platno je zato `CARD_PAD` = 40 px šire
+  s obje strane), uloge se zamijene (`hourglass` zamijeni `wine` objekte čaša) i sve kreće ispočetka. Gornja čaša
+  ima `Wine.noWall` (suze vodi `kapi.ts`, prema rubu), donja zadržava mokru stijenku iz `wine.ts`. Vino je 3D
+  (`wine3d`, u okrenutoj čaši bez elipse plohe), uz stalno lagano njihanje (±4°) da sloj stalno nastaje; nagib i pokret
+  mobitela i dalje djeluju (`stepWine`). Testna gradnja: `window.__kapi()` (gore, okret, kapi s fazama i `hw`, `geo`,
+  `ms`) i `__kapiBrzina` (ubrzani sat; zadana brzina se ne mijenja).
 - **Vino u čaši (`components/bg/wine.ts`):** `stepWine` – nagib površine prati gravitaciju (opruga), a vodoravno
   ubrzanje mobitela (`readAccel()` u `logic/tilt.ts`, iz `DeviceMotionEvent.acceleration`; iPhone ima obrnute
   predznake) njiše vino u dvije osi (`sw`). Kutni zamah tog njihanja je vrtnja (`spin`): površina dobije vrtlog,

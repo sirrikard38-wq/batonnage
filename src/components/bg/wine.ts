@@ -218,6 +218,8 @@ export type Wine = {
   wall: Wall;
   /** Kakve su suze ovog vina (iz analize): broj, brzina (jedinice čaše/s), debljina i koliko dugo sloj ostaje (s). */
   tears: Tears;
+  /** Bez mokre stijenke (npr. gornja, okrenuta čaša pješčanog sata: tamo suze vodi `hourglass` u kapi.ts, prema rubu). */
+  noWall?: boolean;
 };
 
 export type Tears = { n: number; speed: number; width: number; hold: number };
@@ -385,6 +387,23 @@ export function wetWall(w: Wine, climb: number) {
     }
   }
   W.traces++;
+}
+
+/** Stijenka je opet suha (npr. čaša koja je bila izvor pa se okrenula i počinje se puniti). */
+export function resetWall(w: Wine) {
+  const W = w.wall;
+  W.lq.fill(NONE);
+  W.top.fill(NONE);
+  W.age.fill(0);
+  W.topS.fill(NONE);
+  W.aS.fill(0);
+  W.bump.fill(0);
+  W.sites.length = 0;
+  W.ripples.length = 0;
+  W.calm = 0;
+  W.dirty = false;
+  W.t = -1;
+  W.tick = 0;
 }
 
 /** Obične suze (kad analiza ne kaže drukčije). */
@@ -732,9 +751,11 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   g.save();
   g.clip(pathOf(s));
   // mokra stijenka: dokle je nacrtano vino došlo u svakom stupcu, sloj i suze (na staklu, u koordinatama čaše)
-  wallLevels(w.wall, X, top, n, ox, oy, ca, sa);
-  stepWall(w, t);
-  drawWall(g, w, fill, edge, scale, light);
+  if (!w.noWall) {
+    wallLevels(w.wall, X, top, n, ox, oy, ca, sa);
+    stepWall(w, t);
+    drawWall(g, w, fill, edge, scale, light);
+  }
   // ishodište na površini, os y prema stvarnom dolje
   g.translate(ox, oy);
   g.rotate(-w.ea);
