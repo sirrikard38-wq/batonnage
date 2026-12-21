@@ -58,7 +58,7 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 Oblici gumba Akademija + Kviz (artefakt „Akademija i kviz – 10 parova”, 20. 12.): vlasnik je izabrao parove 1 (Etiketa
 i ogrlica), 4 (Klada i hrastov list), 5 (Svitak i vrpca), 7 (Vosak i boca) i 10 (Ploča i medalja) – svih pet u
 postavkama Podruma, uz gumb koji svakim dodirom stavi drugi oblik; zadano je nasumičan par pri svakom ulasku u
-aplikaciju (u izradi).
+aplikaciju (napravljeno, `5b5447e`).
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
@@ -110,6 +110,13 @@ aplikaciju (u izradi).
 | `1619c2e` | Suton: bijela čaša putuje sa stranicom (crta se na platnu vrha) dok ne ode sa zaslona; tek onda se tiho pojavi tamna čaša u pozadini, i obratno |
 | `af359d9` | Analiza: listići loze rastu i pale se kroz ~3 s (od korijena prema vrhu); kapanje kreće s ruba vina; bilješke s 50 % ispune; vino brže prati nagib; pozadinska čaša 30 % manja; kategorije Sutona bliže sredini |
 | `0ff3a3a` | Podrum: broj bačvi razmjeran broju analiza (±30 % jednom po pokretanju), kratak podrum se ponavlja bez šava, nadogradnja samo dok se Podrum ne vidi, bez natpisa na bačvama |
+| `0993679` | Analiza: između čaša opet razmak; kap puže do ruba, visi, rastegne se u nit preko razmaka, pukne, padne u drugu čašu i sklizne u vino |
+| `61b548c` | Vinske suze samo gdje je vino stvarno smočilo stijenku (nagib, vrtnja); suha strana i mirno vino bez suza; greben, lukovi, spore noge s kapljicom |
+| `5b5447e` | Podrum: Akademija i Kviz u pet izabranih oblika (`StudyShapes.tsx`, `logic/podrumShape.ts`, `podrumShape` u spremištu); izbor u postavkama i Slijepo kušanje; zadano nasumično pri ulasku |
+| `f7f7bd0` | Tema Pjenušavo: mjehurići u odabranoj ispuni, ~svaki 500. izleti ~1 cm i pukne (`pjena.tsx`) |
+| `6f865ad` | Vino u čaši jasno prati odgovore Vidnog (bistroća, obojenost, boja, refleksije, pjena, mjehurići) na bijeloj i tamnoj čaši (`WineLayers` u `drawWine`) |
+| `dcbdc5b` | Sitnice: 24 preklapanja/rezanja popravljeno; A6 (najdulji nazivi vina) djelomično – skraćuje se s … |
+| `969a429`, `2787cf6` | Claude Code: `CLAUDE.md` (pravila štednje) i agenti u `.claude/agents/` – researcher, reviewer, developer (Haiku), developer-pro (Sonnet) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
