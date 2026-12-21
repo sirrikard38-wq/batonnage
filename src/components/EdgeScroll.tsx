@@ -18,6 +18,8 @@ function ensureCss() {
   // (prozirnost dolazi iz stila elementa – ovdje je samo njezin mekani prijelaz; „instant” = bez prijelaza)
   st.textContent =
     '[data-edgeblur]{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);transition:opacity .45s ease-out}' +
+    // dok kartice klize (data-sliding na <html>) zamućenje se ne računa – inače Safari pri pomaku zapinje
+    'html[data-sliding] [data-edgeblur]{-webkit-backdrop-filter:none;backdrop-filter:none}' +
     '[data-edgeblur][data-instant]{transition:none}' +
     side('l', 'to right') +
     side('r', 'to left') +
