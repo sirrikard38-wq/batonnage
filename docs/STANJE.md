@@ -37,8 +37,8 @@ Interaktivni prijedlozi (aplikacija se ne dira dok vlasnik ne odabere); kopije s
 - **„Bijela čaša”** (ime za referencu) — `docs/proposals/bijela-casa-suton.html`, artefakt „Otvoreno vino: Bijela
   čaša i Suton”: otvoreno vino i analiza na bijeloj pozadini; iza je čaša baš tog vina (boja, jačina boje, bistroća,
   mjehurići, suze) koja se gradi dok se ispunjava, najviše iz Vidnog. **Puna mjera vina je oko ¾ čaše, nikad do
-  ruba**: čaša kreće s pola mjere, a druga polovica se dolijeva u jednakim dijelovima prema broju pitanja na razini
-  (Početnik 8, Amater 19, Profesionalac 38). **Suze nastaju kao u pravoj čaši**: vino se pri vrtnji popne po
+  ruba** (od 21. 12. u novoj analizi najviše pola toga: na početku 15 %, ostalih 85 % u jednakim dijelovima prema
+  broju pitanja na razini – `lookFromAnswers` u `logic/wineLook.ts`). **Suze nastaju kao u pravoj čaši**: vino se pri vrtnji popne po
   stijenci, ostane tanak sloj, na njegovom rubu se skupe lukovi i iz njih polako cure noge (guste = rjeđe, deblje,
   spore; tanke = gušće, tanje, brze; bez suza = sloj se samo spusti) — ne kao kapljice po čaši.
 - **„Suton”** (radno ime, isti artefakt): bijela pozadina, naziv i slika na sredini, čaša u pozadini, u kutovima
@@ -117,6 +117,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `6f865ad` | Vino u čaši jasno prati odgovore Vidnog (bistroća, obojenost, boja, refleksije, pjena, mjehurići) na bijeloj i tamnoj čaši (`WineLayers` u `drawWine`) |
 | `dcbdc5b` | Sitnice: 24 preklapanja/rezanja popravljeno; A6 (najdulji nazivi vina) djelomično – skraćuje se s … |
 | `969a429`, `2787cf6` | Claude Code: `CLAUDE.md` (pravila štednje) i agenti u `.claude/agents/` – researcher, reviewer, developer (Haiku), developer-pro (Sonnet) |
+| `642c890`, `3b951e1` | Stres-test: brže sortiranje/filteri u Podrumu i Traži; Podrum bez znaka sortiranja |
+| `a0bf4b1` + (ovaj) | Nova analiza: čaša do pola dosadašnjeg (15 % + 85 % razmjerno); **nove vinske suze** (povezan sloj, obli lukovi, kapi 1 s nakon linije, brzina po kapi 1,3–2,2×) u svim čašama iz `bg/wine.ts` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -176,9 +178,13 @@ aplikaciju (napravljeno, `5b5447e`).
   odabrana jasnija i u svjetlu vina, prati `catShown`). Povlačenje po vrhu (≥ 40 px, |dx| > 1,5·|dy|, ne s rubova
   30 px; vrh je `data-noswipe` dok traje dodir): zdesna ulijevo = sljedeća kategorija u krug, slijeva udesno =
   prethodna; riječi stoje, svjetlo klizi.
-- **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
-  1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
-  (npr. čaša koja se puni u pješčanom satu).
+- **Vinske suze (`bg/wine.ts`, od 21. 12. model iz odobrenog prototipa „Vinske suze – prototip”,
+  `docs/proposals/vinske-suze-prototip.html`):** smočena stijenka po stupcima (`top[]`, najviša razina do koje je vino
+  stvarno došlo), sloj se polako povlači prema vinu; za crtanje je rub zaglađen (`smoothTop`: rupe i krajevi do stijenki
+  popunjeni susjedima, Gauss) – sloj je uvijek **jedna povezana cjelina od stijenke do stijenke**, bez šiljaka, bez
+  „V” loma pri njihanju, trag ne nestane (prozirnost ≥ 0,35) dok se ne povuče u vino. Lukovi = zbroj mekih izbočina oko
+  suza. Suze nastaju kad se vino smiri; **kapi krenu 1 s nakon što se linija oblikuje**; svaka kap ima svoju brzinu
+  1,3–2,2× (`spd`). Mjerilo prema poluširini čaše (/122). `wetWall()` = namjerni trag suza (čaša koja se puni).
 - **Pozadina Traži (`bg/trazi.ts`, oblici u `bg/wine.ts`):** pri otvaranju aplikacije bira se jedna od **svih 10 čaša** iz
   analize (`TRAZI_KINDS`, jednaka šansa, nikad ista dvaput zaredom; `?casa=<id iz data/glasses.ts>`), 10 % manja nego
   prije (`TRAZI_SCALE`, ostaje na sredini). Oblici koji nisu bili ručno nacrtani (iso, tulipan, bez stalka, dekanter,

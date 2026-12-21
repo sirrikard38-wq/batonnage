@@ -4,9 +4,8 @@
 // napuni. Kad je mobitel naopako (180°), iz čaše kapa: točno 15 kapljica u minuti, u nasumičnim trenucima
 // (svaka minuta ima svoj raspored), dokle god je mobitel naopako.
 // Vinske suze kao u pravoj čaši: staklo je mokro samo dokle je nacrtano vino stvarno došlo (nagib, valovi,
-// vrtnja). Kad se vino povuče, iznad njega ostane tanak sloj zalijepljen za staklo – ne miče se s vinom i nikad
-// se ne diže sam – koji se polako cijedi i suši; ostaje samo ponekad i samo na dijelovima stijenke, a iz njih s
-// gornjeg ruba cure tanke suze s kapljicom na dnu (vidi `Wall`).
+// vrtnja). Iznad vina ostane tanak, povezan sloj zalijepljen za staklo koji se polako povlači prema vinu; kad se
+// vino smiri, na njegovu gornjem rubu nastanu meki lukovi, a iz njih cure suze s kapljicom na dnu (vidi `Wall`).
 
 import { GLASSES } from '../../data/glasses';
 
@@ -224,38 +223,37 @@ export type Wine = {
 export type Tears = { n: number; speed: number; width: number; hold: number };
 
 // ——— Vinske suze ———
-// Kao u pravoj čaši (Marangonijev učinak): nakon vrtnje je staklo do visine do koje je vino došlo prevučeno tankim,
-// gotovo nevidljivim slojem. Na njegovu gornjem rubu se za sekundu-dvije skupi deblji vodoravni rub (greben), koji
-// se objesi u lukove („gotički prozori”); iz podnožja lukova narastu kapi koje lijeno kliznu natrag u vino kao suze
-// (uska prozirna pruga s okruglom kapljicom na dnu). Dok sloja ima, nastaju nove; greben se polako spušta i suši.
-// Stijenka se prati u stupcima preko cijele širine čaše, u koordinatama ČAŠE: sloj je zalijepljen za staklo, pa
-// ostaje na istom mjestu i kad se mobitel nagne (ne klizi s vinom). Za svaki stupac: vrh nacrtanog vina u toj
-// sličici, gornji rub mokrog dijela i vodostaj (najviše do kuda je vino stvarno došlo). Rub sloja nikad nije
-// iznad vodostaja i nikad se ne diže sam – samo vino koje dođe više podigne ga. Sloj ostaje samo ponekad i samo na
-// dijelovima stijenke (ostalo se osuši za manje od sekunde).
+// Kao u pravoj čaši (Marangonijev učinak): staklo je mokro do najviše razine do koje je vino stvarno došlo (po
+// stupcima, u koordinatama ČAŠE – sloj je zalijepljen za staklo, pa ostaje na mjestu i kad se mobitel nagne).
+// Sloj se polako povlači prema vinu. Za crtanje i suze koristi se zaglađen rub: rupe i krajevi do stijenki
+// popune se susjedima, pa Gaussovo zaglađivanje visine i prozirnosti – sloj je uvijek jedna povezana cjelina od
+// stijenke do stijenke, bez šiljaka, bez „V” loma pri njihanju i bez rupa; prozirnost traga ima donju granicu, pa
+// trag ne nestane dok se ne povuče u vino. Oko svake suze rub se meko spusti u luk (zbroj Gaussovih izbočina).
+// Suze nastaju tek kad se vino smiri, na mjestima gdje je sloj dovoljno iznad vina: kap raste na vrhu luka,
+// ljepljivo klizi (zastaje i kreće) i vuče blijedu nogu, a pri dnu napravi val. Svaka kap ima svoju brzinu;
+// kapi krenu otprilike sekundu nakon što se oblikuje linija suza (lukovi su gotovi baš tada).
 
 /** Koliko stupaca stijenke se prati (preko cijele širine čaše). */
-const COLS = 40;
+const COLS = 96;
 /** „Nema” (stupac bez vina ili bez sloja). */
 const NONE = 1e6;
-/** Koliko često sloj (i suze) ostane kad se vino povuče – samo ponekad; inače se stijenka brzo osuši. */
-const KEEP = 0.8;
-// koliko blizu ruba sloja vino mora biti da ga „dotiče” (jedinice čaše), i od koje visine se sloj uopće vidi (niži
-// trag je samo rub vina koji se njiše – bez toga bi oko površine uvijek bila „aura”)
-const TOUCH = 0.3;
-const SEEN0 = 4;
-// sloj se vidi tek kad se vino popelo bar toliko iznad razine koju bi imalo (mirno ili nagnuto) – sitni valovi i
-// preljev nakon nagiba ne ostavljaju ništa; do pune jačine za još nekoliko jedinica
-const REACH0 = 9;
-const REACH1 = 14;
+/** Zaglađivanje ruba sloja: σ u stupcima (oko 0,16 širine čaše) i jezgra do 3σ. */
+const SIG = 16;
+const KER = Float32Array.from({ length: 3 * SIG + 1 }, (_, j) => Math.exp(-(j * j) / (2 * SIG * SIG)));
+/** Poluširina posude u odobrenom prototipu (px): po njoj se duljine suza preslikavaju u jedinice čaše. */
+const PROTO_R = 122;
+/** Koliko se dugo vino mora smiriti (s) da se iz sloja oblikuje linija suza, i za koliko su lukovi gotovi. */
+const CALM0 = 0.4;
+const ARCH_T = 1.4;
 
-/**
- * Suza (noga): mjesto na staklu (sin i cos kuta oko čaše – uz rubove posude su zbog perspektive gušće i uže),
- * dubina luka, podnožje luka u ovoj sličici (x, y; `act` = ima ga), vrh kapljice (x, y; `off` = pomak u stranu
- * kad je čaša nagnuta), brzina, debljina, starost, koliko se dugo kapljica skuplja, koliko još stoji (zastane) i
- * kad se stopila s vinom (0 = još curi). `root` = podnožje (x) za provjeru u testnoj verziji.
- */
-type Leg = { s: number; c: number; d: number; act: boolean; root: number; fy: number; on: boolean; at: number; x: number; y: number; off: number; v: number; w: number; age: number; bead: number; stop: number; done: number };
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** Suza (kap s nogom): mjesto na grebenu (x0), faza (wait/grow/slide/cool), položaj i veličina kapi, brzina… */
+type Site = { x0: number; x: number; phase: 'wait' | 'grow' | 'slide' | 'cool'; wait: number; r: number; y: number; v: number; trailA: number; rmax: number; seed: number; spd: number; top: number; dead: boolean };
+type Ripple = { x: number; a: number };
+/** Svojstva suza (jedinice čaše): razmak, najmanja visina sloja, veličina kapi, brzina, trajanje sloja… */
+type Look = { lam: number; gapMin: number; rmax: number; vmax: number; life: number; depth: number; cool: number; recede: number; film: number; k: number };
 
 /** Mokra stijenka po stupcima preko čaše (jedinice čaše, y prema dolje). */
 export type Wall = {
@@ -263,54 +261,34 @@ export type Wall = {
   cx: Float32Array;
   dx: number;
   xm: number;
-  /** Poluširina posude na visini y (po jedinicu od ruba) – suze idu niz stijenku, pa se uz rubove pomiču prema sredini. */
+  /** Mjerilo (poluširina posude / poluširina u prototipu): sve duljine suza množe se njime. */
+  f: number;
+  /** Poluširina posude na visini y (po jedinicu od ruba). */
   rad: Float32Array;
   rimY: number;
+  bowlY: number;
   /** Vrh nacrtanog vina u stupcu u ovoj sličici (NONE: vina tu nema). */
   lq: Float32Array;
-  /** Gornji rub mokrog dijela (sloja) – nikad iznad vodostaja. */
+  /** Najviša razina do koje je vino došlo (NONE: stupac nikad nije bio mokar) i starost sloja u stupcu (s). */
   top: Float32Array;
-  /** Vodostaj: najviše do kuda je vino došlo otkad je stupac zadnji put bio suh. */
-  hw: Float32Array;
-  /** Koliko sloja još ima (1 svjež – 0 suho), sekunde otkad se vino povuklo i koliko sloj ondje traje (s). */
-  th: Float32Array;
-  left: Float32Array;
-  life: Float32Array;
-  /** Gornji rub sloja u trenutku kad se vino povuklo (odatle se sloj suši prema dolje). */
-  rel: Float32Array;
-  /** Razina mirnog vina u uspravnoj čaši (y čaše) i za koliko vina je izračunata. */
-  calmY: number;
-  calmA: number;
-  /**
-   * Trajanje sloja za ovu priliku (vrtnja, zapljuskivanje), po stupcima: kratko (osuši se) i dugo (ostane), i gdje
-   * ostane – 1–2 dijela (sredina, poluširina, mekoća) unutar pojasa stijenke na kojem se vino stvarno popelo iznad
-   * mirne razine (nikad drugdje).
-   */
-  qk: Float32Array;
-  lg: Float32Array;
-  pk: Float32Array;
-  /** Do kuda se sloj vidi (y čaše): mirna razina ili srednja površina sada, što je više – niže će vino opet poplaviti. */
-  ref: Float32Array;
-  /** Koliko se sloj u stupcu vidi u ovoj sličici (0 = nimalo; za provjeru u testnoj verziji). */
-  vis: Float32Array;
-  /** Gornji rub sloja (greben) za crtanje – zaglađen samo prema dolje, nikad iznad vodostaja; lukovi su ispod njega. */
-  edge: Float32Array;
-  /** Koliko dugo sloj ove prilike traje (s) – po tome se greben spušta. */
-  hold: number;
-  /** Ostaje li sloj ovaj put, traje li prilika i koliko se dugo već ništa ne vidi; vrti li se vino. */
-  keep: boolean;
-  on: boolean;
-  quiet: number;
-  spun: boolean;
-  /** Vrijeme zadnje sličice (s) i koliko je puta stijenka namjerno smočena (`wetWall`). */
+  age: Float32Array;
+  /** Zaglađen rub sloja i prozirnost sloja (za crtanje i suze), te radna polja zaglađivanja. */
+  topS: Float32Array;
+  aS: Float32Array;
+  fillT: Float32Array;
+  fillA: Float32Array;
+  /** Zbroj izbočina lukova oko suza po stupcima. */
+  bump: Float32Array;
+  p: Look;
+  sites: Site[];
+  ripples: Ripple[];
+  /** Koliko se dugo vino ne miče (s) i treba li nove suze (vino je stiglo više nego prije). */
+  calm: number;
+  dirty: boolean;
+  /** Vrijeme zadnje sličice (s), brojač sličica (zaglađivanje svaku drugu) i koliko je puta stijenka namjerno smočena. */
   t: number;
+  tick: number;
   traces: number;
-  /** Suze, s lijeva na desno. */
-  legs: Leg[];
-  /** Prijelaz boje sloja preko stijenke: složi se iznova tek kad se jačina negdje vidljivo promijeni. */
-  grad: CanvasGradient | null;
-  gradKey: string;
-  gradA: Float32Array;
 };
 
 const colOf = (W: Wall, x: number) => Math.max(0, Math.min(COLS - 1, Math.floor((x - W.cx[0]) / W.dx + 0.5)));
@@ -320,19 +298,31 @@ const radAt = (W: Wall, y: number) => {
   const i = Math.floor(f);
   return W.rad[i] + (W.rad[i + 1] - W.rad[i]) * (f - i);
 };
-const sm = (x: number) => {
-  const u = x < 0 ? 0 : x > 1 ? 1 : x;
-  return u * u * (3 - 2 * u);
+/** Je li točka unutar posude (malo od stijenke). */
+const insideAt = (W: Wall, x: number, y: number) => y < W.bowlY && Math.abs(x) < radAt(W, y) - 1.5 * W.f;
+/** Vrijednost po stupcima na mjestu x (linearno između stupaca). */
+const atCol = (W: Wall, a: Float32Array, x: number) => {
+  const f = Math.max(0, Math.min(COLS - 1, (x - W.cx[0]) / W.dx));
+  const j = Math.min(COLS - 2, Math.floor(f));
+  return a[j] + (a[j + 1] - a[j]) * (f - j);
 };
 
-/** Mjesta na stijenci odakle cure suze: prilično pravilno oko čaše (u bočnom pogledu uz rubove gušće). */
-function makeLegs(t: Tears): Leg[] {
-  const n = Math.max(7, Math.min(18, Math.round(5 + t.n * 0.9)));
-  const A = 1.32;
-  return Array.from({ length: n }, (_, i) => {
-    const a = -A + ((i + 0.5 + (Math.random() - 0.5) * 0.45) / n) * 2 * A;
-    return { s: Math.sin(a), c: Math.cos(a), d: 0.75 + Math.random() * 0.5, act: false, root: 0, fy: 0, on: false, at: 0, x: 0, y: 0, off: 0, v: t.speed, w: t.width, age: 0, bead: 1, stop: 0, done: 0 };
-  });
+/** Svojstva suza iz opisa suza (analiza): više i gušće suze, deblje kapi, sporije, dulje traju – kao jači alkohol. */
+function lookOf(t: Tears, f: number, p: Look) {
+  const nn = c01((t.n - 3) / 12);
+  const sl = c01((22 - t.speed) / 16);
+  const wd = c01((t.width - 0.9) / 1.9);
+  const hl = c01((t.hold - 6) / 14);
+  p.k = (nn + sl + wd + hl) / 4;
+  p.lam = mix(28, 11, nn) * f;
+  p.gapMin = mix(14, 8, nn) * f;
+  p.rmax = mix(1.8, 3.4, wd) * f;
+  p.vmax = mix(18, 5, sl) * f;
+  p.life = mix(14, 60, hl);
+  p.depth = mix(1.5, 4, wd) * f;
+  p.cool = mix(7, 2.2, nn);
+  p.recede = mix(0.9, 0.12, hl) * f;
+  p.film = mix(0.5, 1, wd);
 }
 
 function makeWall(s: GlassShape, t: Tears): Wall {
@@ -354,46 +344,10 @@ function makeWall(s: GlassShape, t: Tears): Wall {
     rad[k] = r;
   }
   const arr = (v: number) => new Float32Array(COLS).fill(v);
-  return { cx, dx, xm, rad, rimY: s.rimY, lq: arr(NONE), top: arr(NONE), hw: arr(NONE), th: arr(0), left: arr(0), life: arr(0.6), rel: arr(NONE), calmY: 0, calmA: -1, qk: arr(0.6), lg: arr(0.6), pk: new Float32Array(6), ref: arr(NONE), vis: arr(0), edge: arr(NONE), hold: t.hold, keep: false, on: false, quiet: 0, spun: false, t: -1, traces: 0, legs: makeLegs(t), grad: null, gradKey: '', gradA: arr(-1) };
-}
-
-/**
- * Nova prilika (vino se zavrtjelo ili zapljusnulo stijenku): ostaje li sloj ovaj put i gdje – na 1–2 široka dijela
- * stijenke mekih rubova traje `hold` sekundi (malo različito po stijenci); drugdje se osuši za manje od sekunde.
- */
-function newChance(W: Wall, t: Tears, sure = false, p = KEEP) {
-  let keep = sure || Math.random() < p;
-  // (testna verzija: provjera smije odrediti ostaje li sloj)
-  if (!sure && process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
-    const f = (window as unknown as { __suzeKeep?: boolean }).__suzeKeep;
-    if (typeof f === 'boolean') keep = f;
-  }
-  W.keep = keep;
-  W.hold = t.hold;
-  W.on = true;
-  W.quiet = 0;
-  // gdje ostane: 1–2 dijela pojasa koji je vino smočilo (rubovi meki) – sloj je djelomičan, ali kad ostane, vidi se
-  const K = W.pk;
-  K.fill(0);
-  if (keep) {
-    const two = Math.random() < 0.3;
-    for (let m = 0; m < (two ? 2 : 1); m++) {
-      K[3 * m] = two ? 0.12 + 0.45 * m + Math.random() * 0.3 : 0.3 + Math.random() * 0.4;
-      K[3 * m + 1] = (two ? 0.2 : 0.32) + Math.random() * 0.16;
-      K[3 * m + 2] = 0.08 + Math.random() * 0.06;
-    }
-  }
-  const ph = Math.random() * 6.28;
-  const fq = 5 + Math.random() * 6;
-  for (let j = 0; j < COLS; j++) {
-    const u = (j + 0.5) / COLS;
-    W.qk[j] = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(u * fq * 1.7 + ph));
-    W.lg[j] = t.hold * (0.8 + 0.4 * (0.5 + 0.5 * Math.sin(u * fq + ph)));
-    // (sloj koji se upravo stvara dobiva novo trajanje)
-    if (W.left[j] < 0.25) W.life[j] = W.qk[j];
-  }
-  // suze nastanu tek kad se greben skupi, i ne sve odjednom
-  for (const L of W.legs) if (!L.on) L.at = Math.max(L.at, W.t + 1.4 + Math.random() * 1.8);
+  const f = xm / PROTO_R;
+  const p: Look = { lam: 0, gapMin: 0, rmax: 0, vmax: 0, life: 0, depth: 0, cool: 0, recede: 0, film: 0, k: 0 };
+  lookOf(t, f, p);
+  return { cx, dx, xm, f, rad, rimY: s.rimY, bowlY: s.bowlY, lq: arr(NONE), top: arr(NONE), age: arr(0), topS: arr(NONE), aS: arr(0), fillT: arr(0), fillA: arr(0), bump: arr(0), p, sites: [], ripples: [], calm: 0, dirty: false, t: -1, tick: 0, traces: 0 };
 }
 
 /** Gdje bi bila površina uspravne čaše s ovoliko vina (y čaše). */
@@ -415,8 +369,6 @@ function levelOf(s: GlassShape, amount: number) {
 export function wetWall(w: Wine, climb: number) {
   if (w.gy < 0.3) return;
   const W = w.wall;
-  newChance(W, w.tears, true);
-  W.traces++;
   const ceil = levelOf(w.shape, w.full);
   const ph = Math.random() * 6.28;
   for (let j = 0; j < COLS; j++) {
@@ -424,52 +376,17 @@ export function wetWall(w: Wine, climb: number) {
     // površina (bez valova) na tom mjestu i blago nepravilan gornji rub traga – samo niže od zadane visine
     const ys = (w.c - x * w.gx) / w.gy;
     const up = Math.max(ceil, ys - climb);
-    const want = up + (ys - up) * 0.18 * (0.5 + 0.5 * Math.sin(j * 0.42 + ph));
-    if (want < W.top[j]) W.top[j] = want;
-    W.hw[j] = Math.min(W.hw[j], W.top[j]);
-    W.rel[j] = W.top[j];
-    W.th[j] = 1;
-    W.left[j] = 0.01;
+    const want = up + (ys - up) * 0.18 * (0.5 + 0.5 * Math.sin(j * 0.17 + ph));
+    if (Math.abs(x) >= radAt(W, want) - 1.5 * W.f) continue;
+    if (want < W.top[j]) {
+      if (W.top[j] >= NONE || want < W.top[j] - 3 * W.f) W.dirty = true;
+      W.top[j] = want;
+      W.age[j] = 0;
+    }
   }
-  // (namjerni trag: sloj ostane gdje se vino popelo iznad sadašnje razine)
-  W.calmA = -1;
-  lifeFor(W, w, true);
+  W.traces++;
 }
 
-/**
- * Koliko dugo sloj traje u stupcima koje vino sada dotiče (ili sve, `all`): dugo samo na odabranim dijelovima pojasa
- * na kojem je vodostaj bar 5 jedinica iznad mirne razine (i to više što se vino popelo više), drugdje se brzo osuši.
- */
-function lifeFor(W: Wall, w: Wine, all = false) {
-  if (Math.abs(W.calmA - w.amount) > 1e-6) {
-    W.calmA = w.amount;
-    W.calmY = levelOf(w.shape, w.amount);
-  }
-  // (pojas: gdje se vino popelo bar 5 jedinica i bar do petine najviše visine)
-  let most = 0;
-  for (let j = 0; j < COLS; j++) if (W.hw[j] < NONE) most = Math.max(most, W.calmY - W.hw[j]);
-  const lim = Math.max(REACH0, most * 0.2);
-  let a = -1;
-  let b = -1;
-  for (let j = 0; j < COLS; j++)
-    if (W.hw[j] < NONE && W.calmY - W.hw[j] > lim) {
-      if (a < 0) a = j;
-      b = j;
-    }
-  const K = W.pk;
-  for (let j = 0; j < COLS; j++) {
-    if (!all && !(W.lq[j] < NONE && W.lq[j] <= W.top[j] + TOUCH)) continue;
-    let m = 0;
-    if (W.keep && a >= 0 && j >= a && j <= b && W.hw[j] < NONE) {
-      const u = (j - a + 0.5) / (b - a + 1);
-      for (let q = 0; q < 2; q++) if (K[3 * q + 1] > 0) m = Math.max(m, sm((K[3 * q + 1] - Math.abs(u - K[3 * q])) / K[3 * q + 2]));
-      // (i to više što se vino ondje popelo više: mali zapljusak natrag na drugu stranu ne ostavi ništa)
-      const up = W.calmY - W.hw[j];
-      m *= sm((up - REACH0) / 5) * sm((up - 0.25 * most) / (0.25 * most + 1e-3));
-    }
-    W.life[j] = W.qk[j] + (W.lg[j] - W.qk[j]) * m;
-  }
-}
 /** Obične suze (kad analiza ne kaže drukčije). */
 export const TEARS: Tears = { n: 9, speed: 14, width: 1.4, hold: 8 };
 
@@ -478,7 +395,7 @@ export function setTears(w: Wine, t: Tears) {
   const o = w.tears;
   if (o.n === t.n && Math.abs(o.speed - t.speed) < 0.2 && Math.abs(o.width - t.width) < 0.05 && Math.abs(o.hold - t.hold) < 0.2) return;
   w.tears = t;
-  w.wall.legs = makeLegs(t);
+  lookOf(t, w.wall.f, w.wall.p);
 }
 
 /** Vino napunjeno do `level` (0–1 visine posude) dok je čaša uspravna. */
@@ -817,12 +734,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   // mokra stijenka: dokle je nacrtano vino došlo u svakom stupcu, sloj i suze (na staklu, u koordinatama čaše)
   wallLevels(w.wall, X, top, n, ox, oy, ca, sa);
   stepWall(w, t);
-  const drawn = drawWall(g, w, fill, edge, scale, light);
-  // (testna verzija: provjera prati vino, sloj i nacrtani rub sloja u svakoj sličici)
-  if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
-    const hook = (window as unknown as { __suze?: (w: Wine, g: CanvasRenderingContext2D, px: Float32Array, py: Float32Array, n: number) => void }).__suze;
-    if (hook) hook(w, g, PX, PY, drawn);
-  }
+  drawWall(g, w, fill, edge, scale, light);
   // ishodište na površini, os y prema stvarnom dolje
   g.translate(ox, oy);
   g.rotate(-w.ea);
@@ -901,131 +813,218 @@ function wallLevels(W: Wall, X: (i: number) => number, y: (i: number) => number,
   }
 }
 
-/** Koliko dugo trag suze ostane na staklu nakon što se kapljica stopi s vinom (s). */
-const TRAIL = 1.1;
+/** Rub sloja za crtanje i suze (zaglađen, bez rupa) i prozirnost sloja: vidi opis iznad. */
+function smoothTop(W: Wall) {
+  const { top, age, fillT, fillA, topS, aS } = W;
+  const life = W.p.life;
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < COLS; i++)
+    if (top[i] < NONE) {
+      if (first < 0) first = i;
+      last = i;
+    }
+  if (first < 0) {
+    topS.fill(NONE);
+    aS.fill(0);
+    return;
+  }
+  // rupe i krajevi do stijenki popune se susjedima (rupe linearno), prozirnost ima donju granicu 0,35
+  let prev = -1;
+  for (let i = first; i <= last; i++) {
+    if (top[i] >= NONE) continue;
+    fillT[i] = top[i];
+    fillA[i] = Math.max(0.35, 1 - age[i] / life);
+    for (let k = prev + 1; k < i && prev >= 0; k++) {
+      const u = (k - prev) / (i - prev);
+      fillT[k] = mix(top[prev], top[i], u);
+      fillA[k] = mix(fillA[prev], fillA[i], u);
+    }
+    prev = i;
+  }
+  for (let k = 0; k < first; k++) {
+    fillT[k] = fillT[first];
+    fillA[k] = fillA[first];
+  }
+  for (let k = last + 1; k < COLS; k++) {
+    fillT[k] = fillT[last];
+    fillA[k] = fillA[last];
+  }
+  for (let i = 0; i < COLS; i++) {
+    let sw = 0;
+    let sy = 0;
+    let sa = 0;
+    const a = Math.max(0, i - 3 * SIG);
+    const b = Math.min(COLS - 1, i + 3 * SIG);
+    for (let k = a; k <= b; k++) {
+      const w = KER[k > i ? k - i : i - k];
+      sw += w;
+      sy += w * fillT[k];
+      sa += w * fillA[k];
+    }
+    topS[i] = sy / sw;
+    aS[i] = sa / sw;
+  }
+}
+
+/** Izbočine lukova: oko svake suze rub se meko spusti (zbroj Gaussovih izbočina, σ = 0,32·razmak). */
+function bumps(W: Wall) {
+  const B = W.bump;
+  B.fill(0);
+  const sg = W.p.lam * 0.32;
+  for (const s of W.sites) {
+    if (s.dead) continue;
+    const c = colOf(W, s.x0);
+    const r = Math.ceil((3 * sg) / W.dx);
+    for (let j = Math.max(0, c - r); j <= Math.min(COLS - 1, c + r); j++) {
+      const d = (W.cx[j] - s.x0) / sg;
+      if (d > -3 && d < 3) B[j] += Math.exp(-d * d);
+    }
+  }
+}
+const archOf = (W: Wall) => W.p.depth * Math.min(1, W.calm / ARCH_T);
+/** Visina grebena (vrha luka) na mjestu x: zaglađen rub plus lukovi. */
+const ridgeAt = (W: Wall, x: number) => {
+  const tp = atCol(W, W.topS, x);
+  return tp >= NONE ? NONE : tp + archOf(W) * Math.min(1, atCol(W, W.bump, x));
+};
+const lqAt = (W: Wall, x: number) => W.lq[colOf(W, x)];
+const gapAt = (W: Wall, x: number) => {
+  const j = colOf(W, x);
+  return W.topS[j] >= NONE || W.lq[j] >= NONE ? 0 : W.lq[j] - W.topS[j];
+};
+
+/** Suze na mjestima gdje je sloj dovoljno iznad vina; svaka čeka 1–1,2 s (pravih) pa kreće, svaka svojom brzinom. */
+function makeSites(W: Wall) {
+  const p = W.p;
+  const S = W.sites;
+  let n = 0;
+  for (const s of S) if (s.phase === 'slide') S[n++] = s;
+  S.length = n;
+  let x = -W.xm;
+  while (x < W.xm) {
+    x += p.lam * (0.7 + Math.random() * 0.6);
+    if (gapAt(W, x) > p.gapMin && insideAt(W, x, atCol(W, W.topS, x) + p.gapMin) && !S.some((s) => Math.abs(s.x0 - x) < p.lam * 0.6)) {
+      const spd = Math.round(13 + Math.random() * 9) / 10;
+      S.push({ x0: x, x, phase: 'wait', wait: (1 + Math.random() * 0.2) * spd, r: 0, y: 0, v: 0, trailA: 0, rmax: 0, seed: Math.random() * 99, spd, top: 0, dead: false });
+    }
+  }
+  S.sort((a, b) => a.x0 - b.x0);
+  bumps(W);
+}
+
+function stepSite(W: Wall, w: Wine, s: Site, dt: number) {
+  const p = W.p;
+  const f = W.f;
+  const t = W.t;
+  if (s.dead) {
+    s.trailA = Math.max(0, s.trailA - dt * 0.5);
+    return;
+  }
+  if (s.phase === 'wait') {
+    s.wait -= dt;
+    if (s.wait <= 0) {
+      if (gapAt(W, s.x0) > p.gapMin && W.aS[colOf(W, s.x0)] > 0.2) {
+        s.phase = 'grow';
+        s.r = 0.3 * f;
+        s.x = s.x0;
+        s.rmax = p.rmax * (0.75 + Math.random() * 0.5);
+        s.trailA = 0;
+      } else s.dead = true;
+    }
+    return;
+  }
+  if (s.phase === 'grow') {
+    // kap se skuplja na vrhu luka (dno grebena) dok ne postane preteška
+    s.r += dt * mix(0.35, 0.6, p.k) * f * (0.6 + Math.random() * 0.8);
+    s.y = ridgeAt(W, s.x0) + s.r * 0.8;
+    s.x = s.x0;
+    if (s.r >= s.rmax) {
+      s.phase = 'slide';
+      s.v = 0;
+      s.top = s.y;
+    }
+    return;
+  }
+  if (s.phase === 'slide') {
+    // klizi lijeno, zastaje i kreće (ljepljivo), lagano vijuga; smjer prati težu (nagib)
+    const stick = 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.3 + s.seed) * 0.5 + 0.5 + 0.25 * Math.sin(t * 3.1 + s.seed * 2));
+    s.v += (p.vmax * (s.r / p.rmax) * stick - s.v) * Math.min(1, dt * 1.5);
+    s.y += s.v * dt * w.gy;
+    s.x += (Math.sin(t * 0.9 + s.seed) * 0.6 * f + w.gx * s.v * 0.6) * dt;
+    s.r = Math.max(0.9 * f, s.r - s.v * dt * 0.006);
+    s.trailA = Math.min(1, s.trailA + dt * 2);
+    const cy = lqAt(W, s.x);
+    if (!insideAt(W, s.x, s.y) || s.y + s.r >= cy - 0.5 * f) {
+      if (cy < NONE && W.ripples.length < 24) W.ripples.push({ x: s.x, a: 0 });
+      s.phase = 'cool';
+      s.wait = p.cool * (0.6 + Math.random() * 0.9);
+    }
+    return;
+  }
+  s.trailA = Math.max(0, s.trailA - dt * 0.45);
+  s.wait -= dt;
+  if (s.wait <= 0 && s.trailA < 0.05) {
+    s.phase = 'wait';
+    s.wait = 0;
+  }
+}
 
 /**
- * Mokra stijenka u ovoj sličici: vino koje dođe više smoči staklo (samo tako raste vodostaj); gdje se povuklo,
- * sloj ostane na staklu, cijedi se i suši; suze cure iz sloja prema vinu.
+ * Mokra stijenka u ovoj sličici: vino koje dođe više smoči staklo (samo tako raste najviša razina); sloj se polako
+ * povlači prema vinu; kad se vino smiri, u sloju se oblikuju lukovi i iz njih cure suze.
  */
 function stepWall(w: Wine, t: number) {
   const W = w.wall;
+  const p = W.p;
+  const f = W.f;
   const gap = W.t < 0 ? 0 : t - W.t;
   const dt = Math.max(0, Math.min(0.1, gap));
   W.t = t;
-  // dugo se nije crtalo (prazna čaša u pješčanom satu, skrivena stranica): sloj se u međuvremenu sušio
+  // dugo se nije crtalo (skrivena stranica): sloj se u međuvremenu povlačio, a suze su se izgubile
   const away = gap > 0.25 ? gap - dt : 0;
-  if (away > 0) for (const L of W.legs) L.on = false;
-  // svaka vrtnja je nova prilika da sloj ostane
-  if (w.spin > 0.3) {
-    if (!W.spun) {
-      W.spun = true;
-      newChance(W, w.tears);
-    }
-  } else if (w.spin < 0.12) W.spun = false;
-  // Cijeđenje: greben polako klizi niz staklo prema razini mirnog vina (isprva sporo, pa brže; do kraja prilike
-  // prijeđe oko dvije trećine puta) – svuda jednako, pa zadrži oblik; gdje sloja nestane, samo izblijedi.
-  // Brzina ne ovisi o tome gdje je vino sada: kad se čaša nagne, sloj ostaje na staklu.
-  if (Math.abs(W.calmA - w.amount) > 1e-6) {
-    W.calmA = w.amount;
-    W.calmY = levelOf(w.shape, w.amount);
+  if (away > 0) {
+    W.sites.length = 0;
+    W.ripples.length = 0;
+    W.dirty = true;
   }
-  // Sloj se vidi samo iznad mirne razine (i iznad srednje površine sada, ako je ondje više): niže je vino tek
-  // otišlo i opet će ga poplaviti – kad se čaša nagne na jednu stranu, na drugoj se zato ništa ne pojavi.
-  for (let j = 0; j < COLS; j++) W.ref[j] = w.gy > 0.05 ? Math.min(W.calmY, (w.c - W.cx[j] * w.gx) / w.gy) : W.calmY;
-  const v0 = w.tears.speed * 0.012;
-  let most = 0;
+  // vino je mirno kad se ne njiše, ne vrti i ne ljulja
+  const moving = Math.abs(w.ang.v) > 0.08 || w.spin > 0.04 || Math.abs(w.sw.vx) > 0.2 || Math.abs(w.sw.vz) > 0.2 || w.fast > 0.05 || w.slosh > 0.05;
+  W.calm = moving ? 0 : W.calm + dt;
+  const lq = W.lq;
+  const S = W.sites;
+  const ad = dt + away;
+  // smočena stijenka: najviša razina do koje je vino stvarno došlo, po stupcima
   for (let j = 0; j < COLS; j++) {
-    const lq = W.lq[j];
-    if (lq < NONE && lq <= W.top[j] + TOUCH) {
-      // vino je ovdje: staklo je mokro do njega
-      if (lq < W.top[j]) W.top[j] = lq;
-      W.th[j] = 1;
-      W.left[j] = 0;
-      W.rel[j] = W.top[j];
-    } else {
-      W.left[j] += dt + away;
-      const k = Math.min(1, W.left[j] / W.life[j]);
-      W.th[j] = k >= 1 ? 0 : 1 - k * k * k;
-      const kd = Math.min(1, W.left[j] / W.hold);
-      if (W.rel[j] < NONE) W.top[j] = Math.max(W.top[j] + v0 * dt, W.rel[j] + Math.max(0, W.calmY - W.rel[j]) * 0.7 * kd * Math.sqrt(kd));
-      if (lq < NONE) W.top[j] = Math.min(lq, W.top[j]);
-    }
-    if (lq >= NONE) continue;
-    // suho: mokro je samo ispod vina, a vodostaj kreće od njega
-    if (W.th[j] <= 0) W.top[j] = lq;
-    W.hw[j] = W.th[j] <= 0 ? lq : Math.min(W.hw[j], lq);
-    if (W.th[j] > 0.05 && Math.min(lq, W.ref[j]) - W.top[j] > most) most = Math.min(lq, W.ref[j]) - W.top[j];
-  }
-  // Zapljuskivanje (vino se popelo iznad mirne razine ili se povuklo i ostavilo vidljiv trag) je isto nova prilika –
-  // počinje čim se vino počne penjati, pa i sloj koji se stvara pri penjanju pripada njoj.
-  let rise = 0;
-  for (let j = 0; j < COLS; j++) if (W.lq[j] < NONE) rise = Math.max(rise, W.calmY - W.lq[j]);
-  if (most > REACH0 || rise > REACH0) {
-    W.quiet = 0;
-    if (!W.on) newChance(W, w.tears, false, 0.5);
-  } else if (W.on && (W.quiet += dt) > 0.8) W.on = false;
-  // gdje vino sada dotiče stijenku: koliko će sloj ondje trajati kad se povuče
-  if (W.on) lifeFor(W, w);
-  // Suze: samo kad sloj ostaje, iz podnožja lukova (kad se greben skupi). Kapljica se skupi, pa lijeno klizi niz
-  // staklo prema vinu – svaka svojom brzinom, ponekad malo zastane – i iza sebe ostavi tanak trag; kad se stopi s
-  // vinom, trag se brzo izgubi, a iz istog podnožja (dok sloja ima) poslije krene nova.
-  for (const L of W.legs) {
-    if (!L.on) {
-      if (!W.keep || !L.act || t < L.at) continue;
-      const j = colOf(W, L.root);
-      if (W.th[j] > 0.5 && W.life[j] > 2.5 && W.left[j] > 1.2 && W.lq[j] < NONE && Math.min(W.lq[j], W.ref[j]) - L.fy > 6) {
-        L.on = true;
-        L.age = 0;
-        L.done = 0;
-        L.stop = 0;
-        L.off = 0;
-        L.bead = 0.4 + Math.random() * 0.8;
-        L.x = L.root;
-        L.y = L.fy;
-        L.v = w.tears.speed * (0.3 + 0.45 * Math.random());
-        L.w = w.tears.width * (0.8 + 0.4 * Math.random());
-      }
-      continue;
-    }
-    if (L.done) {
-      if (t - L.done > TRAIL) {
-        L.on = false;
-        L.at = t + 0.4 + Math.random() * 2.2;
-      }
-      continue;
-    }
-    // podnožja više nema (sloj se ondje osušio) ili ga je vino opet dohvatilo: kapljica se razlije, bez traga
-    if (L.act && W.lq[colOf(W, L.root)] <= L.fy + 0.5) {
-      L.on = false;
-      L.at = t + 0.4 + Math.random() * 2.2;
-      continue;
-    }
-    if (!L.act) {
-      L.done = Math.max(t, 1e-3);
-      continue;
-    }
-    L.age += dt;
-    if (L.age < L.bead) {
-      // kapljica se skuplja u podnožju luka
-      L.x = L.root;
-      L.y = Math.max(L.y, L.fy);
-      continue;
-    }
-    // klizi prema stvarnom dolje, niz stijenku (uz rubove posude zato prema sredini); ponekad malo zastane
-    if (L.stop > 0) L.stop -= dt;
-    else if (L.age - L.bead > 0.6 && Math.random() < dt * 0.4) L.stop = 0.25 + Math.random() * 0.7;
-    const sp = L.stop > 0 ? 0 : L.v * Math.min(1, 0.25 + (L.age - L.bead) * 0.6);
-    L.y = Math.max(L.fy, L.y + sp * w.gy * dt);
-    L.off += sp * w.gx * dt;
-    L.x = radAt(W, L.y) * L.s + L.off;
-    // stigla do vina (ili se sloj ondje osušio): stopi se, bez pljuska
-    const jc = colOf(W, L.x);
-    if (W.lq[jc] >= NONE || L.y >= W.lq[jc] - 0.4 || W.th[jc] < 0.02) {
-      L.done = Math.max(t, 1e-3);
-      if (W.lq[jc] < NONE) L.y = Math.min(L.y, W.lq[jc]);
+    const cy = lq[j];
+    if (cy >= NONE || !insideAt(W, W.cx[j], cy)) continue;
+    if (cy < W.top[j] - 0.4 * f) {
+      if (W.top[j] >= NONE || cy < W.top[j] - 3 * f) W.dirty = true;
+      W.top[j] = cy;
+      W.age[j] = 0;
+      for (const s of S) if (Math.abs(s.x - W.cx[j]) < W.dx * 2) s.dead = true;
+    } else if (W.top[j] < NONE) {
+      W.age[j] += ad;
+      // sloj se polako povlači prema vinu (brže kad je star)
+      W.top[j] = Math.min(cy - f, W.top[j] + p.recede * ad * (1 + W.age[j] / p.life));
     }
   }
+  let n = 0;
+  for (const s of S) if (!s.dead || s.trailA > 0.02) S[n++] = s;
+  S.length = n;
+  // (zaglađivanje svaku drugu sličicu; i prije nastanka suza, da se temelje na svježem rubu sloja)
+  if ((W.tick++ & 1) === 0 || away > 0 || (W.dirty && W.calm > CALM0)) {
+    smoothTop(W);
+    bumps(W);
+  }
+  if (W.dirty && W.calm > CALM0) {
+    makeSites(W);
+    W.dirty = false;
+  }
+  for (const s of S) stepSite(W, w, s, dt * s.spd);
+  n = 0;
+  for (const r of W.ripples) if ((r.a += dt) < 0.7) W.ripples[n++] = r;
+  W.ripples.length = n;
 }
 
 // boja iz „rgba(r,g,b,a)” (zadnje pročitane se pamte – iste se crtaju u svakoj sličici)
@@ -1040,163 +1039,32 @@ function rgbaOf(s: string): [number, number, number, number] {
   }
   return v;
 }
-// po stupcima: gornji rub prije zaglađivanja, jačina sloja (i zaglađena – bez pruga, a rubovi dijelova meki),
-// koliko se skupio greben i koliko su se razvili lukovi; greben i lukovi gušće uzorkovani (SUB točaka po stupcu);
-// podnožja lukova (x, dubina) s lijeva na desno
-const TOPS = new Float32Array(COLS);
-const SHOW = new Float32Array(COLS);
-const SOFT = new Float32Array(COLS);
-const FL = new Float32Array(COLS);
-const RID = new Float32Array(COLS);
-const ARCH = new Float32Array(COLS);
-const SUB = 4;
-const PX = new Float32Array(COLS * SUB * 2);
-const PY = new Float32Array(COLS * SUB * 2);
-const FX = new Float32Array(32);
-const FD = new Float32Array(32);
-// koliko se vide (dio jačine boje): sloj, greben (pojas iznad lukova i njegov gornji rub), lukovi, trag suze,
-// kapljica, njen gušći donji dio i sjaj – na tamnom i na bijelom
-const A_FILM = [0.045, 0.06];
-const A_BAND = [0.09, 0.1];
-const A_RIDGE = [0.34, 0.3];
-const A_ARCH = [0.34, 0.3];
-const A_LEG = [0.46, 0.52];
-const A_DROP = [0.55, 0.62];
-const A_DEEP = 0.3;
-const A_SHINE = 0.8;
+// radna polja crtanja: vrh vina po stupcima (s popunjenim rupama), greben i prozirnost sloja
+const CYD = new Float32Array(COLS);
+const RDG = new Float32Array(COLS);
+const RAL = new Float32Array(COLS);
 
 /**
- * Sloj na stijenci (g je na čaši, koordinate čaše): gotovo nevidljiv proziran sloj od grebena do vina; kad se vino
- * povuče, na gornjem rubu se skupi greben (malo tamniji pojas) koji se objesi u lukove, a iz podnožja lukova cure
- * suze – uska prozirna pruga s okruglom, sjajnom kapljicom na dnu. Sve je uvijek ispod vodostaja (greben se
- * zaglađuje i spušta samo prema dolje, lukovi i suze su ispod njega). Na bijeloj posudi u boji vina, na tamnoj u
- * svjetlijoj boji ruba (odsjaj). Vraća koliko točaka grebena i lukova je u PX/PY (za provjeru u testnoj verziji).
+ * Sloj na stijenci (g je na čaši, koordinate čaše): jedna povezana proziran cjelina od stijenke do stijenke, od
+ * grebena do vina; na vrhu tanka crta grebena s lukovima (blijedi gdje se sloj spaja s vinom), a iz lukova cure
+ * suze – kap s blijedom nogom. Na bijeloj posudi u boji vina, na tamnoj u svjetlijoj boji ruba (odsjaj).
  */
-function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, scale: number, light: number): number {
+function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: string, scale: number, light: number) {
   const W = w.wall;
-  const E = W.edge;
+  const p = W.p;
+  const f = W.f;
   const lq = W.lq;
-  const legs = W.legs;
-  let j0 = -1;
-  let j1 = -1;
-  for (let j = 0; j < COLS; j++) {
-    TOPS[j] = lq[j] < NONE && W.th[j] > 0.02 && W.top[j] < lq[j] ? W.top[j] : lq[j];
-    // (sloj se vidi samo do mirne razine – vidi `ref`)
-    FL[j] = lq[j] < NONE ? Math.min(lq[j], W.ref[j]) : NONE;
-    W.vis[j] = 0;
-    if (lq[j] < NONE) {
-      if (j0 < 0) j0 = j;
-      j1 = j;
-    }
-  }
-  for (const L of legs) L.act = false;
-  if (j0 < 0) return 0;
-  // gornji rub bez oštrih vrhova (zaglađen preko susjeda samo prema dolje – nikad iznad vodostaja)
   let any = false;
   for (let j = 0; j < COLS; j++) {
-    if (lq[j] >= NONE) {
-      E[j] = NONE;
-      SHOW[j] = 0;
-      continue;
-    }
-    let sum = 3 * TOPS[j];
-    for (let m = 1; m <= 2; m++) sum += (3 - m) * (TOPS[Math.max(j0, j - m)] + TOPS[Math.min(j1, j + m)]);
-    E[j] = Math.min(lq[j], Math.max(TOPS[j], sum / 9));
-    // (koliko se vino ovdje popelo iznad razine, a sloj još nije posve spušten)
-    SHOW[j] = W.th[j] * sm((W.ref[j] - W.hw[j] - REACH0) / (REACH1 - REACH0)) * sm((FL[j] - E[j] - 1) / 3);
+    CYD[j] = lq[j];
+    if (lq[j] < NONE) any = true;
   }
-  let rs = 0;
-  let rw = 0;
-  for (let j = 0; j < COLS; j++) {
-    let sum = 0;
-    for (let m = -3; m <= 3; m++) sum += SHOW[Math.max(0, Math.min(COLS - 1, j + m))] * (4 - Math.abs(m));
-    // (zaglađeno preko susjeda: bez pruga, a prema rubu dijela sloj postupno blijedi)
-    const b = sum / 16;
-    SOFT[j] = b * b;
-    if (SOFT[j] > 0.01) any = true;
-    // greben se skupi u sekundi-dvije nakon što se vino povuče, a lukovi malo poslije – samo gdje sloj ostaje
-    const keep = W.keep && W.life[j] > 2 ? 1 : 0;
-    RID[j] = keep * sm((W.left[j] - 0.2) / 1.1);
-    ARCH[j] = keep * sm((W.life[j] - 1.5) / 2) * sm((W.left[j] - 0.6) / 1.4);
-    rs += RID[j] * SOFT[j];
-    rw += SOFT[j];
-  }
-  if (!any) return 0;
-  const rid = rw > 0 ? rs / rw : 0;
-  // crta se samo dio stijenke na kojem sloja ima (uz jedan stupac sa svake strane)
-  let ja = j1;
-  let jb = j0;
-  for (let j = j0; j <= j1; j++)
-    if (SOFT[j] > 0.004) {
-      if (j < ja) ja = j;
-      jb = j;
-    }
-  ja = Math.max(j0, ja - 1);
-  jb = Math.min(j1, jb + 1);
-  for (let j = ja; j <= jb; j++) if (FL[j] - E[j] > 0.3) W.vis[j] = SOFT[j];
-  // vrijednost po stupcima na mjestu x (linearno između stupaca)
-  const at = (a: Float32Array, x: number) => {
-    const f = Math.max(ja, Math.min(jb, (x - W.cx[0]) / W.dx));
-    const j = Math.min(jb, Math.floor(f));
-    const jn = Math.min(jb, j + 1);
-    return a[j] + (a[jn] - a[j]) * (f - j);
-  };
-  // podnožja lukova (odakle cure suze): na grebenu, prilično pravilno oko čaše; luk je to dublji što je razmak veći
-  const nom = (2 * W.xm) / legs.length;
-  let nf = 0;
-  for (const L of legs) {
-    const x = radAt(W, E[colOf(W, W.xm * L.s)]) * L.s;
-    const j = colOf(W, x);
-    if (j < ja || j > jb || SOFT[j] < 0.05 || FL[j] - E[j] < SEEN0) continue;
-    L.act = true;
-    L.root = x;
-    FX[nf++] = x;
-  }
-  let k = 0;
-  for (const L of legs) {
-    if (!L.act) continue;
-    const gap = Math.min(nom * 1.6, ((k + 1 < nf ? FX[k + 1] : FX[k] + nom) - (k > 0 ? FX[k - 1] : FX[k] - nom)) / 2);
-    const e = at(E, L.root);
-    const l = at(FL, L.root);
-    const d = at(ARCH, L.root) * Math.max(0, Math.min(gap * (0.45 + 0.45 * L.d), (l - e) * 0.4, 7));
-    // (podnožje je na stijenci na svojoj visini – uz rubove posude malo bliže sredini)
-    L.root = radAt(W, e + d) * L.s;
-    L.fy = Math.min(at(FL, L.root) - 1, at(E, L.root) + d);
-    FX[k] = L.root;
-    FD[k] = Math.max(0, L.fy - at(E, L.root));
-    k++;
-  }
-  // greben (PY) i lukovi ispod njega (PY + np) gusto uzorkovani
-  let np = 0;
-  const x0 = W.cx[ja];
-  const span = W.cx[jb] - x0;
-  const nn = Math.max(2, Math.round((jb - ja) * SUB) + 1);
-  const half = nn;
-  k = 0;
-  for (let i = 0; i < nn; i++) {
-    const x = x0 + (span * i) / (nn - 1);
-    const e = at(E, x);
-    const l = at(FL, x);
-    let a = e;
-    while (k < nf - 1 && FX[k + 1] <= x) k++;
-    if (nf > 1 && x >= FX[k] && k < nf - 1) {
-      const wd = FX[k + 1] - FX[k];
-      if (wd > 0.3 && wd < nom * 2.2) {
-        const s = (x - FX[k]) / wd;
-        const u = Math.abs(2 * s - 1);
-        // luk kao gotički prozor: uz podnožja okomito, na vrhu (dotiče greben) blago zašiljen
-        const p = 1 - Math.sqrt(Math.max(0, 1 - Math.pow(u, 1.3)));
-        a = e + (FD[k] + (FD[k + 1] - FD[k]) * s) * p;
-      }
-    }
-    PX[np] = x;
-    PY[np] = e;
-    PX[half + np] = x;
-    PY[half + np] = Math.max(PY[np], Math.min(l - 0.6, a));
-    np++;
-  }
+  if (!any || W.topS[0] >= NONE) return;
+  // (stupci bez nacrtanog vina dobiju vrijednost susjeda)
+  for (let j = 1; j < COLS; j++) if (CYD[j] >= NONE) CYD[j] = CYD[j - 1];
+  for (let j = COLS - 2; j >= 0; j--) if (CYD[j] >= NONE) CYD[j] = CYD[j + 1];
   // boja: na bijelom boja vina, na tamnom svjetlija boja ruba (odsjaj); blijeda vina na bijelom malo jače
-  const [r1, g1, b1, a1] = rgbaOf(fill);
+  const [r1, g1, b1] = rgbaOf(fill);
   const [r2, g2, b2] = rgbaOf(edge);
   const lr = r2 + (255 - r2) * 0.45;
   const lg = g2 + (255 - g2) * 0.45;
@@ -1204,135 +1072,99 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
   const R = Math.round(lr + (r1 - lr) * light);
   const G = Math.round(lg + (g1 - lg) * light);
   const B = Math.round(lb + (b1 - lb) * light);
-  const boost = 1 + light * 2 * Math.max(0, (0.3 * R + 0.59 * G + 0.11 * B) / 255 - 0.45);
-  const li = light > 0.5 ? 1 : 0;
-  const a0 = Math.max(0.6, a1);
+  const boost = (1 + light * 2 * Math.max(0, (0.3 * R + 0.59 * G + 0.11 * B) / 255 - 0.45)) * (1 + light * 0.4);
   const pre = `rgba(${R},${G},${B},`;
-  const key = pre + ja + ',' + jb;
-  let fresh = key !== W.gradKey || !W.grad;
-  if (!fresh) for (let j = ja; j <= jb && !fresh; j += 2) fresh = Math.abs(W.gradA[j] - a0 * SOFT[j]) > 0.008;
-  if (fresh) {
-    const gn = g.createLinearGradient(W.cx[ja], 0, W.cx[jb] + 1e-3, 0);
-    for (let j = ja; ; j = Math.min(jb, j + 2)) {
-      W.gradA[j] = a0 * SOFT[j];
-      gn.addColorStop((j - ja) / Math.max(1, jb - ja), pre + W.gradA[j].toFixed(3) + ')');
-      if (j === jb) break;
-    }
-    W.grad = gn;
-    W.gradKey = key;
+  const solid = pre + '1)';
+  const ar = archOf(W);
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  let am = 0;
+  for (let j = 0; j < COLS; j++) {
+    const cy = CYD[j];
+    const ry = Math.min(W.topS[j] + ar * Math.min(1, W.bump[j]), cy - 0.3 * f);
+    RDG[j] = ry;
+    RAL[j] = W.aS[j] * p.film * Math.min(1, (cy - ry) / (6 * f));
+    am += RAL[j];
+    if (ry < y0) y0 = ry;
+    if (cy > y1) y1 = cy;
   }
-  const gr = W.grad as CanvasGradient;
+  am /= COLS;
+  y1 = Math.min(y1, W.bowlY);
   g.save();
-  g.fillStyle = gr;
-  g.strokeStyle = gr;
   g.lineJoin = 'round';
-  // gotovo nevidljiv sloj od grebena do vina
-  g.globalAlpha = Math.min(1, A_FILM[li] * boost);
-  g.beginPath();
-  g.moveTo(PX[0], PY[0]);
-  for (let i = 1; i < np; i++) g.lineTo(PX[i], PY[i]);
-  // (donji rub je pod vinom – dovoljna je svaka druga točka)
-  for (let j = jb; j >= ja; j -= j > ja + 1 ? 2 : 1) g.lineTo(W.cx[j], Math.max(E[j], lq[j] <= W.ref[j] ? lq[j] + 1.2 : W.ref[j]));
-  g.closePath();
-  g.fill();
-  if (rid > 0.01) {
-    // greben: deblji pojas iznad lukova (između gornjeg ruba i lukova)
-    g.globalAlpha = Math.min(1, A_BAND[li] * boost * rid);
+  g.lineCap = 'round';
+  // sloj na staklu (jedva vidljiv): od grebena do vina, jedna cjelina
+  if (y1 > y0 + 0.5) {
     g.beginPath();
-    g.moveTo(PX[0], PY[0]);
-    for (let i = 1; i < np; i++) g.lineTo(PX[i], PY[i]);
-    for (let i = np - 1; i >= 0; i--) g.lineTo(PX[i], PY[half + i]);
+    for (let j = 0; j < COLS; j++) (j ? g.lineTo : g.moveTo).call(g, W.cx[j], RDG[j]);
+    for (let j = COLS - 1; j >= 0; j--) g.lineTo(W.cx[j], CYD[j]);
     g.closePath();
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    gr.addColorStop(0, pre + Math.min(1, 0.13 * am * boost).toFixed(3) + ')');
+    gr.addColorStop(0.2, pre + Math.min(1, 0.05 * am * boost).toFixed(3) + ')');
+    gr.addColorStop(1, pre + Math.min(1, 0.09 * am * boost).toFixed(3) + ')');
+    g.fillStyle = gr;
     g.fill();
-    // gornji rub grebena (mekša crta) i lukovi (tanja, jasnija) – samo po vrhu, ne niz strmu stranu dijela sloja
-    for (let pass = 0; pass < 2; pass++) {
-      const o = pass ? half : 0;
-      const lw = (pass ? 0.9 : 1.6) / scale;
-      g.globalAlpha = Math.min(1, (pass ? A_ARCH : A_RIDGE)[li] * boost * rid);
-      g.lineWidth = lw;
+  }
+  // crta grebena u komadićima, svaki sa svojom prozirnošću (blijedi glatko gdje se sloj spaja s vinom)
+  g.strokeStyle = solid;
+  g.lineWidth = 1.5 / scale;
+  for (let j = 0; j < COLS - 1; j += 3) {
+    const e = Math.min(COLS - 1, j + 3);
+    const qa = (RAL[j] + RAL[e]) / 2;
+    if (qa < 0.01) continue;
+    g.globalAlpha = Math.min(1, 0.5 * qa * boost);
+    g.beginPath();
+    g.moveTo(W.cx[j], RDG[j]);
+    for (let k = j + 1; k <= e; k++) g.lineTo(W.cx[k], RDG[k]);
+    g.stroke();
+  }
+  // suze: noga (trag) od vrha luka do kapi, kap sa sjajem
+  for (const s of W.sites) {
+    const a = W.aS[colOf(W, s.x0)] * 0.6 + 0.4;
+    if (s.phase !== 'wait' && s.trailA > 0.02 && s.top) {
+      const cusp = ridgeAt(W, s.x0);
       g.beginPath();
-      // (samo komadi dulji od tri stupca – kratak komadić ruba izgledao bi kao crtica koja lebdi)
-      let i0 = -1;
-      for (let i = 0; i <= np; i++) {
-        const j = Math.min(jb, ja + Math.floor(i / SUB));
-        const jn = Math.min(jb, j + 1);
-        const ok = i < np && Math.abs(E[jn] - E[j]) <= W.dx * 1.1 && SOFT[j] >= 0.03 && SHOW[j] >= 0.02;
-        if (ok) {
-          if (i0 < 0) i0 = i;
-          continue;
-        }
-        if (i0 >= 0 && i - i0 >= 3 * SUB) {
-          // (crta je tik ispod ruba – ni njen vanjski rub nije iznad vodostaja)
-          g.moveTo(PX[i0], PY[o + i0] + lw / 2);
-          for (let q = i0 + 1; q < i; q++) g.lineTo(PX[q], PY[o + q] + lw / 2);
-        }
-        i0 = -1;
-      }
+      g.moveTo(s.x0, cusp);
+      g.quadraticCurveTo((s.x0 + s.x) / 2 + Math.sin(s.seed) * 1.2 * f, (cusp + s.y) / 2, s.x, s.y);
+      g.strokeStyle = solid;
+      g.globalAlpha = Math.min(1, 0.32 * s.trailA * a * boost);
+      g.lineWidth = Math.max(0.8 / scale, s.r * 0.75);
       g.stroke();
     }
+    if (s.phase === 'grow' || s.phase === 'slide') {
+      const st = s.phase === 'slide' ? Math.min(0.5, s.v / (p.vmax * 2)) : 0;
+      g.beginPath();
+      g.ellipse(s.x, s.y, s.r * (1 - st * 0.25), s.r * (1 + st), -w.ea, 0, Math.PI * 2);
+      g.fillStyle = solid;
+      g.globalAlpha = Math.min(1, 0.78 * a * boost);
+      g.fill();
+      g.globalAlpha = 0.6 * a;
+      g.strokeStyle = solid;
+      g.lineWidth = 0.6 / scale;
+      g.stroke();
+      if (s.r * scale > 1) {
+        g.beginPath();
+        g.arc(s.x - s.r * 0.35, s.y - s.r * 0.4, Math.max(0.35 / scale, s.r * 0.3), 0, Math.PI * 2);
+        g.fillStyle = '#FFFFFF';
+        g.globalAlpha = 0.55 * a;
+        g.fill();
+      }
+    }
   }
-  // suze: kapljica se skupi u podnožju luka, pa klizi prema vinu; za sobom ostavi tanak trag koji se brzo izgubi
-  for (const T of legs) {
-    if (!T.on) continue;
-    const j = colOf(W, T.root);
-    const fade = T.done ? Math.max(0, 1 - (W.t - T.done) / TRAIL) : 1;
-    const kk = boost * a0 * SOFT[j] * fade;
-    if (kk <= 0.01) continue;
-    // (uz rubove posude suza je zbog perspektive uža)
-    const pw = 0.55 + 0.45 * T.c;
-    const bead = T.age < T.bead;
-    const rx = Math.max(1.3 / scale, T.w * 0.75 * pw) * (bead ? 0.35 + (0.65 * T.age) / T.bead : 1);
-    const ry = rx * (bead ? 1.05 : 1.3);
-    // kapljica visi ispod podnožja luka (nikad iznad njega)
-    if (!T.done && T.y < T.fy + ry) T.y = T.fy + ry;
-    // (ni kad je čaša nagnuta pa kapljica ide u stranu – nikad iznad grebena na mjestu gdje je)
-    if (!T.done) {
-      const jc = colOf(W, T.x);
-      if (E[jc] < NONE) T.y = Math.max(T.y, Math.max(E[jc], at(E, T.x)) + ry);
-    }
-    const yb = T.done ? T.y : T.y - ry * 0.45;
-    if (yb > T.fy + 0.3) {
-      // trag: uska pruga od podnožja do kapljice, prema gore tanja i prozirnija (sloj se cijedi i tanji)
-      const thin = T.done ? 0.5 : Math.max(0.7, Math.exp(-(T.age - T.bead) / 4));
-      const wt = Math.max(0.35 / scale, rx * 0.26 * thin);
-      const wb = T.done ? wt : rx * 0.7;
-      const ym = (T.fy + yb) / 2;
-      const xm = radAt(W, ym) * T.s + T.off * 0.5;
-      const qx = 2 * xm - (T.root + T.x) / 2;
-      const lg2 = g.createLinearGradient(0, T.fy, 0, yb);
-      lg2.addColorStop(0, pre + (A_LEG[li] * kk * 0.75 * thin).toFixed(3) + ')');
-      lg2.addColorStop(1, pre + (A_LEG[li] * kk * (T.done ? 0.5 : 1)).toFixed(3) + ')');
-      g.globalAlpha = 1;
-      g.fillStyle = lg2;
-      g.beginPath();
-      g.moveTo(T.root - wt, T.fy);
-      g.quadraticCurveTo(qx - (wt + wb) / 2, ym, T.x - wb, yb);
-      g.lineTo(T.x + wb, yb);
-      g.quadraticCurveTo(qx + (wt + wb) / 2, ym, T.root + wt, T.fy);
-      g.closePath();
-      g.fill();
-    }
-    if (T.done) continue;
-    // kapljica: okrugla, najdeblja dolje, sa sjajnom točkom
-    g.fillStyle = pre + '1)';
-    g.globalAlpha = Math.min(1, A_DROP[li] * kk);
+  // val gdje je kap stigla do vina
+  g.strokeStyle = '#FFFFFF';
+  g.lineWidth = 0.8 / scale;
+  for (const r of W.ripples) {
+    const k = r.a / 0.7;
+    const cy = lqAt(W, r.x);
+    if (cy >= NONE) continue;
+    g.globalAlpha = 0.22 * (1 - k);
     g.beginPath();
-    g.ellipse(T.x, T.y, rx, ry, -w.ea, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = Math.min(1, A_DEEP * kk);
-    g.beginPath();
-    g.ellipse(T.x + w.gx * ry * 0.3, T.y + w.gy * ry * 0.3, rx * 0.78, ry * 0.62, -w.ea, 0, Math.PI * 2);
-    g.fill();
-    if (rx * scale > 1.2) {
-      g.fillStyle = '#FFFFFF';
-      g.globalAlpha = Math.min(1, (A_SHINE * kk) / boost);
-      g.beginPath();
-      g.ellipse(T.x - rx * 0.36, T.y - ry * 0.3, rx * 0.3, ry * 0.24, -w.ea, 0, Math.PI * 2);
-      g.fill();
-    }
+    g.ellipse(r.x, cy, (2 + k * 9) * f, (1 + k * 2) * f, -w.ea, 0, Math.PI * 2);
+    g.stroke();
   }
   g.restore();
-  return 2 * np;
 }
 
 /** Obris čaše u tankoj crti (g je već na stopi čaše, mjerilo 1 = jedinice čaše). */
