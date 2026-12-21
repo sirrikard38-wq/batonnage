@@ -36,8 +36,11 @@ export const glassKindOf = (look: WineLook): GlassKind => (look.glass && GLASS_B
 
 // puna mjera vina: oko tri četvrtine posude (nikad do ruba)
 const FULL = 0.72;
-/** Pozadinska čaša na vrhu stranice (prije listanja) vidi se s ovim udjelom svoje pune vidljivosti. */
+/** Pozadinska čaša: do ove vidljivosti dođe kad je ispod crte vrha otkriveno dovoljno zaslona (dalje raste listanjem). */
 const BACK_MIN = 0.4;
+/** Pozadina se počne pojavljivati kad je ispod crte vrha otkriven ovaj dio zaslona, i dođe do BACK_MIN na još REVEAL_SPAN. */
+const REVEAL_FROM = 0.325;
+const REVEAL_SPAN = 0.15;
 // bijeli sjaj oko posude (px) i razlučivost njegove slike
 const AURA = 30;
 const AURA_K = 2;
@@ -138,7 +141,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let swirlsSeen = stage?.current?.get().swirls ?? 0;
   // vrh: čaša se pokaže tek kad se zna gdje je vrh (glatko), pa nikad ne skoči s krivog mjesta
   let appear = stage?.current ? 0 : 1;
-  let back = stage?.current ? BACK_MIN : 1;
+  let back = stage?.current ? 0 : 1;
   // koliko je listanje već odnijelo čašu s vrha (0–1): po tome se pojavljuju riječi u kutovima i svjetlo kategorije u pozadini
   let backK = stage?.current ? 0 : 1;
   let catShown = 0;
@@ -633,8 +636,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           if (swirlT < 0) swirlT = 0;
         }
       } else if (!sg) appear = 1;
-      // pozadinska čaša: već na vrhu stranice je na 40 % svoje pune vidljivosti, a dok listanje odnosi čašu s vrha zaslona
-      // raste do 100 % – mekom krivuljom, na 50 % duljem putu nego prije (kreće ranije); vezano uz prst, bez zaglađivanja
+      // pozadinska čaša (i cijeli taj dio pozadine s riječima kategorija): na vrhu stranice je ne vidi se nimalo; tek kad
+      // listanje prema gore otkrije ispod crte vrha barem trećinu zaslona (30–35 %), krene od 0 do 40 % vidljivosti, a
+      // dok listanje odnosi čašu s vrha zaslona raste do 100 % – mekom krivuljom; vezano uz prst, bez zaglađivanja
       let wantBack = sg ? 0 : 1;
       if (st && st.known) {
         const bx = inStage(w, st.height);
@@ -642,7 +646,10 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         const yGone = stageTop + bx.fy + FOOT * bx.S;
         const span = 1.5 * Math.max(60, yGone - yWine);
         const k = Math.max(0, Math.min(1, (span - yGone) / span));
-        wantBack = BACK_MIN + (1 - BACK_MIN) * k * k * (3 - 2 * k);
+        // koliki je dio zaslona ispod crte vrha (samo tamo se pozadina vidi)
+        const shown = (h - (stageTop + st.height)) / Math.max(1, h);
+        const r = Math.max(0, Math.min(1, (shown - REVEAL_FROM) / REVEAL_SPAN));
+        wantBack = r * r * (3 - 2 * r) * (BACK_MIN + (1 - BACK_MIN) * k * k * (3 - 2 * k));
         backK = k * k * (3 - 2 * k);
       } else backK = sg ? 0 : 1;
       back = wantBack;
