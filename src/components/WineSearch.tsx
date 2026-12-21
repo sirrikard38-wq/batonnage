@@ -7,6 +7,7 @@ import { convert, currency } from '../logic/money';
 import type { Review, Wine } from '../logic/types';
 import { FieldKey, hasFields, isWineType, norm, WineFields } from '../logic/wineFilter';
 import { glideIntoView } from '../logic/glide';
+import { whenIdle } from '../logic/idle';
 import { GRAPES } from '../logic/labelRead';
 import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
@@ -260,8 +261,15 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
     timer.current = null;
   };
   useEffect(() => stopTimer, []);
-  // popisi za prijedloge slažu se tek kad se tražilica prvi put dotakne
+  // popisi za prijedloge slažu se kad se tražilica prvi put dotakne ili kad aplikacija miruje
   const [armed, setArmed] = useState(false);
+  // (nakon što stigne cijela baza vina, popisi se slože unaprijed kad aplikacija miruje – prvi dodir tada ne čeka
+  // ~60 ms slaganja 10 000 vina, a na slabijem uređaju i do pola sekunde)
+  const catalogReady = useApp((s) => s.catalogState === 'ready');
+  useEffect(() => {
+    if (armed || !catalogReady) return;
+    return whenIdle(() => setArmed(true), 4000, 20000);
+  }, [armed, catalogReady]);
   const index = useMemo(() => (armed ? searchIndex(wines, byWine) : null), [armed, wines, byWine]);
   // širina tražilice: prije mjerenja procjena iz širine prozora (kartica ima 20 px ruba)
   const [measured, setWidth] = useState(0);

@@ -186,12 +186,13 @@ function SearchTab() {
   const resetSearch = useCallback(() => setSearch({ f: EMPTY_FIELDS, q: '', active: [], vals: {}, modes: {}, tpl: null, tpls: [] }), [setSearch]);
   // (cijena se upisuje u odabranoj valuti)
   const money = useApp((x) => x.currency);
+  // popis prati upisano s malom odgodom: slovo se u polju vidi odmah, a tisuće vina se pretraže i nacrtaju iza toga.
+  // Odgađa se samo tekst (naziv, sorta, vinarija); odabir (vrsta, berba, ocjena…) mijenja popis odmah, u istom crtanju
+  const lateFields = useDeferredValue(fields);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const query = useMemo(() => fieldQuery(fields), [fields, money]);
+  const lateQuery = useMemo(() => fieldQuery({ ...fields, name: lateFields.name, sort: lateFields.sort, producer: lateFields.producer }), [fields, lateFields, money]);
   // profil vina (medijan odgovora) računa se samo kad je odabran neki odgovor u kriterijima
   const needsProfile = s.active.some((k) => (s.vals[k] || []).length > 0);
-  // popis prati upisano s malom odgodom: slovo se u polju vidi odmah, a tisuće vina se pretraže i nacrtaju iza toga
-  const lateQuery = useDeferredValue(query);
   const results = useMemo(
     () => wines.filter((w) => matchesFields(w, lateQuery, { ratings, byWine }) && (!needsProfile || matches(profileOf(w, byWine), s.active, s.vals, s.modes))),
     [wines, lateQuery, ratings, needsProfile, byWine, s.active, s.vals, s.modes]

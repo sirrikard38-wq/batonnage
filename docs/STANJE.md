@@ -238,6 +238,19 @@ aplikaciju (napravljeno, `5b5447e`).
 - Činjenice u bazi kviza pisane su iz znanja i provjerene samo strojno (dvostruka pitanja, ispravni odgovori),
   ne svaka prema vanjskom izvoru. Ako se javi krivo pitanje, ispraviti red u `kvizBaza.ts`.
 
+- Stres-test (21. 12. 2026., Chromium, CPU 4×, 390 px; skripte u `scratchpad/zadaci/stres`): prazno / 1 / 25 započetih /
+  300 vina + 200 analiza + katalog od 10 467 vina; svi zasloni i razine analize na 320/390/430 px, klik na sve
+  gumbe i prekidače (bez pada, praznog zaslona i `console.error`; 404 pri izravnom otvaranju dubokih putanja je
+  očekivan – to je `404.html` za GitHub Pages). Nađeno i popravljeno: sporo sortiranje/filtriranje u Podrumu
+  (medijan dodira do novog redoslijeda 260 → 90 ms: retci su `React.memo`, a nakon promjene crta se prvih 6 redaka po
+  skupini, ostatak za ~40 ms); Traži: odabir vrste/berbe/… čekao je „odgođeni” upit (list se mijenjao tek ~600 ms
+  nakon dodira) – sada se odgađa samo tekst (naziv, sorta, vinarija); prvi dodir u Traži gradio je popis prijedloga
+  od 10 000 vina (~225 ms) – sada se slaže unaprijed kad aplikacija miruje. Pozadine se nisu usporile (isti fps).
+  Ostaje: prvi prikaz stranice vina ima kadar od ~300 ms (i s praznim podacima); klizanje kartica s puno podataka
+  ima ~12 dugih zadataka (~1,3 s ukupno u 7 prijelaza) naspram 2 s praznim podacima; tipkanje u Naziv s katalogom
+  od 10 000 vina osvježava popis 0,3–1 s nakon slova (odgođeno namjerno, polje je odmah); izravan ulaz na
+  `/analiza/nova` bez započete analize pokazuje „Vino nije pronađeno” (ne ruši se, Natrag radi).
+
 ## 5. Gradnja, provjera, objava
 
 ```bash
