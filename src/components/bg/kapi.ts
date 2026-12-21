@@ -3,10 +3,16 @@
 // zato se, kad se gornja isprazni (i nijedna kap više nije u zraku), cijeli par okrene za 180° (~1,8 s, ease-in-out,
 // u sredini okreta malo manji da ne izađe iz okvira), uloge se zamijene i sve kreće ispočetka.
 //
-// Gornja čaša: na stijenci između površine vina i grebena ostaje povezan sloj (od stijenke do stijenke, zaglađen, s
-// oblim lukovima oko suza, bez šiljaka; prozirnost traga nikad ispod 0,35). Prva suza krene 1 s nakon što se linija
-// sloja oblikuje, a iz lukova nastaju stalno nove, svaka sa svojom brzinom (1,3–2,2×): kap raste na luku, pa
-// ljepljivo klizi prema rubu čaše i za sobom ostavlja nogu (trag je njezin stvarni put). Put kapi prati zaobljenje
+// Izravno iz tekućine (stalno): kap naraste na donjoj strani površine vina u gornjoj čaši (visi s vratom do
+// površine) i padne; ako udari u stijenku (čaša se prema rubu sužava), nastavi kliziti uz nju do ruba kao suza.
+// Suze samo iz svježeg sloja: sloj nastaje kad se vino zanjiše preko starog traga (tiho samo-njihanje ga ne stvara),
+// povezan je od stijenke do stijenke, zaglađen, s oblim lukovima. Suze kreću 1 s nakon što se linija oblikuje i
+// nastaju ~7 s, svaka sa svojom brzinom (1,3–2,2×): kap raste na luku, pa ljepljivo klizi prema rubu čaše i za sobom
+// ostavlja nogu (trag je njezin stvarni put; blijedi od luka prema kapi, to prije što je kap dalje). Lukovi se s
+// vremenom šire i malo produbljuju (susjedni se stapaju), greben i sam polako curi prema rubu, a oko mjesta odakle je
+// suza otišla daleko sloj se stanji. Kad suze iscure, sloj za ~2,5 s ishlapi i nestane; novi niz suza nastaje tek kad
+// je prethodni nestao barem 60 % (do tada njihanje samo osvježi trag), a ostatak starog blijedi dalje svojim tempom.
+// Put kapi prati zaobljenje
 // čaše (meridijan: ista kap drži isti udio poluširine na svakoj visini, uz malo vijuganja), a stijenka je granica –
 // kap nikad ne izlazi iz obrisa čaše, ni gornje ni donje, ni u kutovima.
 // Na usni ruba: 60 % kapi visi pa se rastegne u gumenu nit koja pukne (ostatak niti se trzne natrag na rub), a 40 %
@@ -34,12 +40,21 @@ export type Hourglass = {
 const DUR = 150;
 const FLIP_S = 1.8;
 const FLIP_MIN = 0.58;
-// prve kapi krenu toliko (s) nakon što se linija sloja oblikuje; najviše suza na stijenci odjednom
+// prve suze krenu toliko (s) nakon što se linija sloja oblikuje; najviše suza na stijenci odjednom
 const FIRST = 1;
 const MAX_LIVE = 9;
+// suze nastaju samo toliko (s), a kad iscure, sloj za EVAP (s) ishlapi
+const WINDOW = 7;
+const EVAP = 2.5;
+// novi niz suza smije nastati tek kad je prethodni nestao barem 60 % (vidljivost ≤ 0,4) ili ga nema
+const NEW_AT = 0.4;
+// greben i sam curi prema rubu (px/s u mjerilu prototipa; što je sloj stariji, to brže)
+const CREEP = 2.4;
+// vino se „zanjihalo” kad je zbroj brzine nagiba, njihanja i vrtnje veći od ovoga (tiho samo-njihanje daje < 0,15)
+const STIR = 0.3;
 // stupaca sloja preko cijele širine čaše, zaglađivanje (σ u stupcima, jezgra do 3σ) i najmanja prozirnost traga
 const COLS = 96;
-const SIG = 16;
+const SIG = 20;
 const KER = Float32Array.from({ length: 3 * SIG + 1 }, (_, j) => Math.exp(-(j * j) / (2 * SIG * SIG)));
 const MIN_A = 0.35;
 const NONE = -1e9;
@@ -48,13 +63,17 @@ const K = (14 - 8) / 9;
 // poluširina posude u odobrenom prototipu (px): po njoj se duljine suza preslikavaju u mjerilo čaše
 const PROTO_R = 96;
 const PTS = 480;
-// faze kapi: raste na luku, klizi po stijenci, visi na rubu, rasteže se u nit, pada, gotova (samo trag blijedi)
+// faze kapi: raste na luku, klizi po stijenci, visi na rubu, rasteže se u nit, pada, gotova (samo trag blijedi),
+// visi s površine vina (izravno iz tekućine)
 const GROW = 0;
 const SLIDE = 1;
 const RIM = 2;
 const STRETCH = 3;
 const FALL = 4;
 const GONE = 5;
+const HANG = 6;
+// na koliko se dijelova dijeli trag da blijedi od početka prema kapi (bez gradijenta po sličici)
+const FADE_N = 6;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -73,6 +92,16 @@ type Drop = {
   spd: number;
   seed: number;
   trailA: number;
+  /** izravno iz tekućine (nema luk ni udio u sloju) */
+  direct: boolean;
+  /** koliko je kap otišla od mjesta gdje je krenula (px) i to mjesto */
+  dist: number;
+  y0: number;
+  /** niz suza kojem pripada: luk se crta samo na stupcima sloja istog niza */
+  set: number;
+  /** jačina luka na grebenu i kad je suza krenula (s) */
+  amp: number;
+  t0: number;
   /** na rubu se rasteže u nit (60 %) ili samo kapne (40 %) */
   nit: boolean;
   hang: number;
@@ -124,6 +153,9 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const DEPTH = (sh.bowlY - sh.rimY) * S;
   const RWP = sh.rw * S;
   const RYP = Math.max(2, sh.rw * 0.12) * S;
+  // mjerilo puta po stijenci: uske i duboke čaše (flauta) imaju malo F, a dug put – da suze ne klize predugo, brzina
+  // suza i grebena (i duljine po kojima trag blijedi) ide i po dubini čaše (u prototipu 190 px)
+  const V = Math.max(F, DEPTH / 190);
   // gravitacija kapi i raspon vodoravnih brzina rastu s veličinom čaše
   const GR = 700 * clamp(F, 0.4, 1);
   // svojstva suza (px)
@@ -131,13 +163,14 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     gapMin: lerp(10, 6, K) * F,
     lam: lerp(30, 13, K) * F,
     rmax: Math.max(1.5, lerp(1.9, 3.5, K) * F),
-    vmax: lerp(20, 7, K) * F,
+    vmax: lerp(20, 7, K) * V,
     life: lerp(14, 60, K),
     depth: lerp(1.6, 4, K) * F,
-    recede: lerp(1.2, 0.18, K) * F,
     film: lerp(0.55, 1, K),
     every: lerp(0.55, 0.28, K),
   };
+  // veličina kapi prema prototipu: rast ide u istom omjeru, da kap naraste u istim sekundama i na maloj čaši
+  const DR = P.rmax / lerp(1.9, 3.5, K);
   // polovica širine posude po dubini od ruba (px): tablica po pikselu
   const HWT = new Float32Array(Math.ceil(DEPTH) + 2);
   for (let k = 0; k < HWT.length; k++) {
@@ -229,6 +262,11 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const surf = new Float32Array(COLS);
   const reach = new Float32Array(COLS).fill(NONE);
   const age = new Float32Array(COLS);
+  // stanjenost sloja (0–1): oko mjesta odakle je suza otišla daleko, sloj blijedi (dok ga vino opet ne smoči)
+  const thin = new Float32Array(COLS);
+  // kojem nizu suza pripada svaki stupac sloja i koje je stupce vino upravo smočilo
+  const colSet = new Int32Array(COLS);
+  const wet = new Uint8Array(COLS);
   const rS = new Float32Array(COLS).fill(NONE);
   const aS = new Float32Array(COLS);
   const fT = new Float32Array(COLS);
@@ -246,7 +284,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const ridgeAt = (x: number) => {
     const r = colAt(rS, x);
     if (r < -1e8) return NONE;
-    return Math.min(lipY(x) - 2 * F, r + P.depth * Math.min(1, colAt(bump, x)) + Math.sin(x * 0.11) * 0.3 * F);
+    return Math.min(lipY(x) - 2 * F, r + P.depth * Math.min(1.35, colAt(bump, x)) + Math.sin(x * 0.11) * 0.3 * F);
   };
   const gapAt = (x: number) => {
     const j = colOf(x);
@@ -270,7 +308,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     for (let i = first; i <= last; i++) {
       if (reach[i] < -1e8) continue;
       fT[i] = reach[i];
-      fA[i] = Math.max(MIN_A, 1 - age[i] / P.life);
+      fA[i] = Math.max(MIN_A, 1 - age[i] / P.life) * (colSet[i] === curSet ? film : oldFilm) * (1 - 0.92 * thin[i]);
       for (let k = prev + 1; k < i && prev >= 0; k++) {
         const u = (k - prev) / (i - prev);
         fT[k] = lerp(fT[prev], fT[i], u);
@@ -311,7 +349,15 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   let turning = false;
   let turn = 0;
   let spawnT = FIRST;
-  let ready = false;
+  let directT = 0.6;
+  // kad se vino zadnji put zanjihalo preko starog traga i koliko je sloj „živ” (1 = svjež, 0 = nema ga)
+  let lastWet = NONE;
+  let film = 0;
+  // tekući niz suza i vidljivost prethodnog (nestaje dalje svojim tempom)
+  let curSet = 0;
+  let oldFilm = 0;
+  // koliko se vino gornje čaše sada giba
+  let stir = 0;
   let tick = 0;
   let lastF = 1;
   let flips = 0;
@@ -330,16 +376,22 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   // blagi nagib površine (px po px): kapi na stijenci i u padu malo skreću prema strani na kojoj vino leži niže
   let slope = 0;
 
-  const newDrop = (x: number): Drop => {
+  const newDrop = (x: number, direct: boolean): Drop => {
     const d =
       pool.pop() ||
-      ({ phase: 0, x0: 0, x: 0, y: 0, r: 0, rmax: 0, v: 0, vx: 0, spd: 1, seed: 0, trailA: 0, nit: false, hang: 0, L: 0, Lv: 0, Lto: 0, st: 0, st0: 0, stub: 0, stubV: 0, s: 2, wob: 0, np: 0, px: new Float32Array(PTS), py: new Float32Array(PTS) } as Drop);
-    d.phase = GROW;
+      ({ phase: 0, direct: false, dist: 0, y0: 0, amp: 0, t0: -1, set: 0, x0: 0, x: 0, y: 0, r: 0, rmax: 0, v: 0, vx: 0, spd: 1, seed: 0, trailA: 0, nit: false, hang: 0, L: 0, Lv: 0, Lto: 0, st: 0, st0: 0, stub: 0, stubV: 0, s: 2, wob: 0, np: 0, px: new Float32Array(PTS), py: new Float32Array(PTS) } as Drop);
+    d.phase = direct ? HANG : GROW;
+    d.direct = direct;
+    d.dist = 0;
+    d.y0 = 0;
+    d.amp = 0;
+    d.t0 = -1;
+    d.set = curSet;
     d.x0 = x;
     d.x = x;
     d.y = 0;
-    d.r = 0.3 * F;
-    d.rmax = P.rmax * (0.75 + Math.random() * 0.5);
+    d.r = (direct ? 0.4 : 0.3) * DR;
+    d.rmax = P.rmax * (direct ? rr(0.8, 1.4) : rr(0.75, 1.25));
     d.v = 0;
     d.vx = 0;
     // svaka suza ima svoju brzinu (1,3–2,2×)
@@ -391,6 +443,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     settle();
     reach.fill(NONE);
     age.fill(0);
+    thin.fill(0);
     rS.fill(NONE);
     aS.fill(0);
     bump.fill(0);
@@ -399,46 +452,112 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     nr = 0;
     ns = 0;
     spawnT = FIRST;
-    ready = false;
+    directT = 0.6;
+    lastWet = NONE;
+    film = 0;
+    oldFilm = 0;
   };
 
-  /** Smočena stijenka: vino je dodirnulo stijenku do reach (prema rubu); sloj se polako povlači natrag prema vinu. */
+  /**
+   * Smočena stijenka: vino je dodirnulo stijenku do reach (prema rubu); greben s vremenom sve brže curi prema rubu.
+   * Ako se vino pritom zanjiše preko starog traga, nastaje novi sloj (i s njim suze).
+   */
   const updateLayer = (dt: number) => {
-    let mg = 0;
+    let fresh = 0;
     for (let i = 0; i < COLS; i++) {
       const x = colX[i];
       const cy = surf[i];
-      if (insideUp(x, cy)) {
-        if (reach[i] < -1e8 || cy > reach[i] + 0.4 * F) {
-          reach[i] = cy;
-          age[i] = 0;
-        } else {
-          age[i] += dt;
-          reach[i] = Math.max(cy + 0.5 * F, reach[i] - P.recede * dt * (1 + age[i] / P.life));
-        }
+      wet[i] = 0;
+      if (!insideUp(x, cy)) continue;
+      if (reach[i] < -1e8 || cy > reach[i] + 0.15 * F) {
+        fresh++;
+        wet[i] = 1;
+        reach[i] = cy;
+        age[i] = 0;
+        thin[i] = 0;
+      } else {
+        age[i] += dt;
+        reach[i] = Math.max(cy + 0.5 * F, Math.min(lipC[i] - 3 * F, reach[i] + CREEP * V * (1 + age[i] / 10) * dt));
       }
-      if (rS[i] > -1e8 && rS[i] - cy > mg) mg = rS[i] - cy;
     }
-    ready = mg > P.gapMin;
+    if (stir > STIR && fresh > 8) {
+      // isto njihanje još traje (sloj se tek oblikuje): linija suza čeka da se vino smiri
+      if (film > 0 && clk - lastWet < 0.6) lastWet = clk;
+      // novi niz suza: kad prethodnog nema ili je nestao barem 60 %; inače njihanje samo osvježi trag
+      else if (film <= NEW_AT) {
+        oldFilm = film;
+        curSet++;
+        film = 1;
+        lastWet = clk;
+      }
+    }
+    for (let i = 0; i < COLS; i++) if (wet[i]) colSet[i] = curSet;
+    oldFilm = Math.max(0, oldFilm - dt / EVAP);
+    // kad suze iscure (prozor prošao i nijedna više ne klizi), sloj brzo ishlapi i nestane
+    if (clk - lastWet > FIRST + WINDOW && !live()) {
+      film = Math.max(0, film - dt / EVAP);
+      if (film <= 0 && oldFilm <= 0) {
+        reach.fill(NONE);
+        thin.fill(0);
+        for (const d of drops) d.amp = 0;
+      }
+    }
   };
-  /** Zbroj izbočina lukova oko suza koje se skupljaju ili kližu (Gaussove, σ = 0,32·razmak). */
+  /**
+   * Lukovi grebena (Gaussove izbočine): luk svake suze s vremenom je širi (do 1,9×) i malo dublji (do 1,35×), pa se
+   * susjedni stapaju; uz to se oko mjesta odakle je suza otišla daleko sloj stanji.
+   */
   const bumps = () => {
     bump.fill(0);
     const sg = P.lam * 0.32;
+    const sgT = P.lam * 0.5;
     for (const d of drops) {
-      if (d.phase !== GROW && d.phase !== SLIDE) continue;
-      const c = colOf(d.x0);
-      const r = Math.ceil((3 * sg) / DX);
-      for (let j = Math.max(0, c - r); j <= Math.min(COLS - 1, c + r); j++) {
-        const q = (colX[j] - d.x0) / sg;
-        if (q > -3 && q < 3) bump[j] += Math.exp(-q * q);
+      if (d.direct) continue;
+      if (d.amp > 0.005) {
+        const st = d.t0 < 0 ? 0 : Math.min(1, (clk - d.t0) / 7);
+        const wd = sg * (1 + 0.9 * st);
+        const am = d.amp * (1 + 0.35 * st);
+        const b = colOf(d.x0 + 3 * wd);
+        for (let j = colOf(d.x0 - 3 * wd); j <= b; j++) {
+          if (colSet[j] !== d.set) continue;
+          const q = (colX[j] - d.x0) / wd;
+          bump[j] += am * Math.exp(-q * q);
+        }
+      }
+      if (d.dist > 0) {
+        const gone = 1 - Math.exp(-d.dist / (70 * V));
+        const b = colOf(d.x0 + 3 * sgT);
+        for (let j = colOf(d.x0 - 3 * sgT); j <= b; j++) {
+          const q = (colX[j] - d.x0) / sgT;
+          const v = gone * Math.exp(-q * q);
+          if (v > thin[j]) thin[j] = v;
+        }
       }
     }
   };
+  /** Koliko suza se skuplja ili klizi. */
   const live = () => {
     let n = 0;
-    for (const d of drops) if (d.phase === GROW || d.phase === SLIDE) n++;
+    for (const d of drops) if (!d.direct && (d.phase === GROW || d.phase === SLIDE)) n++;
     return n;
+  };
+  /** Kap koja visi s površine: na nasumičnom mjestu, ali unutar stijenke. */
+  const spawnDirect = () => {
+    const room = hwUp(surf[COLS >> 1]) - 8 * F;
+    for (let n = 0; n < 4 && room > 0; n++) {
+      const x = CX + (Math.random() * 2 - 1) * room;
+      const sy = surfAt(up, x);
+      if (!insideUp(x, sy) || sy > lipY(x) - 8 * F) continue;
+      const d = newDrop(x, true);
+      d.y = sy;
+      drops.push(d);
+      return;
+    }
+  };
+  const addPoint = (d: Drop) => {
+    d.px[d.np] = d.x;
+    d.py[d.np] = d.y;
+    d.np++;
   };
 
   const ripple = (x: number, k: number) => {
@@ -450,26 +569,51 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   };
 
   const stepDrop = (d: Drop, dt: number, rdt: number) => {
-    if (d.phase !== SLIDE && d.phase !== GROW) d.trailA = Math.max(0, d.trailA - rdt * 0.35);
+    // trag blijedi to brže što je kap otišla dalje; luk na grebenu se nakon odlaska suze vrlo sporo izravnava
+    if (d.phase !== SLIDE && d.phase !== GROW) {
+      d.trailA = Math.max(0, d.trailA - rdt * (0.35 + d.dist / (150 * V)));
+      d.amp *= Math.exp(-rdt / 12);
+    }
     if (d.stub > 0.01 || Math.abs(d.stubV) > 0.01) {
       d.stubV += (-40 * d.stub - 6 * d.stubV) * rdt;
       d.stub = Math.max(0, d.stub + d.stubV * rdt);
     }
+    if (d.phase === HANG) {
+      // kap visi s donje strane površine vina i raste dok ne postane preteška, pa padne
+      d.r += dt * 0.55 * DR * (0.6 + Math.random() * 0.8);
+      const sy = surfAt(up, d.x);
+      d.y = sy + d.r * 0.9;
+      const lim = Math.max(0, hwUp(d.y) - d.r - 1.5 * F);
+      d.x = clamp(d.x, CX - lim, CX + lim);
+      if (d.r >= d.rmax || d.y >= lipY(d.x)) {
+        d.phase = FALL;
+        d.y = Math.min(d.y, lipY(d.x));
+        d.v = 0;
+        d.vx = rr(-4, 4) * F;
+      }
+      return;
+    }
     if (d.phase === GROW) {
       // kap se skuplja na dnu luka dok ne postane preteška
-      d.r += dt * lerp(0.4, 0.65, K) * F * (0.6 + Math.random() * 0.8);
+      d.r += dt * lerp(0.4, 0.65, K) * DR * (0.6 + Math.random() * 0.8);
       const rg = ridgeAt(d.x0);
       if (rg > -1e8) d.y = rg + d.r * 0.8;
-      d.x = d.x0;
+      const lim = Math.max(0, hwUp(d.y) - d.r - 1.5 * F);
+      d.x = clamp(d.x0, CX - lim, CX + lim);
+      d.amp = Math.min(1, d.r / d.rmax);
       if (d.r >= d.rmax) {
         d.phase = SLIDE;
         d.v = 0;
+        d.y0 = d.y;
+        d.t0 = clk;
       }
       return;
     }
     if (d.phase === SLIDE) {
       // ljepljivo klizi prema rubu (zastane, krene), malo vijuga; za sobom ostavlja nogu
       const stick = 0.35 + 0.65 * Math.max(0, Math.sin(clk * 1.3 + d.seed) * 0.5 + 0.5 + 0.25 * Math.sin(clk * 3.1 + d.seed * 2));
+      d.dist = Math.max(0, d.y - d.y0);
+      if (!d.direct) d.amp = 1;
       d.v += (P.vmax * (d.r / P.rmax) * stick - d.v) * Math.min(1, dt * 1.5);
       d.y += d.v * dt;
       // put prati zaobljenje čaše: kap drži isti udio širine na svakoj visini (u sredini gotovo ravno, u kutovima
@@ -478,11 +622,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       d.wob += (Math.sin(clk * 0.9 + d.seed) * 1.5 * F + slope * d.v * 0.5) * dt;
       d.x = CX + d.s * hwUp(d.y) + d.wob;
       d.r = Math.max(0.9 * F, d.r - d.v * dt * 0.004);
-      if (d.np < PTS && (d.np === 0 || Math.abs(d.py[d.np - 1] - d.y) > 1.2 * F)) {
-        d.px[d.np] = d.x;
-        d.py[d.np] = d.y;
-        d.np++;
-      }
+      if (d.np < PTS && (d.np === 0 || Math.abs(d.py[d.np - 1] - d.y) > 1.2 * F)) addPoint(d);
       // stijenka je granica: uz rub čaše kap klizi po samoj stijenci (čaša se prema rubu sužava), nikad kroz staklo
       const lim = Math.max(0, hwUp(d.y) - d.r - 1.5 * F);
       d.x = clamp(d.x, CX - lim, CX + lim);
@@ -541,6 +681,24 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       d.y += d.v * rdt;
       d.x += (d.vx + slope * 6 * F) * rdt;
       d.vx *= 1 - 0.8 * rdt;
+      // u gornjoj čaši: kap iz tekućine koja udari u stijenku (čaša se prema rubu sužava) nastavi uz stijenku
+      if (d.direct && d.y < lipY(d.x)) {
+        const hw = hwUp(d.y);
+        const in0 = Math.max(0, hw - d.r - 1.5 * F);
+        if (Math.abs(d.x - CX) > in0) {
+          d.x = clamp(d.x, CX - in0, CX + in0);
+          d.phase = SLIDE;
+          d.s = clamp((d.x - CX) / Math.max(1, hw), -0.97, 0.97);
+          d.wob = d.x - CX - d.s * hw;
+          d.v *= 0.3;
+          d.x0 = d.x;
+          d.y0 = d.y;
+          d.np = 0;
+          addPoint(d);
+          d.trailA = 0.4;
+        }
+        return;
+      }
       const lim = Math.max(0, (d.y < RIM_LOW ? hwD(0) : Math.min(hwD(0), hwLow(d.y))) - d.r - 1.5 * F);
       d.x = clamp(d.x, CXL - lim, CXL + lim);
       const sy = surfAt(low, d.x);
@@ -573,18 +731,25 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     const flowing = f > 0.004;
     if (flowing) f = Math.max(0, f - dt / DUR);
     updateLayer(dt);
-    // suze nastaju stalno, gdje je sloj dovoljno ispod vina (prema rubu); prve 1 s nakon što se linija oblikuje
-    if (ready) spawnT -= dt;
-    if (flowing && ready && spawnT <= 0 && live() < MAX_LIVE) {
+    // izravno iz tekućine: stalno; dok ima suza (sloj živ), upola rjeđe
+    directT -= dt;
+    if (flowing && directT <= 0) {
+      directT = (film > 0 ? 2 : 1) * rr(0.55, 1.25);
+      spawnDirect();
+    }
+    // suze: samo iz svježeg sloja, 1 s nakon što se linija oblikuje (kad se vino smiri), dok traje prozor
+    spawnT -= dt;
+    const since = clk - lastWet;
+    if (flowing && film > 0 && since > FIRST && since < FIRST + WINDOW && spawnT <= 0 && live() < MAX_LIVE) {
       spawnT = P.every * (0.5 + Math.random());
       const room = hwUp(surf[COLS >> 1]) - 10 * F;
       for (let n = 0; n < 6 && room > 0; n++) {
         const x = CX + (Math.random() * 2 - 1) * room;
         if (gapAt(x) > P.gapMin) {
           let free = true;
-          for (const d of drops) if ((d.phase === GROW || d.phase === SLIDE) && Math.abs(d.x0 - x) < P.lam * 0.7) free = false;
+          for (const d of drops) if (!d.direct && (d.phase === GROW || d.phase === SLIDE) && Math.abs(d.x0 - x) < P.lam * 0.7) free = false;
           if (free) {
-            drops.push(newDrop(x));
+            drops.push(newDrop(x, false));
             break;
           }
         }
@@ -596,7 +761,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       const d = drops[i];
       stepDrop(d, dt * d.spd, dt);
       if (d.phase !== GONE) air = true;
-      if (d.phase !== GONE || d.trailA > 0.02 || d.stub > 0.3) drops[j++] = d;
+      if (d.phase !== GONE || d.trailA > 0.02 || d.stub > 0.3 || d.amp > 0.01) drops[j++] = d;
       else pool.push(d);
     }
     drops.length = j;
@@ -641,14 +806,15 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const win = (STRESS ? window : {}) as unknown as Record<string, unknown>;
   const ms = { step: 0, draw: 0, n: 0 };
   if (STRESS) {
-    const PH = ['raste', 'klizi', 'rub', 'nit', 'pada', 'trag'];
+    const PH = ['raste', 'klizi', 'rub', 'nit', 'pada', 'trag', 'visi'];
     win.__kapi = () => ({
       gore: f,
       okret: turning ? turn : 0,
       okreta: flips,
-      geo: { w, h, S, cx: CX, rubGore: RIM_UP, rubDolje: RIM_LOW, razmak: GAP, F, kind: sh.kind, dubina: DEPTH, bowl: sh.bowl, rimY: sh.rimY, fx: low.fx, fy: low.fy },
-      stupci: { x: Array.from(colX), povrsina: Array.from(surf), greben: Array.from(rS) },
-      kapi: drops.map((d) => ({ faza: PH[d.phase], x: d.x, y: d.y, r: d.r, s: d.s, spd: d.spd, nit: d.nit, trag: d.trailA, hw: d.phase <= SLIDE ? hwUp(d.y) : d.phase === FALL ? hwLow(d.y) : 0, put: d.np })),
+      geo: { V, w, h, S, cx: CX, rubGore: RIM_UP, rubDolje: RIM_LOW, razmak: GAP, F, kind: sh.kind, dubina: DEPTH, bowl: sh.bowl, rimY: sh.rimY, fx: low.fx, fy: low.fy },
+      sloj: { zivost: film, stari: oldFilm, niz: curSet, od: clk - lastWet, gibanje: stir, sat: clk },
+      stupci: { x: Array.from(colX), povrsina: Array.from(surf), greben: Array.from(rS), rdg: Array.from(rdg), alfa: Array.from(ral), stanjeno: Array.from(thin), luk: Array.from(bump) },
+      kapi: drops.map((d) => ({ faza: PH[d.phase], x: d.x, y: d.y, r: d.r, s: d.s, spd: d.spd, nit: d.nit, trag: d.trailA, hw: d.phase <= SLIDE || d.phase === HANG || (d.phase === FALL && d.y < RIM_UP) ? hwUp(d.y) : d.phase === FALL ? hwLow(d.y) : 0, put: d.np, izravna: d.direct, dist: d.dist, amp: d.amp })),
       ms,
     });
   }
@@ -680,12 +846,12 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   }
 
   function drawLayer(g: CanvasRenderingContext2D) {
-    if (rS[0] < -1e8) return;
+    if (rS[0] < -1e8 || (film <= 0 && oldFilm <= 0)) return;
     let am = 0;
     let y0 = Infinity;
     for (let i = 0; i < COLS; i++) {
       const cy = surf[i];
-      const ry = Math.max(Math.min(lipC[i] - 2 * F, rS[i] + P.depth * Math.min(1, bump[i]) + Math.sin(colX[i] * 0.11) * 0.3 * F), cy + 0.3 * F);
+      const ry = Math.max(Math.min(lipC[i] - 2 * F, rS[i] + P.depth * Math.min(1.35, bump[i]) + Math.sin(colX[i] * 0.11) * 0.3 * F), cy + 0.3 * F);
       rdg[i] = ry;
       ral[i] = aS[i] * P.film * Math.min(1, (ry - cy) / (6 * F));
       am += ral[i];
@@ -702,6 +868,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     // crta grebena u komadićima, svaki sa svojom prozirnošću (blijedi glatko gdje se sloj spaja s vinom)
     g.strokeStyle = layerCol;
     g.lineWidth = 1.4;
+    // (ravni krajevi: s okruglima bi se na spojevima komadića vidjele točkice)
+    g.lineCap = 'butt';
     for (let i = 0; i < COLS - 1; i += 3) {
       const e = Math.min(COLS - 1, i + 3);
       const qa = (ral[i] + ral[e]) / 2;
@@ -712,6 +880,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       for (let k = i + 1; k <= e; k++) g.lineTo(colX[k], rdg[k]);
       g.stroke();
     }
+    g.lineCap = 'round';
     g.globalAlpha = 1;
   }
 
@@ -735,24 +904,68 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     g.globalAlpha = 1;
   }
 
+  /**
+   * Noga (trag): od luka (kod izravne kapi od mjesta udara u stijenku) do kapi ili ruba; blijedi od početka prema
+   * kapi – to prije što je kap dalje.
+   */
+  function drawTrail(g: CanvasRenderingContext2D, d: Drop) {
+    const top = d.direct ? d.py[0] : ridgeAt(d.x0);
+    const last = d.np - 1;
+    const sliding = d.phase === SLIDE;
+    const end = sliding ? d.y : lipY(d.px[last]);
+    if (!(top > -1e8 && end > top)) return;
+    const k0 = Math.exp(-d.dist / (80 * V));
+    g.strokeStyle = layerCol;
+    g.lineWidth = Math.max(0.8, d.rmax * 0.7);
+    g.lineCap = 'butt';
+    let x = d.direct ? d.px[0] : d.x0;
+    let y = top;
+    let i = 0;
+    for (let n = 0; n < FADE_N; n++) {
+      const to = top + ((end - top) * (n + 1)) / FADE_N;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (; i < d.np && d.py[i] < to; i++)
+        if (d.py[i] > y) {
+          x = d.px[i];
+          y = d.py[i];
+          g.lineTo(x, y);
+        }
+      // kraj dijela: točka puta na visini „to” (između susjednih točaka)
+      const nx = i < d.np ? d.px[i] : sliding ? d.x : d.px[last];
+      const ny = i < d.np ? d.py[i] : end;
+      x += (nx - x) * clamp((to - y) / Math.max(0.001, ny - y), 0, 1);
+      y = to;
+      g.lineTo(x, y);
+      g.globalAlpha = 0.34 * d.trailA * lerp(k0, 1, (n + 0.5) / FADE_N);
+      g.stroke();
+    }
+    g.lineCap = 'round';
+    g.globalAlpha = 1;
+  }
+
+  /** Kap koja visi s površine vina: vrat od površine do kapi. */
+  function drawHang(g: CanvasRenderingContext2D, d: Drop) {
+    const sy = surfAt(up, d.x) - 0.5 * F;
+    const r = d.r;
+    g.globalAlpha = 0.85;
+    g.fillStyle = dropCol;
+    g.beginPath();
+    g.moveTo(d.x - r * 1.1, sy);
+    g.quadraticCurveTo(d.x - r * 0.45, sy + r * 0.4, d.x - r * 0.7, d.y - r * 0.2);
+    g.lineTo(d.x + r * 0.7, d.y - r * 0.2);
+    g.quadraticCurveTo(d.x + r * 0.45, sy + r * 0.4, d.x + r * 1.1, sy);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 1;
+    drawBall(g, d.x, d.y, r, 0.1 + 0.2 * (r / d.rmax), 1);
+  }
+
   function drawWall(g: CanvasRenderingContext2D) {
     for (const d of drops) {
-      if (d.trailA > 0.02 && d.phase !== GROW && d.np > 1) {
-        const top = ridgeAt(d.x0);
-        const end = d.phase === SLIDE ? d.y : lipY(d.px[d.np - 1]);
-        if (top > -1e8 && end > top) {
-          g.beginPath();
-          g.moveTo(d.x0, top);
-          for (let i = 0; i < d.np; i++) if (d.py[i] > top && d.py[i] < end) g.lineTo(d.px[i], d.py[i]);
-          g.lineTo(d.phase === SLIDE ? d.x : d.px[d.np - 1], end);
-          g.strokeStyle = layerCol;
-          g.globalAlpha = 0.34 * d.trailA;
-          g.lineWidth = Math.max(0.8, d.rmax * 0.7);
-          g.stroke();
-          g.globalAlpha = 1;
-        }
-      }
+      if (d.trailA > 0.02 && d.phase !== GROW && d.np > 1) drawTrail(g, d);
       if (d.phase === GROW || d.phase === SLIDE) drawBall(g, d.x, d.y, d.r, d.phase === SLIDE ? Math.min(0.5, d.v / (P.vmax * 2)) : 0, 1);
+      else if (d.phase === HANG) drawHang(g, d);
     }
   }
 
@@ -814,6 +1027,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       const t0 = STRESS ? performance.now() : 0;
       readSurf(low, SL, t);
       readSurf(up, SU, t);
+      const wu = up.wine;
+      stir = Math.abs(wu.ang.v) + Math.abs(wu.sw.vx) + wu.spin;
       for (let i = 0; i < COLS; i++) surf[i] = surfAt(up, colX[i]);
       const mid = COLS >> 1;
       slope = clamp((surf[Math.min(COLS - 1, mid + 10)] - surf[Math.max(0, mid - 10)]) / (20 * DX), -0.6, 0.6);

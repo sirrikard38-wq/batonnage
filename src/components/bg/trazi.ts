@@ -510,7 +510,8 @@ function buttonGlass() {
  * od vina (`hourglass` u kapi.ts): vino je uvijek u gornjoj čaši i kroz ~150 s prijeđe u donju kroz vinske suze
  * (sloj na stijenci, suze koje kližu do ruba, nit ili kap preko razmaka); kad se gornja isprazni, cijeli par se
  * okrene za 180° i sve kreće ispočetka. Svaka čaša drži vino uz svoje dno i njiše ga s nagibom i pokretom
- * mobitela, uz stalno lagano njihanje (da sloj na stijenci stalno nastaje); vino je 3D kao u Traži.
+ * mobitela, uz stalno lagano njihanje (tiho: sloj i suze nastaju tek kad se vino stvarno zanjiše); vino je 3D kao u
+ * Traži.
  * `hh` je visina jedne čaše, `gap` dodatna visina karte. Za vrijeme okreta crta izlazi do 40 px izvan karte
  * (platno je s obje strane toliko šire: `CARD_PAD`).
  */
@@ -562,7 +563,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
     draw(g, _w, _h, t, _tilt, dt) {
       g.clearRect(-CARD_PAD, 0, w + 2 * CARD_PAD, h);
       // vino u svakoj čaši: prati nagib i pokret mobitela, uvijek uz dno svoje čaše; uz to stalno lagano
-      // njihanje (±4°), da sloj na stijenci gornje čaše stalno nastaje
+      // njihanje (±4°) da vino nije mrtvo (sloj na stijenci od njega ne nastaje, vidi STIR u kapi.ts)
       const sway = 0.07 * Math.sin(t * 0.83) + 0.035 * Math.sin(t * 2.1 + 1);
       const roll = (readFullRoll() * Math.PI) / 180 + sway;
       const raw = (readFullRollRaw() * Math.PI) / 180 + sway;
