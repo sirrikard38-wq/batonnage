@@ -17,7 +17,22 @@ const IN_PAGE = () => {
   const pager = () => [...document.querySelectorAll('div')].find((d) => { const s = getComputedStyle(d); return (s.overflowX === 'auto' || s.overflowX === 'scroll') && d.scrollWidth > d.clientWidth * 2.5 && d.offsetParent !== null && d.clientWidth > 200; });
   const stick = () => [...document.querySelectorAll('div')].find((d) => d.style.position === 'absolute' && d.style.right === '3px' && d.offsetParent !== null);
   // (sh: visine svih mjesta – stranica – u okviru, da se zna kolika bi visina okvira trebala biti na položaju x)
-  const sample = (node) => { const st = stick(); const v = window.__vino ? window.__vino() : null; const box = node.children[0]; return { h: node.getBoundingClientRect().height, x: node.scrollLeft, sh: box ? [...box.children].map((c) => c.getBoundingClientRect().height) : [], s: st ? st.getBoundingClientRect().height : null, c: v ? v.cat : null }; };
+  // štap (BatonScroll): gdje je i koliki je, i gdje bi po stanju stranice morao biti (vidi BatonScroll.tsx:
+  // duljina = vh²/ch u granicama 44 … vh − 16, mjesto = 8 + pomak/(ch − vh) × (vh − 16 − duljina))
+  const stickInfo = (st) => {
+    const wrap = st.parentElement;
+    const sc = wrap && wrap.children[0];
+    if (!sc) return {};
+    const vh = sc.clientHeight;
+    const ch = sc.scrollHeight;
+    const len = Math.max(44, Math.min(vh - 16, (vh * vh) / ch));
+    const track = Math.max(0, vh - 16 - len);
+    const top = 8 + Math.max(0, Math.min(1, sc.scrollTop / Math.max(1, ch - vh))) * track;
+    const r = st.getBoundingClientRect();
+    return { s: r.height, st: r.top - wrap.getBoundingClientRect().top, el: len, et: top };
+  };
+  const vscroll = () => { const st = stick(); return st && st.parentElement ? st.parentElement.children[0] : null; };
+  const sample = (node) => { const st = stick(); const v = window.__vino ? window.__vino() : null; const box = node.children[0]; return { h: node.getBoundingClientRect().height, x: node.scrollLeft, sh: box ? [...box.children].map((c) => c.getBoundingClientRect().height) : [], ...(st ? stickInfo(st) : { s: null }), c: v ? v.cat : null }; };
   // pravi dodir (s točkom dodira), kakav šalje mobitel
   const touch = (node, type) => {
     const r = node.getBoundingClientRect();
@@ -26,11 +41,14 @@ const IN_PAGE = () => {
     node.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: end ? [] : [t], targetTouches: end ? [] : [t], changedTouches: [t] }));
   };
   // from/to su mjesta (stranice u okviru; u krugu je prva kopija na 0); reach = koliki dio puta prst prijeđe
-  window.__swipe = async (from, to, reach = 1, pauseMs = 0) => {
+  window.__swipe = async (from, to, reach = 1, pauseMs = 0, down = 0) => {
     const node = pager();
     if (!node) return null;
     const W = node.clientWidth;
     const rec = [];
+    // (down: stranica je prije listanja odlistana toliko px niže – tada štap mora i putovati, ne samo mijenjati duljinu)
+    const vs = vscroll();
+    if (vs) vs.scrollTop = down;
     node.scrollLeft = from * W;
     await frame();
     await new Promise((r) => setTimeout(r, 400));
@@ -97,6 +115,17 @@ function judge(name, r, { light, wrapCat }) {
     sj = Math.max(sj, ds - dh - 2);
   }
   if (sj > 0) bad.push(`${name}: štap za listanje skoči sam od sebe (${Math.round(sj)} px više nego što se promijenila visina)`);
+  // štap je u svakoj sličici na svom mjestu i svoje duljine (smije kasniti jednu sličicu)
+  let miss = 0;
+  let missAt = null;
+  for (let i = 1; i < rec.length; i++) {
+    const q = rec[i];
+    if (q.et == null) continue;
+    const d = (e) => Math.max(Math.abs(q.st - e.et), Math.abs(q.s - e.el));
+    const m = Math.min(d(q), rec[i - 1].et == null ? Infinity : d(rec[i - 1]));
+    if (m > miss) { miss = m; missAt = q; }
+  }
+  if (miss > 2) bad.push(`${name}: štap nije na svom mjestu ili nije svoje duljine – odstupi ${Math.round(miss)} px (${missAt.ph})`);
   // zastoj prsta: stranica se ne smije sama pomaknuti
   const ps = rec.filter((q) => q.ph === 'pause');
   if (ps.length > 1 && Math.max(...ps.map((q) => q.x)) - Math.min(...ps.map((q) => q.x)) > 2) bad.push(`${name}: dok prst stoji, stranica se sama pomakne`);
@@ -150,10 +179,10 @@ function judge(name, r, { light, wrapCat }) {
     if (!has) { bad.push(`${sc.name}: provjera se nije učitala`); continue; }
     const o = sc.loop ? 1 : 0;
     const cases = sc.loop
-      ? [[o, o + 1, 1, 0, 'naprijed'], [o + 1, o, 1, 0, 'natrag'], [o + 1, o + 2, 0.4, 0, 'pola puta pa natrag'], [o + 2, o + 3, 1, 500, 'zastoj prsta usred puta'], [o + 3, o + 4, 1, 0, 'preko kraja kruga (zadnja → prva)']]
-      : [[0, 1, 1, 0, 'naprijed'], [1, 0, 1, 0, 'natrag'], [1, 2, 0.4, 0, 'pola puta pa natrag'], [1, 2, 1, 500, 'zastoj prsta usred puta']];
-    for (const [from, to, reach, pause, label] of cases) {
-      const r = await p.evaluate(([f, t, re, pa]) => window.__swipe(f, t, re, pa), [from, to, reach, pause]);
+      ? [[o, o + 1, 1, 0, 0, 'naprijed'], [o + 1, o, 1, 0, 0, 'natrag'], [o + 1, o + 2, 0.4, 0, 0, 'pola puta pa natrag'], [o + 2, o + 3, 1, 500, 0, 'zastoj prsta usred puta'], [o + 3, o + 4, 1, 0, 0, 'preko kraja kruga (zadnja → prva)'], [o + 1, o + 2, 1, 0, 450, 'naprijed, stranica odlistana dolje'], [o + 2, o + 1, 1, 0, 450, 'natrag, stranica odlistana dolje']]
+      : [[0, 1, 1, 0, 0, 'naprijed'], [1, 0, 1, 0, 0, 'natrag'], [1, 2, 0.4, 0, 0, 'pola puta pa natrag'], [1, 2, 1, 500, 0, 'zastoj prsta usred puta'], [0, 1, 1, 0, 450, 'naprijed, stranica odlistana dolje'], [1, 0, 1, 0, 450, 'natrag, stranica odlistana dolje']];
+    for (const [from, to, reach, pause, down, label] of cases) {
+      const r = await p.evaluate(([f, t, re, pa, dn]) => window.__swipe(f, t, re, pa, dn), [from, to, reach, pause, down]);
       bad.push(...judge(`${sc.name}: ${label}`, r, { light: sc.light, wrapCat: sc.loop }));
     }
   }

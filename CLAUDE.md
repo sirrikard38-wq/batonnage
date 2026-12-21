@@ -38,6 +38,8 @@
 5. Test: tsc, lint, and the relevant Playwright check (see docs/STANJE.md, section 5).
 6. Review only important changes (reviewer; complex → Sonnet).
 7. Finalize: changes, modified files, test results, remaining issues.
+8. Work longer than 15 minutes: every ~15 minutes commit and push what is done so far (owner, 21 Dec 2026), so the
+   owner can see progress; unfinished work goes behind a safe state (nothing broken pushed).
 
 ## Complexity
 - Simple (variable, typo, small function, config): main agent alone, no subagents.
