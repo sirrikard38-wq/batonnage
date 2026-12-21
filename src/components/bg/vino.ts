@@ -25,13 +25,13 @@ import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../lo
 import type { WineLook } from '../../logic/wineLook';
 import { HEAD_FAMILY } from '../../theme';
 import { accentRgba, RGB, Scene } from './common';
+import { GLASS_BY_ID } from '../../data/glasses';
 import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, setLevel, setTears, stepWine, WineLayers } from './wine';
 
 const KIND: Record<WineType, GlassKind> = { crno: 'bordeaux', bijelo: 'bijelo', rose: 'bijelo', pjenusavo: 'flute', desertno: 'desert' };
-// čaša odabrana u analizi (data/glasses) → oblik pozadinske čaše; ostale (bez stalka, dekanter) prate vrstu vina
-const BY_GLASS: Record<string, GlassKind> = { iso: 'bijelo', tulipan: 'bijelo', bordeaux: 'bordeaux', kristal: 'bordeaux', burgundija: 'burgundy', flauta: 'flute', coupe: 'coupe', desertna: 'desert' };
+// (oblik odabrane čaše dolazi iz same čaše – `kind` u data/glasses.ts; svaka od 10 čaša crta se svojim oblikom)
 /** Oblik pozadinske čaše za ovo vino. */
-export const glassKindOf = (look: WineLook): GlassKind => (look.glass && BY_GLASS[look.glass]) || KIND[look.type] || 'bordeaux';
+export const glassKindOf = (look: WineLook): GlassKind => (look.glass && GLASS_BY_ID[look.glass]?.kind) || KIND[look.type] || 'bordeaux';
 
 // puna mjera vina: oko tri četvrtine posude (nikad do ruba)
 const FULL = 0.72;

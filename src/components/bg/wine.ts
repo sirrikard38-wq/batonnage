@@ -11,7 +11,7 @@ import { GLASSES } from '../../data/glasses';
 
 export type Pt = [number, number];
 /** Prvih šest su ručno oblikovani; ostali (iso…kristal) izvedeni su iz crteža u data/glasses.ts (`fromDrawing`). */
-export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert' | 'iso' | 'tulipan' | 'bez_stalka' | 'dekanter' | 'kristal';
+export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert' | 'iso' | 'tulipan' | 'bez_stalka' | 'dekanter' | 'kristal' | 'desertna';
 type HandKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
 
 /** Oblik čaše (mjere u jedinicama čaše; ishodište = sredina stope, gore je negativno). */
@@ -57,6 +57,7 @@ const DRAWN: Record<string, { foot?: number; fw?: number }> = {
   bez_stalka: {},
   dekanter: {},
   kristal: { foot: 184, fw: 22 },
+  desertna: { foot: 179, fw: 16 },
 };
 const DK = 1.1;
 

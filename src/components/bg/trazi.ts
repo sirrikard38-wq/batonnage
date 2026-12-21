@@ -9,6 +9,7 @@
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import { accentRgba, layer, rnd, Scene } from './common';
 import { hourglass } from './kapi';
+import { GLASS_BY_ID } from '../../data/glasses';
 import { dripClock, Drop, dropFromRim, drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, Pt, setLevel, stepDrops, stepWine, upsideDown, Wine, WineLayers } from './wine';
 
 /** Vrsta vina u čašama: bira se nasumično pri otvaranju aplikacije, sve jednako moguće. */
@@ -285,14 +286,14 @@ const VARIANTS: Variant[] = ['mirno', 'valovi', 'talog', 'crta'];
 // čaše Analize i čaše-gumba (pješčani sat): stara šestorka, ne mijenja se
 const KINDS: GlassKind[] = ['bordeaux', 'burgundy', 'bijelo', 'flute', 'coupe', 'desert'];
 // čaše u pozadini Traži: svih 10 iz analize (data/glasses.ts), jednako moguće
-const TRAZI_KINDS: GlassKind[] = ['iso', 'bordeaux', 'burgundy', 'tulipan', 'flute', 'coupe', 'bez_stalka', 'dekanter', 'kristal', 'desert'];
+const TRAZI_KINDS: GlassKind[] = ['iso', 'bordeaux', 'burgundy', 'tulipan', 'flute', 'coupe', 'bez_stalka', 'dekanter', 'kristal', 'desertna'];
 // id čaše iz analize → oblik (stari nazivi oblika vrijede i u adresi)
-const BY_ID: Record<string, GlassKind> = { burgundija: 'burgundy', flauta: 'flute', desertna: 'desert' };
+const BY_ID = (id: string): GlassKind | undefined => GLASS_BY_ID[id]?.kind;
 /** Čaša u pozadini Traži je 10 % manja (mjerilo). */
 const TRAZI_SCALE = 0.9;
 /** Koliko je čaša puna (udio visine posude) – vitke čaše više, široke manje. */
 // (plitka coupe je punjena manje, inače bi vino već kod malog nagiba bilo uz rub)
-const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.42, desert: 0.5, iso: 0.47, tulipan: 0.42, bez_stalka: 0.45, dekanter: 0.27, kristal: 0.48 };
+const LEVEL: Record<GlassKind, number> = { bordeaux: 0.42, burgundy: 0.36, bijelo: 0.45, flute: 0.72, coupe: 0.42, desert: 0.5, iso: 0.47, tulipan: 0.42, bez_stalka: 0.45, dekanter: 0.27, kristal: 0.48, desertna: 0.5 };
 
 // čaša nacrtana jednom crtom: koliko traje crtanje i punjenje (s), i nakon koliko odsutnosti se crta ponovno
 const LINE_S = 4;
@@ -458,7 +459,7 @@ function session(): Session {
   // za provjeru u adresi: ?casa=<id čaše>&vino=<crno|bijelo|rose|pjenusavo|desertno>&dodatak=<mirno|valovi|talog|crta>
   // (stari 'miris' se ignorira)
   const qc = q?.get('casa') || '';
-  const qk = (BY_ID[qc] || qc) as GlassKind | '';
+  const qk = (BY_ID(qc) || qc) as GlassKind | '';
   const qs = q?.get('vino');
   const qv = (q?.get('dodatak') || (q?.get('tema') === 'jedna' ? 'mirno' : q?.get('tema'))) as Variant | null;
   // oblik čaše je svaki put drugi: bira se među svima osim prošlog, pa su svi jednako česti

@@ -119,7 +119,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `969a429`, `2787cf6` | Claude Code: `CLAUDE.md` (pravila štednje) i agenti u `.claude/agents/` – researcher, reviewer, developer (Haiku), developer-pro (Sonnet) |
 | `642c890`, `3b951e1` | Stres-test: brže sortiranje/filteri u Podrumu i Traži; Podrum bez znaka sortiranja |
 | `a0bf4b1` + `368ff52` | Nova analiza: čaša do pola dosadašnjeg (15 % + 85 % razmjerno); **nove vinske suze** (povezan sloj, obli lukovi, kapi 1 s nakon linije, brzina po kapi 1,3–2,2×) u svim čašama iz `bg/wine.ts` |
-| (ovaj) | **Analiza – prelijevanje suzama** (prototip „Prelijevanje suzama”): vino iz gornje čaše kroz suze (povezan sloj, kapi prate zaobljenje, stijenka je granica), na rubu 60 % nit / 40 % kap, pad u luku; kad se gornja isprazni, par se okrene; vino s dubinom; platno karte s obje strane `CARD_PAD` šire |
+| `ee36ec0` | **Analiza – prelijevanje suzama** (prototip „Prelijevanje suzama”): vino iz gornje čaše kroz suze (povezan sloj, kapi prate zaobljenje, stijenka je granica), na rubu 60 % nit / 40 % kap, pad u luku; kad se gornja isprazni, par se okrene; vino s dubinom; platno karte s obje strane `CARD_PAD` šire |
+| (ovaj) | **Popravak:** u novoj analizi bez stalka, dekanter, kristalni pehar i desertna crtali su tuđi oblik (pogrešna tablica u `bg/vino.ts`) – oblik sad dolazi iz same čaše (`kind` u `data/glasses.ts`, obavezan), desertna se crta prema svom crtežu; provjera `scripts/provjere/case-oblik.js`; Traži pozadina 20 % tamnija |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -286,6 +287,8 @@ za ispis svih pitanja).
 ```bash
 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json /tmp/snimke
 ```
+
+**Čaše u novoj analizi (obavezno nakon svake izmjene u `bg/wine.ts`, `bg/vino.ts`, `data/glasses.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/case-oblik.js <port>` na STRESS gradnji – klikne svih 10 čaša i provjeri da se svaka crta svojim oblikom (21. 12. su bez stalka, dekanter, kristal i desertna crtali tuđi oblik, a nijedan test to nije uhvatio). Svaka čaša u `data/glasses.ts` ima obavezan `kind` (oblik u pozadinama) – bez njega `tsc` ne prolazi.
 
 **Preklapanje sitnica:** `scripts/provjere/detektor-preklapanja.js` se ubaci u stranicu
 (`page.addScriptTag({ path })`, pa `window.__preklapanja()`) i vrati natpise koji se preklapaju s drugim natpisom
