@@ -1,5 +1,5 @@
 // „Pjenušava” tema (Boja teme = pjenušavo): u odabranim ispunama (Chip, polje, značke, razine) povremeno se
-// diže sitan mjehurić (21. 12.: 50 % više i 70 % češće), a svaki ima 20 % šanse da izleti iz ispune malo iznad
+// diže sitan mjehurić (21. 12.: 50 % više i 70 % češće), a svaki ima 10 % šanse da izleti iz ispune malo iznad
 // okvira (~0,5–0,8 cm) i pukne.
 // Samo web: jedan zajednički tajmer (250 ms, bez rAF-a i bez React osvježavanja) rađa mjehuriće u ispunama koje
 // su na zaslonu (IntersectionObserver) i nisu pod LiquidPause; sam pomak rade CSS/WAAPI animacije
@@ -19,7 +19,7 @@ let sinceEscape = 0;
 let forced = false;
 const stat = { count: 0, escapes: 0 };
 const ESCAPE_GAP = 0; // (izletnici bez razmaka)
-const ESCAPE_P = 0.2; // svaki mjehurić: 20 % šanse da izleti
+const ESCAPE_P = 0.1; // svaki mjehurić: 10 % šanse da izleti
 const FLY_MIN = 18; // koliko iznad okvira odleti (CSS px): ~0,5–0,8 cm
 const FLY_ADD = 12;
 
