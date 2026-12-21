@@ -126,7 +126,8 @@ aplikaciju (napravljeno, `5b5447e`).
 - **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
   (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `pjenusavo`, `desertno`),
   `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Podrum: `podrumView` (sortiranje, filteri, Javno/Privatno)
-  se sprema. Tražilica (`search`) se sprema i ne poništava se (`cleanSaved` je čisti).
+  i tražilica (`search`) žive dok je aplikacija otvorena, ali se ne spremaju: pri novom pokretanju kreću od početka
+  (vlasnik, 21. 12.). `studySeconds` (vrijeme učenja) se sprema.
 - **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
   **Pjenušavo:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni

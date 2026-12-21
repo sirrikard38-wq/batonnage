@@ -409,8 +409,9 @@ export function MyReviews() {
         <Svg width={18} height={18} viewBox="0 0 18 18" accessibilityLabel={t('sortBy')}>
           <Path d="M2 4.5h14M2 9h9.5M2 13.5h5" stroke={C.muted} strokeWidth={1.7} strokeLinecap="round" fill="none" />
         </Svg>
-        {/* (red se pri preslagivanju složi iznova – odlistan na početak, inače bi upaljena ostala lijevo izvan vidljivog) */}
-        <EdgeScroll key={`sort${front.hide}`} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+        {/* (pri preslagivanju red se samo odlista na početak – gumbi ostaju isti i već ispunjeni; da se slože iznova,
+            ispuna bi se crtala tek pri povratku na karticu, pa bi svi upaljeni gumbi „kliknuli” pred očima) */}
+        <EdgeScroll home={front.hide} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
           {[...front.ks.flatMap((k) => SORTS.filter(([x]) => x === k)), ...SORTS.filter(([k]) => !front.ks.includes(k))].map(([k, l]) => {
             const i = sorts.findIndex((s) => s.k === k);
             const s = i >= 0 ? sorts[i] : null;
