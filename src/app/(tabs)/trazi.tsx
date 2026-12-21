@@ -1,7 +1,8 @@
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
 import React, { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollViewInstance, Text, View, ViewInstance } from 'react-native';
+import { Image, Platform, Pressable, ScrollViewInstance, View, ViewInstance } from 'react-native';
+import { Text } from '../../components/Txt';
 import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
@@ -22,6 +23,7 @@ import { matches, profileOf } from '../../logic/stats';
 import type { Review, Template, Wine } from '../../logic/types';
 import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine, useHydrated } from '../../store';
 import { body, C } from '../../theme';
+import { useK } from '../../textScale';
 
 // okviri na Traži su 10 % prozirni, da se kroz njih nazire pozadina s čašama (slova ostaju puna)
 const PANEL = C.panel + 'E6';
@@ -64,6 +66,7 @@ const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, acti
 });
 
 function SearchTab() {
+  const kk = useK();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const s = useApp((x) => x.search);
@@ -281,7 +284,7 @@ function SearchTab() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
-                style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}
               >
                 <T size={16}>×</T>
               </Pressable>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GestureResponderEvent, Text, View } from 'react-native';
+import { GestureResponderEvent, View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { GlassShape } from '../data/glasses';
 import { body, C, head, mix } from '../theme';

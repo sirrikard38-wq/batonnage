@@ -13,6 +13,7 @@ import { LiveBackground } from '../../components/LiveBackground';
 import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useGold, useLines, usePal, usePlain } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
 import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
+import { TextSizeSlider } from '../../components/TextSizeSlider';
 import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
 import { studyText } from '../../logic/study';
@@ -169,6 +170,11 @@ function CellarTab() {
             </Row>
           ))}
           <Chip small label={t('blindTasting')} accessibilityLabel={`${t('studyShape')}: ${t('blindTasting')}`} on={shapePref === 'blind'} onPress={blindTasting} />
+        </View>
+        {/* veličina slova: crta s točkicama (0–20 %, korak 5 %), ispod odabrani postotak; ne poništava se pri novom pokretanju */}
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <H size={20}>{t('textSize')}</H>
+          <TextSizeSlider />
         </View>
         {/* pristup pokretu: Da = pozadine prate nagib mobitela (bez ikakvog upita aplikacije), Ne = pozadine miruju */}
         <View style={{ alignItems: 'center', gap: 8 }}>

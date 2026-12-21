@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, Pressable, View } from 'react-native';
-import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
+import { SText } from './Txt';
 import { body, mix } from '../theme';
 import { T, textWidth, useFontsTick } from './ui';
 
@@ -673,9 +674,9 @@ export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, tot
               {/* postoci na kraju, svaki ispod svog grozda: ništa ih ne prekriva */}
               {slots.map((s, i) =>
                 s.n > 0 ? (
-                  <SvgText key={'p' + s.id} x={bunches[i].px} y={bunches[i].py} fill={bunches[i].lit ? selText : muted} fontSize={10} fontFamily={body(700).fontFamily as string} fontWeight={bunches[i].lit ? '700' : '500'} textAnchor="middle">
+                  <SText key={'p' + s.id} x={bunches[i].px} y={bunches[i].py} fill={bunches[i].lit ? selText : muted} fontSize={10} fontFamily={body(700).fontFamily as string} fontWeight={bunches[i].lit ? '700' : '500'} textAnchor="middle">
                     {s.pct + ' %'}
-                  </SvgText>
+                  </SText>
                 ) : null,
               )}
             </G>

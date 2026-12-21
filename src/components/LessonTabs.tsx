@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { body, C } from '../theme';
 import type { PosChannel } from './parts';

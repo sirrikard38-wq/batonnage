@@ -1,7 +1,8 @@
 // Andersenovo prvo slovo u analizi: pet stilova (gravirano slovo + ukras + pisani font naziva vina),
 // pri svakom otvaranju analize nasumično jedan (ne isti kao prošli put).
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from './Txt';
 import { currentTilt } from '../logic/tilt';
 import { Anim, AndersenStyle, engrave, Engraved, OutlineLook } from './andersen/engrave';
 import type { PosChannel } from './parts';

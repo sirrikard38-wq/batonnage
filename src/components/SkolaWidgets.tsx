@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { Pressable, View } from 'react-native';
+import { SText, Text } from './Txt';
+import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
 import { Chip, LiquidView, Row, T, useLines, usePal } from './ui';
+import { useK } from '../textScale';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
@@ -62,7 +64,7 @@ export function Vaga({ lang }: { lang: Lang }) {
               {Array.from({ length: pan.n }).map((_, j) => (
                 <Drop key={j} cx={pan.x - 20 + (j % 5) * 10} cy={pan.y + 33 - Math.floor(j / 5) * 9} r={4} phase={j * 1.3 + k * 5} fill={k === 0 ? '#E8CF6A' : '#9B1B30'} />
               ))}
-              <SvgText x={pan.x} y={pan.y + 66} fill={C.muted} fontSize={10} fontWeight="700" textAnchor="middle" fontFamily={body(700).fontFamily as string}>{pan.label}</SvgText>
+              <SText x={pan.x} y={pan.y + 66} fill={C.muted} fontSize={10} fontWeight="700" textAnchor="middle" fontFamily={body(700).fontFamily as string}>{pan.label}</SText>
             </G>
           ))}
         </Svg>
@@ -82,9 +84,10 @@ export function Vaga({ lang }: { lang: Lang }) {
 function YearChip({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }) {
   const pal = usePal();
   const lines = useLines();
+  const kk = useK();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={String(n)} hitSlop={{ top: 6, bottom: 6 }} style={{ flex: 1, minWidth: 0, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
-      <LiquidView bubbly fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={String(n)} hitSlop={{ top: 6, bottom: 6 }} style={{ flex: 1, minWidth: 0, height: 34 * kk, borderRadius: 17 * kk, alignItems: 'center', justifyContent: 'center' }}>
+      <LiquidView bubbly fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17 * kk, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
       <Text style={[body(on ? 700 : 500), { fontSize: 12, color: on ? pal.ink : C.text2 }]}>{n}</Text>
     </Pressable>
   );
@@ -112,11 +115,11 @@ export function Razvoj({ lang }: { lang: Lang }) {
       <View onLayout={(e) => setBoxW(Math.floor(e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Rect x={px(4)} y={4} width={px(6) - px(4)} height={H - 26} fill={pal.sel} opacity={0.1} />
-          <SvgText x={(px(4) + px(6)) / 2} y={17} fill={C.text2} fontSize={11} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{tx(lang, 'zrelost', 'peak')}</SvgText>
+          <SText x={(px(4) + px(6)) / 2} y={17} fill={C.text2} fontSize={11} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{tx(lang, 'zrelost', 'peak')}</SText>
           <Path d={`M20 ${H - 22} H${W - 10}`} stroke={C.dim} strokeWidth={1} />
           <Path d={d} fill="none" stroke={pal.sel} strokeWidth={2.5} strokeLinecap="round" />
           {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => (
-            <SvgText key={x} x={px(x)} y={H - 8} fill={x === year ? pal.selText : C.dim} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SvgText>
+            <SText key={x} x={px(x)} y={H - 8} fill={x === year ? pal.selText : C.dim} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SText>
           ))}
           <Line x1={px(year)} y1={py(q(year))} x2={px(year)} y2={H - 22} stroke={pal.sel} strokeWidth={1} strokeDasharray="3 3" />
           <Drop cx={px(year)} cy={py(q(year))} r={6} fill={pal.sel} />

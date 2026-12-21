@@ -12,6 +12,7 @@ import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
 import type { AccentId } from '../theme';
+import { cleanTextScale, DEFAULT_TEXT_SCALE, TextScale } from '../logic/textScale';
 import { PodrumShape, randomShape, ShapeId } from '../logic/podrumShape';
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
@@ -300,6 +301,9 @@ type AppState = {
   /** Boja teme: naglasna boja aplikacije, nazvana po vrsti vina (zadano bijelo = zlatna). */
   accent: AccentId;
   setAccent: (a: AccentId) => void;
+  /** Veličina slova: povećanje u % (0, 5, 10, 15, 20; zadano 10). Sprema se i NE poništava pri novom pokretanju. */
+  textScale: TextScale;
+  setTextScale: (p: TextScale) => void;
   /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
   podrumView: PodrumView;
   setPodrumView: (patch: Partial<PodrumView>) => void;
@@ -640,6 +644,8 @@ export const useApp = create<AppState>()(
       setOutline: (outline) => set({ outline }),
       accent: 'bijelo',
       setAccent: (accent) => set({ accent }),
+      textScale: DEFAULT_TEXT_SCALE,
+      setTextScale: (p) => set({ textScale: cleanTextScale(p) }),
       podrumView: initialPodrumView,
       setPodrumView: (patch) => set({ podrumView: { ...get().podrumView, ...patch } }),
       podrumShape: 'blind',
@@ -689,7 +695,7 @@ export const useApp = create<AppState>()(
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
       // (tražilica i sortiranje/filtri Podruma se NE spremaju: dok je aplikacija otvorena ostaju, a pri novom
       // pokretanju kreću od početka – vlasnik, 21. 12.; vrijeme učenja se sprema)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
     }
   )
 );

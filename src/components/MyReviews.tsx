@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from './Txt';
 import { AWAY_MS, useTabHides } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
 import { ITEM_BY_KEY, Lang, optionLabel, PRICES, WINE_TYPES, WineType } from '../data/form';

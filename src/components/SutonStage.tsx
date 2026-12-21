@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { Text } from './Txt';
 import { useT } from '../i18n';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { C, head, MAX_W } from '../theme';
 import { EDGE } from './swipe';
 import type { PosChannel } from './parts';
-import { usePalAt } from './ui';
+import { lineFitSize, useFontsTick, usePalAt } from './ui';
 
 // „Suton” – vrh otvorenog vina (stranica vina, analiza): umjesto kotača s čašom, središte je velika čaša na platnu
 // u samom vrhu (crta je bg/vino.ts, isto vino kao u pozadini): putuje sa stranicom, a kad vrh ode sa zaslona, čaša
@@ -159,8 +160,12 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   // riječi su sa strane, ali ~20 % bliže sredini nego uz sam rub (korisnik: „mrvicu centriraj, recimo 20 %”)
   const inset = 18 + Math.round(W * 0.075);
   // (dulje riječi se malo smanje, da ni bliže sredini ne dodirnu čašu)
-  const room = W * 0.3 - 10 - (inset - 18) * 0.5;
-  const size = (s: string) => Math.max(13, Math.min(21, room / (Array.from(s).length * 0.55)));
+  // (čaša zauzima sredinu zaslona, od ~35 % do ~65 % širine: riječ stane između svog razmaka od ruba i čaše)
+  const room = W * 0.35 - inset - 6;
+  // (mjereno stvarnom širinom natpisa sa slovima kakva se vide – postavka „Veličina slova” – i s uvećanjem odabrane
+  // riječi od 12 %: riječ nikad ne dodirne čašu; tek kad ni sitnija slova ne stanu, ide najmanja veličina)
+  const fonts = useFontsTick();
+  const size = (s: string) => Math.min(21, lineFitSize(s, 21, room / 1.12, fonts, { family: String(head.fontFamily), min: 8 }));
   return (
     <View ref={box} style={{ height: STAGE_H }}>
       {/* dodir čaše (sredina vrha) je zavrti */}

@@ -1,7 +1,8 @@
 import { useIsFocused } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, View } from 'react-native';
+import { Text } from '../../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { TabIcon } from '../../components/parts';

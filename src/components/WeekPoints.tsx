@@ -6,6 +6,7 @@ import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 import { H, T, useGold } from './ui';
+import { useK } from '../textScale';
 
 /**
  * Bodovi iz dnevnog kviza ovaj tjedan (bod za svaki točan odgovor), mali znak u desnom kutu Podruma.
@@ -14,6 +15,7 @@ import { H, T, useGold } from './ui';
  * redak postavki) pokrije cijelo, a ne viri mu odrezan početak.
  */
 export function WeekPoints() {
+  const kk = useK();
   const { t } = useT();
   const gold = useGold();
   const quiz = useApp((s) => s.quiz);
@@ -33,10 +35,10 @@ export function WeekPoints() {
         accessibilityRole="button"
         accessibilityLabel={`${t('weekPoints')}: ${pts}`}
         hitSlop={8}
-        style={({ pressed }) => ({ height: 30, minWidth: 30, paddingHorizontal: 9, borderRadius: 15, borderWidth: 1, borderColor: gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? gold + '29' : 'rgba(20,11,20,.55)' })}
+        style={({ pressed }) => ({ height: 30 * kk, minWidth: 30 * kk, paddingHorizontal: 9, borderRadius: 15 * kk, borderWidth: 1, borderColor: gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? gold + '29' : 'rgba(20,11,20,.55)' })}
       >
         {/* zvjezdica */}
-        <Svg width={12} height={12} viewBox="0 0 24 24">
+        <Svg width={12 * kk} height={12 * kk} viewBox="0 0 24 24">
           <Path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill={gold} />
         </Svg>
         <T size={13} w={700} color={C.gold}>{pts}</T>

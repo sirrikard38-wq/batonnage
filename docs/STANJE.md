@@ -120,7 +120,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `642c890`, `3b951e1` | Stres-test: brže sortiranje/filteri u Podrumu i Traži; Podrum bez znaka sortiranja |
 | `a0bf4b1` + `368ff52` | Nova analiza: čaša do pola dosadašnjeg (15 % + 85 % razmjerno); **nove vinske suze** (povezan sloj, obli lukovi, kapi 1 s nakon linije, brzina po kapi 1,3–2,2×) u svim čašama iz `bg/wine.ts` |
 | `ee36ec0` | **Analiza – prelijevanje suzama** (prototip „Prelijevanje suzama”): vino iz gornje čaše kroz suze (povezan sloj, kapi prate zaobljenje, stijenka je granica), na rubu 60 % nit / 40 % kap, pad u luku; kad se gornja isprazni, par se okrene; vino s dubinom; platno karte s obje strane `CARD_PAD` šire |
-| (ovaj) | **Popravak:** u novoj analizi bez stalka, dekanter, kristalni pehar i desertna crtali su tuđi oblik (pogrešna tablica u `bg/vino.ts`) – oblik sad dolazi iz same čaše (`kind` u `data/glasses.ts`, obavezan), desertna se crta prema svom crtežu; provjera `scripts/provjere/case-oblik.js`; Traži pozadina 20 % tamnija |
+| `473fac4` | **Popravak:** u novoj analizi bez stalka, dekanter, kristalni pehar i desertna crtali su tuđi oblik (pogrešna tablica u `bg/vino.ts`) – oblik sad dolazi iz same čaše (`kind` u `data/glasses.ts`, obavezan), desertna se crta prema svom crtežu; provjera `scripts/provjere/case-oblik.js`; Traži pozadina 20 % tamnija |
+| (ovaj) | **Veličina slova** (Podrum → Postavke, iznad „Pristup pokretu”): crta s 5 točkica 0–20 % po 5, zadano +10 %, pamti se (`textScale`); svi `Text`/`TextInput` idu kroz `components/Txt.tsx` (fontSize, lineHeight, letterSpacing × faktor), mjerila širine (`lineWidth`, `fieldTextWidth`) i oblici oko teksta (StudyShapes, polja tražilice, kotačići, kružići, brojevi razina…) rastu s njim; detektor: 0 stvarnih nalaza na 33 scene × 0/5/10/15/20 × 320/390/430 |
 
 ## 3. Kako stvari rade (za nastavak rada)
 

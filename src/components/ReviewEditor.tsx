@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, ViewInstance } from 'react-native';
+import { Animated, Image, Modal, Platform, Pressable, ScrollView, View, ViewInstance } from 'react-native';
+import { Text, TextInput } from './Txt';
+import { useK } from '../textScale';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
@@ -195,6 +197,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
 const NOTES_FILL = 'rgba(28,15,25,0.5)';
 
 export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
+  const kk = useK();
   const plain = usePlain();
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
@@ -297,7 +300,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const pLevels = P(0.6);
   // razine u retku (širina minus rubovi 12 + 12): uz natpis razmak 4 + 4, gap 5 i značka s brojem stavki
   const lvCounts = [1, 2, 3].map((l) => visibleItems(type, l as 1 | 2 | 3).length);
-  const lvFit = useLevelFit(LEVELS.map((lv) => tr(lv, lang)), width - 24, lvCounts.map((n) => 8 + 5 + Math.max(22, String(n).length * 7 + 10) + 1));
+  const lvFit = useLevelFit(LEVELS.map((lv) => tr(lv, lang)), width - 24, lvCounts.map((n) => 8 + 5 + Math.max(22, String(n).length * 7 + 10) * kk + 1));
   const itemD = (i: number) => Math.min(1, 0.3 + 0.15 * i);
 
   const dropPhoto = (id?: string | null) => {
@@ -964,7 +967,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </View>
               <Animated.View style={{ opacity: countsFade }}>
                 {/* odabrana razina: značka s brojem je „tekuća” */}
-                <LiquidView bubbly fill={on ? pLevels.sel : null} style={{ minWidth: 22, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                <LiquidView bubbly fill={on ? pLevels.sel : null} style={{ minWidth: 22 * kk, height: 20 * kk, paddingHorizontal: 5, borderRadius: 10 * kk, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
                 </LiquidView>
               </Animated.View>

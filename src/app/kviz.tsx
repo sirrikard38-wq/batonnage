@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
@@ -12,6 +13,7 @@ import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useStudyClock } from '../logic/study';
 import { useApp } from '../store';
 import { ACCENTS, AccentId, body, C } from '../theme';
+import { useK } from '../textScale';
 
 // Svako od pet pitanja ima svoju boju – boje vrsta vina (kao u „Boji teme”), poredane tako da su susjedne različite.
 // Točno i netočno uvijek nose i znak (✓ / ✗), da se crvenkasta boja pitanja ne zamijeni s crvenom za pogrešan odgovor.
@@ -20,6 +22,7 @@ const qColour = (k: number) => ACCENTS[Q_ORDER[k % Q_ORDER.length]];
 
 /** Dnevni kviz: 5 pitanja iz Škole vina; nakon odgovora točan odgovor i razlog. */
 export default function Kviz() {
+  const kk = useK();
   // povlačenje udesno: natrag
   useSwipeBack();
   // i kviz je dio akademije: vrijeme u njemu se zbraja u vrijeme učenja
@@ -60,7 +63,7 @@ export default function Kviz() {
           const wrong = has && a !== x.answer;
           const qc = qColour(k);
           return (
-            <View key={k} style={{ width: k === i ? 24 : 13, height: 13, borderRadius: 7, backgroundColor: has && !wrong ? qc : 'transparent', borderWidth: 1.5, borderColor: wrong ? C.danger : qc, alignItems: 'center', justifyContent: 'center' }}>
+            <View key={k} style={{ width: (k === i ? 24 : 13) * kk, height: 13 * kk, borderRadius: 7, backgroundColor: has && !wrong ? qc : 'transparent', borderWidth: 1.5, borderColor: wrong ? C.danger : qc, alignItems: 'center', justifyContent: 'center' }}>
               {wrong ? <Text style={[body(700), { fontSize: 10, lineHeight: 11, color: C.danger }]}>×</Text> : null}
             </View>
           );

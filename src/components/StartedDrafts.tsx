@@ -240,7 +240,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
               <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, SOFT]}>
                 <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 52, paddingVertical: 7, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                   <H size={lineFitSize(name, 18, (view.length === 1 ? pageW : (pageW - 8) / 2) - 58, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
-                  {sub ? <T size={11.5} color={C.muted} numberOfLines={1}>{sub}</T> : null}
+                  {sub ? <T size={11.5} color={C.muted} numberOfLines={1} style={{ marginTop: 2 }}>{sub}</T> : null}
                 </TapRow>
                 <Pressable onPress={() => remove(d, i, name, sub)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: 44, height: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
                   <SpilledGlass ink={C.muted} />

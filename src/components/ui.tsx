@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, PressableProps, StyleProp, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, PressableProps, StyleProp, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Text, TextInput } from './Txt';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentPalette, ACCENTS, body, C, head, mix, Palette, paletteFor } from '../theme';
 import { blob, useLiquidClock } from './liquid';
@@ -7,6 +8,7 @@ import { Foam } from './pjena';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
 import { useApp } from '../store';
+import { getK, onScaleChange, useK } from '../textScale';
 
 // Boja sučelja ovisi o vinu koje je otvoreno (wine = boja vina) i o tome koliko je
 // dio zaslona daleko od kotača s čašom (d: 0 = uz kotač, 1 = najdalje).
@@ -69,14 +71,14 @@ function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTi
   const fam = family || String(body(w).fontFamily);
   const key = `${fontsTick}|${w}|${size}|${fam}|${text}`;
   const hit = lineWidths.get(key);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) return hit * getK();
   if (lineMeter === undefined) lineMeter = document.createElement('canvas').getContext('2d');
   if (!lineMeter) return 0;
   lineMeter.font = `${w} ${size}px ${fam}`;
   const width = lineMeter.measureText(text).width;
   if (lineWidths.size > 800) lineWidths.clear();
   lineWidths.set(key, width);
-  return width;
+  return width * getK();
 }
 
 /**
@@ -475,6 +477,8 @@ function watchFonts(f: () => void) {
     };
     document.fonts.addEventListener?.('loadingdone', bump);
     void document.fonts.ready.then(bump);
+    // promjena veličine slova mijenja i širine natpisa: sve što mjeri tekst mjeri iznova
+    onScaleChange(bump);
   }
   return () => void fontSubs.delete(f);
 }
@@ -594,7 +598,7 @@ function fieldTextWidth(text: string): number {
   if (meter === undefined) meter = document.createElement('canvas').getContext('2d');
   if (!meter) return 0;
   meter.font = `700 16px ${String(body(700).fontFamily)}`;
-  return meter.measureText(text).width;
+  return meter.measureText(text).width * getK();
 }
 
 type ShellProps = {
@@ -697,6 +701,7 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   const ink = useColourFade(pal.ink, 500);
   const offText = pal.wine ? pal.text : C.text2;
   const offLine = useLines().chip;
+  const kk = useK();
   const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
   const seed = useSeed();
   const fonts = useFontsTick();
@@ -718,8 +723,8 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
       {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
       style={[
         {
-          minHeight: 46,
-          borderRadius: 23,
+          minHeight: 46 * kk,
+          borderRadius: 23 * kk,
           borderWidth: 1,
           borderColor: liquid && k >= 1 ? 'transparent' : active || k > 0 ? pal.sel : offLine,
           backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
@@ -734,22 +739,22 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
       <Pressable
         onPress={onPress}
         {...(button ? { accessibilityRole: 'button' as const, accessibilityLabel: spoken || label, 'aria-expanded': active } : { accessible: false, focusable: false })}
-        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 23 }}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 23 * kk }}
       />
       <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.label.side : 10, right: (compact ? NARROW.label.side : 10) + 2 * labelShift, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, fade]}>
         <Text numberOfLines={1} style={[body(500), { fontSize: 14, color: offText }, NOWRAP]}>{label}</Text>
       </View>
-      <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.caption.side : 10, right: compact ? NARROW.caption.side : 10, top: 6, alignItems: 'center', opacity: up && !capOff ? 1 : 0 }, fade]}>
+      <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.caption.side : 10, right: compact ? NARROW.caption.side : 10, top: 6 * kk, alignItems: 'center', opacity: up && !capOff ? 1 : 0 }, fade]}>
         <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: compact ? NARROW.caption.spacing : 1, color: k > 0 ? mix(pal.selText, ink, k) : pal.selText, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
       </View>
       {children({ color: k >= 1 ? ink : mix(C.text, ink, k), ink, k, width: sz ? sz.w - 2 : 0 })}
       {lit ? (
-        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} hitSlop={compact ? { right: 6, top: 4, bottom: 4 } : undefined} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: compact ? 0 : 2, top: compact ? 12 : 0, bottom: 0, width: compact ? NARROW_X : 32, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} hitSlop={compact ? { right: 6, top: 4, bottom: 4 } : undefined} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: compact ? 0 : 2, top: compact ? 12 * kk : 0, bottom: 0, width: (compact ? NARROW_X : 32) * kk, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
           <Text style={[body(600), { fontSize: 17, lineHeight: 20, color: ink, opacity: 0.6 * k }]}>×</Text>
         </Pressable>
       ) : mark ? (
         // (usko polje: dok je natpis gore, znak je u visini vrijednosti – ne dira natpis)
-        <View pointerEvents="none" style={{ position: 'absolute', right: compact ? NARROW_MARK : 12, top: compact && up ? 12 : 0, bottom: 0, justifyContent: 'center' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: compact ? NARROW_MARK : 12, top: compact && up ? 12 * kk : 0, bottom: 0, justifyContent: 'center' }}>
           <Text style={[body(600), { fontSize: 11, color: active ? pal.selText : C.dim }]}>{mark}</Text>
         </View>
       ) : null}
@@ -778,6 +783,7 @@ type FieldChipProps = {
 /** Polje tražilice u koje se piše. Dok se piše, uz napisano može stajati ponuđeni nastavak (dodir ga prihvaća). */
 export const FieldChip = React.memo(function FieldChip({ label, caption, value, onChangeText, kind = 'text', maxLength, ghost, onAccept, onFocusChange, still, style }: FieldChipProps) {
   const [focus, setFocus] = useState(false);
+  const kk = useK();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   // (kad se učita font, širine se mjere iznova)
   useFontsTick();
@@ -829,10 +835,10 @@ export const FieldChip = React.memo(function FieldChip({ label, caption, value, 
               accessibilityLabel={label}
               selectionColor={value.trim() ? ink : undefined}
               // (polje za upis mora biti iznad tekuće ispune, inače bi ona prekrila upisano)
-              style={[body(700), { position: 'relative', zIndex: 1, height: 44, paddingTop: 13, paddingBottom: 0, paddingLeft: FIELD_PAD, paddingRight: FIELD_PAD + gw, textAlign: 'center', fontSize: 16, color }, FIELD_INPUT]}
+              style={[body(700), { position: 'relative', zIndex: 1, height: 44 * kk, paddingTop: 13 * kk, paddingBottom: 0, paddingLeft: FIELD_PAD, paddingRight: FIELD_PAD + gw, textAlign: 'center', fontSize: 16, color }, FIELD_INPUT]}
             />
             {rest ? (
-              <Pressable onPress={onAccept} accessibilityRole="button" accessibilityLabel={`${label}: ${value}${ghost}`} style={{ position: 'absolute', zIndex: 2, left: (width - gw + tw) / 2, top: 13, height: 31, justifyContent: 'center' }}>
+              <Pressable onPress={onAccept} accessibilityRole="button" accessibilityLabel={`${label}: ${value}${ghost}`} style={{ position: 'absolute', zIndex: 2, left: (width - gw + tw) / 2, top: 13 * kk, height: 31 * kk, justifyContent: 'center' }}>
                 <Text numberOfLines={1} style={[body(700), { fontSize: 16, color: ink, opacity: 0.42 }, NOWRAP]}>{rest}</Text>
               </Pressable>
             ) : null}
@@ -864,6 +870,7 @@ type PickChipProps = {
 /** Polje tražilice koje se ne upisuje, nego bira: dodir otvara popis mogućnosti ili kotačić ispod polja. */
 export const PickChip = React.memo(function PickChip({ label, caption, value, open, onPress, onClear, compact, still, valueMax = 16, style }: PickChipProps) {
   const fonts = useFontsTick();
+  const kk = useK();
   // usko polje: vrijednost u sredini, a samo kad bi došla do križića, malo ulijevo; preduga (npr. dug naziv sorte)
   // dobije sitnija slova ili ide u dva retka (fitValue), a tek onda trotočku
   const { side, reserve } = NARROW.value;
@@ -877,7 +884,7 @@ export const PickChip = React.memo(function PickChip({ label, caption, value, op
         // (dva retka: cijela visina polja, retci se ne preklapaju)
         const two = !!fit && fit.lines.length > 1;
         return (
-          <View pointerEvents="none" style={{ height: 44, paddingTop: two ? 0 : 13, paddingLeft: compact ? side : FIELD_PAD, paddingRight: compact ? side + 2 * shift : FIELD_PAD, alignItems: 'center', justifyContent: 'center' }}>
+          <View pointerEvents="none" style={{ height: 44 * kk, paddingTop: two ? 0 : 13 * kk, paddingLeft: compact ? side : FIELD_PAD, paddingRight: compact ? side + 2 * shift : FIELD_PAD, alignItems: 'center', justifyContent: 'center' }}>
             {(fit ? fit.lines : [value]).map((line, i) => (
               <Text key={i} numberOfLines={1} style={[body(700), { fontSize: size, lineHeight: two ? Math.ceil(size * 1.42) : undefined, color, maxWidth: '100%' }, NOWRAP]}>{line}</Text>
             ))}

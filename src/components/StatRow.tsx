@@ -8,6 +8,7 @@ import { C, HEAD_FAMILY } from '../theme';
 import { PourStage, PourTitle, stageOpen } from './Spill';
 import { T, useFontsTick, usePal } from './ui';
 import { GrapeBar, ICON_W, NAME_IN, Vine, vineSide, VineSlot } from './Vine';
+import { useK } from '../textScale';
 
 const unitFor = (lang: Lang) => (n: number) => {
   if (lang === 'en') return n === 1 ? 'analysis' : 'analyses';
@@ -57,6 +58,7 @@ function slotsFor(item: Item, stat: ItemStat, lang: Lang): VineSlot[] {
  * kategorija je ne dira.
  */
 export const StatRow = memo(function StatRow({ item, stat, filtered, stage, onToggle, lang, noData, colour, vineW, idx, count }: { item: Item; stat: ItemStat; filtered: boolean; /** faza ikone boce i čaše (0–3); detalji su otvoreni u fazama 1 i 3 */ stage: PourStage; /** dodir na naziv: sljedeća faza te stavke */ onToggle: (key: string) => void; lang: Lang; noData: string; colour: string; /** širina retka (poznata unaprijed, pa se ne mjeri) */ vineW: number; /** redni broj stavke na stranici i broj stavki (loza ide kroz sve) */ idx: number; count: number }) {
+  const kk = useK();
   const toggle = useCallback(() => onToggle(item.key), [onToggle, item.key]);
   const slots = useMemo(() => slotsFor(item, stat, lang), [item, stat, lang]);
   const unit = useMemo(() => unitFor(lang), [lang]);
@@ -99,9 +101,9 @@ export const StatRow = memo(function StatRow({ item, stat, filtered, stage, onTo
             .sort((a, b) => b.pct - a.pct || a.i - b.i)
             .map((x) => (
             <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={12} color={x.on ? pal.text : pal.muted} style={{ width: 120 }}>{valueLabel(item.key, x.id, lang)}</T>
+              <T size={12} color={x.on ? pal.text : pal.muted} style={{ width: 120 * kk }}>{valueLabel(item.key, x.id, lang)}</T>
               <GrapeBar pct={x.pct} colour={(item.key === 'boja' && WINE_COLOURS[x.id]) || colour} on={x.on} sel={pal.sel} />
-              <T size={12} color={C.muted} style={{ width: 64, textAlign: 'right' }}>{x.label}</T>
+              <T size={12} color={C.muted} style={{ width: 64 * kk, textAlign: 'right' }}>{x.label}</T>
             </View>
           ))}
         </View>

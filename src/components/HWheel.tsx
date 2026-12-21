@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollViewInstance, Text, View, ViewStyle } from 'react-native';
+import { Animated, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollViewInstance, View, ViewStyle } from 'react-native';
+import { Text } from './Txt';
 import { body, C } from '../theme';
+import { useK } from '../textScale';
 
 // Vodoravni kotačić (kao na budilici, samo lijevo-desno): vrijednost u sredini je odabrana.
 //  · kotačić koji stane nakon povlačenja prstom odabere vrijednost u sredini (i kad je to ona od koje je krenuo);
@@ -43,7 +45,10 @@ type Props = {
 type Touch = { x: number; y: number; sl: number; top: number; moved: boolean; stop: boolean; code: boolean };
 
 export function HWheel({ items, value, start, onPick, onConfirm, width, color, accent, label, itemWidth, fontSize = 20 }: Props) {
-  const IW = itemWidth || IW0;
+  // (retci, širine i visina rastu sa slovima: postavka „Veličina slova”)
+  const kk = useK();
+  const IW = (itemWidth || IW0) * kk;
+  const HH = 64 * kk;
   const ref = useRef<ScrollViewInstance>(null);
   const [x] = useState(() => new Animated.Value(0));
   const pad = (width - IW) / 2;
@@ -229,7 +234,7 @@ export function HWheel({ items, value, start, onPick, onConfirm, width, color, a
   // dok ništa nije odabrano, okvir u sredini je samo nišan: ne svijetli kao odabir
   const on = sel >= 0;
   return (
-    <View style={{ width, height: 64, alignSelf: 'center' }} accessibilityLabel={label}>
+    <View style={{ width, height: HH, alignSelf: 'center' }} accessibilityLabel={label}>
       {/* srednji okvir */}
       <View pointerEvents="none" style={{ position: 'absolute', left: pad + 4, width: IW - 8, top: 4, bottom: 4, borderRadius: 14, borderWidth: on ? 1.5 : 1, borderColor: on ? accent : C.dim + '88', backgroundColor: on ? accent + '18' : 'transparent' }} />
       <Animated.ScrollView
@@ -261,7 +266,7 @@ export function HWheel({ items, value, start, onPick, onConfirm, width, color, a
               accessibilityRole="button"
               accessibilityState={{ selected: i === sel }}
               accessibilityLabel={`${label}: ${it.spoken ?? (it.small || it.big)}`}
-              style={[{ width: IW, height: 64, alignItems: 'center', justifyContent: 'center' }, snapItem]}
+              style={[{ width: IW, height: HH, alignItems: 'center', justifyContent: 'center' }, snapItem]}
             >
               <Animated.View style={{ alignItems: 'center', opacity, transform: [{ perspective: 300 }, { rotateY }, { scale }] }}>
                 <Text numberOfLines={1} style={[body(700), { fontSize, color: i === sel ? accent : color }]}>{it.big}</Text>

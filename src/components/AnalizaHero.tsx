@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
+import { Text } from './Txt';
 import { body, C, head, HEAD_FAMILY, mix } from '../theme';
 import { CARD_PAD, glassCardScene } from './bg/trazi';
 import { onFrames } from './frameClock';

@@ -2,11 +2,13 @@
 // Svaki oblik: w × h (px, crta se 1 : 1), d = obris, deco = ukrasi, tc = središte teksta, fit = najveća širina
 // 1. i 2. retka teksta (razmak od obrisa i ukrasa barem 3 px), len = duljina obrisa (za odsjaj kviza koji čeka).
 import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, Text, TextStyle, View } from 'react-native';
+import { Platform, Pressable, TextStyle, useWindowDimensions, View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { G, Path } from 'react-native-svg';
 import { openPage } from '../logic/nav';
+import { useK } from '../textScale';
 import type { ShapeId } from '../logic/podrumShape';
-import { body, C, head, mix } from '../theme';
+import { body, C, head, MAX_W, mix } from '../theme';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
 import { boxed, useFontsTick, useGold, usePal, usePlain, tint } from './ui';
@@ -169,7 +171,14 @@ export const PAIRS: Record<ShapeId, { a: Shape; q: Shape }> = {
 };
 const GAP = 10;
 /** Stalna visina mjesta za par (najviši par): promjena oblika ne pomiče ništa ispod. */
-export const PAIR_SLOT = Math.max(...Object.values(PAIRS).map((p) => p.a.h + p.q.h)) + GAP;
+const PAIR_H = Math.max(...Object.values(PAIRS).map((p) => p.a.h + p.q.h));
+const PAIR_W = Math.max(...Object.values(PAIRS).map((p) => Math.max(p.a.w, p.q.w)));
+/** Oblici rastu sa slovima (postavka „Veličina slova”), ali nikad preko širine stranice (20 px razmaka sa svake strane). */
+function useShapeK(): { k: number; K: number } {
+  const K = useK();
+  const avail = Math.min(useWindowDimensions().width, MAX_W) - 40;
+  return { k: Math.max(1, Math.min(K, avail / PAIR_W)), K };
+}
 
 // ukrasi: tanke crte (l), jače crte (s), ispune (ff)
 const DECO: Record<Deco['k'], { sw: number; op: number; fill?: number }> = { l: { sw: 1, op: 0.55 }, s: { sw: 1.4, op: 0.9 }, ff: { sw: 0, op: 0.22, fill: 1 } };
@@ -223,8 +232,9 @@ type Props = { shape: ShapeId; schoolTitle: string; studyLine: string; quizTitle
 /** Par oblika: Sommelierska akademija (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini, iste širine. */
 export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, quizWaiting }: Props) {
   const p = PAIRS[shape];
+  const { k } = useShapeK();
   return (
-    <View style={{ alignSelf: 'center', height: PAIR_SLOT, justifyContent: 'center', alignItems: 'center', gap: GAP }}>
+    <View style={{ alignSelf: 'center', height: PAIR_H * k + GAP, justifyContent: 'center', alignItems: 'center', gap: GAP }}>
       <ShapeButton sh={p.a} title={schoolTitle} line={studyLine} onPress={() => openPage('/skola')} />
       <ShapeButton sh={p.q} title={quizTitle} line={quizLine} lineMuted={!quizWaiting} waiting={quizWaiting} onPress={() => openPage('/kviz')} />
     </View>
@@ -240,6 +250,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const pal = usePal();
   const plain = usePlain();
   const fonts = useFontsTick();
+  const { k, K } = useShapeK();
   // pritisak se vidi i pri kratkom dodiru (barem 140 ms)
   const [pressed, setPressed] = useState(false);
   const [downAt, setDownAt] = useState(0);
@@ -256,8 +267,9 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const w1 = measure(title, `400 ${S1}px ${String(head.fontFamily)}`, S1, fonts, 0.5);
   const w2 = measure(line, `700 ${S2}px ${String(body(700).fontFamily)}`, S2, fonts, 0.6);
   // (mala rezerva: zaokruživanje širine slova u pregledniku)
-  const f1 = fitSize(S1, w1, sh.fit[0] - 2);
-  const f2 = fitSize(S2, w2, sh.fit[1] - 2);
+  // (oblik je k puta veći, a slova K puta: dio oblika za tekst, preračunat u izvorne jedinice slova, je k / K puta veći)
+  const f1 = fitSize(S1, w1, ((sh.fit[0] - 2) * k) / K);
+  const f2 = fitSize(S2, w2, ((sh.fit[1] - 2) * k) / K);
   const half = Math.min(sh.tc[0], sh.w - sh.tc[0]);
   const fill = plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
   return (
@@ -271,14 +283,14 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
       accessibilityRole="button"
       accessibilityLabel={title}
       {...boxed(plain)}
-      style={{ width: sh.w, height: sh.h, transform: [{ scale: down ? 0.965 : 1 }], ...TRANSITION }}
+      style={{ width: sh.w * k, height: sh.h * k, transform: [{ scale: down ? 0.965 : 1 }], ...TRANSITION }}
     >
       {glow > 0 ? (
-        <Svg pointerEvents="none" width={sh.w + 2 * PAD} height={sh.h + 2 * PAD} viewBox={`${-PAD} ${-PAD} ${sh.w + 2 * PAD} ${sh.h + 2 * PAD}`} style={{ position: 'absolute', left: -PAD, top: -PAD }}>
+        <Svg pointerEvents="none" width={(sh.w + 2 * PAD) * k} height={(sh.h + 2 * PAD) * k} viewBox={`${-PAD} ${-PAD} ${sh.w + 2 * PAD} ${sh.h + 2 * PAD}`} style={{ position: 'absolute', left: -PAD * k, top: -PAD * k }}>
           {GLOW.map((g) => <Path key={g.sw} d={sh.d} fill="none" stroke={gold} strokeWidth={g.sw} strokeLinejoin="round" opacity={g.op * glow} />)}
         </Svg>
       ) : null}
-      <Svg pointerEvents="none" width={sh.w} height={sh.h} viewBox={`0 0 ${sh.w} ${sh.h}`}>
+      <Svg pointerEvents="none" width={sh.w * k} height={sh.h * k} viewBox={`0 0 ${sh.w} ${sh.h}`}>
         <Path d={sh.d} fill={fill} stroke={gold} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         <G>
           {sh.deco.map((x, i) => {
@@ -288,9 +300,9 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
         </G>
         {glint !== null ? <Path d={sh.d} fill="none" stroke={mix(gold, '#FFFFFF', 0.55)} strokeWidth={2} strokeLinecap="round" opacity={0.85} strokeDasharray={[sh.len * 0.05, sh.len * 0.95]} strokeDashoffset={glint} /> : null}
       </Svg>
-      <View pointerEvents="none" style={{ position: 'absolute', left: sh.tc[0] - half, width: 2 * half, top: sh.tc[1] - (LH1 + MT2 + LH2) / 2, alignItems: 'center' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: (sh.tc[0] - half) * k, width: 2 * half * k, top: sh.tc[1] * k - ((LH1 + LH2) * K + MT2 * k) / 2, alignItems: 'center' }}>
         <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text }, NOWRAP]}>{title}</Text>
-        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2, color: tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
+        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2 * k, color: tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
       </View>
     </Pressable>
   );

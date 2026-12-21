@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollViewInstance, View, ViewStyle } from 'react-native';
 import { body } from '../theme';
+import { useK } from '../textScale';
 
 // Kotačić za odabir (kao na budilici): vrijednost pod sredinom je odabrana.
 
-export const WHEEL_ITEM_H = 30;
+const ITEM_H = 30;
 const VISIBLE = 5;
-const PAD = ((VISIBLE - 1) / 2) * WHEEL_ITEM_H;
 export const REST_MS = 2000;
 
 // web: preglednik sam „uskoči” na najbližu vrijednost
@@ -32,6 +32,10 @@ type Props = {
 };
 
 export function Wheel({ items, index, start, onPick, onRest, width, label, color, fontSize = 18 }: Props) {
+  // visina retka raste sa slovima (postavka „Veličina slova”)
+  const kk = useK();
+  const WHEEL_ITEM_H = ITEM_H * kk;
+  const PAD = ((VISIBLE - 1) / 2) * WHEEL_ITEM_H;
   const ref = useRef<ScrollViewInstance>(null);
   const [y] = useState(() => new Animated.Value(0));
   const lastY = useRef(0);
@@ -49,7 +53,7 @@ export function Wheel({ items, index, start, onPick, onRest, width, label, color
     go();
     const raf = requestAnimationFrame(go);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
+  }, [target, WHEEL_ITEM_H]);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
     if (restTimer.current) clearTimeout(restTimer.current);
@@ -131,7 +135,7 @@ export function Wheel({ items, index, start, onPick, onRest, width, label, color
             >
               <Animated.Text
                 numberOfLines={1}
-                style={[body(700), { fontSize: it.small ? Math.round(fontSize * 0.72) : fontSize, color, opacity, transform: [{ perspective: 260 }, { rotateX }, { scale }] }]}
+                style={[body(700), { fontSize: (it.small ? Math.round(fontSize * 0.72) : fontSize) * kk, color, opacity, transform: [{ perspective: 260 }, { rotateX }, { scale }] }]}
               >
                 {it.label}
               </Animated.Text>

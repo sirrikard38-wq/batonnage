@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { whenIdle } from '../logic/idle';
-import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
 import type { Lang } from '../data/form';
@@ -9,9 +10,11 @@ import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
 import { LiquidPause } from './liquid';
 import { LiquidView, useLit, usePal } from './ui';
+import { useK } from '../textScale';
 
 /** Traka s čašama: naslov ČAŠA, ime odabrane čaše iznad nje i razmaknute čaše bez okvira. */
 export function GlassPicker({ value, onPick, lang, title, placeholder, width }: { value: string | null; onPick: (id: string | null) => void; lang: Lang; title: string; placeholder: string; width: number }) {
+  const kk = useK();
   const pal = usePal();
   const n = GLASSES.length;
   const side = 12;
@@ -28,7 +31,7 @@ export function GlassPicker({ value, onPick, lang, title, placeholder, width }: 
   return (
     <View style={{ paddingTop: 10, alignItems: 'center' }}>
       <Text style={[body(700), { fontSize: 11, letterSpacing: 1.8, color: pal.wine ? pal.text : pal.selText }]}>{title}</Text>
-      <View style={{ width: rowW, height: 22, marginTop: 4 }}>
+      <View style={{ width: rowW, height: 22 * kk, marginTop: 4 }}>
         {sel ? (
           <Text
             key={sel.id}
@@ -52,7 +55,7 @@ export function GlassPicker({ value, onPick, lang, title, placeholder, width }: 
               accessibilityRole="button"
               accessibilityLabel={g.name[lang]}
               accessibilityState={{ selected: on }}
-              style={({ pressed }) => ({ width: cell, height: 56, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ width: cell, height: 56 * kk, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
               <MiniGlass shape={g} width={iconW} height={Math.round(iconW * 1.7)} ink={on ? pal.sel : pal.muted} />
               <LiquidView fill={on ? pal.sel : null} style={{ width: 5, height: 5, borderRadius: 3, marginTop: 3 }} />

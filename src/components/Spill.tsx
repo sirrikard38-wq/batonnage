@@ -1,5 +1,6 @@
 import React, { memo, useId } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { head, mix } from '../theme';
 import { useLiquidClock } from './liquid';
