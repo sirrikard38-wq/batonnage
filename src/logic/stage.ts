@@ -74,3 +74,7 @@ export function makeStage(): Stage {
     measure: () => measure?.(),
   };
 }
+
+/** Veličina riječi kategorija u kutovima (px, prije postavke „Veličina slova”; 21. 12. +15 %) i koliko je odabrana veća (×). */
+export const WORD = 24;
+export const SEL = 1.4;

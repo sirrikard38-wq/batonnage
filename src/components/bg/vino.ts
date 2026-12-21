@@ -27,6 +27,7 @@ import { HEAD_FAMILY } from '../../theme';
 import { getK } from '../../textScale';
 import { accentRgba, RGB, Scene } from './common';
 import { GLASS_BY_ID } from '../../data/glasses';
+import { SEL, WORD } from '../../logic/stage';
 import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, setLevel, setTears, stepWine, WineLayers } from './wine';
 
 const KIND: Record<WineType, GlassKind> = { crno: 'bordeaux', bijelo: 'bijelo', rose: 'bijelo', pjenusavo: 'flute', desertno: 'desert' };
@@ -777,7 +778,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         // blijede riječi kategorija u kutovima čaše (samo ukras; odabrana jasnija, u svjetlu vina)
         const lb = st ? st.labels : null;
         if (lb && lb.length === 4) {
-          const inset = 18 + Math.round(w * 0.075);
+          const inset = 18 + Math.round(w * 0.07);
           const kk = getK();
           // gornje (Vidno, Mirisno) oko 2 cm iznad ruba čaše, ali uvijek na zaslonu (unutar okvira); donje (Zaključno,
           // Okusno) uvijek na dnu. Riječ nikad ne ulazi u čašu: smije samo do čaše u svojoj visini (uz razmak).
@@ -802,24 +803,29 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           const lit = css(mixc(col, [255, 255, 255], 0.5), 1);
           g.textBaseline = 'middle';
           // sve četiri riječi iste veličine – one koja najteže stane uz čašu; samo odabrana se poveća (12 %)
-          let common = 21 * kk;
+          // (kao u SutonStage: riječ do čaše ne smije, a odabrana raste prema rubu zaslona – najviše koliko ima mjesta do njega)
+          let common = WORD * kk;
           for (let i = 0; i < 4; i++) {
-            g.font = `400 ${21 * kk}px ${HEAD_FAMILY}`;
+            g.font = `400 ${WORD * kk}px ${HEAD_FAMILY}`;
             const nat0 = g.measureText(lb[i]).width;
-            const room0 = Math.max(10, Math.min(w * 0.35 - inset - 6, w / 2 - occ(i < 2 ? yT : yB, 14 * kk) - 12 - inset));
-            common = Math.min(common, Math.max(8 * kk, (21 * kk * (room0 / 1.12)) / Math.max(1, nat0)));
+            const room0 = Math.max(10, Math.min(w * 0.35 - inset - 6, w / 2 - occ(i < 2 ? yT : yB, 14 * kk) - 12 - inset, (inset - 8) / (SEL - 1)));
+            common = Math.min(common, Math.max(8 * kk, (WORD * kk * room0) / Math.max(1, nat0)));
           }
           for (let i = 0; i < 4; i++) {
             // koliko je ova riječ odabrana (0–1, glatko dok svjetlo klizi u krug)
             const wgt = Math.max(0, 1 - Math.abs((((i - catShown + 2) % 4) + 4) % 4 - 2));
             const left = i === 0 || i === 3;
             const yy = i < 2 ? yT : yB;
-            const fs = common * (1 + 0.12 * wgt);
+            const fs = common * (1 + (SEL - 1) * wgt);
+            // unutarnji rub riječi (prema čaši) stoji, a riječ raste prema rubu zaslona
+            g.font = `400 ${common}px ${HEAD_FAMILY}`;
+            const wBase = g.measureText(lb[i]).width;
+            const xIn = left ? inset + wBase : w - inset - wBase;
             g.font = `400 ${fs}px ${HEAD_FAMILY}`;
-            g.textAlign = left ? 'left' : 'right';
+            g.textAlign = left ? 'right' : 'left';
             g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
             g.globalAlpha = back * (0.13 + 0.3 * wgt);
-            g.fillText(lb[i], left ? inset : w - inset, yy);
+            g.fillText(lb[i], xIn, yy);
           }
         }
         g.restore();

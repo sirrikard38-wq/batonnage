@@ -4,6 +4,7 @@ import { Text } from './Txt';
 import { useT } from '../i18n';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
+import { SEL, WORD } from '../logic/stage';
 import { C, head, MAX_W } from '../theme';
 import { EDGE } from './swipe';
 import type { PosChannel } from './parts';
@@ -163,15 +164,16 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   const shown = dragAt ?? active;
   // riječi u kutovima smiju zauzeti po ~30 % širine (čaša je u sredini)
   // riječi su sa strane, ali ~20 % bliže sredini nego uz sam rub (korisnik: „mrvicu centriraj, recimo 20 %”)
-  const inset = 18 + Math.round(W * 0.075);
+  const inset = 18 + Math.round(W * 0.07);
   // (dulje riječi se malo smanje, da ni bliže sredini ne dodirnu čašu)
   // (čaša zauzima sredinu zaslona, od ~35 % do ~65 % širine: riječ stane između svog razmaka od ruba i čaše)
   const room = W * 0.35 - inset - 6;
-  // (mjereno stvarnom širinom natpisa sa slovima kakva se vide – postavka „Veličina slova” – i s uvećanjem odabrane
-  // riječi od 12 %: riječ nikad ne dodirne čašu; tek kad ni sitnija slova ne stanu, ide najmanja veličina)
+  // (mjereno stvarnom širinom natpisa sa slovima kakva se vide – postavka „Veličina slova”: riječ nikad ne dodirne čašu.
+  // Odabrana se poveća za SEL, ali prema rubu zaslona – zato smije narasti najviše koliko je mjesta do ruba; tek kad ni
+  // sitnija slova ne stanu, ide najmanja veličina)
   const fonts = useFontsTick();
-  const size = (s: string) => Math.min(21, lineFitSize(s, 21, room / 1.12, fonts, { family: String(head.fontFamily), min: 8 }));
-  // sve četiri riječi iste veličine (one koja najteže stane); samo odabrana se poveća (12 %) i vrati kad se promijeni
+  const size = (s: string) => Math.min(WORD, lineFitSize(s, WORD, Math.min(room, (inset - 8) / (SEL - 1)), fonts, { family: String(head.fontFamily), min: 8 }));
+  // sve četiri riječi iste veličine (one koja najteže stane); samo odabrana se poveća i vrati kad se promijeni
   const common = Math.min(...labels.map((l, i) => size(l + (dots && dots[i] ? ' •' : ''))));
   return (
     <View ref={box} style={{ height: STAGE_H }}>
@@ -192,7 +194,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
           >
             <Text
               numberOfLines={1}
-              style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? 1.12 : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'left center' : 'right center' } as object) : null, EASE]}
+              style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? SEL : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'right center' : 'left center' } as object) : null, EASE]}
             >
               {text}
             </Text>
