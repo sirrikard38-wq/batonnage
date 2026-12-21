@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { C, head, MAX_W } from '../theme';
+import { EDGE } from './swipe';
 import type { PosChannel } from './parts';
 import { usePalAt } from './ui';
 
@@ -12,6 +13,8 @@ import { usePalAt } from './ui';
 // se tiho prebaci u pozadinu. Četiri kategorije su u kutovima: Vidno gore lijevo, Mirisno gore
 // desno, Okusno dolje desno, Zaključno dolje lijevo (u krug, kao nekad na kotaču). Dodir na riječ odabire
 // kategoriju; odabrana je bijela i malo veća, a iz njezina kuta dolazi svjetlo u boji vina. Dodir čaše je zavrti.
+// Vodoravno povlačenje po vrhu (≥ 40 px, jasno vodoravno) prelazi na sljedeću kategoriju u krug (zdesna ulijevo) ili
+// prethodnu (slijeva udesno), kao dodir na riječ; riječi pritom stoje. Dodiri uz rubove (30 px) ostaju gesti natrag.
 // U analizi ispod svake riječi tanka crta pokazuje koliko je te kategorije ispunjeno.
 
 /** Visina vrha: u njega stane cijela čaša (rub, posuda, stalak i stopa). */
@@ -51,6 +54,15 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   useEffect(() => {
     stage.setCat(active);
   }, [stage, active]);
+  // nazivi za dekoraciju u pozadinskoj sceni (kad se vidi tamna čaša)
+  const labelKey = labels.join('|');
+  useEffect(() => {
+    stage.setLabels(labelKey.split('|'));
+  }, [stage, labelKey]);
+  const cur = useRef({ active, onPick });
+  useEffect(() => {
+    cur.current = { active, onPick };
+  });
   useEffect(
     () =>
       pos
@@ -100,7 +112,40 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     ro?.observe(el);
     stage.setCanvas(cv, dpr);
+    // povlačenje po vrhu: u krug kroz kategorije (odlučuje se pri puštanju prsta; okomito listanje ostaje stranici)
+    let t0: { x: number; y: number } | null = null;
+    const down = (e: TouchEvent) => {
+      t0 = null;
+      el.removeAttribute('data-noswipe');
+      if (e.touches.length !== 1) return;
+      const p = e.touches[0];
+      if (p.clientX < EDGE || p.clientX > window.innerWidth - EDGE) return;
+      t0 = { x: p.clientX, y: p.clientY };
+      // (ostala povlačenja – natrag, kartice – ovaj dodir ne računaju)
+      el.setAttribute('data-noswipe', '');
+    };
+    const up = (e: TouchEvent) => {
+      const s0 = t0;
+      t0 = null;
+      el.removeAttribute('data-noswipe');
+      if (!s0) return;
+      const p = e.changedTouches[0];
+      const dx = p.clientX - s0.x;
+      const dy = p.clientY - s0.y;
+      if (Math.abs(dx) < 40 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return;
+      cur.current.onPick((((cur.current.active + (dx < 0 ? 1 : -1)) % 4) + 4) % 4);
+    };
+    const cancel = () => {
+      t0 = null;
+      el.removeAttribute('data-noswipe');
+    };
+    el.addEventListener('touchstart', down, { passive: true });
+    el.addEventListener('touchend', up, { passive: true });
+    el.addEventListener('touchcancel', cancel, { passive: true });
     return () => {
+      el.removeEventListener('touchstart', down);
+      el.removeEventListener('touchend', up);
+      el.removeEventListener('touchcancel', cancel);
       sc?.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
       ro?.disconnect();

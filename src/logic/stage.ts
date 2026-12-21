@@ -13,6 +13,8 @@ export type StageInfo = {
   height: number;
   /** Koliko je stranica odlistana (px). */
   scroll: number;
+  /** Nazivi kategorija (HR/EN) – crtaju se kao blijeda dekoracija u kutovima pozadinske čaše. */
+  labels: string[];
   /** Zna li se već gdje je vrh (prije prvog mjerenja čaša se ne crta na krivom mjestu). */
   known: boolean;
   /** Raste pri svakom dodiru čaše (čaša se tada zavrti). */
@@ -27,6 +29,7 @@ export type Stage = {
   get: () => StageInfo;
   setCat: (i: number) => void;
   setDrag: (p: number | null) => void;
+  setLabels: (l: string[]) => void;
   setBox: (top: number, height: number) => void;
   setScroll: (y: number) => void;
   swirl: () => void;
@@ -37,7 +40,7 @@ export type Stage = {
 };
 
 export function makeStage(): Stage {
-  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, known: false, swirls: 0, canvas: null, dpr: 1 };
+  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, labels: [], known: false, swirls: 0, canvas: null, dpr: 1 };
   let measure: (() => void) | null = null;
   return {
     get: () => s,
@@ -46,6 +49,9 @@ export function makeStage(): Stage {
     },
     setDrag: (p) => {
       s.drag = p;
+    },
+    setLabels: (l) => {
+      s.labels = l;
     },
     setBox: (top, height) => {
       s.top = top;

@@ -169,6 +169,12 @@ aplikaciju (napravljeno, `5b5447e`).
   stranicom; tamna čaša u pozadini (0,7 × veličine, po sredini) pojavi se (τ 0,25 s) tek kad je pozornica cijela
   izvan zaslona, i obratno – nikad obje odjednom. `paintGlass(g, fx, fy, S, white, t)` crta obje.
   Riječi u kutovima: odmak `18 + round(W·0,075)` (oko 20 % bliže sredini).
+  Prijelaz u pozadinu (nova verzija): tamna čaša ide 0 → 1 vezano uz listanje, bez zaglađivanja – počne kad vino
+  (dno posude bijele čaše) ode s vrha zaslona, gotova je kad ode cijela čaša (put najmanje 60 px); natrag obrnuto.
+  Uz nju se u njezinim kutovima crtaju blijede riječi kategorija (`stage.labels`, DM Serif Display, samo ukras;
+  odabrana jasnija i u svjetlu vina, prati `catShown`). Povlačenje po vrhu (≥ 40 px, |dx| > 1,5·|dy|, ne s rubova
+  30 px; vrh je `data-noswipe` dok traje dodir): zdesna ulijevo = sljedeća kategorija u krug, slijeva udesno =
+  prethodna; riječi stoje, svjetlo klizi.
 - **Vinske suze (`drawFilm` u `bg/wine.ts`):** nakon vrtnje sloj ostane samo u ~40 % slučajeva (`KEEP`), i to na
   1–3 nepravilne mrlje (`patch`), nikad jednoliko posvuda; suze cure samo iz mrlja. `wetWall()` = namjerni trag suza
   (npr. čaša koja se puni u pješčanom satu).

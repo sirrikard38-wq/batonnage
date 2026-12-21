@@ -15,12 +15,15 @@
 // njegovu platnu – putuje sa stranicom kao i sve ostalo, cijela i svijetla: posuda iznutra bijela, oko nje mekan
 // bijeli sjaj, a iz kuta odabrane kategorije dolazi svjetlo u boji vina (pri listanju kategorija klizi iz kuta u
 // kut). Tek kad vrh potpuno ode sa zaslona, čaša se tiho „prebaci” u pozadinu (tamna, prozirna, u sredini zaslona,
-// iza teksta), a kad se vrh vrati, obratno. Isto vino (isti pokret, isti izgled) u obje.
+// iza teksta), a kad se vrh vrati, obratno. Prijelaz je vezan uz listanje: pozadinska čaša krene (0 → 1) čim vino
+// u bijeloj čaši ode s vrha zaslona, a gotova je kad ode cijela čaša (put je najmanje 60 px); natrag obrnuto.
+// Uz tamnu čašu crtaju se blijede riječi kategorija u njezinim kutovima (samo ukras), odabrana jasnija. Isto vino (isti pokret, isti izgled) u obje.
 // Iza čaše je tamna podloga s blagim sjajem u boji vina.
 import type { WineType } from '../../data/form';
 import type { Stage } from '../../logic/stage';
 import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
 import type { WineLook } from '../../logic/wineLook';
+import { HEAD_FAMILY } from '../../theme';
 import { accentRgba, RGB, Scene } from './common';
 import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, setLevel, setTears, stepWine, WineLayers } from './wine';
 
@@ -625,9 +628,16 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           if (swirlT < 0) swirlT = 0;
         }
       } else if (!sg) appear = 1;
-      // pozadinska čaša: tiho se pojavi tek kad vrh ode sa zaslona, a nestane čim se vrh vrati (~0,25 s)
-      const wantBack = sg ? (st && st.known && !stageOn ? 1 : 0) : 1;
-      back += (wantBack - back) * (dt > 0 ? 1 - Math.exp(-dt / 0.25) : 1);
+      // pozadinska čaša: ide 0 → 1 dok listanje odnosi vino pa cijelu čašu s vrha zaslona (bez zaglađivanja – vezano uz prst)
+      let wantBack = sg ? 0 : 1;
+      if (st && st.known) {
+        const bx = inStage(w, st.height);
+        const yWine = stageTop + bx.fy + sh.bowlY * bx.S;
+        const yGone = stageTop + bx.fy + FOOT * bx.S;
+        const span = Math.max(60, yGone - yWine);
+        wantBack = Math.max(0, Math.min(1, (span - yGone) / span));
+      }
+      back = wantBack;
       if (back < 0.002) back = 0;
       // sjaj podloge iza čaše koja se vidi
       const sgx = w / 2;
@@ -732,6 +742,27 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         g.save();
         g.globalAlpha = back;
         paintGlass(g, fx0, fy0, S0, false, t);
+        // blijede riječi kategorija u kutovima čaše (samo ukras; odabrana jasnija, u svjetlu vina)
+        const lb = st ? st.labels : null;
+        if (lb && lb.length === 4) {
+          const inset = 18 + Math.round(w * 0.075);
+          const room = w * 0.3 - 10 - (inset - 18) * 0.5;
+          const yT = fy0 + S0 * sh.rimY;
+          const yB = fy0 + S0 * FOOT;
+          const lit = css(mixc(col, [255, 255, 255], 0.5), 1);
+          g.textBaseline = 'middle';
+          for (let i = 0; i < 4; i++) {
+            // koliko je ova riječ odabrana (0–1, glatko dok svjetlo klizi u krug)
+            const wgt = Math.max(0, 1 - Math.abs((((i - catShown + 2) % 4) + 4) % 4 - 2));
+            const fs = Math.max(13, Math.min(21, room / (Array.from(lb[i]).length * 0.55))) * (1 + 0.12 * wgt);
+            const left = i === 0 || i === 3;
+            g.font = `400 ${fs}px ${HEAD_FAMILY}`;
+            g.textAlign = left ? 'left' : 'right';
+            g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
+            g.globalAlpha = back * (0.13 + 0.3 * wgt);
+            g.fillText(lb[i], left ? inset : w - inset, i < 2 ? yT + 26 : yB - 22);
+          }
+        }
         g.restore();
       }
       // čaša u vrhu: na njegovu platnu (crta se samo dok je vrh na zaslonu)
