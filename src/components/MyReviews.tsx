@@ -11,7 +11,7 @@ import { allWines, useApp } from '../store';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
-import { boxed, Chip, H, RatingTag, Row, T, TapRow, useGold, usePlain, useLines } from './ui';
+import { boxed, Chip, RatingTag, Row, T, TapRow, TitleRow, useGold, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
 // Popis vlastitih analiza (Podrum): Javno / Privatno, sortiranje po više kategorija, osnovni filteri, a svaka se
@@ -380,10 +380,9 @@ export function MyReviews() {
             </View>
             {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <H size={19}>{w.name} {r.year}</H>
+              <TitleRow text={`${w.name} ${r.year}`} size={19}>
                 <RatingTag value={r.rating} />
-              </View>
+              </TitleRow>
               <T size={12} color={C.muted}>{[w.producer, country(w), new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')].filter(Boolean).join(' · ')}</T>
               {summary(r.values) ? <T size={12} color={tone.text} numberOfLines={1}>{summary(r.values)}</T> : null}
             </View>
@@ -448,7 +447,8 @@ export function MyReviews() {
             >
               <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.2 }}>{t(l).toUpperCase()}</T>
               <Row gap={6} wrap style={{ rowGap: 6 }}>
-                {ordered(k).map((v) => <Chip key={v} small label={label(k, v)} on={!!sel[k]?.includes(v)} onPress={() => toggle(k, v)} />)}
+                {/* (dug naziv, npr. vinarije s adresom, prelomi se unutar ploče) */}
+                {ordered(k).map((v) => <Chip key={v} small wrap label={label(k, v)} on={!!sel[k]?.includes(v)} onPress={() => toggle(k, v)} />)}
               </Row>
             </View>
           ))}

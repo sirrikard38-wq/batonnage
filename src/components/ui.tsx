@@ -63,15 +63,16 @@ export function T({ size = 14, color, w = 400, center, style, ...rest }: TP) {
 // mjerilo širine teksta za FitLine (zapamćeno po fontu, veličini, debljini i tekstu)
 let lineMeter: CanvasRenderingContext2D | null | undefined;
 const lineWidths = new Map<string, number>();
-function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number): number {
+function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, family?: string): number {
   if (Platform.OS !== 'web' || typeof document === 'undefined' || !text) return 0;
   // (kad se učita font, mjeri se iznova: zamjenski font ima drugačiju širinu)
-  const key = `${fontsTick}|${w}|${size}|${text}`;
+  const fam = family || String(body(w).fontFamily);
+  const key = `${fontsTick}|${w}|${size}|${fam}|${text}`;
   const hit = lineWidths.get(key);
   if (hit !== undefined) return hit;
   if (lineMeter === undefined) lineMeter = document.createElement('canvas').getContext('2d');
   if (!lineMeter) return 0;
-  lineMeter.font = `${w} ${size}px ${String(body(w).fontFamily)}`;
+  lineMeter.font = `${w} ${size}px ${fam}`;
   const width = lineMeter.measureText(text).width;
   if (lineWidths.size > 800) lineWidths.clear();
   lineWidths.set(key, width);
@@ -86,6 +87,69 @@ export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, 
   if (!text) return 0;
   const m = lineWidth(text, size, w, fontsTick);
   return (m || text.length * size * 0.62) + spacing * text.length;
+}
+
+// Riječi naslova: prijelom je na razmacima i iza crtice, a i iza zareza ili kose crte bez razmaka (npr.
+// „Durenmeyer,Carrefour,CMI”).
+const SOFT_BREAK = /([,/])(?=[^\s,/])/g;
+/** Tekst s nevidljivim mjestom prijeloma iza zareza i kose crte bez razmaka (inače bi to bila jedna duga riječ). */
+export const breakable = (text: string) => text.replace(SOFT_BREAK, '$1\u200B');
+/** Riječ koja ni najmanjim slovima ne stane u redak lomi se gdje treba (umjesto da izađe preko ruba). */
+export const BREAK_ANY = (Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : {}) as unknown as TextStyle;
+
+/**
+ * Veličina slova s kojom najdulja riječ teksta stane u širinu `avail` (px): ako je neka riječ šira od mjesta, slova
+ * se smanje točno koliko treba, ali ne ispod `min` (tada se riječ lomi – BREAK_ANY). `family` = font (zadano Manrope).
+ */
+export function wordFitSize(text: string, size: number, avail: number, fontsTick: number, opts: FitOpts = {}): number {
+  if (!avail || !text) return size;
+  let longest = 0;
+  // (riječ se smije prelomiti i iza crtice, npr. „Vinogradarsko-vinarska”)
+  for (const word of breakable(text).replace(/[-–]/g, '$&\u200B').split(/[\s\u200B]+/)) longest = Math.max(longest, lineWidth(word, size, opts.w ?? 400, fontsTick, opts.family));
+  return shrinkTo(longest, size, avail, opts);
+}
+type FitOpts = { min?: number; w?: 400 | 500 | 600 | 700; family?: string };
+function shrinkTo(natural: number, size: number, avail: number, opts: FitOpts): number {
+  // (mala rezerva: zaokruživanje širine slova u pregledniku)
+  const room = avail - 2;
+  return natural > room ? Math.max(opts.min ?? Math.round(size * 0.6), Math.floor(((size * room) / natural) * 10) / 10) : size;
+}
+/** Kao wordFitSize, ali za cijeli tekst u jednom retku (što ni najmanjim slovima ne stane, skrati se s „…”). */
+export function lineFitSize(text: string, size: number, avail: number, fontsTick: number, opts: FitOpts = {}): number {
+  if (!avail || !text) return size;
+  return shrinkTo(lineWidth(text, size, opts.w ?? 400, fontsTick, opts.family), size, avail, opts);
+}
+
+/**
+ * Naslov vina (H) i oznake iza njega u retku koji se prelama: naslov se lomi samo među riječima, a riječ šira od
+ * retka (npr. „Espéridesfontaine” na uskom zaslonu) smanji slova naslova – ništa ne izlazi preko ruba ni pod susjeda.
+ */
+export function TitleRow({ text, size, gap = 8, style, children }: { text: string; size: number; gap?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  const [avail, setAvail] = useState(0);
+  const fonts = useFontsTick();
+  const fs = wordFitSize(text, size, avail, fonts, { family: String(head.fontFamily) });
+  return (
+    <View onLayout={(e) => setAvail(Math.floor(e.nativeEvent.layout.width))} style={[{ flexDirection: 'row', alignItems: 'baseline', gap, flexWrap: 'wrap' }, style]}>
+      <H size={fs} style={BREAK_ANY}>{breakable(text)}</H>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Razine (Početnik, Amater, Profesionalac) u jednom retku širokom `room` px: zadano svaka dobije trećinu; kad natpis u
+ * trećinu ne stane (uzak zaslon, engleski), svaka dobije koliko joj treba, a ako ni tako ne stanu, slova se smanje.
+ * `extra` = što svaka razina zauzima osim natpisa (razmaci, značka s brojem).
+ */
+export function useLevelFit(labels: string[], room: number, extra: number[], size = 14): { size: number; equal: boolean } {
+  const fonts = useFontsTick();
+  if (!room || Platform.OS !== 'web') return { size, equal: true };
+  const nat = labels.map((l) => lineWidth(l, size, 600, fonts) + 1);
+  if (nat.every((n, i) => n + extra[i] <= room / labels.length)) return { size, equal: true };
+  const sum = nat.reduce((a, b) => a + b, 0);
+  const ext = extra.reduce((a, b) => a + b, 0);
+  const fs = sum + ext <= room ? size : Math.max(9, Math.floor(((size * (room - ext)) / sum) * 10) / 10);
+  return { size: fs, equal: false };
 }
 
 /**

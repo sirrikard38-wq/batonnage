@@ -17,7 +17,7 @@ import { VINE_PAD } from '../../components/Vine';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
-import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, RatingTag, useLines } from '../../components/ui';
+import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useLines } from '../../components/ui';
 import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT, reviewsLabel } from '../../i18n';
@@ -145,11 +145,10 @@ export default function WinePage() {
             <Image source={{ uri: wine.img }} style={{ width: 150, height: 200, borderRadius: 12 }} resizeMode="contain" />
           </Pressable>
         ) : null}
-        {/* naziv i pored njega prosječna ocjena svih analiza */}
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
-          <H size={34}>{wine.name}</H>
+        {/* naziv i pored njega prosječna ocjena svih analiza (preduga riječ naziva smanji slova, ne izlazi preko ruba) */}
+        <TitleRow text={wine.name} size={34} gap={10} style={{ marginTop: 6 }}>
           <RatingTag value={ratingsByWine(myReviews).get(wine.id)} size={16} />
-        </View>
+        </TitleRow>
         {wine.demo ? <DemoTag /> : null}
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}

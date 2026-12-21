@@ -10,7 +10,7 @@ let html = readFileSync('dist/index.html', 'utf8');
 
 /**
  * Stražar (ugrađen u stranicu, radi i kad se kod aplikacije uopće ne učita): umjesto praznog crnog zaslona
- * pokaže poruku s tekstom greške i gumb „Učitaj ponovno”.
+ * pokaže poruku s tekstom greške i gumb „Učitaj ponovno” (dugu poruku moguće je listati; jezik prema postavci).
  *  – Kod aplikacije se nije učitao (npr. stara spremljena stranica traži datoteku koje nakon nove verzije više
  *    nema): jednom se sam ponovno učita novom adresom; ako ni tada ne uspije, poruka.
  *  – Aplikacija se ne javi (window.__BT_UP__) 10 s nakon učitavanja stranice ili se sruši pri pokretanju: poruka.
@@ -23,8 +23,8 @@ function btGuard() {
     lang = JSON.parse(localStorage.getItem('batonnage-v1:lang')) === 'en' ? 'en' : 'hr';
   } catch (e) {}
   var T = lang === 'en'
-    ? { start: 'Bâtonnage did not start', crash: 'Something went wrong', note: 'Your data is saved.', reload: 'Reload' }
-    : { start: 'Bâtonnage se nije pokrenuo', crash: 'Nešto je pošlo po zlu', note: 'Tvoji podaci su spremljeni.', reload: 'Učitaj ponovno' };
+    ? { start: 'Bâtonnage did not start', crash: 'Something went wrong', note: 'Your data is saved.', reload: 'Reload', failed: 'Failed to load: ' }
+    : { start: 'Bâtonnage se nije pokrenuo', crash: 'Nešto je pošlo po zlu', note: 'Tvoji podaci su spremljeni.', reload: 'Učitaj ponovno', failed: 'Nije se učitalo: ' };
   var errs = [];
   var shown = false;
   var upSeen = false;
@@ -52,20 +52,22 @@ function btGuard() {
     var d = document.createElement('div');
     d.setAttribute('role', 'alert');
     d.id = 'bt-guard';
-    d.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#0D070D;color:#F5EDE6;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font:16px/1.4 -apple-system,system-ui,sans-serif';
+    // dug popis grešaka: poruka se lista (naslov i gumb se uvijek mogu doseći); kratka stoji u sredini (auto rubovi)
+    d.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#0D070D;color:#F5EDE6;display:flex;flex-direction:column;align-items:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:28px;text-align:center;font:16px/1.4 -apple-system,system-ui,sans-serif';
     var h = document.createElement('div');
-    h.style.cssText = 'font:26px/1.2 Georgia,serif;margin-bottom:10px';
+    h.style.cssText = 'font:26px/1.2 Georgia,serif;margin-top:auto;margin-bottom:10px';
     h.textContent = title;
     var n = document.createElement('div');
     n.style.cssText = 'color:#B8A7B3;font-size:15px;margin-bottom:10px';
     n.textContent = T.note;
     var p = document.createElement('div');
-    p.style.cssText = 'color:#8C7484;font:12px/1.45 ui-monospace,Menlo,monospace;max-width:360px;word-break:break-word;white-space:pre-wrap;-webkit-user-select:text;user-select:text;margin-bottom:16px';
+    // (širok koliko ima mjesta, najviše 360 px; duga adresa bez razmaka lomi se unutar zaslona)
+    p.style.cssText = 'color:#8C7484;font:12px/1.45 ui-monospace,Menlo,monospace;width:100%;max-width:360px;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-user-select:text;user-select:text;margin-bottom:16px';
     p.textContent = errs.join('\n');
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = T.reload;
-    b.style.cssText = 'min-height:44px;padding:0 20px;border-radius:999px;border:1px solid #F0C27B;background:#F0C27B;color:#1A0E12;font:700 15px -apple-system,system-ui,sans-serif';
+    b.style.cssText = 'flex-shrink:0;min-height:44px;margin-bottom:auto;padding:0 20px;border-radius:999px;border:1px solid #F0C27B;background:#F0C27B;color:#1A0E12;font:700 15px -apple-system,system-ui,sans-serif';
     b.onclick = reload;
     d.appendChild(h);
     d.appendChild(n);
@@ -102,7 +104,7 @@ function btGuard() {
     if (t && t !== window && t.tagName) {
       // datoteka koja se nije učitala: važan je samo kod aplikacije
       if (t.tagName === 'SCRIPT' && /\/entry-/.test(t.src || '')) {
-        note('Nije se učitalo: ' + String(t.src).split('/').pop());
+        note(T.failed + String(t.src).split('/').pop());
         if (!up()) heal();
       }
       return;

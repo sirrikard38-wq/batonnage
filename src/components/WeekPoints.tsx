@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
-import { C } from '../theme';
+import { C, MAX_W } from '../theme';
 import { H, T, useGold } from './ui';
 
 /**
  * Bodovi iz dnevnog kviza ovaj tjedan (bod za svaki točan odgovor), mali znak u desnom kutu Podruma.
  * Dodir otvori kratko objašnjenje s brojem bodova; zatvori se ponovnim dodirom ili sam nakon nekoliko sekundi.
+ * Oblačić je širok kao stranica (6 px preko ruba sa svake strane): ono ispod njega (vadičep i „Postavke”, prvi
+ * redak postavki) pokrije cijelo, a ne viri mu odrezan početak.
  */
 export function WeekPoints() {
   const { t } = useT();
@@ -17,6 +19,8 @@ export function WeekPoints() {
   const quiz = useApp((s) => s.quiz);
   const pts = weekPoints(quiz);
   const [open, setOpen] = useState(false);
+  // stranica Podruma: stupac aplikacije (najviše MAX_W) bez rubova 20 + 20
+  const pageW = Math.min(useWindowDimensions().width, MAX_W) - 40;
   useEffect(() => {
     if (!open) return;
     const id = setTimeout(() => setOpen(false), 6000);
@@ -40,7 +44,7 @@ export function WeekPoints() {
       {open ? (
         // (oblačić ima punu podlogu: slova u njemu ne dobivaju tamni obrub žive pozadine – bio bi mutna mrlja)
         // (dodir na oblačić ga zatvori – dok je otvoren, leži preko vadičepa „Postavke” i ne smije progutati dodir)
-        <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 38, right: -6, width: 232, padding: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 36, right: -6, width: pageW + 12, paddingVertical: 12, paddingHorizontal: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
           <T size={11.5} color={C.muted}>{t('weekPointsHint')}</T>

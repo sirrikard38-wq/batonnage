@@ -26,6 +26,9 @@ import { allWines, draftStarted, draftWine, useApp } from '../../store';
 import { C, MAX_W } from '../../theme';
 
 
+// poruka skeniranja: dva retka, mjesto je rezervirano i kad je nema (popis se ne pomakne kad poruka dođe)
+const MSG_H = 34;
+
 function ReviewTab() {
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
@@ -283,18 +286,23 @@ function ReviewTab() {
   }
   // Visina vidljivog dijela, sadržaja i pomaka: veličina čaša prati vidljivu visinu, a zamućenje pri dnu pokazuje
   // da ispod ima još započetih analiza – stišava se kako se priđe kraju.
-  const sizes = useRef({ vh: 0, ch: 0, y: 0 });
+  // Magla ne prekriva prvi red započetih analiza: dok je on pri dnu vidljivog dijela, magla je samo u prostoru
+  // ispod njega (najmanje 16 px), pa se nazivi čitaju (row = dno prvog reda u sadržaju popisa).
+  const sizes = useRef({ vh: 0, ch: 0, y: 0, dy: 0, fr: 0 });
   const [vh, setVh] = useState(0);
   const [below, setBelow] = useState(0);
-  const measure = useCallback((p: { vh?: number; ch?: number; y?: number }) => {
+  const [fogW, setFogW] = useState(0);
+  const measure = useCallback((p: { vh?: number; ch?: number; y?: number; dy?: number; fr?: number }) => {
     Object.assign(sizes.current, p);
     const q = sizes.current;
     if (p.vh !== undefined) setVh(Math.round(p.vh));
     setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
+    const full = Math.max(56, Math.round(q.vh * 0.13));
+    setFogW(q.fr ? Math.max(16, Math.min(full, Math.round(q.vh - (q.dy + q.fr - q.y)))) : full);
   }, []);
   // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje oko sredine zaslona, vodoravno točno u sredini; naslov je
   // iznad, započete analize ispod. Čaše su što veće (najviše 128), ali tako da karta stane ispod naslova; na niskom
-  // zaslonu se smanje (najmanje 84).
+  // zaslonu se smanje (najmanje 84; samo kad inače prvi red započetih analiza ne bi stao, do 64).
   // (karta = natpis 30 + čaša + razmak 16 + čaša + natpis 30, pa je pola karte čaša + 38)
   const screenH = useWindowDimensions().height;
   const [titleH, setTitleH] = useState(118);
@@ -304,11 +312,25 @@ function ReviewTab() {
   const hasDrafts = useApp((s) => [s.draft, ...s.drafts].some(draftStarted));
   const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
   const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
-  const glassH = Math.max(84, Math.min(128, roomAbove, roomBelow));
   // Karta je malo iznad sredine zaslona: razmak od naslova je pola onoga koji bi bio da je karta točno u sredini
   // (bliže riječi „Analiza”), a do „Nastavi analizu” ostaje jasan razmak.
-  const cardGap = Math.max(12, Math.round((screenH / 2 - (glassH + 38) - titleBottom) / 2));
+  const gapFor = (g: number) => Math.max(12, Math.round((screenH / 2 - (g + 38) - titleBottom) / 2));
+  // Na niskom zaslonu (npr. 320 × 568) ni čaše od 84 px ne ostave mjesta za prvi red: tada se smanje dalje (do 64),
+  // da red bude iznad donje trake (izmjereno: od dna karte do dna prvog reda, bez poruke skeniranja).
   const draftsGap = Math.round(Math.max(28, Math.min(56, screenH * 0.05)));
+  // (od dna karte do dna prvog reda: razmak 8 ispod karte, 16 u popisu, draftsGap, pa naslov i prvi red)
+  const [firstRow, setFirstRow] = useState(0);
+  const rowGap = firstRow ? 8 + 16 + draftsGap + firstRow : 0;
+  let glassH = Math.max(84, Math.min(128, roomAbove, roomBelow));
+  if (hasDrafts && vh && rowGap) while (glassH > 64 && titleBottom + gapFor(glassH) + 2 * glassH + 76 + rowGap > vh - 20) glassH--;
+  const cardGap = gapFor(glassH);
+  const onFirstRow = useCallback(
+    (v: number) => {
+      setFirstRow(v);
+      measure({ fr: v });
+    },
+    [measure],
+  );
   // gravirano prvo slovo naslova „Nastavi analizu” iscrta se pri svakom povratku na karticu i kad uvod završi
   // (dotad bi se crtalo ispod uvoda, pa se ne bi vidjelo)
   const introN = useIntroDone();
@@ -345,7 +367,8 @@ function ReviewTab() {
                   }}
                 />
                 {/* (spremnik je uvijek tu, pa čitač zaslona javi svaku novu poruku; greška se javlja odmah) */}
-                <View accessibilityLiveRegion="polite">
+                {/* (mjesto za poruku uvijek je rezervirano za dva retka, pa se popis ne pomakne kad poruka dođe) */}
+                <View accessibilityLiveRegion="polite" style={{ minHeight: MSG_H }}>
                   {scanMsg ? (
                     <T size={12} center color={scanMsg.bad ? C.danger : C.text2} accessibilityRole={scanMsg.bad ? 'alert' : undefined}>
                       {scanMsg.text}
@@ -356,13 +379,13 @@ function ReviewTab() {
             </View>
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
-            <View style={{ marginTop: draftsGap }}>
-              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} />
+            <View style={{ marginTop: draftsGap - MSG_H }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
+              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} />
             </View>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN, hides],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN, hides, onFirstRow],
   );
 
   return (
@@ -377,7 +400,7 @@ function ReviewTab() {
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>
       {/* ispod ima još (započete analize): magla pri dnu, jača što je više skriveno */}
-      <EdgeBlur side="b" level={below} width={Math.max(56, Math.round(vh * 0.13))} />
+      <EdgeBlur side="b" level={below} width={fogW || Math.max(56, Math.round(vh * 0.13))} />
     </View>
     {editor ? (
       <View ref={editorBox} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]} pointerEvents={shown ? 'auto' : 'none'} aria-hidden={!shown}>

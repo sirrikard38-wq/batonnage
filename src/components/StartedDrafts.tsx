@@ -1,16 +1,17 @@
-// Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod nazivi vina – po dva u retku.
+// Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod nazivi vina – po dva u retku (na uskom
+// zaslonu naziv po potrebi manjim slovima, do 12 px, tek onda „…”).
 // Dodir na naziv nastavlja tu analizu; prolivena čaša uz naziv je briše. Na istom mjestu tada oko 5 s stoji
 // „Obrisano · Vrati”: „Vrati” je vraća točno tamo gdje je bila; inače se kućica polako ugasi, a ostalo se
 // glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
-import { C } from '../theme';
+import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
-import { boxed, H, T, TapRow, useGold, useLines, usePlain } from './ui';
+import { boxed, H, lineFitSize, T, TapRow, useFontsTick, useGold, useLines, usePlain } from './ui';
 
 // isti crtež čaše kao uz nazive stavki u analizi
 const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
@@ -77,7 +78,7 @@ function DraftsHeading({ text, replay, hold, blankOn }: { text: string; replay: 
   );
 }
 
-export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, hold, blankOn }: { onOpen: (id: string) => void; replay?: number; /** slovo naslova prazno (npr. dok traje uvod) */ hold?: boolean; /** promjena isprazni slovo naslova (kartica je otišla s ekrana) */ blankOn?: number }) {
+export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, hold, blankOn, onFirstRow }: { onOpen: (id: string) => void; replay?: number; /** slovo naslova prazno (npr. dok traje uvod) */ hold?: boolean; /** promjena isprazni slovo naslova (kartica je otišla s ekrana) */ blankOn?: number; /** dno prvog reda kućica (od vrha ovog dijela; 0 kad ih nema) */ onFirstRow?: (bottom: number) => void }) {
   const { t } = useT();
   const draft = useApp((s) => s.draft);
   const drafts = useApp((s) => s.drafts);
@@ -88,6 +89,9 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const plain = usePlain();
   const lines = useLines();
   const gold = useGold();
+  // mjesto za naziv u kućici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba 12, ikone 44 i obruba
+  const pageW = Math.min(useWindowDimensions().width, MAX_W) - 40;
+  const fonts = useFontsTick();
   // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon nekoliko sekundi kućica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
   const [gone, setGone] = useState<Gone[]>([]);
@@ -204,7 +208,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
       <View aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1 }, SOFT]}>
         <DraftsHeading text={t('continueReview')} replay={replay} hold={hold} blankOn={blankOn} />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View onLayout={(e) => { const { y, height } = e.nativeEvent.layout; onFirstRow?.(height > 0 ? Math.round(y + Math.min(height, 54)) : 0); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
@@ -228,7 +232,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
               {/* analiza: naziv (nastavi) i prolivena čaša (obriši); kad je obrisana, glatko se ugasi */}
               <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, SOFT]}>
                 <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 52, paddingVertical: 7, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-                  <H size={18} numberOfLines={1}>{name}</H>
+                  <H size={lineFitSize(name, 18, (view.length === 1 ? pageW : (pageW - 8) / 2) - 58, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
                   {sub ? <T size={11.5} color={C.muted} numberOfLines={1}>{sub}</T> : null}
                 </TapRow>
                 <Pressable onPress={() => remove(d, i, name, sub)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: 44, height: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
@@ -236,10 +240,10 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                 </Pressable>
               </View>
               {/* na istom mjestu: „Obrisano” i pored njega „Vrati” (radi i dok se kućica gasi) */}
-              <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingLeft: 12, opacity: g ? 1 : 0 }, SOFT]}>
+              <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingLeft: 12, opacity: g ? 1 : 0 }, SOFT]}>
                 <T size={13} color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{t('draftDeleted')}</T>
                 {g ? (
-                  <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 14, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 12, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                     <T size={14} w={700} color={C.gold}>{t('undo')}</T>
                   </Pressable>
                 ) : null}

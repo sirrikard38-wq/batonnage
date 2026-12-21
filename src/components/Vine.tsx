@@ -2,7 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { body, mix } from '../theme';
-import { T } from './ui';
+import { T, textWidth, useFontsTick } from './ui';
 
 // Vinova loza-puzavica na stranici kategorije: JEDNA loza kroz sve stavke. Svaka stavka crta svoj dio – dolazak
 // uz rub (pokraj svog naziva), zavoj ispod naziva, kordonac preko širine s grozdovima (grozdovi rastu na mjestima
@@ -477,6 +477,14 @@ export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, tot
   const slope = (x: number) => (yAt(x + 1) - yAt(x - 1)) / 2;
   const shownIdx = hover ?? label;
   const shownSlot = label !== null ? slots[label] : null;
+  const fonts = useFontsTick();
+  const cap = useMemo(() => {
+    if (!shownSlot) return null;
+    const stat = ` · ${shownSlot.n}\u00A0${unit(shownSlot.n)}${total ? ` · ${Math.round((shownSlot.n / total) * 100)}\u00A0%` : ''}`;
+    const room = rowW - 28 - 3;
+    const nat = textWidth(shownSlot.label + stat, 12, 600, fonts);
+    return { stat, fs: nat > room && room > 0 ? Math.max(9, Math.floor(((12 * room) / nat) * 10) / 10) : 12 };
+  }, [shownSlot, unit, total, rowW, fonts]);
 
   // Cijeli dio loze kao jedan obris koji se prema kraju stanjuje. Koordinate: y od vrha prostora za lozu (ispod
   // naziva); vrh retka je na −hT. Na vrhu i dnu retka loza je okomita (na osi xs / xe) i stalne debljine, a
@@ -704,11 +712,12 @@ export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, tot
       {/* stalni prostor za natpis grozda: natpis se pojavi u njemu, a ništa ispod (npr. otvorena statistika) ga ne
           prekriva; uvučen od rubova, gdje prolazi loza */}
       <View style={{ height: LABEL_H, marginHorizontal: 14 }}>
-        {shownSlot ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, left: 0, right: 0, opacity: fade }}>
-            <T size={12} color={selText} w={600} center>
-              {shownSlot.label} · {shownSlot.n} {unit(shownSlot.n)}{total ? ` · ${Math.round((shownSlot.n / total) * 100)} %` : ''}
-            </T>
+        {shownSlot && cap ? (
+          // natpis je uvijek u jednom retku (pojas je stalne visine): dug natpis smanji slova (do 9 px), a ako ni
+          // tada ne stane, skrati se odgovor – broj analiza i postotak uvijek se vide cijeli
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, left: 0, right: 0, opacity: fade, flexDirection: 'row', justifyContent: 'center' }}>
+            <T size={cap.fs} color={selText} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{shownSlot.label}</T>
+            <T size={cap.fs} color={selText} w={600} numberOfLines={1} style={{ flexShrink: 0 }}>{cap.stat}</T>
           </Animated.View>
         ) : null}
       </View>

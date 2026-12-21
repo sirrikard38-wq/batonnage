@@ -95,7 +95,9 @@ export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
   const lines = useLines();
   const [year, setYear] = useState(5);
-  const W = 300;
+  // crtež je širok najviše 300 px, a na uskom zaslonu koliko ima mjesta u okviru (ne ulazi u njegov rub)
+  const [boxW, setBoxW] = useState(0);
+  const W = boxW ? Math.min(300, boxW) : 300;
   const H = 162;
   // natpis „zrelost” stoji iznad crteža, u svom pojasu: krivulja i kapljica (i na vrhuncu) ostaju ispod njega
   const TOP = 34;
@@ -107,7 +109,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
   const stage = year <= 2 ? tx(lang, 'Mlado – osnovne osobine su tu, može se još razvijati', 'Young – the basics are there, still developing') : year <= 3 ? tx(lang, 'Spremno – ima sve osobine i može se piti', 'Ready – has all its qualities and can be enjoyed') : year <= 6 ? tx(lang, 'Zrelo – na vrhuncu, osobine se drže', 'Mature – at its peak, holding its qualities') : tx(lang, 'Staro – gubi osobine, treba ga što prije popiti', 'Old – losing its qualities, drink it soon');
   return (
     <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
-      <View style={{ alignItems: 'center' }}>
+      <View onLayout={(e) => setBoxW(Math.floor(e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Rect x={px(4)} y={4} width={px(6) - px(4)} height={H - 26} fill={pal.sel} opacity={0.1} />
           <SvgText x={(px(4) + px(6)) / 2} y={17} fill={C.text2} fontSize={11} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{tx(lang, 'zrelost', 'peak')}</SvgText>

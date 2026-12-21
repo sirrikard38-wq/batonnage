@@ -54,6 +54,7 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
     change.current(roundRating(ii + dd / 100));
   };
   // povlačenje (dodir ili miš): gore-dolje mijenja vrijednost u utoru, jasan pomak udesno/ulijevo prebacuje utor
+  // (touchAction none: povlačenje po mjenjaču ne lista prozor u kojem je)
   const responder = {
     onStartShouldSetResponder: () => true,
     onMoveShouldSetResponder: () => true,
@@ -99,7 +100,7 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
         <MiniGlass shape={shape} colour={colour} level={rated ? 0.08 + (0.84 * v) / 5 : 0} width={84} height={140} ink={ink} />
-        <View {...responder} accessibilityRole="adjustable" accessibilityLabel={rated ? fmtRating(v) : '–'} style={{ width: GW, height: GH, cursor: 'grab' } as object}>
+        <View {...responder} accessibilityRole="adjustable" accessibilityLabel={rated ? fmtRating(v) : '–'} style={{ width: GW, height: GH, cursor: 'grab', touchAction: 'none' } as object}>
           <Svg width={GW} height={GH}>
             {/* utori */}
             <Rect x={LX - 7} y={SLOT_T - 7} width={14} height={SLOT_B - SLOT_T + 14} rx={7} fill={C.panel2} stroke={gear === 'int' ? accent : line} strokeWidth={1.2} />

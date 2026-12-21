@@ -7,7 +7,7 @@ import { FitLine, T, useGold, useLines } from './ui';
 /** Puna kvaliteta slike butelje iz baze (Open Food Facts nudi i izvornu veličinu: .full.jpg). */
 export const fullImage = (img?: string) => (img ? img.replace(/\.(400|200)\.jpg$/, '.full.jpg') : undefined);
 
-/** Slika butelje preko cijelog zaslona; dodir bilo gdje (ili ×) zatvara. */
+/** Slika butelje preko cijelog zaslona; dodir bilo gdje (ili ×) zatvara. Slika počinje ispod gumba ×, pa ga ne prekriva. */
 export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string | null; fallback?: string; caption?: string; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const lines = useLines();
@@ -18,7 +18,7 @@ export function PhotoViewer({ uri, fallback, caption, onClose }: { uri: string |
   const src = uri && failed === uri && fallback ? fallback : uri;
   return (
     <Modal visible={!!uri} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="×" style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.94)', alignItems: 'center', justifyContent: 'center', padding: 16, gap: 10 }}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="×" style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.94)', alignItems: 'center', justifyContent: 'center', padding: 16, paddingTop: insets.top + 14 + 44 + 8, gap: 10 }}>
         {src ? (
           <View style={{ width: '100%', flex: 1, maxHeight: '86%', alignItems: 'center', justifyContent: 'center' }}>
             <Image

@@ -236,7 +236,10 @@ function useWebFonts() {
   }, []);
 }
 
-/** Kratka poruka (jednom po otvaranju) kad iPhone ne da nagib, s uputom kako to popraviti. */
+/**
+ * Kratka poruka (jednom po otvaranju) kad iPhone ne da nagib, s uputom kako to popraviti. Stoji u sredini stupca
+ * aplikacije (i u položenom mobitelu), na punoj podlozi – tekst ispod se ne nazire kroz nju.
+ */
 function TiltNotice() {
   const { t } = useT();
   const gold = useApp((s) => ACCENTS[s.accent] || C.gold);
@@ -245,11 +248,13 @@ function TiltNotice() {
   useEffect(() => onTiltProblem(setP), []);
   if (!p) return null;
   return (
-    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 86, maxWidth: 520, alignSelf: 'center', padding: 14, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: 'rgba(24,12,22,.96)' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 86, alignItems: 'center', paddingHorizontal: 12 }}>
+    <View accessibilityRole="alert" style={{ width: '100%', maxWidth: MAX_W - 24, padding: 14, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: 'rgb(24,12,22)' }}>
       <Text style={{ color: C.text, fontFamily: 'Manrope', fontSize: 14, lineHeight: 20 }}>{t(p === 'denied' ? 'tiltDenied' : 'tiltSilent')}</Text>
       <Pressable onPress={() => explainTilt(false)} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, backgroundColor: gold }}>
         <Text style={{ color: '#2a1606', fontFamily: 'Manrope', fontWeight: '700', fontSize: 14 }}>{t('tiltOk')}</Text>
       </Pressable>
+    </View>
     </View>
   );
 }

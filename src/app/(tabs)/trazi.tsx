@@ -10,7 +10,7 @@ import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { takeLabelPhoto } from '../../store/photos';
-import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal, usePlain, TapRow, RatingTag } from '../../components/ui';
+import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal, usePlain, TapRow, TitleRow, RatingTag, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineSearch } from '../../components/WineSearch';
 import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFields } from '../../logic/wineFilter';
@@ -42,12 +42,12 @@ const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, acti
         return (
           <TapRow key={w.id} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ padding: 14, borderRadius: 18, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? PANEL2 : PANEL, flexDirection: 'row', gap: 12, alignItems: 'flex-start' })}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <H size={21}>{w.name}</H>
+              <TitleRow text={w.name} size={21}>
                 {w.demo ? <DemoTag /> : null}
                 <RatingTag value={ratings.get(w.id)} />
-              </View>
-              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang] : ''}</T>
+              </TitleRow>
+              {/* (raspon cijene ostaje u istom retku sa znakom valute) */}
+              <T size={12} color={C.muted}>{[w.producer, w.region].filter(Boolean).join(' · ')} · {reviewsLabel(lang, n)}{price ? ' · ' + price[lang].replace(/ /g, '\u00A0') : ''}</T>
               {line ? <T size={12} color={C.gold}>{line}</T> : null}
             </View>
             {/* fotografija butelje u gornjem desnom kutu; dodir je otvara u punoj kvaliteti */}
@@ -111,6 +111,10 @@ function SearchTab() {
   // razina kriterija u popisu (kao u recenziji: viša razina uključuje i niže); zadano ona iz recenzije
   const draftLevel = useApp((x) => x.draft.level);
   const [lvl, setLvl] = useState<Level>(draftLevel);
+  // širina retka razina i brojača u popisu kriterija (razine se smjeste u ono što brojač ostavi)
+  const [lvRow, setLvRow] = useState(0);
+  const [lvCount, setLvCount] = useState(0);
+  const lvFit = useLevelFit(LEVELS.map((lv) => tr(lv, lang)), lvRow ? lvRow - lvCount : 0, [8, 8, 8]);
   const pal = usePal();
   // kad se doda kriterij, popis ostaje pod prstom (stranica se pomakne za visinu novog kriterija iznad)
   const scroller = useRef<ScrollViewInstance>(null);
@@ -303,19 +307,20 @@ function SearchTab() {
       </View>
       {picker ? (
         <View {...boxed(plain)} style={{ gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : PANEL }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
+          {/* razine i brojač dijele redak: na uskom zaslonu razine dobiju koliko im treba (i manja slova), ne preklapaju se */}
+          <View onLayout={(e) => setLvRow(Math.floor(e.nativeEvent.layout.width))} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
             {LEVELS.map((lv, i) => {
               const on = lvl === i + 1;
               return (
-                <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ ...(lvFit.equal ? { flex: 1 } : { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' }), minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pal.sel : 'transparent' }}>
-                    <Text style={[body(600), { fontSize: 14, color: on ? pal.selText : C.muted }]}>{tr(lv, lang)}</Text>
+                    <Text style={[body(600), { fontSize: lvFit.size, color: on ? pal.selText : C.muted }]}>{tr(lv, lang)}</Text>
                   </View>
                 </Pressable>
               );
             })}
             {/* dodani filtri / kategorije na odabranoj razini */}
-            <T size={12} color={C.muted} w={600} style={{ paddingLeft: 6, paddingTop: 6 }}>
+            <T size={12} color={C.muted} w={600} onLayout={(e) => setLvCount(Math.ceil(e.nativeEvent.layout.width))} style={{ paddingLeft: 6, paddingTop: 6, flexShrink: 0 }}>
               {s.active.length}/{CRITERIA.filter((c) => c.level <= lvl).length}
             </T>
           </View>

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import React, { memo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -226,7 +226,9 @@ function CellarTab() {
     </BatonScroll>
     {/* upozorenje pri isključivanju pristupa pokretu: što se time gubi (i da pristup služi samo tome) */}
     <Modal visible={motionNote} transparent animationType="fade" onRequestClose={() => setMotionNote(false)}>
-      <Pressable onPress={() => setMotionNote(false)} accessibilityLabel={t('motionKeepOff')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.78)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Pressable onPress={() => setMotionNote(false)} accessibilityLabel={t('motionKeepOff')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.78)' }}>
+        {/* prozor viši od zaslona (položen mobitel) lista se; inače stoji u sredini */}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 14, alignItems: 'center' }}>
           <H size={22} center>{t('motionOffTitle')}</H>
           {motionNote ? <MotionDemo width={220} /> : null}
@@ -236,6 +238,7 @@ function CellarTab() {
             <Btn label={t('motionKeepOff')} kind="ghost" onPress={() => setMotionNote(false)} />
           </View>
         </Pressable>
+        </ScrollView>
       </Pressable>
     </Modal>
     </View>
