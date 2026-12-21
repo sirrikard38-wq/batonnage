@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { whenIdle } from '../logic/idle';
 import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, View } from 'react-native';
 import { Text } from './Txt';
@@ -198,7 +198,42 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     return x ?? fallback;
   };
 
+  // Visina okvira uvijek dolazi iz stvarnog položaja listanja, nikad iz odabrane stranice: između dviju stranica je
+  // razmjerna položaju – dok prst vuče, dok stoji usred puta i dok se stranica sama dovršava ili vraća. Zato se klizač
+  // stranice (BatonScroll) i sve ispod nikad ne trznu, nego se rastegnu ili skupe s prstom. Na webu izravno na
+  // elementu, bez ponovnog crtanja stranica pri svakom pomaku.
+  const pageOf = (k: number) => (loop ? (k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1) : k);
+  const setLiveH = (h: number | undefined) => {
+    if (Platform.OS !== 'web' || !h) return;
+    const node = (ref.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
+    if (node) node.style.height = `${h}px`;
+  };
+  const liveH = (f: number) => {
+    const a = Math.max(0, Math.min(total - 1, Math.floor(f)));
+    const b = Math.min(total - 1, a + 1);
+    const ha = heights[pageOf(a)];
+    const hb = heights[pageOf(b)];
+    // (stranica koja još nije izmjerena ne mijenja visinu – kad se izmjeri, sljedeći pomak je uzme u obzir)
+    if (!ha && !hb) return;
+    setLiveH(ha && hb ? ha + (hb - ha) * Math.max(0, Math.min(1, f - a)) : ha || hb);
+  };
+  // i izvan listanja (nova izmjerena visina stranice, prvo slaganje) visina je ona stvarnog položaja; dok okvir još nije
+  // postavljen na svoju stranicu, uzme se odabrana
+  useLayoutEffect(() => {
+    if (!width) return;
+    const want = shown.current + off;
+    const f = realX(want * width) / width;
+    liveH(Math.abs(f - want) > 1.01 ? want : f);
+  });
+  // dok je prst na zaslonu, stranica se ne „lijepi” sama za najbližu (inače bi pri zastoju prsta usred puta skočila
+  // ispod njega); to se napravi tek kad ga pusti
+  const touching = useRef(false);
   const settle = () => {
+    if (touching.current) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(settle, 140);
+      return;
+    }
     busy.current = false;
     const slot = Math.round(lastX.current / width);
     const real = loop ? (((slot - 1) % n) + n) % n : Math.max(0, Math.min(n - 1, slot));
@@ -261,6 +296,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     lastX.current = e.nativeEvent.contentOffset.x;
     const f = lastX.current / width;
     ensure([Math.floor(f + 0.01), Math.ceil(f - 0.01)]);
+    liveH(f);
     // bez kruga položaj se javlja i pri prijelazu na dodir (oznaka klizi kroz kategorije)
     if (!loop) pos?.emit(lastX.current / width);
     if (busy.current) return;
@@ -279,9 +315,19 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
       pagingEnabled
       showsHorizontalScrollIndicator={false}
       onScroll={onScroll}
-      scrollEventThrottle={32}
+      onTouchStart={() => {
+        touching.current = true;
+      }}
+      onTouchEnd={() => {
+        touching.current = false;
+      }}
+      onTouchCancel={() => {
+        touching.current = false;
+      }}
+      scrollEventThrottle={16}
       // povlačenje mišem (računalo) ne smije označavati tekst
-      style={[{ width, height: heights[index] || undefined }, Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null]}
+      // (na webu visinu postavlja samo setLiveH – React je ne smije prepisati usred povlačenja kad se odabir promijeni)
+      style={[{ width, height: Platform.OS === 'web' ? undefined : heights[index] || undefined }, Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null]}
       contentContainerStyle={{ alignItems: 'flex-start' }}
     >
       {slots.map((pi, k) => (

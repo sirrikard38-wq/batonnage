@@ -15,7 +15,7 @@ const WANT = { iso: 'iso', bordeaux: 'bordeaux', burgundija: 'burgundy', tulipan
   await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
   await p.goto(`http://localhost:${PORT}/batonnage/`);
   await p.waitForTimeout(7500);
-  await p.mouse.click(195, 400); // čaša-gumb „Nova analiza”
+  await p.locator('[aria-label="Nova analiza"]').first().click(); // čaša-gumb „Nova analiza”
   await p.waitForTimeout(2500);
   const top = () => p.evaluate(() => { const el = [...document.querySelectorAll('div')].filter((d) => d.scrollHeight > d.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(d).overflowY) && d.getBoundingClientRect().height > 400)[0]; if (el) el.scrollTop = 0; });
   await top();

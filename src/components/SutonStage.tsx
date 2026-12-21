@@ -61,6 +61,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     stage.setLabels(labelKey.split('|'));
   }, [stage, labelKey]);
   const cur = useRef({ active, onPick });
+  const lastDrag = useRef<number | null>(null);
   useEffect(() => {
     cur.current = { active, onPick };
   });
@@ -68,6 +69,10 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     () =>
       pos
         ? pos.sub((p) => {
+            // kad prst pusti, svjetlo ostaje na kategoriji na kojoj je stalo (ne skoči na trenutak natrag na staru dok
+            // se odabir ne upiše) – vidi Pager: prvo javi kategoriju, pa tek onda kraj povlačenja
+            if (p === null && lastDrag.current !== null) stage.setCat(((Math.round(lastDrag.current) % 4) + 4) % 4);
+            lastDrag.current = p;
             stage.setDrag(p);
             setDragAt(p === null ? null : ((Math.round(p) % 4) + 4) % 4);
           })
@@ -166,6 +171,8 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   // riječi od 12 %: riječ nikad ne dodirne čašu; tek kad ni sitnija slova ne stanu, ide najmanja veličina)
   const fonts = useFontsTick();
   const size = (s: string) => Math.min(21, lineFitSize(s, 21, room / 1.12, fonts, { family: String(head.fontFamily), min: 8 }));
+  // sve četiri riječi iste veličine (one koja najteže stane); samo odabrana se poveća (12 %) i vrati kad se promijeni
+  const common = Math.min(...labels.map((l, i) => size(l + (dots && dots[i] ? ' •' : ''))));
   return (
     <View ref={box} style={{ height: STAGE_H }}>
       {/* dodir čaše (sredina vrha) je zavrti */}
@@ -185,7 +192,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
           >
             <Text
               numberOfLines={1}
-              style={[head, { fontSize: size(text), color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? 1.12 : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'left center' : 'right center' } as object) : null, EASE]}
+              style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? 1.12 : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'left center' : 'right center' } as object) : null, EASE]}
             >
               {text}
             </Text>

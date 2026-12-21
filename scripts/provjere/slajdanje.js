@@ -1,0 +1,164 @@
+// Listanje kategorija/stranica prstom (Pager) na svim zaslonima koji ga imaju: nova analiza, otvorena analiza,
+// stranica vina, Škola. Prst se oponaša u samoj stranici (svaku sličicu pomak), a u svakoj sličici se bilježe visina
+// okvira stranica, duljina štapa za listanje (BatonScroll, desno) i položaj svjetla kategorije u pozadini (__vino).
+// Ništa se ne smije trznuti: ni dok prst vuče, ni kad stane usred puta, ni kad ga pusti (stranica se dovrši ili vrati).
+// Slučajevi: cijeli prijelaz naprijed i natrag, djelomičan prijelaz (40 %) koji se vrati, zastoj prsta usred puta (pola
+// sekunde) pa dovršetak, prijelaz preko kraja kruga (zadnja → prva). Izlaz s kodom 1 ako ijedan ne valja.
+// (Stranice imaju „magnetno” listanje – scroll-snap: programski pomak bi se odmah zalijepio za stranicu, zato se, kao
+// pod prstom, lijepljenje za vrijeme dodira isključi, a dovršetak nakon puštanja odigra sam.)
+// Pokretanje (STRESS gradnja poslužena na /batonnage/): NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js [port]
+const { chromium, devices } = require('playwright');
+const PORT = process.argv[2] || '8767';
+const BASE = `http://localhost:${PORT}/batonnage`;
+
+// u stranici: oponašanje prsta i bilježenje svake sličice
+const IN_PAGE = () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const pager = () => [...document.querySelectorAll('div')].find((d) => { const s = getComputedStyle(d); return (s.overflowX === 'auto' || s.overflowX === 'scroll') && d.scrollWidth > d.clientWidth * 2.5 && d.offsetParent !== null && d.clientWidth > 200; });
+  const stick = () => [...document.querySelectorAll('div')].find((d) => d.style.position === 'absolute' && d.style.right === '3px' && d.offsetParent !== null);
+  // (sh: visine svih mjesta – stranica – u okviru, da se zna kolika bi visina okvira trebala biti na položaju x)
+  const sample = (node) => { const st = stick(); const v = window.__vino ? window.__vino() : null; const box = node.children[0]; return { h: node.getBoundingClientRect().height, x: node.scrollLeft, sh: box ? [...box.children].map((c) => c.getBoundingClientRect().height) : [], s: st ? st.getBoundingClientRect().height : null, c: v ? v.cat : null }; };
+  // pravi dodir (s točkom dodira), kakav šalje mobitel
+  const touch = (node, type) => {
+    const r = node.getBoundingClientRect();
+    const t = new Touch({ identifier: 1, target: node, clientX: r.left + r.width / 2, clientY: r.top + 40, pageX: r.left + r.width / 2, pageY: r.top + 40, radiusX: 8, radiusY: 8, force: 0.5 });
+    const end = type === 'touchend';
+    node.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: end ? [] : [t], targetTouches: end ? [] : [t], changedTouches: [t] }));
+  };
+  // from/to su mjesta (stranice u okviru; u krugu je prva kopija na 0); reach = koliki dio puta prst prijeđe
+  window.__swipe = async (from, to, reach = 1, pauseMs = 0) => {
+    const node = pager();
+    if (!node) return null;
+    const W = node.clientWidth;
+    const rec = [];
+    node.scrollLeft = from * W;
+    await frame();
+    await new Promise((r) => setTimeout(r, 400));
+    rec.push({ ...sample(node), ph: 'start' });
+    // dok je prst na zaslonu, preglednik ne lijepi stranicu za najbližu (scroll-snap čeka puštanje) – isto i ovdje
+    node.style.scrollSnapType = 'none';
+    touch(node, 'touchstart');
+    const N = 22;
+    for (let k = 1; k <= N; k++) {
+      node.scrollLeft = (from + (to - from) * reach * (k / N)) * W;
+      await frame();
+      rec.push({ ...sample(node), ph: 'drag' });
+      if (pauseMs && k === Math.round(N * 0.55)) {
+        const t0 = performance.now();
+        while (performance.now() - t0 < pauseMs) { await frame(); rec.push({ ...sample(node), ph: 'pause' }); }
+      }
+    }
+    touch(node, 'touchend');
+    // pušten prst: preglednik stranicu dovrši (ili vrati) do najbliže – kao „magnetni” korak od ~0,3 s
+    const x0 = node.scrollLeft;
+    const goal = Math.round(x0 / W) * W;
+    const t0 = performance.now();
+    for (;;) {
+      const u = Math.min(1, (performance.now() - t0) / 300);
+      node.scrollLeft = x0 + (goal - x0) * (1 - Math.pow(1 - u, 3));
+      await frame();
+      rec.push({ ...sample(node), ph: 'snap' });
+      if (u >= 1) break;
+    }
+    node.style.scrollSnapType = '';
+    const t1 = performance.now();
+    while (performance.now() - t1 < 1300) { await frame(); rec.push({ ...sample(node), ph: 'rest' }); }
+    return { W, rec };
+  };
+};
+
+// najveći skok između dviju sličica (visina okvira / štap) i ostale greške jednog listanja
+function judge(name, r, { light, wrapCat }) {
+  const bad = [];
+  if (!r) return [`${name}: nema okvira za listanje`];
+  const rec = r.rec;
+  const W = r.W;
+  const hs = rec.map((q) => q.h);
+  // u svakoj sličici visina okvira mora biti ona stvarnog položaja: razmjerno između dviju susjednih stranica
+  let off = 0;
+  let worst = null;
+  for (const q of rec) {
+    const f = q.x / W;
+    const a = Math.max(0, Math.min(q.sh.length - 1, Math.floor(f)));
+    const b2 = Math.min(q.sh.length - 1, a + 1);
+    const want = q.sh[a] + (q.sh[b2] - q.sh[a]) * Math.max(0, Math.min(1, f - a));
+    const d = Math.abs(q.h - want);
+    if (d > off) { off = d; worst = { f: f.toFixed(2), h: Math.round(q.h), want: Math.round(want), ph: q.ph }; }
+  }
+  if (off > 4) bad.push(`${name}: visina okvira nije ona položaja stranice – odstupi ${Math.round(off)} px (na ${worst.f}: ${worst.h} umjesto ${worst.want}, ${worst.ph})`);
+  let jump = 0;
+  for (let i = 1; i < rec.length; i++) jump = Math.max(jump, Math.abs(rec[i].h - rec[i - 1].h));
+  // štap za listanje se mijenja samo s visinom (smije kasniti jednu sličicu), nikad sam od sebe
+  let sj = 0;
+  for (let i = 2; i < rec.length; i++) {
+    if (rec[i].s == null || rec[i - 1].s == null) continue;
+    const ds = Math.abs(rec[i].s - rec[i - 1].s);
+    const dh = Math.max(Math.abs(rec[i].h - rec[i - 1].h), Math.abs(rec[i - 1].h - rec[i - 2].h));
+    sj = Math.max(sj, ds - dh - 2);
+  }
+  if (sj > 0) bad.push(`${name}: štap za listanje skoči sam od sebe (${Math.round(sj)} px više nego što se promijenila visina)`);
+  // zastoj prsta: stranica se ne smije sama pomaknuti
+  const ps = rec.filter((q) => q.ph === 'pause');
+  if (ps.length > 1 && Math.max(...ps.map((q) => q.x)) - Math.min(...ps.map((q) => q.x)) > 2) bad.push(`${name}: dok prst stoji, stranica se sama pomakne`);
+  // na kraju mirno: visina se više ne mijenja
+  const tail = rec.slice(-12).map((q) => q.h);
+  if (Math.max(...tail) - Math.min(...tail) > 1) bad.push(`${name}: visina se ni nakon listanja ne smiri`);
+  // svjetlo kategorije: nakon puštanja ide samo prema cilju, nikad natrag
+  if (light) {
+    const after = rec.filter((q) => q.ph === 'snap' || q.ph === 'rest').map((q) => q.c).filter((v) => v != null);
+    const W = r.W;
+    const last = rec[rec.length - 1];
+    const goalCat = (((Math.round(last.x / W) - (wrapCat ? 1 : 0)) % 4) + 4) % 4;
+    const dist = (c) => { let d = Math.abs((((c - goalCat) % 4) + 4) % 4); if (d > 2) d = 4 - d; return d; };
+    let back = 0;
+    for (let i = 1; i < after.length; i++) back = Math.max(back, dist(after[i]) - dist(after[i - 1]));
+    if (back > 0.03) bad.push(`${name}: svjetlo kategorije se nakon puštanja vrati unatrag (${back.toFixed(2)})`);
+    if (after.length && dist(after[after.length - 1]) > 0.05) bad.push(`${name}: svjetlo ne stigne do kategorije (ostane ${dist(after[after.length - 1]).toFixed(2)})`);
+  }
+  console.log(`${bad.length ? 'GREŠKA ' : 'u redu '} ${name.padEnd(44)} visina ${Math.round(Math.min(...hs))}–${Math.round(Math.max(...hs))}, odstupanje od položaja ${off.toFixed(1)} px, najveća promjena u sličici ${jump.toFixed(0)} px`);
+  return bad;
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
+  await p.addInitScript(IN_PAGE);
+  const bad = [];
+  // zasloni: kako se otvore, je li stranica u krugu (4 kategorije) i ima li svjetlo kategorije
+  const screens = [
+    { name: 'nova analiza', open: async () => { await p.goto(BASE + '/'); await p.waitForTimeout(7500); await p.locator('[aria-label="Nova analiza"]').first().click(); }, loop: true, light: true },
+    {
+      name: 'otvorena analiza',
+      open: async () => {
+        await p.goto(BASE + '/'); await p.waitForTimeout(7500);
+        const id = await p.evaluate(() => { const { useApp, DEMO_REVIEWS } = window.__bat; const r = { ...DEMO_REVIEWS[0], id: 'slaj1', mine: true, updatedAt: Date.now() }; useApp.setState({ myReviews: [r, ...useApp.getState().myReviews] }); return r.id; });
+        await p.goto(BASE + '/analiza/' + id);
+      },
+      loop: true, light: true,
+    },
+    { name: 'stranica vina', open: async () => { await p.goto(BASE + '/'); await p.waitForTimeout(7500); const id = await p.evaluate(() => window.__bat.DEMO_WINES[0].id); await p.goto(BASE + '/vino/' + id); }, loop: true, light: true },
+    { name: 'Škola', open: async () => { await p.goto(BASE + '/skola'); }, loop: false, light: false },
+  ];
+  for (const sc of screens) {
+    await sc.open();
+    await p.waitForTimeout(7000); // stranice se slože i izmjere
+    const has = await p.evaluate(() => !!window.__swipe);
+    if (!has) { bad.push(`${sc.name}: provjera se nije učitala`); continue; }
+    const o = sc.loop ? 1 : 0;
+    const cases = sc.loop
+      ? [[o, o + 1, 1, 0, 'naprijed'], [o + 1, o, 1, 0, 'natrag'], [o + 1, o + 2, 0.4, 0, 'pola puta pa natrag'], [o + 2, o + 3, 1, 500, 'zastoj prsta usred puta'], [o + 3, o + 4, 1, 0, 'preko kraja kruga (zadnja → prva)']]
+      : [[0, 1, 1, 0, 'naprijed'], [1, 0, 1, 0, 'natrag'], [1, 2, 0.4, 0, 'pola puta pa natrag'], [1, 2, 1, 500, 'zastoj prsta usred puta']];
+    for (const [from, to, reach, pause, label] of cases) {
+      const r = await p.evaluate(([f, t, re, pa]) => window.__swipe(f, t, re, pa), [from, to, reach, pause]);
+      bad.push(...judge(`${sc.name}: ${label}`, r, { light: sc.light, wrapCat: sc.loop }));
+    }
+  }
+  if (errs.length) bad.push('greške na stranici: ' + errs.slice(0, 3).join(' | '));
+  await b.close();
+  if (bad.length) { console.log('\nNE VALJA:\n- ' + bad.join('\n- ')); process.exit(1); }
+  console.log('\nListanje je glatko na svim zaslonima.');
+})();

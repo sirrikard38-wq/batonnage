@@ -569,7 +569,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
@@ -654,7 +654,16 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       base(g, sgx, sgy + (bgy - sgy) * back);
       if (st && st.known) dusk(g, stageTop, st.height, appear * (0.45 + 0.55 * (1 - back)));
       // i u pozadini zasvijetli četvrtina na strani odabrane kategorije (tamnije nego u vrhu), kad vrh ode sa zaslona
-      if (st && backK > 0.002) dusk(g, 0, h, 0.6 * backK);
+      // (samo ispod crte vrha – vidi pozadinsku čašu niže)
+      const lineY = st && st.known ? Math.max(0, stageTop + st.height) : 0;
+      if (st && backK > 0.002) {
+        g.save();
+        g.beginPath();
+        g.rect(0, lineY, w, h - lineY);
+        g.clip();
+        dusk(g, 0, h, 0.6 * backK);
+        g.restore();
+      }
       // pokret: nagib, ubrzanje mobitela i povremena sama vrtnja (gusto vino se zavrti malo teže)
       const acc = readAccel();
       let ax = acc.x;
@@ -748,19 +757,26 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         }
       }
       // pozadinska čaša (tamna, prigušena kao ostatak pozadine)
-      if (back > 0) {
+      if (back > 0 && lineY < h) {
         g.save();
+        // pozadinska čaša i riječi kategorija vide se samo ispod crte ispod gornje čaše: kako se lista, tako se otkrivaju
+        if (lineY > 0) {
+          g.beginPath();
+          g.rect(0, lineY, w, h - lineY);
+          g.clip();
+        }
         g.globalAlpha = back;
         paintGlass(g, fx0, fy0, S0, false, t);
         // blijede riječi kategorija u kutovima čaše (samo ukras; odabrana jasnija, u svjetlu vina)
         const lb = st ? st.labels : null;
-        if (lb && lb.length === 4 && backK > 0.002) {
+        if (lb && lb.length === 4) {
           const inset = 18 + Math.round(w * 0.075);
           const kk = getK();
           // gornje (Vidno, Mirisno) oko 2 cm iznad ruba čaše, ali uvijek na zaslonu (unutar okvira); donje (Zaključno,
           // Okusno) uvijek na dnu. Riječ nikad ne ulazi u čašu: smije samo do čaše u svojoj visini (uz razmak).
           const yT = Math.max(38 + 12 * kk, fy0 + S0 * sh.rimY - 76);
-          const yB = h - 30 - 10 * kk;
+          // donje jednako daleko ispod dna čaše (stope) kao gornje iznad ruba – ali uvijek na zaslonu
+          const yB = Math.min(h - 30 - 10 * kk, fy0 + S0 * FOOT + 76);
           // koliko čaša zauzima (poluširina, px) u pojasu visine y ± a
           const occ = (y: number, a: number) => {
             const u1 = (y - a - fy0) / S0;
@@ -778,19 +794,24 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           };
           const lit = css(mixc(col, [255, 255, 255], 0.5), 1);
           g.textBaseline = 'middle';
+          // sve četiri riječi iste veličine – one koja najteže stane uz čašu; samo odabrana se poveća (12 %)
+          let common = 21 * kk;
+          for (let i = 0; i < 4; i++) {
+            g.font = `400 ${21 * kk}px ${HEAD_FAMILY}`;
+            const nat0 = g.measureText(lb[i]).width;
+            const room0 = Math.max(10, Math.min(w * 0.35 - inset - 6, w / 2 - occ(i < 2 ? yT : yB, 14 * kk) - 12 - inset));
+            common = Math.min(common, Math.max(8 * kk, (21 * kk * (room0 / 1.12)) / Math.max(1, nat0)));
+          }
           for (let i = 0; i < 4; i++) {
             // koliko je ova riječ odabrana (0–1, glatko dok svjetlo klizi u krug)
             const wgt = Math.max(0, 1 - Math.abs((((i - catShown + 2) % 4) + 4) % 4 - 2));
             const left = i === 0 || i === 3;
-            g.font = `400 ${21 * kk}px ${HEAD_FAMILY}`;
-            const nat = g.measureText(lb[i]).width;
             const yy = i < 2 ? yT : yB;
-            const room = Math.max(10, Math.min(w * 0.35 - inset - 6, w / 2 - occ(yy, 14 * kk) - 12 - inset));
-            const fs = Math.max(8 * kk, Math.min(21 * kk, (21 * kk * (room / 1.12)) / Math.max(1, nat))) * (1 + 0.12 * wgt);
+            const fs = common * (1 + 0.12 * wgt);
             g.font = `400 ${fs}px ${HEAD_FAMILY}`;
             g.textAlign = left ? 'left' : 'right';
             g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
-            g.globalAlpha = backK * (0.13 + 0.3 * wgt);
+            g.globalAlpha = back * (0.13 + 0.3 * wgt);
             g.fillText(lb[i], left ? inset : w - inset, yy);
           }
         }
