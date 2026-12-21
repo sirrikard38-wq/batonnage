@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { whenIdle } from '../logic/idle';
-import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, View } from 'react-native';
+import { Animated, Easing, Image, NativeScrollEvent, Platform, NativeSyntheticEvent, Pressable, ScrollView, ScrollViewInstance, View, ViewInstance } from 'react-native';
 import { Text } from './Txt';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GLASSES } from '../data/glasses';
@@ -138,6 +138,26 @@ export function makePosChannel(): PosChannel {
   };
 }
 
+// Je li prst na zaslonu (web): prati se na razini prozora – touchend/touchcancel tamo uvijek stignu. Dok prst stoji,
+// Pager ne „lijepi” stranicu sam za najbližu (inače bi pri zastoju prsta usred puta skočila ispod njega). Ako se kraj
+// dodira ipak izgubi, nakon FINGER_MAX ms se smatra da prsta više nema.
+let fingers = 0;
+let fingerAt = 0;
+const FINGER_MAX = 2500;
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  const down = (e: TouchEvent) => {
+    fingers = e.touches.length;
+    fingerAt = performance.now();
+  };
+  const up = (e: TouchEvent) => {
+    fingers = e.touches.length;
+  };
+  window.addEventListener('touchstart', down, { passive: true, capture: true });
+  window.addEventListener('touchend', up, { passive: true, capture: true });
+  window.addEventListener('touchcancel', up, { passive: true, capture: true });
+}
+const fingerDown = () => fingers > 0 && performance.now() - fingerAt < FINGER_MAX;
+
 export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean; /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */ eager?: boolean; /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */ light?: boolean }) {
   const n = pages.length;
   const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
@@ -198,15 +218,22 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     return x ?? fallback;
   };
 
-  // Visina okvira uvijek dolazi iz stvarnog položaja listanja, nikad iz odabrane stranice: između dviju stranica je
-  // razmjerna položaju – dok prst vuče, dok stoji usred puta i dok se stranica sama dovršava ili vraća. Zato se klizač
-  // stranice (BatonScroll) i sve ispod nikad ne trznu, nego se rastegnu ili skupe s prstom. Na webu izravno na
-  // elementu, bez ponovnog crtanja stranica pri svakom pomaku.
+  // Visina koju stranice zauzimaju uvijek dolazi iz stvarnog položaja listanja, nikad iz odabrane stranice: između dviju
+  // stranica je razmjerna položaju – dok prst vuče, dok stoji i dok se stranica sama dovršava ili vraća. Zato se štap za
+  // listanje (BatonScroll) i sve ispod nikad ne trznu, nego se rastegnu ili skupe s prstom.
+  // VAŽNO: sam okvir koji se lista (ScrollView, „magnetno” listanje) nikad ne mijenja veličinu dok se lista – na iPhoneu
+  // bi to poremetilo samo listanje (21. 12.). Visok je kao najviša stranica, a razmjernu visinu dobiva omotač oko njega
+  // koji višak obreže (izravno na elementu, bez ponovnog crtanja stranica pri svakom pomaku).
+  const wrap = useRef<ViewInstance>(null);
+  // visina samog okvira (web): najviša izmjerena stranica, mijenja se samo dok listanje miruje
+  const tallestOf = (hs: number[]) => hs.reduce((m, h) => Math.max(m, h || 0), 0) || undefined;
+  const [frameH, setFrameH] = useState<number | undefined>(undefined);
+  const hRef = useRef(heights);
   const pageOf = (k: number) => (loop ? (k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1) : k);
   const setLiveH = (h: number | undefined) => {
     if (Platform.OS !== 'web' || !h) return;
-    const node = (ref.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.();
-    if (node) node.style.height = `${h}px`;
+    const node = wrap.current as unknown as HTMLElement | null;
+    if (node && node.style) node.style.height = `${h}px`;
   };
   const liveH = (f: number) => {
     const a = Math.max(0, Math.min(total - 1, Math.floor(f)));
@@ -225,16 +252,22 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     const f = realX(want * width) / width;
     liveH(Math.abs(f - want) > 1.01 ? want : f);
   });
-  // dok je prst na zaslonu, stranica se ne „lijepi” sama za najbližu (inače bi pri zastoju prsta usred puta skočila
-  // ispod njega); to se napravi tek kad ga pusti
-  const touching = useRef(false);
+  // (listanje u tijeku: visina samog okvira tada se ne mijenja)
+  const moving = useRef(false);
+  useEffect(() => {
+    hRef.current = heights;
+    if (!moving.current) setFrameH(tallestOf(heights));
+  }, [heights]);
   const settle = () => {
-    if (touching.current) {
+    // prst još stoji (usred puta): pričekaj da ga pusti
+    if (fingerDown()) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(settle, 140);
       return;
     }
     busy.current = false;
+    moving.current = false;
+    setFrameH(tallestOf(hRef.current));
     const slot = Math.round(lastX.current / width);
     const real = loop ? (((slot - 1) % n) + n) % n : Math.max(0, Math.min(n - 1, slot));
     // „magnetno”: uvijek stani točno na stranicu (na kopiji tiho skoči na pravu)
@@ -294,6 +327,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
+    moving.current = true;
     const f = lastX.current / width;
     ensure([Math.floor(f + 0.01), Math.ceil(f - 0.01)]);
     liveH(f);
@@ -308,26 +342,21 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   if (!width) return null;
   const slots = loop ? [n - 1, ...pages.map((_, i) => i), 0] : pages.map((_, i) => i);
   const isOn = (k: number) => k === index + off || mounted.includes(k);
+  const WEB = Platform.OS === 'web';
+  // (okvir koji se lista je na webu visok kao najviša izmjerena stranica; ta se visina mijenja samo dok listanje miruje –
+  // ako se usred listanja tek složi viša stranica, okvir naraste kad listanje stane)
   return (
+    <View ref={wrap} style={WEB ? { width, overflow: 'hidden' } : undefined}>
     <ScrollView
       ref={ref}
       horizontal
       pagingEnabled
       showsHorizontalScrollIndicator={false}
       onScroll={onScroll}
-      onTouchStart={() => {
-        touching.current = true;
-      }}
-      onTouchEnd={() => {
-        touching.current = false;
-      }}
-      onTouchCancel={() => {
-        touching.current = false;
-      }}
       scrollEventThrottle={16}
       // povlačenje mišem (računalo) ne smije označavati tekst
-      // (na webu visinu postavlja samo setLiveH – React je ne smije prepisati usred povlačenja kad se odabir promijeni)
-      style={[{ width, height: Platform.OS === 'web' ? undefined : heights[index] || undefined }, Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : null]}
+      // (flexGrow/flexShrink 0: ScrollView se inače rasteže i steže prema omotaču – a okvir mora zadržati svoju visinu)
+      style={[{ width, height: WEB ? frameH : heights[index] || undefined }, WEB ? ({ userSelect: 'none', flexGrow: 0, flexShrink: 0 } as object) : null]}
       contentContainerStyle={{ alignItems: 'flex-start' }}
     >
       {slots.map((pi, k) => (
@@ -348,6 +377,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
         </View>
       ))}
     </ScrollView>
+    </View>
   );
 }
 

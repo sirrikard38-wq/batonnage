@@ -32,7 +32,9 @@ const IN_PAGE = () => {
     return { s: r.height, st: r.top - wrap.getBoundingClientRect().top, el: len, et: top };
   };
   const vscroll = () => { const st = stick(); return st && st.parentElement ? st.parentElement.children[0] : null; };
-  const sample = (node) => { const st = stick(); const v = window.__vino ? window.__vino() : null; const box = node.children[0]; return { h: node.getBoundingClientRect().height, x: node.scrollLeft, sh: box ? [...box.children].map((c) => c.getBoundingClientRect().height) : [], ...(st ? stickInfo(st) : { s: null }), c: v ? v.cat : null }; };
+  // (h = visina omotača koji obrezuje stranice – ona prati prst; fh = visina samog okvira koji se lista – ne smije se
+  // mijenjati dok se lista, inače se na iPhoneu poremeti listanje)
+  const sample = (node) => { const st = stick(); const v = window.__vino ? window.__vino() : null; const box = node.children[0]; return { h: node.parentElement.getBoundingClientRect().height, fh: node.getBoundingClientRect().height, x: node.scrollLeft, sh: box ? [...box.children].map((c) => c.getBoundingClientRect().height) : [], ...(st ? stickInfo(st) : { s: null }), c: v ? v.cat : null }; };
   // pravi dodir (s točkom dodira), kakav šalje mobitel
   const touch = (node, type) => {
     const r = node.getBoundingClientRect();
@@ -126,6 +128,9 @@ function judge(name, r, { light, wrapCat }) {
     if (m > miss) { miss = m; missAt = q; }
   }
   if (miss > 2) bad.push(`${name}: štap nije na svom mjestu ili nije svoje duljine – odstupi ${Math.round(miss)} px (${missAt.ph})`);
+  // okvir koji se lista ne mijenja veličinu dok se lista (prst, zastoj, dovršetak)
+  const fhs = rec.filter((q) => q.ph !== 'rest' && q.ph !== 'start').map((q) => q.fh);
+  if (fhs.length && Math.max(...fhs) - Math.min(...fhs) > 1) bad.push(`${name}: okvir koji se lista mijenja veličinu dok se lista (${Math.round(Math.min(...fhs))}–${Math.round(Math.max(...fhs))} px)`);
   // zastoj prsta: stranica se ne smije sama pomaknuti
   const ps = rec.filter((q) => q.ph === 'pause');
   if (ps.length > 1 && Math.max(...ps.map((q) => q.x)) - Math.min(...ps.map((q) => q.x)) > 2) bad.push(`${name}: dok prst stoji, stranica se sama pomakne`);
@@ -172,6 +177,9 @@ function judge(name, r, { light, wrapCat }) {
     { name: 'stranica vina', open: async () => { await p.goto(BASE + '/'); await p.waitForTimeout(7500); const id = await p.evaluate(() => window.__bat.DEMO_WINES[0].id); await p.goto(BASE + '/vino/' + id); }, loop: true, light: true },
     { name: 'Škola', open: async () => { await p.goto(BASE + '/skola'); }, loop: false, light: false },
   ];
+  // (Prava gesta preko CDP-a – Input.synthesizeScrollGesture, dodir – u Chromiumu bez zaslona ne lista stranice ni
+  // stare inačice, pa nije mjerodavna; zato se prst oponaša u stranici, a provjerava se i da okvir koji se lista ne
+  // mijenja veličinu dok se lista – to je na iPhoneu remetilo listanje, 21. 12.)
   for (const sc of screens) {
     await sc.open();
     await p.waitForTimeout(7000); // stranice se slože i izmjere
