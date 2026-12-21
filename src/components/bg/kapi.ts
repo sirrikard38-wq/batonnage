@@ -55,6 +55,8 @@ const SLIDE_V: [number, number] = [2.5, 5];
 const SLIDE_FADE = 0.7;
 // najviše kapi odjednom, razmak između jezičaca (s), odmor pune čaše prije nego krene natrag (s)
 const MAX_DROPS = 4;
+// cijeli tijek kapi (jezičac, kap, nit, pad, utapanje) ide ovoliko puta brže od izvornih mjera (vlasnik, 21. 12.: +30 %)
+const TEMPO = 1.3;
 const TONGUE_EVERY: [number, number] = [8.75, 16.25];
 const REST = 5;
 // koliko vina nosi srednja kap (udio vina cijele čaše; male nose manje, velike više) – oko 4 kapi po čaši
@@ -1215,7 +1217,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
 
   return {
     frame(g, dt, t) {
-      const dd = STRESS ? dt * (Number(win.__kapiBrzina) || 1) : dt;
+      const dd = (STRESS ? dt * (Number(win.__kapiBrzina) || 1) : dt) * TEMPO;
       const t0 = STRESS ? performance.now() : 0;
       fno++;
       readSurf(low, t);

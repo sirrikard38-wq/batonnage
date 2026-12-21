@@ -184,7 +184,7 @@ aplikaciju (napravljeno, `5b5447e`).
   kap pada ubrzano (90 px/s², uz otpor zraka) ravno prema drugoj čaši, na istoj strani: udari u površinu vina
   (spljošti se, sitni val, polako utone) ili u rub/stijenku (razmaže se, ostavi mokri trag i sklizne do vina).
   Količina u čašama ide za putom kapi (zbroj je uvijek isti; mijenja se u skokovima od 0,2 %, jer svaka promjena u
-  `stepWine` iznova traži kut do ruba). Pola ciklusa traje 2–3 min, najviše 4 kapi odjednom (sitne kapljice od niti
+  `stepWine` iznova traži kut do ruba). Sav tijek kapi ide 1,3 × brže od izvornih mjera (`TEMPO`, 21. 12.); pola ciklusa traje oko 1,5–2,5 min, najviše 4 kapi odjednom (sitne kapljice od niti
   se ne broje); prolazni val jezičac i kap samo zalije, a pri dugom drmanju smiju dulje ostati pod vinom, da sat ne
   stane. Kap je uvijek na stijenci ili unutar obrisa svoje čaše, a u zraku samo u razmaku između rubova. Testna
   gradnja: `window.__kapi()` (stanje s fazama `skuplja`, `vrat`, `puze`, `stapa`, `rub`, `nit`, `pada`, `utapa`,
