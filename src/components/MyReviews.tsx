@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { AWAY_MS, useTabHides } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
 import { ITEM_BY_KEY, Lang, optionLabel, PRICES, WINE_TYPES, WineType } from '../data/form';
@@ -421,13 +420,10 @@ export function MyReviews() {
         <Chip small label={`${t('public')} · ${nPub}`} on={show.pub} onPress={() => setView({ show: { ...show, pub: !show.pub } })} />
         <Chip small label={`${t('private')} · ${rows.length - nPub}`} on={show.priv} onPress={() => setView({ show: { ...show, priv: !show.priv } })} />
       </Row>
-      {/* sortiranje, bez natpisa: znak poredanih crta pa mogućnosti. Svaka se pali i gasi, može ih biti upaljeno
+      {/* sortiranje, bez natpisa i bez znaka: samo mogućnosti. Svaka se pali i gasi, može ih biti upaljeno
           više – popis se slaže redom paljenja; upaljena nosi strelicu smjera, a kad ih je više i redni broj.
           Upaljena stoje prva slijeva (redom paljenja) – presloženo dok se kartica nije vidjela. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Svg width={18} height={18} viewBox="0 0 18 18" accessibilityLabel={t('sortBy')}>
-          <Path d="M2 4.5h14M2 9h9.5M2 13.5h5" stroke={C.muted} strokeWidth={1.7} strokeLinecap="round" fill="none" />
-        </Svg>
+      <View accessibilityLabel={t('sortBy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {/* (pri preslagivanju red se samo odlista na početak – gumbi ostaju isti i već ispunjeni; da se slože iznova,
             ispuna bi se crtala tek pri povratku na karticu, pa bi svi upaljeni gumbi „kliknuli” pred očima) */}
         <EdgeScroll home={front.hide} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
