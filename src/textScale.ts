@@ -18,7 +18,7 @@ useApp.subscribe((s) => {
   subs.forEach((f) => f());
 });
 
-/** Faktor množenja slova (1, 1.05 … 1.2); komponenta se zbog toga sama osvježi kad se postavka promijeni. */
+/** Faktor množenja slova (1, 1.05 … 1.35); komponenta se zbog toga sama osvježi kad se postavka promijeni. */
 export const useK = (): number => 1 + useApp((s) => s.textScale) / 100;
 
 /** Stil s pomnoženim fontSize, lineHeight i letterSpacing (gdje su zadani). */

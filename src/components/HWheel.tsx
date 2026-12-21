@@ -3,6 +3,7 @@ import { Animated, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable,
 import { Text } from './Txt';
 import { body, C } from '../theme';
 import { useK } from '../textScale';
+import { lineFitSize, useFontsTick } from './ui';
 
 // Vodoravni kotačić (kao na budilici, samo lijevo-desno): vrijednost u sredini je odabrana.
 //  · kotačić koji stane nakon povlačenja prstom odabere vrijednost u sredini (i kad je to ona od koje je krenuo);
@@ -47,8 +48,15 @@ type Touch = { x: number; y: number; sl: number; top: number; moved: boolean; st
 export function HWheel({ items, value, start, onPick, onConfirm, width, color, accent, label, itemWidth, fontSize = 20 }: Props) {
   // (retci, širine i visina rastu sa slovima: postavka „Veličina slova”)
   const kk = useK();
-  const IW = (itemWidth || IW0) * kk;
+  // (mjesto za vrijednost ne širi se preko ~38 % kotačića, inače bi susjedne vrijednosti na uskom zaslonu bile
+  // odrezane; uže od osnovne širine ne ide)
+  const base = itemWidth || IW0;
+  const IW = Math.min(base * kk, Math.max(base, width / 2.6));
   const HH = 64 * kk;
+  // uz vrlo velika slova (25 % i više) natpis koji bi sa strane izašao iz kotačića smanji se koliko treba
+  // (susjedna vrijednost je nagnuta i umanjena, zato 0,78)
+  const fonts = useFontsTick();
+  const room = kk > 1.2 ? Math.max(40, Math.min(IW - 12, (2 * (width / 2 - IW)) / 0.78)) : 0;
   const ref = useRef<ScrollViewInstance>(null);
   const [x] = useState(() => new Animated.Value(0));
   const pad = (width - IW) / 2;
@@ -269,8 +277,8 @@ export function HWheel({ items, value, start, onPick, onConfirm, width, color, a
               style={[{ width: IW, height: HH, alignItems: 'center', justifyContent: 'center' }, snapItem]}
             >
               <Animated.View style={{ alignItems: 'center', opacity, transform: [{ perspective: 300 }, { rotateY }, { scale }] }}>
-                <Text numberOfLines={1} style={[body(700), { fontSize, color: i === sel ? accent : color }]}>{it.big}</Text>
-                {it.small ? <Text style={[body(600), { fontSize: 10, color: C.muted }]}>{it.small}</Text> : null}
+                <Text numberOfLines={1} style={[body(700), { fontSize: lineFitSize(it.big, fontSize, room, fonts, { w: 700, min: 9 }), color: i === sel ? accent : color }]}>{it.big}</Text>
+                {it.small ? <Text style={[body(600), { fontSize: lineFitSize(it.small, 10, room, fonts, { w: 600, min: 7 }), color: C.muted }]}>{it.small}</Text> : null}
               </Animated.View>
             </Pressable>
           );

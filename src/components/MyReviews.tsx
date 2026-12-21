@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
 import { AWAY_MS, useTabHides } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
@@ -8,6 +8,7 @@ import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { Key, useT } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { allWines, useApp } from '../store';
+import { useK } from '../textScale';
 import { body, C, paletteFor } from '../theme';
 import { MiniGlass } from './Glass';
 import { PhotoThumb } from './parts';
@@ -208,10 +209,22 @@ const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: 
   const plain = usePlain();
   const lines = useLines();
   const setReviewPublic = useApp((s) => s.setReviewPublic);
+  // vrlo velika slova (25 % i više) na uskom zaslonu: prekidač Javno / Privatno ide ispod teksta, da naziv vina dobije
+  // cijelu širinu (inače se dugi nazivi lome usred riječi)
+  const kk = useK();
+  const stacked = useWindowDimensions().width < 400 && kk > 1.2;
   const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
   const col = wineColour(w.type, (r.values.boja || [])[0]);
   const tone = paletteFor(col, 1);
   const sum = summaryOf(r.values, lang);
+  // javno ↔ privatno u svakom trenutku: oznaka uvijek svijetli u boji tog vina i kaže što je odabrano;
+  // širinu drži dulja od dviju riječi (nevidljiva), pa je oznaka uvijek jednako dugačka
+  const toggle = (
+    <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} {...({ dataSet: { solid: '1' } } as object)} style={({ pressed }) => ({ alignSelf: stacked ? 'flex-start' : 'auto', marginTop: stacked ? 6 : 0, minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: tone.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Text aria-hidden style={[body(700), { fontSize: 11, height: 0, opacity: 0 }]}>{t('public').length >= t('private').length ? t('public') : t('private')}</Text>
+      <Text style={[body(700), { fontSize: 11, color: tone.ink }]}>{r.public ? t('public') : t('private')}</Text>
+    </Pressable>
+  );
   return (
       <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
         <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -224,13 +237,9 @@ const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: 
           </TitleRow>
           <T size={12} color={C.muted}>{[w.producer, country(w), new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')].filter(Boolean).join(' · ')}</T>
           {sum ? <T size={12} color={tone.text} numberOfLines={1}>{sum}</T> : null}
+          {stacked ? toggle : null}
         </View>
-        {/* javno ↔ privatno u svakom trenutku: oznaka uvijek svijetli u boji tog vina i kaže što je odabrano;
-            širinu drži dulja od dviju riječi (nevidljiva), pa je oznaka uvijek jednako dugačka */}
-        <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} {...({ dataSet: { solid: '1' } } as object)} style={({ pressed }) => ({ minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: tone.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-          <Text aria-hidden style={[body(700), { fontSize: 11, height: 0, opacity: 0 }]}>{t('public').length >= t('private').length ? t('public') : t('private')}</Text>
-          <Text style={[body(700), { fontSize: 11, color: tone.ink }]}>{r.public ? t('public') : t('private')}</Text>
-        </Pressable>
+        {stacked ? null : toggle}
       </TapRow>
   );
 });

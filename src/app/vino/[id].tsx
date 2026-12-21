@@ -18,7 +18,7 @@ import { VINE_PAD } from '../../components/Vine';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
-import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useLines } from '../../components/ui';
+import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useLevelFit, useLines } from '../../components/ui';
 import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
 import { useT, reviewsLabel } from '../../i18n';
@@ -115,6 +115,10 @@ export default function WinePage() {
   const ownPhotos = useMemo(() => Array.from(new Set([...revs].sort((x, y) => y.updatedAt - x.updatedAt).map((r) => r.photo).filter(Boolean) as string[])), [revs]);
   const dialLabels = useMemo(() => CATEGORIES.map((c) => tr(c, lang)), [lang]);
 
+  // razine u retku (širina minus rubovi 12 + 12, uz natpis razmak 4 + 4): uz velika slova na uskom zaslonu svaka
+  // dobije koliko joj treba, a po potrebi se slova smanje
+  const lvFit = useLevelFit(LEVELS.map((lv) => tr(lv, lang)), width - 24, [8, 8, 8]);
+
   if (!wine) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
@@ -188,9 +192,9 @@ export default function WinePage() {
         {LEVELS.map((lv, i) => {
           const on = lvl === i + 1;
           return (
-            <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={i} onPress={() => setLvl((i + 1) as Level)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ ...(lvFit.equal ? { flex: 1 } : { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' }), minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: 2, borderColor: on ? pFar.sel : 'transparent' }}>
-                <Text style={[body(600), { fontSize: 14, color: on ? pFar.selText : pFar.muted }]}>{tr(lv, lang)}</Text>
+                <Text style={[body(600), { fontSize: lvFit.size, color: on ? pFar.selText : pFar.muted }]}>{tr(lv, lang)}</Text>
               </View>
             </Pressable>
           );

@@ -937,7 +937,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 ) : null}
             </View>
           ))(openW)}
-          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <T size={11} color={C.muted} center>{t('wheelHint')}</T> : null}
+          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <T size={11} color={C.muted} center style={{ paddingHorizontal: 20 }}>{t('wheelHint')}</T> : null}
         </View>
       ) : null}
       {shownMissing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}

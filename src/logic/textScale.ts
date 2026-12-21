@@ -1,7 +1,7 @@
 // Veličina slova (postavka): dopuštene vrijednosti i čišćenje spremljenog zapisa. (Bez ovisnosti o spremištu.)
 
 /** Dopuštene vrijednosti postavke „Veličina slova” (postotak povećanja). */
-export const TEXT_STEPS = [0, 5, 10, 15, 20] as const;
+export const TEXT_STEPS = [0, 5, 10, 15, 20, 25, 30, 35] as const;
 export type TextScale = (typeof TEXT_STEPS)[number];
 export const DEFAULT_TEXT_SCALE: TextScale = 10;
 
