@@ -7,13 +7,12 @@ import { ReviewEditor } from '../../components/ReviewEditor';
 import { PlainCtx, T } from '../../components/ui';
 import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
 import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
-import { readLabel } from '../../logic/labelRead';
 import { useIntroDone } from '../../logic/intro';
 import { lookFromAnswers } from '../../logic/wineLook';
 import { makeStage } from '../../logic/stage';
 import { useTabHides, useTabVisits } from '../../logic/tabAway';
 import { matchCatalog } from '../../logic/catalogMatch';
-import { deletePhoto, takeLabelPhoto } from '../../store/photos';
+import { deletePhoto, scanLabel } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
@@ -244,16 +243,14 @@ function ReviewTab() {
     setScanMsg(null);
     const seq = useApp.getState().openSeq;
     try {
-      const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
+      const res = await scanLabel('library');
       if (!res || 'error' in res) {
         setScanMsg(res && 'error' in res ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
         return;
       }
-      setScanMsg({ text: t('labelReading') });
-      const info = await readLabel(res.ocr || res.data);
+      const info = res.info;
       const st = useApp.getState();
       const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
-      setScanMsg(null);
       // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je za vrijeme čitanja sam otvorio
       // drugu analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
       const stillHere = st.openSeq === seq && !st.reviewOpen && onTopRef.current;
@@ -363,7 +360,8 @@ function ReviewTab() {
                   onNew={() => {
                     if (!claimNav()) return;
                     leaveList();
-                    startNewReview(null);
+                    // etiketa skenirana u Traži koja još čeka analizu ide u ovu (vlastita fotografija ima prednost pred slikom iz baze)
+                    startNewReview(useApp.getState().scanPhoto);
                   }}
                 />
                 {/* (spremnik je uvijek tu, pa čitač zaslona javi svaku novu poruku; greška se javlja odmah) */}

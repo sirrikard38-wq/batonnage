@@ -8,9 +8,8 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
-import { readLabel } from '../../logic/labelRead';
 import { matchCatalog } from '../../logic/catalogMatch';
-import { takeLabelPhoto } from '../../store/photos';
+import { scanLabel } from '../../store/photos';
 import { boxed, Btn, Chip, DemoTag, H, Label, PlainCtx, Row, T, useLines, usePal, usePlain, TapRow, TitleRow, RatingTag, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineSearch } from '../../components/WineSearch';
@@ -89,15 +88,14 @@ function SearchTab() {
     if (busy) return;
     setBusy(true);
     setScanMsg(null);
-    const res = await takeLabelPhoto('library', () => setScanMsg({ text: t('photoChecking') }));
+    const res = await scanLabel('library');
     if (!res || 'error' in res) {
       setBusy(false);
       if (res && 'error' in res) setScanMsg({ bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') });
       else setScanMsg(null);
       return;
     }
-    setScanMsg({ text: t('labelReading') });
-    const info = await readLabel(res.ocr || res.data);
+    const info = res.info;
     const hit = info.text ? matchCatalog(info.text, allWines(useApp.getState().myWines, useApp.getState().catalog)) : undefined;
     setBusy(false);
     if (hit) {
@@ -350,7 +348,7 @@ function SearchTab() {
       {!results.length ? <T size={14} color={C.muted}>{t('noResults')}</T> : null}
       <View style={{ gap: 8, alignItems: 'center', paddingTop: 10 }}>
         <T size={13} color={C.muted}>{t('notFound')}</T>
-        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto && !scanFor ? scanPhoto : null, fields, false); setScanMsg(null); openPage('/analiza/nova'); }} />
+        <Btn label={t('addWine')} kind="ghost" onPress={() => { startNewReview(scanPhoto, fields, false); setScanMsg(null); openPage('/analiza/nova'); }} />
       </View>
     </BatonScroll>
     </View>

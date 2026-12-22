@@ -5,8 +5,10 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import { checkPhotoContent, ContentProblem, prepareContentCheck } from '../logic/photoContent';
+import { isWineLabel, LabelInfo, readLabel } from '../logic/labelRead';
+import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
 import { uid } from '../logic/types';
+import { closeScan, openScan, setScanBusy, useScan } from './scan';
 
 const PREFIX = 'batonnage-photo:';
 const MAX_SIDE = 1000;
@@ -78,7 +80,8 @@ async function get(id: string): Promise<string | null> {
 // ---------- javno sučelje ----------
 
 export type PhotoProblem = 'dark' | 'bright' | 'blurry';
-export type PickResult = { id: string; saved: boolean; data: string; ocr?: string } | { error: 'permission' | 'failed' | PhotoProblem | ContentProblem } | null;
+type PickError = { error: 'permission' | 'failed' | PhotoProblem | ContentProblem };
+export type ScanResult = { id: string; saved: boolean; info: LabelInfo } | PickError | null;
 
 /**
  * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
@@ -136,10 +139,69 @@ export async function checkPhotoQuality(dataUrl: string): Promise<PhotoProblem |
   }
 }
 
-/** Slikaj etiketu (kamera) ili je odaberi iz galerije; slika se smanji i spremi. */
-export async function takeLabelPhoto(source: 'camera' | 'library', onChecking?: () => void): Promise<PickResult> {
-  // modeli za provjeru sadržaja kreću se učitavati odmah, dok korisnik bira ili slika
-  void prepareContentCheck();
+type Shrunk = { data: string; ocr?: string; pixels?: ImageData };
+
+/**
+ * Smanji fotografiju u pregledniku: jednim crtanjem odmah na malo platno. Fotografija iz mobitela ima 12–48 milijuna
+ * točaka, pa bi svaka kopija u punoj veličini uzela 50–190 MB – zato se puna veličina nikad ne kopira.
+ */
+async function shrinkWeb(uri: string): Promise<Shrunk> {
+  const img = new Image();
+  const big = document.createElement('canvas');
+  const small = document.createElement('canvas');
+  try {
+    await new Promise((ok, bad) => {
+      img.onload = ok;
+      img.onerror = bad;
+      img.src = uri;
+    });
+    const draw = (c: HTMLCanvasElement, from: HTMLImageElement | HTMLCanvasElement, fw: number, fh: number, side: number) => {
+      const k = Math.min(1, side / Math.max(fw, fh));
+      c.width = Math.max(1, Math.round(fw * k));
+      c.height = Math.max(1, Math.round(fh * k));
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (!g) throw new Error('canvas');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(from, 0, 0, c.width, c.height);
+      return g;
+    };
+    draw(big, img, img.naturalWidth, img.naturalHeight, OCR_SIDE);
+    const g = draw(small, big, big.width, big.height, MAX_SIDE);
+    return { data: small.toDataURL('image/jpeg', 0.62), ocr: big.toDataURL('image/jpeg', 0.9), pixels: g.getImageData(0, 0, small.width, small.height) };
+  } finally {
+    // memorija se vraća odmah, ne tek kad je preglednik počisti
+    img.removeAttribute('src');
+    big.width = big.height = small.width = small.height = 0;
+    URL.revokeObjectURL(uri);
+  }
+}
+
+async function shrinkNative(a: ImagePicker.ImagePickerAsset): Promise<Shrunk | null> {
+  const make = async (side: number, compress: number) => {
+    const ctx = ImageManipulator.manipulate(a.uri);
+    if (a.width > side || a.height > side) ctx.resize(a.width >= a.height ? { width: side } : { height: side });
+    const out = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress, base64: true });
+    return out.base64 ? 'data:image/jpeg;base64,' + out.base64 : undefined;
+  };
+  const data = await make(MAX_SIDE, 0.62);
+  if (!data) return null;
+  // oštrija kopija samo za čitanje etikete (sitna slova na etiketi trebaju više piksela i manje sažimanja)
+  return { data, ocr: await make(OCR_SIDE, 0.9).catch(() => undefined) };
+}
+
+// što je pročitano s koje fotografije (analiza koja se otvori nakon skeniranja ne čita istu etiketu ponovno)
+const labels = new Map<string, LabelInfo>();
+/** Podaci s etikete na spremljenoj fotografiji: već pročitani ili se pročitaju sada. */
+export async function labelOf(id: string, data: string): Promise<LabelInfo> {
+  return labels.get(id) || readLabel(data);
+}
+
+/**
+ * Slikaj etiketu (kamera) ili je odaberi iz galerije; slika se smanji, provjeri, pročita i spremi. Dok traje obrada,
+ * preko zaslona je prozor s animacijom (ScanPopup); ugasi se nakon što pozivatelj otvori ono što slijedi.
+ */
+export async function scanLabel(source: 'camera' | 'library'): Promise<ScanResult> {
+  setScanBusy(true);
   try {
     let res: ImagePicker.ImagePickerResult;
     if (source === 'camera') {
@@ -153,37 +215,31 @@ export async function takeLabelPhoto(source: 'camera' | 'library', onChecking?: 
       res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
     }
     if (res.canceled || !res.assets?.length) return null;
-    const a = res.assets[0];
-    const ctx = ImageManipulator.manipulate(a.uri);
-    if (a.width > MAX_SIDE || a.height > MAX_SIDE) ctx.resize(a.width >= a.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
-    const img = await ctx.renderAsync();
-    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.62, base64: true });
-    if (!out.base64) return { error: 'failed' };
-    const data = out.base64.startsWith('data:') ? out.base64 : 'data:image/jpeg;base64,' + out.base64;
+    openScan();
+    const s = Platform.OS === 'web' ? await shrinkWeb(res.assets[0].uri) : await shrinkNative(res.assets[0]);
+    if (!s) return { error: 'failed' };
+    useScan.setState({ photo: s.data });
     // pretamna, presvijetla ili mutna slika se ne sprema – korisnik dobije razlog i slika ponovno
-    const problem = await checkPhotoQuality(data);
+    const problem = await checkPhotoQuality(s.data);
     if (problem) return { error: problem };
     // na slici mora biti boca vina; neprimjeren sadržaj se odbija
-    onChecking?.();
-    const content = await checkPhotoContent(data);
-    if (content) return { error: content };
+    const content = s.pixels ? await checkPhotoContent(s.pixels) : null;
+    if (content === 'nsfw') return { error: content };
+    useScan.setState({ step: 'read' });
+    const info = await readLabel(s.ocr || s.data);
+    // krupni plan etikete: boca se ne vidi, ali tekst govori da je to vino
+    if (content && !isWineLabel(info)) return { error: content };
     const id = 'ph-' + uid();
-    cache.set(id, data);
-    const saved = await put(id, data);
+    cache.set(id, s.data);
+    labels.set(id, info);
+    const saved = await put(id, s.data);
     notify();
-    // oštrija kopija samo za čitanje etikete (sitna slova na etiketi trebaju više piksela i manje sažimanja)
-    let ocr: string | undefined;
-    try {
-      const big = ImageManipulator.manipulate(a.uri);
-      if (a.width > OCR_SIDE || a.height > OCR_SIDE) big.resize(a.width >= a.height ? { width: OCR_SIDE } : { height: OCR_SIDE });
-      const o = await (await big.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
-      if (o.base64) ocr = o.base64.startsWith('data:') ? o.base64 : 'data:image/jpeg;base64,' + o.base64;
-    } catch {
-      ocr = undefined;
-    }
-    return { id, saved, data, ocr };
+    return { id, saved, info };
   } catch {
     return { error: 'failed' };
+  } finally {
+    setScanBusy(false);
+    closeScan();
   }
 }
 
@@ -191,6 +247,7 @@ export async function takeLabelPhoto(source: 'camera' | 'library', onChecking?: 
 export async function deletePhoto(id?: string | null): Promise<void> {
   if (!id) return;
   cache.delete(id);
+  labels.delete(id);
   notify();
   try {
     const db = await idb();

@@ -75,10 +75,8 @@ export default function WinePage() {
   const myReviews = useApp((s) => s.myReviews);
   const active = useApp((s) => s.search.active);
   const startReview = useApp((s) => s.startReview);
-  // etiketa skenirana u Traži: ide u novu analizu ovog vina (ako je prepoznato ovo vino ili još nije odabrano)
+  // etiketa skenirana u Traži ide u sljedeću novu analizu – i kad je prepoznato krivo vino pa se otvori drugo
   const scanPhoto = useApp((s) => s.scanPhoto);
-  const scanFor = useApp((s) => s.scanFor);
-  const scanHere = !!scanPhoto && (!scanFor || scanFor === id);
   const wine = useMemo(() => allWines(myWines, catalog).find((w) => w.id === id), [myWines, catalog, id]);
   const type = wine?.type;
   const revs = useMemo(() => reviewsByWine(myReviews).get(id) || [], [myReviews, id]);
@@ -213,13 +211,13 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        {scanHere && scanPhoto ? (
+        {scanPhoto ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <PhotoThumb id={scanPhoto} width={30} height={40} radius={6} />
             <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
           </View>
         ) : null}
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanHere ? scanPhoto : null, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
+        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: C.panel }}>

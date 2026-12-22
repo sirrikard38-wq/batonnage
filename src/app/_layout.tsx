@@ -10,6 +10,7 @@ import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
+import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
@@ -17,6 +18,7 @@ import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
+import { scanBusy } from '../store/scan';
 import { ACCENTS, C, MAX_W } from '../theme';
 
 // Na webu se fontovi učitavaju preko Google Fonts (radi i u pregledu kao link);
@@ -157,7 +159,8 @@ function useAutoUpdate() {
       hideTimer = null;
       if (document.visibilityState === 'hidden') {
         hideTimer = setTimeout(() => {
-          if (pending && document.visibilityState === 'hidden') reloadTo(pending, true);
+          // (otvorena kamera ili obrada fotografije nije odlazak: ponovno učitavanje bi bacilo snimljenu sliku)
+          if (pending && document.visibilityState === 'hidden' && !scanBusy()) reloadTo(pending, true);
         }, 4000);
       } else void look();
     };
@@ -369,6 +372,7 @@ export default function RootLayout() {
         ) : (
           <>
             <TiltNotice />
+            <ScanPopup />
           </>
         )}
       </View>

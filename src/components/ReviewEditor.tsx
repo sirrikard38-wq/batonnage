@@ -12,13 +12,13 @@ import { useTabResets } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { draftInfo, useApp, validateDraft } from '../store';
 import { matchCatalog } from '../logic/catalogMatch';
-import { deletePhoto, takeLabelPhoto, usePhoto } from '../store/photos';
+import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
 import { body, C, head, paletteFor } from '../theme';
 import { SutonStage } from './SutonStage';
 import { makeStage, Stage } from '../logic/stage';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
-import { GRAPES, LabelInfo, readLabel, REGION_NAMES } from '../logic/labelRead';
+import { GRAPES, LabelInfo, REGION_NAMES } from '../logic/labelRead';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
@@ -302,7 +302,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const shoot = async (source: 'camera' | 'library') => {
     if (busy) return;
     setBusy(true);
-    const res = await takeLabelPhoto(source, () => setPhotoMsg(t('photoChecking')));
+    const res = await scanLabel(source);
     setBusy(false);
     if (!res) return;
     if ('error' in res) {
@@ -313,13 +313,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     onChange({ photo: res.id });
     setPhotoMsg(res.saved ? null : t('photoNotSaved'));
     setMatched(null);
-    await readAndFill(res.ocr || res.data);
+    fillFrom(res.info);
   };
   // s etikete se pročitaju berba, alkohol, sorta, naziv, vinarija, podrijetlo i vrsta i upišu tamo gdje još ništa nije upisano;
   // novo vino se usporedi s bazom vina i, ako se jasno prepozna, analiza se poveže s tim vinom
-  const readAndFill = async (img: string) => {
-    setLabelMsg(t('labelReading'));
-    const info: LabelInfo = await readLabel(img);
+  const fillFrom = (info: LabelInfo) => {
     const d = draftRef.current;
     const nowNew = d.wineId === NEW_WINE;
     const patch: Partial<Draft> = { scanned: true };
@@ -352,14 +350,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setLabelMsg(found ? t('labelRead', { v: found }) : null);
     if (found) setTimeout(() => setLabelMsg(null), 5000);
   };
-  // fotografija koja je stigla iz Skeniraj pročita se jednom, čim se analiza otvori
-  const readRef = useRef(readAndFill);
+  // podaci s fotografije koja je stigla iz Skeniraj upišu se jednom, čim se analiza otvori
+  const fillRef = useRef(fillFrom);
   useEffect(() => {
-    readRef.current = readAndFill;
+    fillRef.current = fillFrom;
   });
   useEffect(() => {
     if (mode !== 'new' || !draft.photo || draft.scanned || !photoUri) return;
-    void readRef.current(photoUri);
+    void labelOf(draft.photo, photoUri).then((info) => fillRef.current(info));
   }, [mode, draft.photo, draft.scanned, photoUri]);
   // „Nije to vino?” – analiza se odvoji od prepoznatog vina i vrati na podatke pročitane s etikete
   const unlink = () => {

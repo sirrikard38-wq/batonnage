@@ -10,6 +10,7 @@
     "@tensorflow-models/coco-ssd": "^2.2.3",
     "@tensorflow-models/mobilenet": "^2.1.1",
     "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",

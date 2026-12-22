@@ -90,6 +90,11 @@ export function parseLabel(text: string, now = new Date().getFullYear()): LabelI
   return out;
 }
 
+/** Govori li pročitani tekst da je ovo etiketa vina: sorta ili postotak alkohola, inače bar dva slabija znaka. */
+export function isWineLabel(i: LabelInfo): boolean {
+  return !!(i.sort || i.alcohol) || [i.year, i.region, i.type, i.producer].filter(Boolean).length >= 2;
+}
+
 type OcrLine = { text: string; confidence: number; bbox: { y0: number; y1: number } };
 
 /** Natpis s etikete kao naziv: samo slova (i razmaci, &, ', -), bez brojeva i znakova koje OCR izmisli. */
@@ -123,36 +128,39 @@ function baseUrl(): string {
 }
 
 type OcrBlock = { paragraphs: { lines: OcrLine[] }[] };
-type OcrWorker = { recognize: (img: string, opts?: object, out?: object) => Promise<{ data: { text: string; blocks?: OcrBlock[] | null } }> };
-let worker: Promise<OcrWorker | null> | null = null;
+type OcrWorker = { terminate: () => Promise<unknown>; recognize: (img: string, opts?: object, out?: object) => Promise<{ data: { text: string; blocks?: OcrBlock[] | null } }> };
 
-function getWorker(): Promise<OcrWorker | null> {
-  if (!worker) {
-    worker = (async () => {
-      try {
-        const { createWorker } = await import('tesseract.js');
-        const base = baseUrl() + 'ocr/';
-        return (await createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', gzip: true, workerBlobURL: false })) as unknown as OcrWorker;
-      } catch {
-        worker = null;
-        return null;
-      }
-    })();
-  }
-  return worker;
-}
+/** Dulje od ovoga se ne čeka (npr. spora mreža pri prvom učitavanju): analiza se otvori bez podataka s etikete. */
+const LIMIT = 25000;
 
 /** Pročitaj etiketu (slika kao data URL ili adresa slike). Prazno ako se ništa nije moglo pročitati. */
 export async function readLabel(dataUrl: string): Promise<LabelInfo> {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return {};
-  const w = await getWorker();
-  if (!w) return {};
-  try {
-    const { data } = await w.recognize(dataUrl, {}, { text: true, blocks: true });
+  // čitač živi samo dok čita (zauzima stotinjak MB); datoteke nakon prvog puta dolaze iz spremnika preglednika
+  let w: OcrWorker | null = null;
+  let over = false;
+  const read = async (): Promise<LabelInfo> => {
+    const { createWorker } = await import('tesseract.js');
+    const base = baseUrl() + 'ocr/';
+    const made = (await createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', gzip: true, workerBlobURL: false, errorHandler: () => {} })) as unknown as OcrWorker;
+    if (over) {
+      void made.terminate();
+      return {};
+    }
+    w = made;
+    const { data } = await made.recognize(dataUrl, {}, { text: true, blocks: true });
     if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as Record<string, unknown>).__btOcr = data.text;
     const lines = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
     return { ...parseLabel(data.text || ''), ...pickNames(lines), text: data.text || '' };
+  };
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([read(), new Promise<LabelInfo>((ok) => (limit = setTimeout(() => ok({}), LIMIT)))]);
   } catch {
     return {};
+  } finally {
+    over = true;
+    clearTimeout(limit);
+    void (w as OcrWorker | null)?.terminate();
   }
 }
