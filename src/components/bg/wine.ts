@@ -219,8 +219,10 @@ export type Wine = {
   wall: Wall;
   /** Kakve su suze ovog vina (iz analize): broj, brzina (jedinice čaše/s), debljina i koliko dugo sloj ostaje (s). */
   tears: Tears;
-  /** Bez mokre stijenke (npr. gornja, okrenuta čaša pješčanog sata: tamo suze vodi `hourglass` u kapi.ts, prema rubu). */
+  /** Bez mokre stijenke (npr. čaša pješčanog sata iz koje kapa: tamo suze vodi `hourglass` u kapi.ts, prema rubu). */
   noWall?: boolean;
+  /** Koliko se mokra stijenka vidi (0–1, zadano 1): da se osuši postupno, a ne odjednom. */
+  wallA?: number;
 };
 
 export type Tears = { n: number; speed: number; width: number; hold: number };
@@ -390,7 +392,7 @@ export function wetWall(w: Wine, climb: number) {
   W.traces++;
 }
 
-/** Stijenka je opet suha (npr. čaša koja je bila izvor pa se okrenula i počinje se puniti). */
+/** Stijenka je opet suha (npr. čaša koja je bila izvor pa se počinje puniti). */
 export function resetWall(w: Wine) {
   const W = w.wall;
   W.lq.fill(NONE);
@@ -1094,7 +1096,8 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
   const R = Math.round(lr + (r1 - lr) * light);
   const G = Math.round(lg + (g1 - lg) * light);
   const B = Math.round(lb + (b1 - lb) * light);
-  const boost = (1 + light * 2 * Math.max(0, (0.3 * R + 0.59 * G + 0.11 * B) / 255 - 0.45)) * (1 + light * 0.4);
+  const seen = w.wallA ?? 1;
+  const boost = (1 + light * 2 * Math.max(0, (0.3 * R + 0.59 * G + 0.11 * B) / 255 - 0.45)) * (1 + light * 0.4) * seen;
   const pre = `rgba(${R},${G},${B},`;
   const solid = pre + '1)';
   const ar = archOf(W);
@@ -1143,7 +1146,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
   }
   // suze: noga (trag) od vrha luka do kapi, kap sa sjajem
   for (const s of W.sites) {
-    const a = W.aS[colOf(W, s.x0)] * 0.6 + 0.4;
+    const a = (W.aS[colOf(W, s.x0)] * 0.6 + 0.4) * seen;
     if (s.phase !== 'wait' && s.trailA > 0.02 && s.top) {
       const cusp = ridgeAt(W, s.x0);
       g.beginPath();
@@ -1181,7 +1184,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     const k = r.a / 0.7;
     const cy = lqAt(W, r.x);
     if (cy >= NONE) continue;
-    g.globalAlpha = 0.22 * (1 - k);
+    g.globalAlpha = 0.22 * (1 - k) * seen;
     g.beginPath();
     g.ellipse(r.x, cy, (2 + k * 9) * f, (1 + k * 2) * f, -w.ea, 0, Math.PI * 2);
     g.stroke();

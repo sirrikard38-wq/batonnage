@@ -1,7 +1,7 @@
 // Pješčani sat od vina na Analizi (dvije čaše na „karti”: gornja je okrenuta, između rubova je prazan razmak): vino
-// kreće iz gornje čaše i kroz ~150 s prijeđe u donju – kroz vinske suze. Vino uvijek miruje na dnu svoje čaše;
-// zato se, kad se gornja isprazni (i nijedna kap više nije u zraku), cijeli par okrene za 180° (~1,8 s, ease-in-out,
-// u sredini okreta malo manji da ne izađe iz okvira), uloge se zamijene i sve kreće ispočetka.
+// kroz ~150 s prijeđe iz jedne čaše u drugu – kroz vinske suze. Čaše stoje i NIKAD se ne okreću (korisnik, 19. i 22. 12.
+// 2026.): vino je kao zalijepljeno za dno svoje čaše, a kad se jedna isprazni (i nijedna kap više nije u zraku), ono u
+// drugoj miruje 5 s, pa lagano krene kapati natrag, u suprotnom smjeru – i tako stalno.
 //
 // Izravno iz tekućine (stalno): kap naraste na donjoj strani površine vina u gornjoj čaši (visi s vratom do
 // površine) i padne; ako udari u stijenku (čaša se prema rubu sužava), nastavi kliziti uz nju do ruba kao suza.
@@ -20,8 +20,9 @@
 // krug na površini, a ponekad i sitni pljusak (kapljice se odbiju od stijenke).
 // Sloj, lukovi i kapi prate vino koje stvarno stoji u čaši (wine.ts: nagib i pokret mobitela, valovi), a vino
 // ostaje 3D iz drawWine. Gornja čaša nema svoju mokru stijenku iz wine.ts (suze vodi ovaj modul, prema rubu).
-// Pola puta (`rise`, bira se pri otvaranju aplikacije u trazi.ts) sve ide zrcalno: vino kreće iz donje čaše i kapa uvis.
-// Tada je cijeli crtež okrenut za 180°, a ovaj modul radi isto kao inače – „gornja” je u njemu uvijek čaša iz koje kapa.
+// Smjer (`rise`: kapa uvis, iz donje čaše u gornju) se izmjenjuje, a prvi je nasumičan (bira ga trazi.ts). Par je točkasto
+// simetričan, pa ovaj modul uvijek računa isto – „gornja” je u njemu čaša iz koje kapa – a za „uvis” pozivatelj crta sve
+// okrenuto za 180°. Kad se smjer promijeni, vino prijeđe u drugu ulogu i crtež se okrene, pa se na zaslonu ne pomakne ništa.
 import { GlassShape, resetWall, Wine } from './wine';
 
 /** Čaša na karti: vino i stopa na zaslonu (mjerilo je zajedničko); gornja je okrenuta oko sredine karte. */
@@ -30,20 +31,19 @@ export type CardGlass = { wine: Wine; fx: number; fy: number };
 export type Hourglass = {
   /** Jedan korak: dt je vrijeme od prošle sličice, t isto vrijeme kao za drawWine (poslije stepWine). */
   step: (dt: number, t: number) => void;
-  /** Okret para: postavi transformaciju (oko sredine karte) – pozivatelj ju omota u save/restore. */
-  pose: (g: CanvasRenderingContext2D) => void;
-  /** Koliko je par trenutno okrenut (rad): 0 dok miruje, do π tijekom okreta. */
-  angle: () => number;
+  /** Kapa li sada uvis: pozivatelj tada crta sve okrenuto za 180° oko sredine karte. */
+  rise: () => boolean;
+  /** Koliko vino sada miruje (0–1): 1 kad se čaša napuni, 0 kad opet kapa (mekani prijelaz). */
+  still: () => number;
   /** Sloj, suze i kapi (poslije crtanja čaša, uz istu transformaciju). */
   draw: (g: CanvasRenderingContext2D) => void;
   /** Koliko je (0–1) vina u gornjoj čaši (za provjere). */
   level: () => number;
 };
 
-// trajanje prelijevanja cijele čaše (s), okret (s) i najmanje mjerilo u sredini okreta
+// trajanje prelijevanja cijele čaše (s) i koliko (s) vino u punoj čaši miruje prije nego što krene natrag
 const DUR = 150;
-const FLIP_S = 1.8;
-const FLIP_MIN = 0.58;
+const REST = 5;
 // prve suze krenu toliko (s) nakon što se linija sloja oblikuje; najviše suza na stijenci odjednom
 const FIRST = 1;
 const MAX_LIVE = 9;
@@ -82,7 +82,6 @@ const FADE_N = 6;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const rr = (a: number, b: number) => a + Math.random() * (b - a);
-const eio = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
 type Drop = {
   phase: number;
@@ -134,7 +133,7 @@ const rgbaOf = (c: string): [number, number, number, number] => {
 /**
  * Pješčani sat na karti w × h: `low` (uspravna) i `up` (okrenuta oko sredine karte) imaju isti oblik i mjerilo S
  * (px po jedinici čaše); na početku je sve vino u gornjoj. `colour` je boja kapi, `edge` boja ruba vina (iz nje je
- * sloj na stijenci, kao mokra stijenka u wine.ts). `rise`: pozivatelj crta sve okrenuto za 180° (kapa uvis).
+ * sloj na stijenci, kao mokra stijenka u wine.ts). `rise`: prvi smjer (true = kapa uvis).
  */
 export function hourglass(w: number, h: number, S: number, low: CardGlass, up: CardGlass, colour: string, edge: string, rise = false): Hourglass {
   const sh: GlassShape = low.wine.shape;
@@ -347,11 +346,11 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   };
 
   // ——— stanje ———
-  // udio vina u gornjoj čaši; clk je sat modula, turn okret (0–1) dok traje
+  // udio vina u gornjoj čaši; clk je sat modula, rest koliko (s) vino već miruje u punoj čaši (0 = još kapa)
   let f = 1;
   let clk = 0;
-  let turning = false;
-  let turn = 0;
+  let rest = 0;
+  let still = 0;
   let spawnT = FIRST;
   let directT = 0.6;
   // kad se vino zadnji put zanjihalo preko starog traga i koliko je sloj „živ” (1 = svjež, 0 = nema ga)
@@ -364,7 +363,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   let stir = 0;
   let tick = 0;
   let lastF = 1;
-  let flips = 0;
+  let turns = 0;
   let drops: Drop[] = [];
   const pool: Drop[] = [];
   const rpx = new Float32Array(16);
@@ -425,22 +424,17 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     low.wine.amount = total * (1 - f);
   };
 
-  const startTurn = () => {
-    turning = true;
-    turn = 0;
-    nr = 0;
-    ns = 0;
-  };
-  const endTurn = () => {
-    turning = false;
-    turn = 0;
-    flips++;
-    // uloge se zamijene: puna čaša (donja) postaje gornja, prazna (gornja) postaje donja; sve ispočetka
+  /** Vino kreće natrag: uloge se zamijene (puna čaša je sada izvor), a smjer crteža s njima – na zaslonu se ne vidi. */
+  const turnBack = () => {
+    rest = 0;
+    turns++;
+    rise = !rise;
     const wn = low.wine;
     low.wine = up.wine;
     up.wine = wn;
     up.wine.noWall = true;
     low.wine.noWall = false;
+    low.wine.wallA = 1;
     resetWall(low.wine);
     f = 1;
     lastF = -1;
@@ -484,7 +478,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
         reach[i] = Math.max(cy + 0.5 * F, Math.min(lipC[i] - 3 * F, reach[i] + CREEP * V * (1 + age[i] / 10) * dt));
       }
     }
-    if (stir > STIR && fresh > 8) {
+    if (!rest && stir > STIR && fresh > 8) {
       // isto njihanje još traje (sloj se tek oblikuje): linija suza čeka da se vino smiri
       if (film > 0 && clk - lastWet < 0.6) lastWet = clk;
       // novi niz suza: kad prethodnog nema ili je nestao barem 60 %; inače njihanje samo osvježi trag
@@ -497,8 +491,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     }
     for (let i = 0; i < COLS; i++) if (wet[i]) colSet[i] = curSet;
     oldFilm = Math.max(0, oldFilm - dt / EVAP);
-    // kad suze iscure (prozor prošao i nijedna više ne klizi), sloj brzo ishlapi i nestane
-    if (clk - lastWet > FIRST + WINDOW && !live()) {
+    // kad suze iscure (prozor prošao i nijedna više ne klizi) ili je čaša prazna, sloj brzo ishlapi i nestane
+    if (rest || (clk - lastWet > FIRST + WINDOW && !live())) {
       film = Math.max(0, film - dt / EVAP);
       if (film <= 0 && oldFilm <= 0) {
         reach.fill(NONE);
@@ -726,14 +720,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
 
   const sub = (dt: number) => {
     clk += dt;
-    if (turning) {
-      turn = Math.min(1, turn + dt / FLIP_S);
-      for (const d of drops) d.trailA = Math.max(0, d.trailA - dt * 0.35);
-      if (turn >= 1) endTurn();
-      return;
-    }
     const flowing = f > 0.004;
-    if (flowing) f = Math.max(0, f - dt / DUR);
+    f = Math.max(0, f - dt / DUR);
     updateLayer(dt);
     // izravno iz tekućine: stalno; dok ima suza (sloj živ), upola rjeđe
     directT -= dt;
@@ -800,8 +788,12 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       }
     }
     ns = j;
-    // gornja čaša prazna i nijedna kap u zraku: cijeli par se okrene
-    if (!flowing && !air) startTurn();
+    // gornja čaša je prazna i nijedna kap nije u zraku: vino miruje (mokra stijenka se u tom vremenu osuši), pa krene natrag
+    if (!flowing && !air) {
+      rest += dt;
+      low.wine.wallA = Math.max(0, 1 - rest / EVAP);
+      if (rest >= REST) turnBack();
+    }
     settle();
   };
 
@@ -814,8 +806,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     win.__kapi = () => ({
       gore: f,
       uvis: rise,
-      okret: turning ? turn : 0,
-      okreta: flips,
+      miruje: rest,
+      smjena: turns,
       geo: { V, w, h, S, cx: CX, rubGore: RIM_UP, rubDolje: RIM_LOW, razmak: GAP, F, kind: sh.kind, dubina: DEPTH, bowl: sh.bowl, rimY: sh.rimY, fx: low.fx, fy: low.fy },
       sloj: { zivost: film, stari: oldFilm, niz: curSet, od: clk - lastWet, gibanje: stir, sat: clk },
       stupci: { x: Array.from(colX), povrsina: Array.from(surf), greben: Array.from(rS), rdg: Array.from(rdg), alfa: Array.from(ral), stanjeno: Array.from(thin), luk: Array.from(bump) },
@@ -830,7 +822,6 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const layerCol = `rgb(${Math.round(ce[0] + (255 - ce[0]) * 0.45)},${Math.round(ce[1] + (255 - ce[1]) * 0.45)},${Math.round(ce[2] + (255 - ce[2]) * 0.45)})`;
 
   // ——— crtanje ———
-  const LIT = rise ? -1 : 1;
   function drawAll(g: CanvasRenderingContext2D) {
     g.save();
     g.lineJoin = 'round';
@@ -905,7 +896,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       g.fillStyle = '#FFFFFF';
       g.beginPath();
       // (odsjaj je na zaslonu uvijek gore lijevo)
-      g.arc(x - LIT * r * 0.35, y - LIT * r * 0.4, Math.max(0.35, r * 0.3), 0, Math.PI * 2);
+      const lit = rise ? -1 : 1;
+      g.arc(x - lit * r * 0.35, y - lit * r * 0.4, Math.max(0.35, r * 0.3), 0, Math.PI * 2);
       g.fill();
     }
     g.globalAlpha = 1;
@@ -1049,25 +1041,14 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
         left -= st;
         sub(st);
       }
+      still += ((rest ? 1 : 0) - still) * (1 - Math.exp((-dt * speed) / (rest ? 0.8 : 1.8)));
       if (STRESS) {
         ms.step += performance.now() - t0;
         ms.n++;
       }
     },
-    angle: () => (turning ? Math.PI * eio(turn) : 0),
-    pose(g) {
-      if (!turning) return;
-      const e = eio(turn);
-      const th = Math.PI * e;
-      // u sredini okreta par se smanji (da ne izađe iz okvira), ali nikad više nego što treba
-      const sn = Math.abs(Math.sin(th));
-      const cs = Math.abs(Math.cos(th));
-      const sc = Math.min(1 - (1 - FLIP_MIN) * Math.sin(Math.PI * e), (w + 80) / (h * sn + w * cs + 1), h / (h * cs + w * sn + 1));
-      g.translate(w / 2, h / 2);
-      g.rotate(th);
-      g.scale(sc, sc);
-      g.translate(-w / 2, -h / 2);
-    },
+    rise: () => rise,
+    still: () => still,
     draw(g) {
       const t0 = STRESS ? performance.now() : 0;
       drawAll(g);
