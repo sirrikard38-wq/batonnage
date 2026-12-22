@@ -1007,9 +1007,37 @@ export function DemoTag() {
   return <Text style={[body(700), { fontSize: 10, letterSpacing: 1, color: gold }]}>{t('demo').toUpperCase()}</Text>;
 }
 
-/** Prosječna ocjena vina pored naziva (0–5, dvije decimale). */
-export function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
+// Grozd uz ocjenu (izbor vlasnika iz prijedloga „Ikonica ocjene”, 22. 12.): pet bobica = pet bodova.
+const BERRIES = [[5.8, 9.6], [12, 9.6], [18.2, 9.6], [8.9, 15], [15.1, 15]] as const;
+const BERRY_R = 2.2;
+const berry = (x: number, y: number) => `M${x - BERRY_R} ${y}a${BERRY_R} ${BERRY_R} 0 1 0 ${2 * BERRY_R} 0a${BERRY_R} ${BERRY_R} 0 1 0 ${-2 * BERRY_R} 0`;
+const BERRY_RINGS = BERRIES.map(([x, y]) => berry(x, y)).join('');
+/** Ispuna bobica za ocjenu v (0–5): pune redom, a zadnja odozdo onoliko koliko su decimale. */
+const berryFill = (v: number): string =>
+  BERRIES.map(([x, y], i) => {
+    const f = v - i;
+    if (f <= 0.005) return '';
+    if (f >= 0.995) return berry(x, y);
+    const top = y + BERRY_R - 2 * BERRY_R * f;
+    const half = Math.sqrt(BERRY_R * BERRY_R - (top - y) * (top - y));
+    return `M${(x - half).toFixed(2)} ${top.toFixed(2)}A${BERRY_R} ${BERRY_R} 0 ${f > 0.5 ? 1 : 0} 0 ${(x + half).toFixed(2)} ${top.toFixed(2)}Z`;
+  }).join('');
+
+/** Prosječna ocjena vina pored naziva (0–5, dvije decimale), uz grozd koji se puni po njoj. */
+export const RatingTag = React.memo(function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
   const gold = useGold();
+  const kk = useK();
   if (typeof value !== 'number') return null;
-  return <Text style={[body(700), { fontSize: size, color: gold }]}>{'Ø ' + value.toFixed(2).replace('.', ',')}</Text>;
-}
+  const w = size * kk * 1.1;
+  return (
+    // (broj je prvi u stablu, a grozd se crta lijevo od njega: redak naslova se tako ravna po slovima, ne po ikonici)
+    <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: size * kk * 0.36 }}>
+      <Text style={[body(700), { fontSize: size, color: gold }]}>{value.toFixed(2).replace('.', ',')}</Text>
+      <Svg width={w} height={(w * 16.5) / 18} viewBox="3 1.3 18 16.5" pointerEvents="none" aria-hidden>
+        <Path d="M12 6V2.2M12 4.2c1.8-2.2 4.8-2 5.8-.9-1.6 2-4 2.1-5.8.9Z" stroke={gold} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path d={berryFill(value)} fill={gold} />
+        <Path d={BERRY_RINGS} stroke={gold} strokeWidth={1.1} fill="none" />
+      </Svg>
+    </View>
+  );
+});
