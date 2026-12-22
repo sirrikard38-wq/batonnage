@@ -10,19 +10,8 @@
 import { GLASSES } from '../../data/glasses';
 
 export type Pt = [number, number];
-/** Prvih šest su ručno oblikovani; ostali (iso…kristal) izvedeni su iz crteža u data/glasses.ts (`fromDrawing`). */
+/** Svaka čaša ima isti oblik kao njezin crtež u data/glasses.ts (`glassShape`). */
 export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert' | 'iso' | 'tulipan' | 'bez_stalka' | 'dekanter' | 'kristal' | 'desertna';
-type HandKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert';
-
-/** Oblik čaše (mjere u jedinicama čaše; ishodište = sredina stope, gore je negativno). */
-const SHAPES: Record<HandKind, { rw: number; mw: number; bh: number; sl: number; fw: number }> = {
-  bordeaux: { rw: 40, mw: 44, bh: 120, sl: 95, fw: 32 },
-  burgundy: { rw: 36, mw: 58, bh: 112, sl: 88, fw: 34 },
-  bijelo: { rw: 30, mw: 37, bh: 112, sl: 96, fw: 29 },
-  flute: { rw: 16, mw: 20, bh: 150, sl: 70, fw: 26 },
-  coupe: { rw: 54, mw: 54, bh: 38, sl: 96, fw: 32 },
-  desert: { rw: 24, mw: 31, bh: 72, sl: 62, fw: 24 },
-};
 
 function bez(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number, out: Pt[]) {
   for (let i = 1; i <= n; i++) {
@@ -51,14 +40,20 @@ export type GlassShape = {
 
 // Čaše izvedene iz crteža (data/glasses.ts, 120 × 200): jedinica čaše = 1,1 točke crteža, ishodište je sredina stope.
 // foot = visina stope u crtežu, fw = polovica širine stope (jedinice crteža); bez stope čaša stoji na dnu posude.
-const DRAWN: Record<string, { foot?: number; fw?: number }> = {
-  iso: { foot: 179, fw: 20 },
-  tulipan: { foot: 187, fw: 18 },
+const DRAWN: Partial<Record<GlassKind, { foot?: number; fw?: number }>> = {
+  iso: { foot: 179, fw: 30 },
+  bordeaux: { foot: 185, fw: 31 },
+  burgundy: { foot: 183, fw: 31 },
+  tulipan: { foot: 187, fw: 30 },
+  flute: { foot: 189, fw: 25 },
+  coupe: { foot: 181, fw: 35 },
   bez_stalka: {},
   dekanter: {},
-  kristal: { foot: 184, fw: 22 },
-  desertna: { foot: 179, fw: 16 },
+  kristal: { foot: 184, fw: 26 },
+  desertna: { foot: 177, fw: 26 },
 };
+/** Dvije oznake iz tema tražilice crtaju se kao najbliža čaša iz popisa. */
+const SAME: Partial<Record<GlassKind, GlassKind>> = { bijelo: 'tulipan', desert: 'desertna' };
 const DK = 1.1;
 
 /** Točke puta (M, L, H, V, C, Z; apsolutne koordinate): kubne krivulje uzorkovane u poligon. */
@@ -103,10 +98,10 @@ function samplePath(d: string, steps = 22): Pt[][] {
 }
 
 /** Oblik posude iz crteža čaše u data/glasses.ts: unutarnji put (`inner`) postane poligon posude. */
-function fromDrawing(kind: GlassKind): GlassShape {
-  const g = GLASSES.find((q) => q.id === kind);
-  const dr = DRAWN[kind];
-  if (!g || !dr) return glassShape('bordeaux');
+export function glassShape(name: GlassKind): GlassShape {
+  const kind = SAME[name] || name;
+  const g = GLASSES.find((q) => q.kind === kind) || GLASSES[0];
+  const dr = DRAWN[g.kind] || {};
   const pts = samplePath(g.inner)[0];
   let top = Infinity;
   let bot = -Infinity;
@@ -125,24 +120,7 @@ function fromDrawing(kind: GlassKind): GlassShape {
     if (Math.abs(p[1] - bowl[0][1]) < 1e-6) rw = Math.max(rw, Math.abs(p[0]));
   }
   const cuts = g.extra && kind === 'kristal' ? samplePath(g.extra).map((c) => c.map(map)) : undefined;
-  return { kind, bowl, rimY: (top - foot) * DK, bowlY: (bot - foot) * DK, rw, mw, bh: (bot - top) * DK, sl: (foot - bot) * DK, fw: (dr.fw || 0) * DK, noStem, cuts };
-}
-
-export function glassShape(kind: GlassKind): GlassShape {
-  if (!(kind in SHAPES)) return fromDrawing(kind);
-  const S = SHAPES[kind as HandKind];
-  const top = -(S.sl + S.bh);
-  const bot = -S.sl;
-  const bowl: Pt[] = [[-S.rw, top]];
-  if (kind === 'coupe') {
-    bez([-S.rw, top], [-S.rw, top + S.bh * 0.9], [-8, bot], [0, bot], 20, bowl);
-    bez([0, bot], [8, bot], [S.rw, top + S.bh * 0.9], [S.rw, top], 20, bowl);
-  } else {
-    bez([-S.rw, top], [-S.mw, top + S.bh * 0.5], [-S.rw, bot - S.bh * 0.17], [-6, bot], 24, bowl);
-    bowl.push([6, bot]);
-    bez([6, bot], [S.rw, bot - S.bh * 0.17], [S.mw, top + S.bh * 0.5], [S.rw, top], 24, bowl);
-  }
-  return { kind, bowl, rimY: top, bowlY: bot, ...S };
+  return { kind: name, bowl, rimY: (top - foot) * DK, bowlY: (bot - foot) * DK, rw, mw, bh: (bot - top) * DK, sl: (foot - bot) * DK, fw: (dr.fw || 0) * DK, noStem, cuts };
 }
 
 const area = (p: Pt[]) => {

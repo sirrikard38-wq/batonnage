@@ -125,7 +125,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // čaša u vrhu: cijela (rub, posuda, stalak i stopa), po sredini vrha; sa strane mjesto za kategorije u kutovima
   const FOOT = 4.5;
   const inStage = (W: number, H: number) => {
-    const S = Math.min((H * 0.9) / (sh.sl + sh.bh + FOOT), (W * 0.4) / (2 * sh.mw));
+    const S = Math.min((H * 0.9) / (sh.sl + sh.bh + FOOT), (W * (sh.noStem ? 0.36 : 0.4)) / (2 * sh.mw)); // (bez stalka je najšira pri dnu, gdje sa strane stoje grozdovi)
     return { S, fx: W / 2, fy: H / 2 - (S * (sh.rimY + FOOT)) / 2 };
   };
   let level = FULL * look.current.fill;
@@ -613,15 +613,17 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       g.beginPath();
       g.ellipse(0, sh.rimY, sh.rw, Math.max(2, sh.rw * 0.12), 0, 0, Math.PI * 2);
       g.stroke();
-      g.strokeStyle = 'rgba(244,230,206,0.62)';
-      g.lineWidth = 1.4 / S;
-      g.beginPath();
-      g.moveTo(0, sh.bowlY);
-      g.lineTo(0, 0);
-      g.stroke();
-      g.beginPath();
-      g.ellipse(0, 0, sh.fw, 4.5, 0, 0, Math.PI * 2);
-      g.stroke();
+      if (!sh.noStem) {
+        g.strokeStyle = 'rgba(244,230,206,0.62)';
+        g.lineWidth = 1.4 / S;
+        g.beginPath();
+        g.moveTo(0, sh.bowlY);
+        g.lineTo(0, 0);
+        g.stroke();
+        g.beginPath();
+        g.ellipse(0, 0, sh.fw, 4.5, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
     }
     g.restore();
   };

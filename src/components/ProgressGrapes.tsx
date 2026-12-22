@@ -15,27 +15,27 @@ const WOOD = '#B79B6C';
  * Ispunjenost kategorije kao grozd: svaka bobica je jedna podkategorija, ispunjene su u boji vina, a pun grozd dobije
  * list. Kad se broj podkategorija promijeni (razina, vrsta vina), stari grozd se pretopi u novi – ništa ne iskoči.
  */
-export const ProgressGrapes = React.memo(function ProgressGrapes({ n, done, color, seed, side, up }: { n: number; done: number; color: string; seed: number; side: -1 | 1; /** stoji na svom mjestu i raste uvis (inače visi) */ up?: boolean }) {
+export const ProgressGrapes = React.memo(function ProgressGrapes({ n, done, color, seed, side, up, scale = 1 }: { n: number; done: number; color: string; seed: number; side: -1 | 1; /** stoji na svom mjestu i raste uvis (inače visi) */ up?: boolean; scale?: number }) {
   // (grozdovi koji su već viđeni ostaju, prozirni – prijelaz je gladak u oba smjera)
   const seen = useRef<number[]>([]);
   const first = useRef(n);
   if (n > 0 && !seen.current.includes(n)) seen.current = [...seen.current, n];
   return (
-    <View pointerEvents="none" aria-hidden style={{ width: 0, height: 0, alignItems: 'center' }}>
+    <View pointerEvents="none" aria-hidden style={{ width: 0, height: 0, alignItems: !up ? 'center' : side < 0 ? 'flex-start' : 'flex-end' }}>
       {seen.current.map((m) => (
         <View key={m} style={[{ position: 'absolute', opacity: m === n ? 1 : 0 }, up ? { bottom: 0 } : { top: 0 }, ease('opacity'), m !== first.current ? ENTER : null]}>
-          <Bunch n={m} done={m === n ? done : 0} color={color} seed={seed} side={side} />
+          <Bunch n={m} done={m === n ? done : 0} color={color} seed={seed} side={side} scale={scale} />
         </View>
       ))}
     </View>
   );
 });
 
-const Bunch = React.memo(function Bunch({ n, done, color, seed, side }: { n: number; done: number; color: string; seed: number; side: -1 | 1 }) {
+const Bunch = React.memo(function Bunch({ n, done, color, seed, side, scale }: { n: number; done: number; color: string; seed: number; side: -1 | 1; scale: number }) {
   const id = 'pg' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const c = grapeCluster(n, seed, side);
   return (
-    <Svg width={c.w} height={c.h} viewBox={`0 0 ${c.w} ${c.h}`} style={{ overflow: 'visible' }}>
+    <Svg width={c.w * scale} height={c.h * scale} viewBox={`0 0 ${c.w} ${c.h}`} style={{ overflow: 'visible' }}>
       <Defs>
         {/* svjetlo dolazi odozgo slijeva: isto na svakoj bobici, preko bilo koje boje */}
         <RadialGradient id={id} cx="0.34" cy="0.3" r="0.78">

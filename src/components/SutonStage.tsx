@@ -159,7 +159,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
             accessibilityState={{ selected: active === i }}
             style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: inset, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
           >
-            {/* (mjesto grozda ne mijenja mjesto riječi: gore visi ispod nje, a dolje stoji iznad – ispod je rub vrha) */}
+            {/* (mjesto grozda ne mijenja mjesto riječi: gore visi ispod nje, a dolje stoji iznad, bliže rubu zaslona – ispod je rub vrha, a prema sredini široke čaše) */}
             <View style={{ alignItems: 'center', marginBottom: p ? 7 : 0 }}>
               <Text
                 oneLine
@@ -168,8 +168,8 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
                 {text}
               </Text>
               {p ? (
-                <View style={[{ position: 'absolute' }, i < 2 ? { top: '100%', marginTop: 5 } : { bottom: '100%', marginBottom: 3 }]}>
-                  <ProgressGrapes n={p.n} done={p.done} color={pal.sel} seed={i + 1} side={SIDE[i]} up={i > 1} />
+                <View style={[{ position: 'absolute' }, i < 2 ? { top: '100%', marginTop: 5 } : { bottom: '100%', marginBottom: 3, [LEFT[i] ? 'left' : 'right']: -6 }]}>
+                  <ProgressGrapes n={p.n} done={p.done} color={pal.sel} seed={i + 1} side={SIDE[i]} up={i > 1} scale={Math.min(1, W / 360)} />
                 </View>
               ) : null}
             </View>

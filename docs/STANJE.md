@@ -61,14 +61,11 @@ i ogrlica), 4 (Klada i hrastov list), 5 (Svitak i vrpca), 7 (Vosak i boca) i 10 
 postavkama Podruma, uz gumb koji svakim dodirom stavi drugi oblik; zadano je nasumičan par pri svakom ulasku u
 aplikaciju (napravljeno, `5b5447e`).
 
-### 1.26 Dva izbora za otvorenu analizu — složena, čekaju vlasnika (22. 12. 2026.)
-- **Umjesto trake ispunjenosti** („ne sviđa mi se ovaj loading bar”): artefakt „Umjesto trake – 10 prijedloga” na pravom
-  vrhu analize, s razinama i vrstama vina: 1 Grozd, 2 Vino u slovima, 3 Vinske suze, 4 Rovaš, 5 Trag čaše, 6 Pečat od
-  voska, 7 Vitica, 8 Čep, 9 Bâtonnage, 10 Obris čaše. Preporuka: Grozd ili Vino u slovima. Vlasnik bira srcem (baza
-  artefakta, `srca/popis`) ili brojem. **Kad se odluči:** zamijeniti crtu ispod riječi u `SutonStage.tsx` (`progress`; dolazi iz
-  `ReviewEditor.tsx`, `perCat` – umjesto omjera trebat će `done` i `n`). Mora raditi za 1–11 podkategorija.
+### 1.26 Izbori za otvorenu analizu — složena, čekaju vlasnika (22. 12. 2026.)
+- **Umjesto trake ispunjenosti:** vlasnik je odabrao Grozd (realističniji) – u aplikaciji, `ef07e5c`.
 - **Način ocjenjivanja na kraju analize** (sada `RatingShifter`): artefakti „Ocjena vina – 10 načina” i „Ocjena vina – drugi
-  krug” (lajkane Kupaža, Moštomjer, Čep, Pečat od voska + 6 sličnih). Preporuka: Medalja. Ocjena ostaje 0–5 na dvije decimale.
+  krug” (lajkane Kupaža, Moštomjer, Čep, Pečat od voska + 6 sličnih). Preporuka: Medalja. Treći krug na
+  njegov zahtjev: „Ocjena čepom – 10 verzija” (inačice čepa), čeka izbor. Ocjena ostaje 0–5 na dvije decimale.
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
@@ -151,7 +148,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `2adb912` | **Dodir na daleku lekciju ili suprotnu kategoriju:** stranice više ne preskaču usred zaslona. Prije se na tren vidjela stranica uz traženu, pa tek onda tražena; dva brza dodira znala su skočiti na krivu. Sada tražena dođe odmah do trenutne (`beside` u `Pager`, pomiče se samo sadržaj, „magnetna” mjesta ostaju) i klizne se jedan korak. Klizanje koje preglednik prekine samo se nastavi; drugi dodir čeka da prvo klizanje stane. Vrijedi za Akademiju, analizu i stranicu vina. `traka.js` to provjerava u Chromiumu i WebKitu |
 | `fa7916b` | **Skeniranje se ruši / vlastita slika:** na dodir se više ništa ne učitava; fotografija se smanji jednim crtanjem (`shrinkWeb` u `store/photos.ts`, puna veličina se nikad ne kopira); modeli rade u pozadinskoj niti (`logic/photoWorker.ts`, WebAssembly, jedan po jedan, nit se nakon provjere ugasi); čitač teksta se nakon čitanja ugasi. Izmjereno (24 Mpx, Chromium): zastoj glavne niti 4,7 s → 0,25 s, vrh memorije ~1250 → ~835 MB. Prozor `ScanPopup` (grozd s povećalom po korisnikovoj slici) stoji dok obrada traje. Krupni plan etikete prolazi ako tekst govori da je vino (`isWineLabel`). Skenirana slika iz Traži ide u sljedeću novu analizu bez obzira na to koje se vino otvori. Dok je kamera otvorena ne prelazi se na novu verziju (`scanBusy`). Uzrok rušenja na iPhoneu nije dokazan, samo izmjeren teret. |
 | `6a0182b` | **Ukrasna prva slova koja se ne pojave:** kad se aplikacija otvori bez uvoda (tihi prijelaz na novu verziju), „N” u „Nastavi analizu” čekalo je kraj uvoda koji nikad ne dođe (ponovljeno i ispravljeno, `_layout.tsx`). Uz to u `Andersen.tsx`: svako prazno slovo iscrta se čim uđe na zaslon (stalni promatrač, `EMPTY`), petlja crtanja se probudi nakon povratka iz pozadine (`wake`), a slovo se dovrši i ako petlja zapne. Nestanak slova kategorije u Chromiumu nije ponovljen – ovo su osigurači. Provjera: `scripts/provjere/slova.js`. |
-| (22. 12., grozd) | **Grozd uz kategorije u analizi** umjesto tanke crte: bobica za svaku podkategoriju (1–11), ispunjene u boji vina, pun grozd dobije list. Bobice su različitih veličina i nepravilne, grozd ide malo u stranu, ali se nijedna ne prekriva pa se mogu izbrojiti. Slaže ih `logic/grapes.ts` (kratka simulacija gomilanja, uvijek isti grozd za isti broj; najviša visina 84), crta `components/ProgressGrapes.tsx`; gore visi ispod riječi, dolje stoji iznad nje; promjena razine pretopi stari grozd u novi. |
+| `ef07e5c` | **Grozd uz kategorije u analizi** umjesto tanke crte: bobica za svaku podkategoriju (1–11), ispunjene u boji vina, pun grozd dobije list. Bobice su različitih veličina i nepravilne, grozd ide malo u stranu, ali se nijedna ne prekriva pa se mogu izbrojiti. Slaže ih `logic/grapes.ts` (kratka simulacija gomilanja, uvijek isti grozd za isti broj; najviša visina 84), crta `components/ProgressGrapes.tsx`; gore visi ispod riječi, dolje stoji iznad nje; promjena razine pretopi stari grozd u novi. |
+| (22. 12., čaše) | **Oblici čaša prema stvarnima:** iz trgovina (Riedel, Spiegelau, Schott Zwiesel, Zalto, Nachtmann, Lehmann, Urban Bar…) izmjereni su obrisi, razvrstani po obliku, a crtež slijedi najbrojniju skupinu: ISO 12/12, Bordeaux 32/38, Burgundija 33/50, tulipan 55/87, flauta 25/104, coupe 24/40, bez stalka 23/25, dekanter 14/46, desertna 13/20 (skupina/različitih čaša). Kristalni pehar: samo 4 primjera i nijedan brušen – uzet je širi oblik, brušeni izgled ostaje. Pozadine više nemaju svoje ručne oblike: `glassShape` uvijek čita crtež iz `data/glasses.ts` (nakon izmjene `node scripts/glass-profiles.js`). Uz to: bez crtice ispod čaša bez stalka, one su u vrhu analize 36 % širine (ostale 40 %) da ne dodiruju grozdove. |
 | `f7d7b06` | **Akademija: lekcije se opet listaju prstom** (na iPhoneu se nisu dale listati uopće). Bila je jedini zaslon na listanju samog preglednika, koje na iPhoneu vodi iOS; kategorije su 22. 12. prebačene na vlastito praćenje prsta, a Akademija nije. Točan okidač u iOS-u nije dokazan – odavde se ne može ponoviti. Sada je i ona na `Ring` (niz umjesto kruga). **Usput nađeno i popravljeno, i u kategorijama:** u Safariju se klizanje nikad nije zaključilo (vrijeme putanje je zaokruženo, a čekalo se na točan broj) – aplikacija je nakon poteza mislila da je još na staroj kategoriji, a valoviti rub odabranih odgovora prestao se micati (izmjereno u WebKitu; visina stranice i vino u čaši radili su normalno). `krug.js` dijelovi 4 i 5 |
 | `46fcce2` | **Vino na vrhu otvorene analize i stranice vina vrti se samo na pokret mobitela.** Maknuta je vrtnja na dodir čaše, na promjenu gustoće i ona svakih 11–16 s. Kad pokret nije uključen, dopušten ili ga uređaj nema, vino se zavrti samo, svaki put nakon nasumičnih 11–25 s. Tekst uz „Pristup pokretu: Ne” usklađen s tim. Provjera: `vrtnja.js` |
 | `32618f8` | **Natpisi u jednom retku:** tamna sjena oko Vidno/Mirisno/Okusno/Zaključno i imena čaše bila je odrezana u vidljiv pravokutnik, a na karticama „Nastavi analizu” slovu j falio je rep – oboje od „overflow: hidden” uz `numberOfLines`. Natpis koji uvijek stane sada nosi `oneLine` (`Txt.tsx`), a onaj koji se smije skratiti dobiva 12 px zraka oko okvira uz jednak negativan razmak (raspored isti). Provjera `sjena-rub.js` |
@@ -244,10 +242,9 @@ aplikaciju (napravljeno, `5b5447e`).
   1,3–2,2× (`spd`). Mjerilo prema poluširini čaše (/122). `wetWall()` = namjerni trag suza (čaša koja se puni).
 - **Pozadina Traži (`bg/trazi.ts`, oblici u `bg/wine.ts`):** pri otvaranju aplikacije bira se jedna od **svih 10 čaša** iz
   analize (`TRAZI_KINDS`, jednaka šansa, nikad ista dvaput zaredom; `?casa=<id iz data/glasses.ts>`), 10 % manja nego
-  prije (`TRAZI_SCALE`, ostaje na sredini). Oblici koji nisu bili ručno nacrtani (iso, tulipan, bez stalka, dekanter,
-  kristal) izvode se iz `inner` puta u `data/glasses.ts` (`fromDrawing`: kubne krivulje → poligon posude, 1,1 točke crteža
-  = 1 jedinica čaše); bez stalka i dekanter nemaju stalak (`noStem`), kristal ima brušene crte (`cuts`). Starih 6 oblika
-  je nepromijenjeno; pješčani sat i Analiza i dalje koriste samo njih (`KINDS`). **Miris je maknut** iz Traži (dodaci:
+  prije (`TRAZI_SCALE`, ostaje na sredini). Svi oblici
+  izvode se iz `inner` puta u `data/glasses.ts` (`glassShape`: kubne krivulje → poligon posude, 1,1 točke crteža = 1 jedinica
+  čaše); bez stalka i dekanter nemaju stalak (`noStem`), kristal ima brušene crte (`cuts`). **Miris je maknut** iz Traži (dodaci:
   mirno, valovi, talog, crta). Vino je u 3D (`wine3d`: tamnija jezgra, svjetliji rub, pojas refleksije, površina kao
   elipsa sa svijetlom crtom, odsjaj) u boji odabranog stila vina.
 - **Pješčani sat na Analizi (`components/bg/kapi.ts`, zove ga `glassCardScene` u `bg/trazi.ts`):** svaka čaša
