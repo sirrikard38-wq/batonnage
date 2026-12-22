@@ -157,7 +157,7 @@ function halfAt(bowl: Pt[], y: number) {
  * pojas refleksije uz staklo, odsjaj na stijenci, površina kao elipsa sa svijetlom crtom. Boje su iz boje vina
  * (STYLES) kakva se vidi na tamnoj podlozi. Crta se preko ispune, ispod crte površine (drawWine → layers).
  */
-function wine3d(p: Placed, st: Style, flat = false): WineLayers {
+function wine3d(p: Placed, st: Style, lid: () => number = () => 1): WineLayers {
   const [r, gg, b, a] = rgbaOf(st.fill);
   const back = [16, 9, 9];
   const eff = mix(back, [r, gg, b], a);
@@ -244,7 +244,8 @@ function wine3d(p: Placed, st: Style, flat = false): WineLayers {
       g.stroke();
     }
     g.restore();
-    // ---- površina (g je na površini): elipsa između stijenki sa svijetlom crtom (okrenuta čaša: samo crta) ----
+    // ---- površina (g je na površini): elipsa između stijenki sa svijetlom crtom (okrenuta čaša: samo crta; `lid` je
+    // koliko se ploha vidi odozgo, 0–1, pa se pri okretu čaše glatko skupi i otvori) ----
     const ex = Math.cos(w.ea);
     const ey = -Math.sin(w.ea);
     let xl = Infinity;
@@ -263,10 +264,11 @@ function wine3d(p: Placed, st: Style, flat = false): WineLayers {
     if (!(xr > xl)) return;
     const mx = (xl + xr) / 2;
     const rr = (xr - xl) / 2;
-    if (!flat) {
-      g.fillStyle = css(pale, 0.2);
+    const open = lid();
+    if (open > 0.01) {
+      g.fillStyle = css(pale, 0.2 * Math.min(1, open * 2));
       g.beginPath();
-      g.ellipse(mx, ySurf(mx), rr, Math.max(1.5, rr * 0.12), 0, 0, Math.PI * 2);
+      g.ellipse(mx, ySurf(mx), rr, Math.max(1.5, rr * 0.12) * open, 0, 0, Math.PI * 2);
       g.fill();
     }
     g.lineCap = 'round';
@@ -487,7 +489,7 @@ function session(): Session {
 // Čaša-gumb „Nova analiza”: oblik i vino biraju se pri svakom otvaranju aplikacije – svaki put drugi oblik,
 // svi oblici (i sve vrste vina) jednako često.
 const LAST_BTN = 'bt-gumb-casa';
-let btn: { kind: GlassKind; style: Style } | null = null;
+let btn: { kind: GlassKind; style: Style; rise: boolean } | null = null;
 function buttonGlass() {
   if (btn) return btn;
   let last = '';
@@ -497,7 +499,10 @@ function buttonGlass() {
     // pohrana nedostupna – svejedno nasumično
   }
   const [lk, ls] = last.split('/');
-  btn = { kind: any(KINDS.filter((k) => k !== lk)), style: any(STYLES.filter((x) => x.id !== ls)) };
+  btn = { kind: any(KINDS.filter((k) => k !== lk)), style: any(STYLES.filter((x) => x.id !== ls)), rise: Math.random() < 0.5 };
+  // (samo u testnoj gradnji: zadani smjer, 'uvis' ili 'dolje')
+  const dir = process.env.EXPO_PUBLIC_STRESS === '1' ? (window as unknown as { __kapiSmjer?: string }).__kapiSmjer : undefined;
+  if (dir) btn.rise = dir === 'uvis';
   try {
     window.localStorage.setItem(LAST_BTN, `${btn.kind}/${btn.style.id}`);
   } catch {
@@ -507,7 +512,7 @@ function buttonGlass() {
 }
 /**
  * Dvije čaše kao na igraćoj karti (gore okrenuta, dolje uspravna; između rubova je prazan razmak) – pješčani sat
- * od vina (`hourglass` u kapi.ts): vino je uvijek u gornjoj čaši i kroz ~150 s prijeđe u donju kroz vinske suze
+ * od vina (`hourglass` u kapi.ts): vino kreće iz gornje čaše i kroz ~150 s prijeđe u donju kroz vinske suze
  * (sloj na stijenci, suze koje kližu do ruba, nit ili kap preko razmaka); kad se gornja isprazni, cijeli par se
  * okrene za 180° i sve kreće ispočetka. Svaka čaša drži vino uz svoje dno i njiše ga s nagibom i pokretom
  * mobitela, uz stalno lagano njihanje (tiho: sloj i suze nastaju tek kad se vino stvarno zanjiše); vino je 3D kao u
@@ -531,22 +536,29 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   // gornja čaša: isti oblik i mjesto, crta se okrenuta oko sredine karte; ima svoje vino
   const up: Placed = { ...low, wine: makeWine(sh, LEVEL[pick.kind]) };
   const total = low.wine.amount;
-  const sand = hourglass(w, h, low.S, low, up, pick.style.drop, pick.style.edge);
+  // Pola-pola, nasumično pri otvaranju aplikacije: kapa odozgo prema dolje, ili (`rise`) iz donje čaše uvis u gornju. Par
+  // je točkasto simetričan, pa se za „uvis” cijeli crtež samo okrene za 180° (i na kraju svakog prelijevanja par se
+  // opet okrene, kao i inače).
+  const rise = pick.rise;
+  const half = (g: CanvasRenderingContext2D) => {
+    g.translate(w / 2, h / 2);
+    g.rotate(Math.PI);
+    g.translate(-w / 2, -h / 2);
+  };
+  const sand = hourglass(w, h, low.S, low, up, pick.style.drop, pick.style.edge, rise);
   // (svaka čaša ima svoje mjehuriće i svoj 3D sloj; vino se pri okretu zamijeni među čašama, sloj čita p.wine)
   const bubLow = fizz();
   const bubUp = fizz();
-  const layLow = wine3d(low, pick.style);
-  const layUp = wine3d(up, pick.style, true);
+  // (ploha vina se vidi samo na čaši koja je na zaslonu uspravna)
+  const upright = () => Math.cos(sand.angle()) * (rise ? -1 : 1);
+  const layLow = wine3d(low, pick.style, () => Math.max(0, upright()));
+  const layUp = wine3d(up, pick.style, () => Math.max(0, -upright()));
   const fill = pick.style.fill;
   const edge = pick.style.edge;
   const paint = (g: CanvasRenderingContext2D, q: Placed, t: number, dt: number) => {
     const isUp = q === up;
     g.save();
-    if (isUp) {
-      g.translate(w / 2, h / 2);
-      g.rotate(Math.PI);
-      g.translate(-w / 2, -h / 2);
-    }
+    if (isUp) half(g);
     g.save();
     g.translate(q.fx, q.fy);
     g.rotate(q.rot);
@@ -569,13 +581,16 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
       const raw = (readFullRollRaw() * Math.PI) / 180 + sway;
       const rate = (readRollRate() * Math.PI) / 180;
       const acc = readAccel();
+      // (guranje mobitela u stranu: okrenuta čaša ga u svojim koordinatama vidi obrnuto)
+      const ax = rise ? -acc.x : acc.x;
       const sub = Math.max(1, Math.ceil(dt / 0.017));
       for (let q = 0; q < sub; q++) {
-        stepWine(low.wine, roll, dt / sub, 1.5, 0, rate, raw, acc.x, acc.z);
-        stepWine(up.wine, roll, dt / sub, 1.5, 0, rate, raw, -acc.x, acc.z);
+        stepWine(low.wine, roll, dt / sub, 1.5, 0, rate, raw, ax, acc.z);
+        stepWine(up.wine, roll, dt / sub, 1.5, 0, rate, raw, -ax, acc.z);
       }
       sand.step(dt, t);
       g.save();
+      if (rise) half(g);
       sand.pose(g);
       paint(g, low, t, dt);
       paint(g, up, t, dt);

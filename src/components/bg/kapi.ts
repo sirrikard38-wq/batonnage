@@ -1,5 +1,5 @@
 // Pješčani sat od vina na Analizi (dvije čaše na „karti”: gornja je okrenuta, između rubova je prazan razmak): vino
-// je uvijek u gornjoj čaši i kroz ~150 s prijeđe u donju – kroz vinske suze. Vino uvijek miruje na dnu svoje čaše;
+// kreće iz gornje čaše i kroz ~150 s prijeđe u donju – kroz vinske suze. Vino uvijek miruje na dnu svoje čaše;
 // zato se, kad se gornja isprazni (i nijedna kap više nije u zraku), cijeli par okrene za 180° (~1,8 s, ease-in-out,
 // u sredini okreta malo manji da ne izađe iz okvira), uloge se zamijene i sve kreće ispočetka.
 //
@@ -20,6 +20,8 @@
 // krug na površini, a ponekad i sitni pljusak (kapljice se odbiju od stijenke).
 // Sloj, lukovi i kapi prate vino koje stvarno stoji u čaši (wine.ts: nagib i pokret mobitela, valovi), a vino
 // ostaje 3D iz drawWine. Gornja čaša nema svoju mokru stijenku iz wine.ts (suze vodi ovaj modul, prema rubu).
+// Pola puta (`rise`, bira se pri otvaranju aplikacije u trazi.ts) sve ide zrcalno: vino kreće iz donje čaše i kapa uvis.
+// Tada je cijeli crtež okrenut za 180°, a ovaj modul radi isto kao inače – „gornja” je u njemu uvijek čaša iz koje kapa.
 import { GlassShape, resetWall, Wine } from './wine';
 
 /** Čaša na karti: vino i stopa na zaslonu (mjerilo je zajedničko); gornja je okrenuta oko sredine karte. */
@@ -30,6 +32,8 @@ export type Hourglass = {
   step: (dt: number, t: number) => void;
   /** Okret para: postavi transformaciju (oko sredine karte) – pozivatelj ju omota u save/restore. */
   pose: (g: CanvasRenderingContext2D) => void;
+  /** Koliko je par trenutno okrenut (rad): 0 dok miruje, do π tijekom okreta. */
+  angle: () => number;
   /** Sloj, suze i kapi (poslije crtanja čaša, uz istu transformaciju). */
   draw: (g: CanvasRenderingContext2D) => void;
   /** Koliko je (0–1) vina u gornjoj čaši (za provjere). */
@@ -130,9 +134,9 @@ const rgbaOf = (c: string): [number, number, number, number] => {
 /**
  * Pješčani sat na karti w × h: `low` (uspravna) i `up` (okrenuta oko sredine karte) imaju isti oblik i mjerilo S
  * (px po jedinici čaše); na početku je sve vino u gornjoj. `colour` je boja kapi, `edge` boja ruba vina (iz nje je
- * sloj na stijenci, kao mokra stijenka u wine.ts).
+ * sloj na stijenci, kao mokra stijenka u wine.ts). `rise`: pozivatelj crta sve okrenuto za 180° (kapa uvis).
  */
-export function hourglass(w: number, h: number, S: number, low: CardGlass, up: CardGlass, colour: string, edge: string): Hourglass {
+export function hourglass(w: number, h: number, S: number, low: CardGlass, up: CardGlass, colour: string, edge: string, rise = false): Hourglass {
   const sh: GlassShape = low.wine.shape;
   const total = low.wine.amount;
   up.wine.amount = total;
@@ -809,6 +813,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
     const PH = ['raste', 'klizi', 'rub', 'nit', 'pada', 'trag', 'visi'];
     win.__kapi = () => ({
       gore: f,
+      uvis: rise,
       okret: turning ? turn : 0,
       okreta: flips,
       geo: { V, w, h, S, cx: CX, rubGore: RIM_UP, rubDolje: RIM_LOW, razmak: GAP, F, kind: sh.kind, dubina: DEPTH, bowl: sh.bowl, rimY: sh.rimY, fx: low.fx, fy: low.fy },
@@ -825,6 +830,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
   const layerCol = `rgb(${Math.round(ce[0] + (255 - ce[0]) * 0.45)},${Math.round(ce[1] + (255 - ce[1]) * 0.45)},${Math.round(ce[2] + (255 - ce[2]) * 0.45)})`;
 
   // ——— crtanje ———
+  const LIT = rise ? -1 : 1;
   function drawAll(g: CanvasRenderingContext2D) {
     g.save();
     g.lineJoin = 'round';
@@ -898,7 +904,8 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
       g.globalAlpha = 0.55 * a;
       g.fillStyle = '#FFFFFF';
       g.beginPath();
-      g.arc(x - r * 0.35, y - r * 0.4, Math.max(0.35, r * 0.3), 0, Math.PI * 2);
+      // (odsjaj je na zaslonu uvijek gore lijevo)
+      g.arc(x - LIT * r * 0.35, y - LIT * r * 0.4, Math.max(0.35, r * 0.3), 0, Math.PI * 2);
       g.fill();
     }
     g.globalAlpha = 1;
@@ -1047,6 +1054,7 @@ export function hourglass(w: number, h: number, S: number, low: CardGlass, up: C
         ms.n++;
       }
     },
+    angle: () => (turning ? Math.PI * eio(turn) : 0),
     pose(g) {
       if (!turning) return;
       const e = eio(turn);
