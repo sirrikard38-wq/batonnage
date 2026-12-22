@@ -5,7 +5,8 @@
 #   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 \
 #     xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json mapa-za-snimke
 # koraci.json: [{"url": "...", "wait": s, "js": "izraz", "after": s, "shot": "ime.png", "label": "...",
-#               "reload": true, "hide": s (prozor skriven s sekundi – stranica „u pozadini”), "write": [datoteka, sadržaj]}]
+#               "reload": true, "hide": s (prozor skriven s sekundi – stranica „u pozadini”), "write": [datoteka, sadržaj],
+#               "max": najviše znakova odgovora na js (zadano 400)}]
 # Podaci (localStorage) ostaju između pokretanja u ~/.local/share/webkit.py – za čisto stanje obriši tu mapu.
 import sys, json, gi
 gi.require_version('WebKit2', '4.1'); gi.require_version('Gtk', '3.0')
@@ -77,7 +78,7 @@ def run_step():
     st = steps[idx[0]]; idx[0] += 1
     def after_wait():
         def after_js(_r=None):
-            if _r is not None: log('  js ->', _r[:400] if isinstance(_r, str) else _r)
+            if _r is not None: log('  js ->', _r[:st.get('max', 400)] if isinstance(_r, str) else _r)
             def rep(r):
                 log('[' + st.get('label', st.get('url', '')) + ']', r)
                 if st.get('shot'):

@@ -339,10 +339,9 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     vw: 0,
     cw: 0,
     n: labels.length,
-    // položaj stranica dok se miču; naziv na koji se dodirnulo i koliko su mu se stranice dosad približile
+    // položaj stranica dok se miču; naziv na koji se dodirnulo
     p: null as number | null,
     aim: null as number | null,
-    near: 0,
     // red naziva: gdje je, kojom brzinom ide i kamo (null: miruje, pa ga prst smije slobodno listati)
     x: 0,
     v: 0,
@@ -460,19 +459,15 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   });
   useEffect(
     () =>
-      pos.sub((v) => {
+      pos.sub((v, auto) => {
         const s = live.current;
         if (v === null) {
           if (s.p !== null) s.index = Math.max(0, Math.min(s.n - 1, Math.round(s.p)));
           s.p = s.aim = null;
         } else {
           s.p = v;
-          if (s.aim !== null) {
-            const d = Math.abs(v - s.aim);
-            // stranica je stigla, ili ju je prst odveo drugamo
-            if (d < 0.02 || d > s.near + 0.08) s.aim = null;
-            else s.near = Math.min(s.near, d);
-          }
+          // (dok stranica klizi zbog dodira, cilj je dodirnuti naziv; čim je povuče prst, cilj je njezin položaj)
+          if (!auto) s.aim = null;
         }
         retarget(false);
       }),
@@ -484,7 +479,6 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
     if (s.index !== index) {
       // (povlačenje je svoj novi odabir već upisalo, vidi gore – ovo je dodir)
       s.aim = index;
-      s.near = Infinity;
     }
     Object.assign(s, { index, box, vw, cw, n: labels.length });
     // novo složeni nazivi (otvaranje stranice, učitan font): sve je odmah na svom mjestu

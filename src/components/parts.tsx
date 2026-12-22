@@ -124,11 +124,12 @@ export function LogoMark({ size = 40, ink = C.text, accent = C.gold }: { size?: 
  * Dodir na kotač prelazi ravno na odabranu kategoriju (bez treptanja kroz one između).
  */
 /** Kanal kojim listanje javlja trenutni položaj (npr. 1,4 = 40 % puta od 2. prema 3. kategoriji). */
-export type PosChannel = { emit: (p: number | null) => void; sub: (f: (p: number | null) => void) => () => void };
+/** Položaj stranica dok se miču (null: stale su). `auto`: klizanje je pokrenuo dodir, a ne prst koji ih vuče. */
+export type PosChannel = { emit: (p: number | null, auto?: boolean) => void; sub: (f: (p: number | null, auto?: boolean) => void) => () => void };
 export function makePosChannel(): PosChannel {
-  const fs = new Set<(p: number | null) => void>();
+  const fs = new Set<(p: number | null, auto?: boolean) => void>();
   return {
-    emit: (p) => fs.forEach((f) => f(p)),
+    emit: (p, auto) => fs.forEach((f) => f(p, auto)),
     sub: (f) => {
       fs.add(f);
       return () => {
@@ -199,10 +200,17 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     }
     return whenIdle(add, isNear ? 120 : 400, isNear ? 700 : 4000);
   }, [index, off, loop, n, total, mounted, eager, light]);
+  // Dodir na daleku stranicu (web): dok klizi, tražena (`real`) stoji odmah do trenutne (na mjestu `slot`), a prava susjeda
+  // je skrivena – klizne se jedan korak i vide se samo stara i nova. Kad stane, tiho se prijeđe na njezino pravo mjesto
+  // (izgled je isti). Pomiče se samo sadržaj stranice, a okvir koji je „magnetno” mjesto ostaje gdje jest: WebKit pamti
+  // koje je mjesto po redu, pa bi se inače na tren našao na krivoj stranici.
+  const swap = useRef<{ from: number; slot: number; real: number; undo: () => void } | null>(null);
   // Stranica koja pri listanju uđe u kadar, a još nije složena, složi se odmah – nikad ne klizi prazna
   // (inače bi se sadržaj pojavio tek kad listanje stane).
-  const ensure = (ks: number[]) =>
+  const ensure = (ks0: number[]) =>
     setMounted((m) => {
+      const sw = swap.current;
+      const ks = sw ? ks0.map((k) => (k === sw.slot ? sw.real : k)) : ks0;
       const add = ks.filter((k) => k >= 0 && k < total && !m.includes(k));
       return add.length ? [...m, ...add] : m;
     });
@@ -210,13 +218,58 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   const busy = useRef(false);
   const lastX = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const frame = useRef(0);
   const go = (slot: number, animated: boolean) => ref.current?.scrollTo({ x: slot * width, animated });
+  const scroller = () => (Platform.OS === 'web' ? ((ref.current as unknown as { getScrollableNode?: () => HTMLElement | null } | null)?.getScrollableNode?.() ?? null) : null);
   // stvarni položaj (web): kad prst uleti u prijelaz na dodir, stranica ne mora biti tamo kamo je prijelaz krenuo
   const realX = (fallback: number) => {
-    const node = (ref.current as unknown as { getScrollableNode?: () => unknown } | null)?.getScrollableNode?.();
-    const x = node && typeof (node as { scrollLeft?: unknown }).scrollLeft === 'number' ? (node as { scrollLeft: number }).scrollLeft : null;
-    return x ?? fallback;
+    const el = scroller();
+    return el && el.clientWidth > 0 ? el.scrollLeft : fallback;
   };
+  const beside = (from: number, slot: number, real: number): boolean => {
+    const kids = scroller()?.firstElementChild?.children;
+    const a = kids?.[slot]?.firstElementChild as HTMLElement | null | undefined;
+    const b = kids?.[real]?.firstElementChild as HTMLElement | null | undefined;
+    if (!a || !b || a === b) return false;
+    a.style.visibility = 'hidden';
+    b.style.left = `${(slot - real) * width}px`;
+    swap.current = {
+      from,
+      slot,
+      real,
+      undo: () => {
+        a.style.visibility = '';
+        b.style.left = '';
+      },
+    };
+    return true;
+  };
+  // zamjena je gotova: stranica na svojem pravom mjestu, u istoj sličici u kojoj se tamo i odlista (true: bilo je zamjene)
+  const unswap = (): boolean => {
+    const sw = swap.current;
+    if (!sw) return false;
+    swap.current = null;
+    sw.undo();
+    if (Math.round(lastX.current / width) === sw.slot) {
+      lastX.current = sw.real * width;
+      go(sw.real, false);
+    }
+    return true;
+  };
+  // položaj u stranicama; između trenutne i daleke tražene razmjerno, kao da su susjedne
+  const posAt = (f: number) => {
+    const sw = swap.current;
+    const t = sw ? (f - sw.from) / (sw.slot - sw.from) : -1;
+    return sw && t >= 0 && t <= 1 ? sw.from + (sw.real - sw.from) * t : f;
+  };
+  // klizanje koje je pokrenuo dodir: kamo ide, koliko se najviše primaklo (kad se udalji od cilja, preuzeo ga je prst) i
+  // koliko je puta moralo krenuti iznova
+  const auto = useRef<{ slot: number; best: number; tries: number } | null>(null);
+  // dodir dok prethodno listanje još traje: ono se prvo dovrši, pa odmah kreće ovo
+  const queued = useRef<number | null>(null);
+  const waitX = useRef(NaN);
+  // gdje su stranice zadnji put stale (događaj listanja s tog mjesta ne znači novo listanje)
+  const rest = useRef(NaN);
 
   // Visina koju stranice zauzimaju uvijek dolazi iz stvarnog položaja listanja, nikad iz odabrane stranice: između dviju
   // stranica je razmjerna položaju – dok prst vuče, dok stoji i dok se stranica sama dovršava ili vraća. Zato se štap za
@@ -229,7 +282,8 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
   const tallestOf = (hs: number[]) => hs.reduce((m, h) => Math.max(m, h || 0), 0) || undefined;
   const [frameH, setFrameH] = useState<number | undefined>(undefined);
   const hRef = useRef(heights);
-  const pageOf = (k: number) => (loop ? (k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1) : k);
+  const pageAt = (k: number) => (loop ? (k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1) : k);
+  const pageOf = (k: number) => pageAt(swap.current?.slot === k ? swap.current.real : k);
   const setLiveH = (h: number | undefined) => {
     if (Platform.OS !== 'web' || !h) return;
     const node = wrap.current as unknown as HTMLElement | null;
@@ -244,101 +298,182 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     if (!ha && !hb) return;
     setLiveH(ha && hb ? ha + (hb - ha) * Math.max(0, Math.min(1, f - a)) : ha || hb);
   };
+  // (listanje u tijeku: visina samog okvira tada se ne mijenja)
+  const moving = useRef(false);
   // i izvan listanja (nova izmjerena visina stranice, prvo slaganje) visina je ona stvarnog položaja; dok okvir još nije
   // postavljen na svoju stranicu, uzme se odabrana
   useLayoutEffect(() => {
     if (!width) return;
-    const want = shown.current + off;
+    const want = swap.current ? swap.current.slot : shown.current + off;
     const f = realX(want * width) / width;
-    liveH(Math.abs(f - want) > 1.01 ? want : f);
+    liveH(!busy.current && !moving.current && Math.abs(f - want) > 1.01 ? want : f);
   });
-  // (listanje u tijeku: visina samog okvira tada se ne mijenja)
-  const moving = useRef(false);
   useEffect(() => {
     hRef.current = heights;
-    if (!moving.current) setFrameH(tallestOf(heights));
+    if (!moving.current && !busy.current) setFrameH(tallestOf(heights));
   }, [heights]);
+  const later = (f: () => void, ms: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(f, ms);
+  };
   const settle = () => {
     // prst još stoji (usred puta): pričekaj da ga pusti
-    if (fingerDown()) {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(settle, 140);
-      return;
+    if (fingerDown()) return later(settle, 140);
+    // (zaslon je u međuvremenu skriven: položaj se ne može ni očitati ni promijeniti)
+    const el = scroller();
+    if (el && !el.clientWidth) return later(settle, 500);
+    const x = realX(lastX.current);
+    const a = auto.current;
+    const goal = a ? a.slot : Math.round(x / width);
+    if (Math.abs(x - goal * width) > 1) {
+      // Još klizi: pričekaj. Stoji, a nije na stranici: pošalji je do kraja – preglednik zna prekinuti klizanje koje je
+      // pokrenuo dodir (nakon tri uzaludna pokušaja prijeđe se bez klizanja).
+      if (Math.abs(x - waitX.current) < 0.5) go(goal, !a || ++a.tries < 4);
+      waitX.current = x;
+      return later(settle, 100);
     }
+    const next = queued.current;
+    queued.current = null;
+    auto.current = null;
     busy.current = false;
     moving.current = false;
-    setFrameH(tallestOf(hRef.current));
+    lastX.current = x;
+    unswap();
+    rest.current = lastX.current;
     const slot = Math.round(lastX.current / width);
-    const real = loop ? (((slot - 1) % n) + n) % n : Math.max(0, Math.min(n - 1, slot));
+    const real = pageAt(slot);
+    if (next !== null && next !== real) {
+      shown.current = real;
+      slideTo(next);
+      return;
+    }
+    setFrameH(tallestOf(hRef.current));
     // „magnetno”: uvijek stani točno na stranicu (na kopiji tiho skoči na pravu)
-    if (loop && (slot === 0 || slot === n + 1)) go(real + 1, false);
-    else if (Math.abs(lastX.current - slot * width) > 0.5) go(slot, true);
+    if (loop && (slot === 0 || slot === n + 1)) {
+      rest.current = (real + 1) * width;
+      go(real + 1, false);
+    } else if (Math.abs(lastX.current - slot * width) > 0.5) go(slot, true);
     if (real !== shown.current) {
       shown.current = real;
       onIndex(real);
     }
     pos?.emit(null);
   };
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-  // promjena izvana (dodir na kotač): najkraćim putem, jedan glatki korak
-  useEffect(() => {
-    if (!width || shown.current === index) return;
-    if (!loop) {
-      // bez kruga: do susjedne glatko; do udaljenije tiho stani uz nju pa klizni jedan korak
-      // (dugo klizanje preko više stranica u istom vremenu izgleda kao trzaj)
-      const far = index - shown.current;
-      shown.current = index;
-      busy.current = true;
-      if (Math.abs(far) > 1) {
-        go(index - Math.sign(far), false);
-        requestAnimationFrame(() => go(index, true));
-      } else go(index, true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        lastX.current = realX(index * width);
-        settle();
-      }, 650);
+  // Klizanje na dodir. `wait`: raspored se upravo promijenio (zamjena, tihi skok, tek složena stranica) – preglednik tada u
+  // sljedećoj sličici sam ponovno poravna stranicu i prekine klizanje koje je već krenulo, pa se kreće tek iza toga.
+  const slide = (slot: number, wait: boolean) => {
+    auto.current = { slot, best: Infinity, tries: 0 };
+    busy.current = true;
+    waitX.current = NaN;
+    cancelAnimationFrame(frame.current);
+    if (!wait) go(slot, true);
+    else
+      frame.current = requestAnimationFrame(() => {
+        frame.current = requestAnimationFrame(() => go(slot, true));
+      });
+    later(settle, 150);
+  };
+  // Dodir (naziv kategorije, kotač): uvijek jedan glatki korak, u krugu najkraćim putem. Daleka stranica se zato pokaže
+  // odmah do trenutne (vidi `beside`) – dugo klizanje preko više stranica u istom vremenu izgleda kao trzaj.
+  const slideTo = (to: number) => {
+    const x = realX((shown.current + off) * width);
+    if (Math.abs(x - Math.round(x / width) * width) > 1) {
+      // usred prethodnog listanja: do obližnje stranice samo skrene, inače se ono prvo dovrši
+      if (!loop && !swap.current && Math.abs(to - x / width) < 2) {
+        queued.current = null;
+        shown.current = to;
+        slide(to, false);
+      } else {
+        queued.current = to;
+        if (!busy.current) later(settle, 140);
+      }
       return;
     }
-    const from = shown.current;
-    let d = (((index - from) % n) + n) % n;
-    if (d > n / 2) d -= n;
-    shown.current = index;
-    busy.current = true;
-    const dir = d > 0 ? 1 : -1;
-    // ako je cilj dalje od susjedne, tiho stani uz njega pa klizni jedan korak
-    if (Math.abs(d) > 1) go(index + 1 - dir, false);
-    else go(from + 1, false);
-    const slot = Math.abs(d) > 1 ? index + 1 : from + 1 + dir; // može biti kopija na kraju
-    requestAnimationFrame(() => go(slot, true));
+    // stoji: kreće se od stranice koja se stvarno vidi (prethodno listanje možda još nije zaključeno ili ni krenulo)
+    queued.current = null;
+    cancelAnimationFrame(frame.current);
+    lastX.current = x;
+    let wait = unswap();
+    const at = Math.round(lastX.current / width);
+    const from = pageAt(at);
+    const here = from + off;
+    let d = to - from;
+    if (loop) {
+      d = ((d % n) + n) % n;
+      if (d > n / 2) d -= n;
+    }
+    shown.current = to;
+    // (s kopije na kraju kruga tiho na pravu stranicu; ako je tražena baš ova, time se zaustavi i klizanje koje tek kreće)
+    if (at !== here || !d) {
+      wait = true;
+      lastX.current = here * width;
+      go(here, false);
+    }
+    if (!d) {
+      auto.current = null;
+      busy.current = false;
+      later(settle, 60);
+      return;
+    }
+    const dir = Math.sign(d);
+    const real = to + off;
+    let slot = here + dir; // u krugu može biti i kopija na kraju
+    if (Math.abs(d) > 1) {
+      wait = true;
+      if (!beside(here, slot, real)) {
+        slot = real;
+        go(real - dir, false);
+      }
+    }
+    slide(slot, wait || !mounted.includes(slot));
+  };
+  useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      lastX.current = realX(slot * width);
-      settle();
-    }, 650);
+    cancelAnimationFrame(frame.current);
+  }, []);
+  // promjena izvana (dodir)
+  useEffect(() => {
+    if (!width) return;
+    if (shown.current === index) queued.current = null;
+    else slideTo(index);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, width, n]);
   useEffect(() => {
-    if (width > 0) go(shown.current + off, false);
+    if (!(width > 0)) return;
+    // (nova širina: sve odmah na svoje mjesto)
+    cancelAnimationFrame(frame.current);
+    swap.current?.undo();
+    swap.current = null;
+    auto.current = null;
+    go(shown.current + off, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width]);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
+    // (zakašnjeli događaj nakon što su stranice već stale)
+    if (!moving.current && Math.abs(lastX.current - rest.current) < 1) return;
     moving.current = true;
     holdLiquids(220);
     const f = lastX.current / width;
     ensure([Math.floor(f + 0.01), Math.ceil(f - 0.01)]);
     liveH(f);
+    const a = auto.current;
+    if (a) {
+      const d = Math.abs(lastX.current - a.slot * width);
+      if (d > a.best + width * 0.06) auto.current = null;
+      else a.best = Math.min(a.best, d);
+    }
     // bez kruga položaj se javlja i pri prijelazu na dodir (oznaka klizi kroz kategorije)
-    if (!loop) pos?.emit(lastX.current / width);
-    if (busy.current) return;
+    if (!loop) pos?.emit(posAt(f), auto.current !== null || queued.current !== null);
+    if (busy.current) {
+      // stigla je: zaključi (dodir koji čeka kreće odmah)
+      if (a && a.best <= 1) later(settle, queued.current !== null ? 0 : 80);
+      return;
+    }
     // dok se povlači prstom, svjetlo oko čaše prati točan položaj
     if (loop) pos?.emit(lastX.current / width - 1);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(settle, 140);
+    later(settle, 140);
   };
   if (!width) return null;
   const slots = loop ? [n - 1, ...pages.map((_, i) => i), 0] : pages.map((_, i) => i);
