@@ -68,6 +68,7 @@ export function pickAndersen(): AndersenStyle {
 const RUN: { a: Anim; t0: number }[] = [];
 const TILTERS = new Set<(t: number) => void>();
 let loop = 0;
+let lastTick = 0;
 let lastTilt = 9;
 let lastTiltAt = 0;
 // Odsjaj prati nagib samo slovima koja se stvarno vide (slovo na skrivenoj kartici ili izvan zaslona miruje),
@@ -88,7 +89,7 @@ function watch(el: Element, f: (t: number) => void) {
         if (e.isIntersecting) {
           TILTERS.add(fn);
           if (lastTilt !== 9) fn(lastTilt);
-          if (!loop) loop = requestAnimationFrame(tick);
+          wake();
         } else TILTERS.delete(fn);
       }
     });
@@ -102,7 +103,19 @@ function unwatch(el: Element | null, f: (t: number) => void) {
     SHOWN.delete(el);
   }
 }
+/** Pokreni petlju; ako je zapela (mobitel je prekinuo crtanje dok je aplikacija bila u pozadini), kreni iznova. */
+function wake() {
+  if (loop && performance.now() - lastTick < 400) return;
+  if (loop) cancelAnimationFrame(loop);
+  lastTick = performance.now();
+  loop = requestAnimationFrame(tick);
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && (RUN.length || TILTERS.size)) wake();
+  });
 function tick(now: number) {
+  lastTick = performance.now();
   for (let i = RUN.length - 1; i >= 0; i--) {
     const { a, t0 } = RUN[i];
     const k = (now - t0 - a.delay) / a.dur;
@@ -124,7 +137,10 @@ function tick(now: number) {
   }
   loop = RUN.length || TILTERS.size ? requestAnimationFrame(tick) : 0;
 }
+// slova koja su trenutno prazna: takvo se slovo iscrta čim je na zaslonu, bez obzira na to što ga je ispraznilo
+const EMPTY = new WeakSet<Engraved>();
 function play(e: Engraved) {
+  EMPTY.delete(e);
   const now = performance.now();
   // (ako se isto slovo još iscrtava – npr. brz povratak na karticu – stari krug se prekine, inače bi slovo na
   // kraju starog kruga kratko skočilo unatrag)
@@ -134,11 +150,23 @@ function play(e: Engraved) {
     a.apply(0);
     RUN.push({ a, t0: now });
   });
-  if (!loop) loop = requestAnimationFrame(tick);
+  wake();
+  // osigurač: ako crtanje ne stigne do kraja (petlja zapne), slovo se dovrši
+  setTimeout(
+    () => {
+      for (let i = RUN.length - 1; i >= 0; i--)
+        if (RUN[i].t0 === now && e.anims.includes(RUN[i].a)) {
+          RUN[i].a.apply(1, true);
+          RUN.splice(i, 1);
+        }
+    },
+    Math.max(0, ...e.anims.map((a) => a.delay + a.dur)) + 1200,
+  );
 }
 
 /** Slovo prazno (ništa nacrtano) – npr. dok kartica nije na ekranu, da se pri povratku iscrta iz praznog. */
 function blank(e: Engraved) {
+  EMPTY.add(e);
   for (let i = RUN.length - 1; i >= 0; i--) if (e.anims.includes(RUN[i].a)) RUN.splice(i, 1);
   e.anims.forEach((a) => {
     a.prep?.();
@@ -201,7 +229,6 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let gone = false;
-    let stopShow: (() => void) | null = null;
     const font = `${st.cw} ${size}px ${st.cap}`;
     const build = () => {
       const el = host.current as unknown as HTMLElement | null;
@@ -217,25 +244,11 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       setBox({ w: e.W, h: e.H });
       hRef.current?.(e.H);
       // (zadržano slovo, i slovo kategorije koja nije na zaslonu, ostaje prazno; nikad se ne pokaže gotovo pa onda
-      // iscrta ispočetka)
+      // iscrta ispočetka; iscrta se čim uđe na zaslon – vidi promatrača niže)
       const gr = group.current;
       if (holdRef.current) blank(e);
       else if (gr && !onScreen(el)) {
         blank(e);
-        // stranica još nije na zaslonu (npr. analiza upravo doklizi zdesna, ili druga kategorija): slovo se iscrta
-        // čim se pojavi – ako ga listanje kategorija nije već pokrenulo
-        if (typeof IntersectionObserver !== 'undefined') {
-          const io = new IntersectionObserver((list) => {
-            if (!list.some((x) => x.isIntersecting)) return;
-            io.disconnect();
-            if (!gr.seen) {
-              gr.seen = true;
-              gr.members.forEach((m) => m.play());
-            }
-          });
-          io.observe(el);
-          stopShow = () => io.disconnect();
-        }
       } else play(e);
     };
     // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)
@@ -244,7 +257,6 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       .then(build);
     return () => {
       gone = true;
-      stopShow?.();
       if (eng.current) unwatch(eng.current.svg, eng.current.tilt);
       eng.current = null;
     };
@@ -267,6 +279,23 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       group.current = null;
     };
   }, [pos, twin]);
+  // Prazno slovo koje uđe na zaslon uvijek se iscrta – i kad nije došlo listanjem: stranica doklizi zdesna, skrola se do
+  // naslova koji je bio izvan zaslona, ili je font stigao tek kad je naslov već otišao. Promatra se stalno.
+  useEffect(() => {
+    const el = host.current as unknown as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((list) => {
+      const e = eng.current;
+      if (!list[list.length - 1].isIntersecting || !e || !EMPTY.has(e) || holdRef.current) return;
+      const g = group.current;
+      if (g) {
+        g.seen = true;
+        g.members.forEach((m) => m.play());
+      } else play(e);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   // pušteno slovo (npr. uvod je završio) se iscrta iz praznog
   useEffect(() => {
     if (hold || !eng.current) return;
@@ -287,7 +316,10 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       g.members.forEach((m) => m.play());
       return;
     }
+    // (slovo koje se već iscrtava otkad je ušlo na zaslon ne kreće ispočetka)
+    if (blankOn !== undefined && !EMPTY.has(eng.current)) return;
     play(eng.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replay]);
   if (Platform.OS !== 'web') return <Text style={{ fontFamily: st.cap, fontSize: size * 0.8, color }}>{letter}</Text>;
   // dok se font učitava, mjesto je otprilike veličine slova

@@ -339,6 +339,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     }
     const hit = nowNew && info.text ? matchCatalog(info.text, catalog) : undefined;
     onChange(patch);
+    // naziv je sada poznat: polje za upis naziva, otvoreno u praznoj analizi, zatvori se
+    if (hit || added.includes('name')) setOpenWheel((w) => (w === 'name' ? null : w));
     if (hit) {
       linkDraftWine(hit.id);
       setMatched({ name: hit.name, info: next });

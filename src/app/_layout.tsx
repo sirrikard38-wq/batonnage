@@ -354,6 +354,10 @@ export default function RootLayout() {
   }, []);
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
+  // (bez uvoda – tihi prijelaz na novu verziju – ono što čeka njegov kraj, npr. slovo „N” u „Nastavi analizu”, smije odmah)
+  useEffect(() => {
+    if (skipIntro) markIntroDone();
+  }, []);
   return (
     <CrashGuard>
       <View style={{ flex: 1, backgroundColor: C.page, alignItems: 'center' }}>
