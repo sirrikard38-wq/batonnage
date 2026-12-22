@@ -1110,6 +1110,8 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     g.fill();
   }
   // crta grebena u komadićima, svaki sa svojom prozirnošću (blijedi glatko gdje se sloj spaja s vinom)
+  // (ravni krajevi: zaobljeni bi se preklopili pa bi crta bila točkasta)
+  g.lineCap = 'butt';
   g.strokeStyle = solid;
   g.lineWidth = 1.5 / scale;
   for (let j = 0; j < COLS - 1; j += 3) {
@@ -1122,6 +1124,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     for (let k = j + 1; k <= e; k++) g.lineTo(W.cx[k], RDG[k]);
     g.stroke();
   }
+  g.lineCap = 'round';
   // suze: noga (trag) od vrha luka do kapi, kap sa sjajem
   for (const s of W.sites) {
     const a = (W.aS[colOf(W, s.x0)] * 0.6 + 0.4) * seen;
