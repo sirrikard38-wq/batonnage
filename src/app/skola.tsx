@@ -66,10 +66,15 @@ export default function Skola() {
   const [idx, setIdx] = useState(start);
   const [pos] = useState(makePosChannel);
   const ref = useRef<ScrollViewInstance>(null);
-  const go = useCallback((i: number) => {
-    setIdx(i);
-    ref.current?.scrollTo({ y: 0, animated: true });
-  }, []);
+  const go = useCallback(
+    (i: number) => {
+      // (kreće odmah – i kad je prst stranicu upravo poslao drugamo)
+      pos.go(i);
+      setIdx(i);
+      ref.current?.scrollTo({ y: 0, animated: true });
+    },
+    [pos],
+  );
   const onGrape = useCallback(
     (g: string) => {
       setGrapeFocus(g);
@@ -113,7 +118,7 @@ export default function Skola() {
         <LessonTabs labels={labels} index={idx} pos={pos} onPick={go} />
       </View>
       {/* stranice su lagane (tekst): sve se slože ubrzo nakon otvaranja, pa je svaka spremna prije nego što se do nje dođe */}
-      <Pager width={width} index={idx} onIndex={setIdx} pages={pages} pos={pos} loop={false} light />
+      <Pager width={width} index={idx} onIndex={setIdx} pages={pages} pos={pos} loop={false} light grab="page" />
     </BatonScroll>
     </PageBackground>
   );

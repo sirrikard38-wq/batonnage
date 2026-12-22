@@ -168,21 +168,16 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 const fingerDown = () => fingers > 0 && performance.now() - fingerAt < FINGER_MAX;
 
-/** Stranice koje se listaju prstom lijevo-desno: kategorije u krug (na webu ih vodi Ring) ili redom, od prve do zadnje. */
-export function Pager({ grab, light, ...p }: RingProps & Pick<ScrollPagerProps, 'loop' | 'light'>) {
-  return Platform.OS === 'web' && p.loop !== false ? <Ring {...p} grab={grab} /> : <ScrollPager {...p} light={light} />;
+/** Stranice koje se listaju prstom lijevo-desno: kategorije u krug ili lekcije redom, od prve do zadnje. Na webu ih vodi Ring. */
+export function Pager({ grab, ...p }: RingProps) {
+  return Platform.OS === 'web' ? <Ring {...p} grab={grab} /> : <ScrollPager {...p} />;
 }
 
-type ScrollPagerProps = Omit<RingProps, 'grab'> & {
-  loop?: boolean;
-  /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */
-  light?: boolean;
-};
 /**
- * Listanje samog preglednika (Akademija), a izvan weba i kategorije u krug: tada su na krajevima kopije prve i zadnje
- * stranice, a kad se stane na kopiju, tiho se skoči na pravu. Dodir prelazi ravno na odabranu stranicu.
+ * Izvan weba (na webu sve vodi Ring): listanje samog sustava. U krugu su na krajevima kopije prve i zadnje stranice, a kad
+ * se stane na kopiju, tiho se skoči na pravu. Dodir prelazi ravno na odabranu stranicu.
  */
-function ScrollPager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: ScrollPagerProps) {
+function ScrollPager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: Omit<RingProps, 'grab'>) {
   const n = pages.length;
   const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
   const ref = useRef<ScrollViewInstance>(null);

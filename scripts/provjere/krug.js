@@ -5,15 +5,20 @@
 // pomicale programski (scrollLeft) to nisu vidjele – treba pravi prst s kratkim razmacima.
 // U svakoj sličici se bilježi gdje su stranice: ne smiju skočiti, ići unatrag, ostaviti rupu ni stati između, a visina
 // okvira mora biti razmjerna položaju. Izlaz s kodom 1 ako ijedan slučaj ne valja.
+// Dijelovi 4 i 5: isti prst u Akademiji, gdje lekcije idu u nizu – s prve se prstom udesno ide natrag, iza zadnje nema ničega.
+// Zašto: 22. 12. 2026. na iPhoneu se lekcije uopće nisu dale listati prstom (listanje je tamo vodio sam iOS).
 // Pokretanje (STRESS gradnja poslužena na /batonnage/):
-//   NODE_PATH=$(npm root -g) node scripts/provjere/krug.js [port] [1 = nizovi u analizi | 2 = posebni slučajevi | 3 = stranica vina] [sporo] [webkit] [ispis]
-// (svaki dio ~45 s – mogu ići istodobno, svaki u svojem procesu). `sporo`: procesor 4× sporiji. `webkit`: dijelovi 1 i 2 u
+//   NODE_PATH=$(npm root -g) node scripts/provjere/krug.js [port] [1 = nizovi u analizi | 2 = posebni slučajevi | 3 = stranica vina | 4 = nizovi u Akademiji | 5 = krajevi i ostalo u Akademiji] [sporo] [webkit] [ispis] [android] [samo=dio naziva]
+// (svaki dio ~45 s – mogu ići istodobno, svaki u svojem procesu). `sporo`: procesor 4× sporiji. `webkit`: svi osim 3 u
 // WebKitu (pogon Safarija na iPhoneu, vidi webkit.py) – tamo prst šalje događaje iz same stranice. `ispis`: put oko mjesta
-// gdje je korak najveći (ms:položaj).
+// gdje je korak najveći (ms:položaj). `android`: predstavi se kao Android (Pixel) umjesto kao iPhone.
 const PORT = process.argv[2] || '8767';
 const PART = +(process.argv[3] || 1);
 const WEBKIT = process.argv.includes('webkit');
 const FULL = process.argv.includes('ispis');
+const DEVICE = process.argv.includes('android') ? 'Pixel 7' : 'iPhone 13';
+// (samo slučajevi čiji naziv sadrži taj tekst)
+const SOME = (process.argv.find((a) => a.startsWith('samo=')) || '').slice(5);
 const SLOW = process.argv.includes('sporo') ? 4 : 1;
 const BASE = `http://localhost:${PORT}/batonnage`;
 const CATS = ['Vidno', 'Mirisno', 'Okusno', 'Zaključno'];
@@ -47,11 +52,32 @@ const IN_PAGE = () => {
       const top = el.getBoundingClientRect().top;
       if (gdje === 'odgovori') s.scrollTop = Math.max(0, top - 330);
       const y = el.getBoundingClientRect().top;
-      return Math.round(gdje === 'odgovori' ? y + 90 : gdje === 'vrh' ? y - 140 : gdje === 'zaglavlje' ? 250 : gdje);
+      return Math.round(gdje === 'odgovori' ? y + 90 : gdje === 'nisko' ? 740 : gdje === 'vrh' ? y - 140 : gdje === 'zaglavlje' ? 250 : gdje);
     },
-    snimaj: () => { rec = { el: ring(), f: [] }; requestAnimationFrame(frame); },
+    // (prvi zapis odmah, prije ikakvog dodira: na zauzetom računalu prva sličica zna doći kad stranica već ide)
+    snimaj: () => { const el = ring(); rec = { el, f: [[performance.now(), seen(el), el.getBoundingClientRect().height]] }; requestAnimationFrame(frame); },
     stoji: () => { const s = seen(ring()); return s.length === 1 && Math.abs(s[0][1]) < 0.004 ? s[0][0] : -1; },
+    // (pričekaj da se stranice smire: na zauzetom računalu klizanje počne kasnije, pa bi presuda pala prije kraja)
+    mir: async () => {
+      const t0 = performance.now();
+      for (let n = 0; n < 4 && performance.now() - t0 < 1500; n = window.__k.stoji() < 0 ? 0 : n + 1) await new Promise((r) => requestAnimationFrame(r));
+    },
     odlistano: () => Math.round(scroller(ring()).scrollTop),
+    // Akademija: nazivi lekcija u gornjoj traci (Podrum leži ispod nje, pa se traži ono što se stvarno vidi)
+    lekcija: (k) => {
+      // (na jednoj točki može biti i razmak između dvaju naziva)
+      const name = [120, 150, 180, 210, 90].map((x) => document.elementFromPoint(x, window.__k.traka()).closest('[role="button"]')).find(Boolean);
+      const all = [...name.parentElement.children];
+      if (k === undefined) return all.length;
+      all[k].click();
+      return all.length;
+    },
+    traka: () => {
+      const s = scroller(ring());
+      const r = ring().getBoundingClientRect();
+      return Math.round(Math.max(s.getBoundingClientRect().top + 56, r.top) - 27);
+    },
+    red: () => { let e = document.elementFromPoint(120, window.__k.traka()); while (e && !/auto|scroll/.test(getComputedStyle(e).overflowX)) e = e.parentElement; return Math.round(e.scrollLeft); },
     dodir: (ime) => { const el = [...document.querySelectorAll(`[aria-label="${ime}"]`)].filter((e) => e.offsetParent !== null).pop(); el.click(); },
     // prst iz stranice (WebKit): put je [ms, dx, dy] od mjesta dodira; između točaka ide jednoliko
     prst: (x0, y0, path) => new Promise((res) => {
@@ -79,7 +105,7 @@ const IN_PAGE = () => {
     // Presuda: put stranica odmotan iz kruga mora završiti točno `delta` kategorija dalje.
     // (`wk`: WebKit vrijeme putanje javlja na cijelu milisekundu, pa visina u brzom klizanju odstupi do ~0,5 % puta; i sličice
     // su mu u ovom okruženju nejednake)
-    sud: ({ delta, free, hold, wk }) => {
+    sud: ({ delta, free, hold, wk, line }) => {
       const f = rec.f;
       rec = null;
       const bad = [];
@@ -96,10 +122,11 @@ const IN_PAGE = () => {
         else hole = Math.max(hole, Math.abs(Math.abs(on[1][1] - on[0][1]) - 1));
         const [k, x] = on.reduce((a, b) => (Math.abs(b[1]) < Math.abs(a[1]) ? b : a));
         let v = k - x;
-        if (last !== null) v += Math.round((last - v) / 4) * 4;
+        if (last !== null && !line) v += Math.round((last - v) / 4) * 4;
         last = v;
         q.push([t, v]);
-        const d = Math.abs(h - want(f[i]));
+        // (WebKit pod opterećenjem mjeri putanju sličicu ispred visine, pa se priznaje i visina prethodne)
+        const d = Math.min(Math.abs(h - want(f[i])), wk && i ? Math.abs(h - want(f[i - 1])) : 1e9);
         if (d > off) [off, offAt] = [d, `${Math.round(t - f[0][0])}: ${h.toFixed(0)} umjesto ${want(f[i]).toFixed(0)}`];
       }
       // (više mogućih ishoda: prst koji uhvati stranicu u letu vraća je od mjesta na kojem se vidi, pa ovisi o brzini računala)
@@ -122,6 +149,11 @@ const IN_PAGE = () => {
       if (!free && delta && back > 0.01) bad.push(`stranice idu unatrag (${(back * 100).toFixed(0)} % širine)`);
       if (!delta && !free && far - q[0][1] > 0.01) bad.push('stranice se pomaknu, a ne smiju');
       if (jump > (wk ? 0.3 : 0.2)) bad.push(`stranica skoči ${(jump * 100).toFixed(0)} % širine u sličici`);
+      // klizanje se mora i zaključiti: živa je samo stranica koja se vidi (22. 12.: u Safariju je znalo ostati otvoreno, jer
+      // on vrijeme putanje javlja na cijelu milisekundu – sljedeći potez tada krene s krivog mjesta)
+      const live = [...ring().children].flatMap((c, k) => (c.hasAttribute('inert') ? [] : [k]));
+      const now = f[f.length - 1][1];
+      if (live.length !== 1 || !now.some(([k]) => k === live[0])) bad.push(`klizanje se nije zaključilo (žive stranice: ${live.map((k) => k + 1).join(', ')})`);
       if (hole > 0.006) bad.push(`između stranica je rupa (${(hole * 100).toFixed(1)} % širine)`);
       if (off > (wk ? 20 : 4)) bad.push(`visina okvira odstupi ${off.toFixed(0)} px od položaja`);
       // (hold: od–do ms od početka snimanja prst miruje – stranice se tada ne smiju same pomaknuti)
@@ -163,6 +195,25 @@ const SPECIAL = [
   ['prst na ploči i dodir na naziv usred puta', 'odgovori', [{ t: 0, x0: 330, path: [[300, -60, 0], [700, -60, 0]] }, { t: 450, tap: 1 }], 1, { free: true }],
 ];
 
+// Akademija (niz od 8 lekcija, `lekcija`: s koje se kreće)
+const L = { line: true };
+const SCHOOL = [];
+for (const place of ['odgovori', 'nisko'])
+  for (const gap of [60, 180, 420])
+    for (const dir of [1, -1]) SCHOOL.push([`Akademija, ${place}: 6 povlačenja ${dir > 0 ? 'naprijed' : 'natrag'}, razmak ${gap} ms`, place, row(dir, 6, gap), 6 * dir, { ...L, lekcija: dir > 0 ? 0 : 7 }]);
+const LINE = [
+  ...SPECIAL.filter((c) => !/vrh|zaglavlje/.test(c[1]) && !/naziv/.test(c[0])).map(([name, place, acts, delta, more], i) => [name, place, acts, delta, { ...more, ...L, ...(i && !/^dodir/.test(name) ? {} : { lekcija: 3 }) }]),
+  ['kratak brz potez natrag', 'odgovori', [{ t: 0, x0: 150, path: [[70, 45, 2]] }], -1, L],
+  ['po zaglavlju', 60, [flick(0, 1)], 1, { ...L, lekcija: 2 }],
+  ['dodir na naziv dok stranica još klizi', 'odgovori', [flick(0, 1), { t: 230, tap: 2 }], 2, L],
+  ['dodir na staru lekciju dok je prst šalje dalje', 'odgovori', [flick(0, 1), { t: 230, tap: 0 }], 0, { ...L, free: true }],
+  ['zadnja lekcija: ulijevo nema dalje', 'odgovori', [flick(0, 1)], 0, { ...L, lekcija: 7 }],
+  ['zadnja lekcija: brzo tri puta ulijevo', 'odgovori', row(1, 3, 60), 0, L],
+  ['predzadnja: tri poteza stanu na zadnjoj', 'odgovori', row(1, 3, 60), 1, { ...L, lekcija: 6 }],
+  ['druga: potez usred klizanja stane na prvoj', 'odgovori', [flick(0, -1), { t: 190, x0: 90, path: [[60, 50, 2], [500, 60, 2]] }], -1, { ...L, lekcija: 1 }],
+  ['prva lekcija: kratko udesno ostaje', 'odgovori', [{ t: 0, x0: 150, path: [[80, 50, 2]] }], 0, { ...L, lekcija: 0 }],
+];
+
 const bad = [];
 const report = (name, v) => {
   console.log(`${v.bad.length ? 'GREŠKA ' : 'u redu '} ${name.padEnd(52)} ${v.info}`);
@@ -182,7 +233,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function inChromium() {
   const { chromium, devices } = require('playwright');
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 } });
+  const ctx = await b.newContext({ ...devices[DEVICE], viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 } });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => bad.push('greška na stranici: ' + e.message));
   await p.addInitScript(IN_PAGE);
@@ -209,6 +260,8 @@ async function inChromium() {
     await Promise.all(all);
   };
   const play = async ([name, place, acts, delta, more]) => {
+    if (more.lekcija !== undefined) await p.evaluate((k) => window.__k.lekcija(k), more.lekcija);
+    if (more.lekcija !== undefined) await wait(1000);
     const y = await p.evaluate((g) => window.__k.mjesto(g), place);
     await wait(120);
     const from = await p.evaluate(() => window.__k.stoji());
@@ -219,19 +272,21 @@ async function inChromium() {
       const w = t0 + a.t - Date.now();
       if (w > 0) await wait(w);
       if (a.path) return finger(a, y);
-      return p.evaluate((l) => window.__k.dodir(l), CATS[(from + a.tap) % 4]);
+      return p.evaluate(([l, k]) => (k === null ? window.__k.dodir(l) : window.__k.lekcija(k)), [CATS[(from + a.tap) % 4], more.line ? from + a.tap : null]);
     });
     await Promise.all(jobs);
     await wait(900 + (SLOW > 1 ? 500 : 0));
+    await p.evaluate(() => window.__k.mir());
     report(name, await p.evaluate((o) => window.__k.sud(o), { delta, ...more }));
   };
   await p.goto(BASE + '/');
   await p.waitForTimeout(7000);
   if (PART === 3) return winePage(p, play, b);
+  if (PART >= 4) return school(p, play, finger, b, cdp);
   await p.locator('[aria-label="Nova analiza"]').first().click();
   await p.waitForTimeout(1200);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
-  for (const c of PART === 1 ? SERIES : SPECIAL) await play(c);
+  for (const c of (PART === 1 ? SERIES : SPECIAL).filter((x) => x[0].includes(SOME))) await play(c);
   if (PART === 2) await rest(p, finger);
   await b.close();
 }
@@ -262,6 +317,52 @@ async function rest(p, finger) {
   report('povlačenje s lijevog ruba zatvara analizu', { bad: (await p.evaluate(() => window.__k.ima())) ? ['analiza je ostala otvorena'] : [], info: '' });
 }
 
+// Akademija: niz lekcija, krajevi niza, traka s nazivima, rubovi zaslona i listanje gore-dolje
+async function school(p, play, finger, b, cdp) {
+  await p.goto(BASE + '/podrum');
+  await p.waitForTimeout(3500);
+  await p.locator('[aria-label="Sommelierska akademija"]').first().click();
+  await p.waitForTimeout(2600);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+  const K = (f, a) => p.evaluate(([n, x]) => window.__k[n](x), [f, a]);
+  const n = await K('lekcija');
+  if (n !== 8) report('broj lekcija', { bad: [`nađeno ${n} naziva umjesto 8`], info: '' });
+  for (const c of (PART === 4 ? SCHOOL : LINE).filter((x) => x[0].includes(SOME))) await play(c);
+  if (PART === 4) return b.close();
+  // desni rub: jedna lekcija dalje
+  await K('lekcija', 2);
+  await wait(1100);
+  await finger({ x0: 384, path: [[150, -210, 4]] }, 420);
+  await wait(900);
+  let k = await K('stoji');
+  report('povlačenje s desnog ruba', { bad: k === 3 ? [] : [`s 3. na ${k + 1}.`], info: '' });
+  // traka s nazivima: vuče je prst, stranice pritom stoje
+  const y = await K('traka');
+  const r0 = await K('red');
+  await finger({ x0: 300, path: [[260, -190, 2]] }, y);
+  await wait(900);
+  const r1 = await K('red');
+  k = await K('stoji');
+  report('traka s nazivima ide za prstom', { bad: [...(r1 - r0 > 90 ? [] : [`pomaknula se ${r1 - r0} px`]), ...(k === 3 ? [] : [`stranica otišla na ${k + 1}.`])], info: `${r1 - r0} px` });
+  // gore-dolje, pa odmah lijevo-desno usred duge lekcije
+  await finger({ x0: 200, path: [[260, 3, -330]] }, 700);
+  await wait(700);
+  const s1 = await K('odlistano');
+  report('listanje gore-dolje', { bad: s1 > 200 ? [] : [`stranica se odlistala samo ${s1} px`], info: `${s1} px` });
+  await finger(flick(0, 1), 420);
+  await wait(900);
+  k = await K('stoji');
+  report('potez usred duge lekcije', { bad: k === 4 ? [] : [`s 4. na ${k + 1}.`], info: '' });
+  // s prve lekcije prstom udesno: natrag u Podrum (s ostalih ne)
+  await K('lekcija', 0);
+  await wait(1200);
+  await finger(flick(0, -1), 420);
+  await wait(1500);
+  const path = await p.evaluate(() => location.pathname);
+  report('prva lekcija, udesno: natrag u Podrum', { bad: /podrum/.test(path) ? [] : [`ostalo na ${path}`], info: path });
+  await b.close();
+}
+
 // stranica vina: po vrhu i po stavkama lista se u krug, a po ostatku zaglavlja prst udesno vodi natrag
 async function winePage(p, play, b) {
   const id = await p.evaluate(() => window.__bat.DEMO_WINES[0].id);
@@ -282,20 +383,24 @@ async function inWebKit() {
   const os = require('os');
   const path = require('path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'krug-'));
-  const cases = PART === 1 ? SERIES.filter((c) => !c[0].includes('razmak 420')) : SPECIAL.filter((c) => !c[0].includes('zamaha'));
-  const steps = [{ url: BASE + '/', wait: 8, js: `(${IN_PAGE})(); document.querySelector('[aria-label="Nova analiza"]').click(); 1`, after: 4 }];
+  const school = PART >= 4;
+  const cases = (PART === 1 ? SERIES : PART === 4 ? SCHOOL : PART === 5 ? LINE : SPECIAL).filter((c) => !/razmak 420|zamaha/.test(c[0]) && c[0].includes(SOME));
+  const steps = [school ? { url: BASE + '/skola', wait: 8, js: `(${IN_PAGE})(); 1` } : { url: BASE + '/', wait: 8, js: `(${IN_PAGE})(); document.querySelector('[aria-label="Nova analiza"]').click(); 1`, after: 4 }];
   for (const [, place, acts, delta, more] of cases) {
     const js = `(async () => {
-      const K = window.__k; const y = K.mjesto(${JSON.stringify(place)});
+      const K = window.__k;
+      if (${JSON.stringify(more.lekcija ?? null)} !== null) { K.lekcija(${more.lekcija ?? 0}); await new Promise((r) => setTimeout(r, 1000)); }
+      const y = K.mjesto(${JSON.stringify(place)});
       await new Promise((r) => setTimeout(r, 120));
       const from = K.stoji(); const cats = ${JSON.stringify(CATS)};
       if (from < 0) return { bad: ['prije početka stranica ne stoji'], info: '' };
       K.snimaj();
-      await Promise.all(${JSON.stringify(acts)}.map(async (a) => { await new Promise((r) => setTimeout(r, a.t)); if (a.path) await K.prst(a.x0, y, a.path); else K.dodir(cats[(from + a.tap) % 4]); }));
-      await new Promise((r) => setTimeout(r, 1200));
+      await Promise.all(${JSON.stringify(acts)}.map(async (a) => { await new Promise((r) => setTimeout(r, a.t)); if (a.path) await K.prst(a.x0, y, a.path); else if (${!!more.line}) K.lekcija(from + a.tap); else K.dodir(cats[(from + a.tap) % 4]); }));
+      await new Promise((r) => setTimeout(r, 1100));
+      await K.mir();
       return K.sud(${JSON.stringify({ delta, ...more, wk: true })});
     })()`;
-    steps.push({ wait: 0.05, js: `window.__v = 'nije stiglo'; ${js}.then((r) => { window.__v = JSON.stringify(r); }, (e) => { window.__v = 'GREŠKA ' + e + ' ' + (e && e.stack); }); 1`, after: (lasts(acts) + 1900) / 1000 });
+    steps.push({ wait: 0.05, js: `window.__v = 'nije stiglo'; ${js}.then((r) => { window.__v = JSON.stringify(r); }, (e) => { window.__v = 'GREŠKA ' + e + ' ' + (e && e.stack); }); 1`, after: (lasts(acts) + 2000 + (more.lekcija === undefined ? 0 : 1000)) / 1000 });
     steps.push({ wait: 0.05, js: `'PRESUDA ' + window.__v`, max: 20000 });
   }
   fs.writeFileSync(path.join(dir, 'koraci.json'), JSON.stringify(steps));

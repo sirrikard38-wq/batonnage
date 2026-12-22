@@ -4,14 +4,20 @@ import { scrollParentOf } from '../logic/glide';
 import { whenIdle } from '../logic/idle';
 import { holdLiquids, LiquidPause } from './liquid';
 import type { PosChannel } from './parts';
-import { claimTouch, EDGE, isIOS, ownsGesture, SLOP } from './swipe';
+import { claimTouch, EDGE, freeTouch, isIOS, ownsGesture, SLOP } from './swipe';
 
-// Kategorije u krugu (web): Vidno → Mirisno → Okusno → Zaključno → Vidno …, u oba smjera, bez početka i kraja.
+// Stranice koje se listaju prstom lijevo-desno (web): kategorije u krugu (Vidno → Mirisno → Okusno → Zaključno → Vidno …,
+// u oba smjera, bez početka i kraja) i lekcije Akademije u nizu, od prve do zadnje (`loop={false}`).
 //
-// Zašto ne listanje samog preglednika: ono uvijek ima kraj. Na krajevima su zato stajale kopije zadnje i prve stranice, a
-// tihi skok s kopije na pravu došao je tek kad se listanje sasvim smiri. Povlačenje koje bi krenulo prije toga nije imalo
-// kamo – zapelo je, pa uspjelo tek iz 2. ili 3. pokušaja (22. 12. 2026.). Ovdje kopija i skokova nema: svaka stranica zna
-// svoje mjesto u krugu, a sljedeća je uvijek odmah do trenutne.
+// Zašto ne listanje samog preglednika:
+// · Kategorije: ono uvijek ima kraj. Na krajevima su zato stajale kopije zadnje i prve stranice, a tihi skok s kopije na
+//   pravu došao je tek kad se listanje sasvim smiri. Povlačenje koje bi krenulo prije toga nije imalo kamo – zapelo je, pa
+//   uspjelo tek iz 2. ili 3. pokušaja (22. 12. 2026.). Ovdje kopija i skokova nema: svaka stranica zna svoje mjesto u krugu,
+//   a sljedeća je uvijek odmah do trenutne.
+// · Akademija: ostala je na njemu, pa se na iPhoneu više uopće nije dala listati prstom (22. 12. 2026.). Tamo takvo
+//   listanje vodi sam iOS, izvan stranice: kvar se odavde ne vidi (Chromium lista uredno, a WebKitGTK takvo listanje prstom
+//   uopće nema) ni ne može popraviti.
+//   Zato i nju vodi isti prst kao kategorije – ne vraćati na `ScrollView`.
 //
 // · Dok prst vuče, stranice ga prate točno (1 px za 1 px) – ma gdje u otvorenoj analizi bio (`grab`), ne samo po njima.
 // · Kad prst pusti, stranica nastavi njegovom brzinom i mekano stane (kritično prigušena opruga). To klizanje vodi sam
@@ -31,16 +37,16 @@ const REACH = 0.33;
 const mod = (k: number, n: number) => ((k % n) + n) % n;
 
 type Env = { n: number; width: number; box: HTMLElement; cells: (HTMLElement | null)[]; pos?: PosChannel; ensure: (pages: number[]) => void; arrive: (page: number) => void };
-/** Klizanje u tijeku: kamo, koliko dugo (s) i položaj u trenutku t. */
-type Run = { to: number; T: number; t0: number; f: (t: number) => number; anims: Animation[]; raf: number; tell: boolean };
-/** Prst: gdje je dotaknuo zaslon, vuče li već, položaj stranica kad je počeo i mjesto na kojem su stajale (ili kamo su išle). */
-type Grip = { x: number; y: number; on: boolean; x0: number; p0: number; home: number; xs: { t: number; x: number }[]; then: number | null };
+/** Klizanje u tijeku: kamo, koliko dugo (s), položaj u trenutku t i stranica koja kreće odmah iza njega (vidi `goTo`). */
+type Run = { to: number; T: number; t0: number; f: (t: number) => number; anims: Animation[]; raf: number; tell: boolean; then: number | null };
+/** Prst: dodir, gdje je dotaknuo zaslon, vuče li već, položaj stranica kad je počeo i mjesto na kojem su stajale (ili kamo su išle). */
+type Grip = { start: Event; x: number; y: number; on: boolean; x0: number; p0: number; home: number; xs: { t: number; x: number }[]; then: number | null };
 
 /**
- * Pokret kruga, izravno na elementima (bez ponovnog slaganja). Položaj `p` je u stranicama; mjesto k drži stranicu
- * `at.get(k)` – inače redom po krugu, a kod dodira na suprotnu kategoriju ona stoji na mjestu susjedne.
+ * Pokret kruga (ili niza, `loop` = false), izravno na elementima (bez ponovnog slaganja). Položaj `p` je u stranicama;
+ * mjesto k drži stranicu `at.get(k)` – inače redom, a kod dodira na daleku stranicu ona stoji na mjestu susjedne.
  */
-function makeRing(start: number) {
+function makeRing(start: number, loop: boolean) {
   let env: Env | null = null;
   let p = start;
   const at = new Map<number, number>([[start, start]]);
@@ -50,14 +56,14 @@ function makeRing(start: number) {
   let run: Run | null = null;
   let grip: Grip | null = null;
 
-  // ——— mjesta u krugu ———
+  // ——— mjesta ———
   const assign = (k: number, page: number) => {
     at.forEach((v, s) => {
       if (v === page) at.delete(s);
     });
     at.set(k, page);
   };
-  /** Stranica na mjestu k. */
+  /** Stranica na mjestu k (u nizu ispred prve i iza zadnje: broj izvan niza, takve stranice nema). */
   const pageIn = (k: number): number => {
     const has = at.get(k);
     if (has !== undefined) return has;
@@ -65,25 +71,30 @@ function makeRing(start: number) {
     at.forEach((_, s) => {
       if (Number.isNaN(near) || Math.abs(s - k) < Math.abs(near - k)) near = s;
     });
-    const n = env?.n ?? 1;
-    const page = Number.isNaN(near) ? mod(k, n) : mod((at.get(near) ?? 0) + k - near, n);
+    const next = Number.isNaN(near) ? k : (at.get(near) ?? 0) + k - near;
+    const page = loop ? mod(next, env?.n ?? 1) : next;
     assign(k, page);
     return page;
   };
-  /** Najkraći put po krugu od stranice a do stranice b (−1 = jedna natrag; suprotna je uvijek naprijed). */
+  /** Put od stranice a do stranice b (−1 = jedna natrag); u krugu najkraći, a suprotna je uvijek naprijed. */
   const way = (a: number, b: number) => {
+    if (!loop) return b - a;
     const n = env?.n ?? 1;
     const d = mod(b - a, n);
     return d > n / 2 ? d - n : d;
   };
-  /** Svaka stranica postoji samo jednom, pa se odjednom ide najdalje za cijeli krug manje jednu. */
+  /** Dokle se smije: u krugu najdalje za cijeli krug manje jednu (svaka stranica postoji samo jednom), u nizu od prve do zadnje. */
   const within = (to: number) => {
     const n = env?.n ?? 1;
-    return Math.max(Math.ceil(p) - n + 1, Math.min(Math.floor(p) + n - 1, to));
+    const a = Math.floor(p);
+    const b = Math.ceil(p);
+    const lo = loop ? b - n + 1 : a - pageIn(a);
+    const hi = loop ? a + n - 1 : b + n - 1 - pageIn(b);
+    return Math.max(lo, Math.min(hi, to));
   };
   /** Stranica koja ulazi, a još nije složena, složi se odmah – nikad ne klizi prazna. */
   const need = (pages: number[]) => {
-    const more = pages.filter((k) => !asked.has(k));
+    const more = pages.filter((k) => env?.cells[k] && !asked.has(k));
     if (!more.length) return;
     more.forEach((k) => asked.add(k));
     env?.ensure(more);
@@ -105,11 +116,12 @@ function makeRing(start: number) {
     const b = Math.ceil(q);
     const A = pageIn(a);
     const B = pageIn(b);
+    const mid = loop ? mod(Math.round(q), env.n) : pageIn(Math.round(q));
     for (let i = 0; i < env.n; i++) {
       if (i === A) shift(i, a - q);
       else if (i === B) shift(i, b - q);
       else {
-        const d = way(mod(Math.round(q), env.n), i);
+        const d = way(mid, i);
         shift(i, d < 0 || (d === 0 && a < q) ? Math.min(-1, d) : Math.max(1, d));
       }
     }
@@ -130,7 +142,7 @@ function makeRing(start: number) {
     });
 
   // ——— svjetlo i nazivi (kanal položaja) ———
-  /** Položaj u kategorijama (suprotna kategorija: bez zadržavanja na onoj između). */
+  /** Položaj u stranicama (suprotna kategorija: bez zadržavanja na onoj između; daleka lekcija: razmjerno preko svih). */
   const told = (q: number) => {
     const a = Math.floor(q);
     const t = q - a;
@@ -138,7 +150,7 @@ function makeRing(start: number) {
     if (!t) return A;
     const B = pageIn(a + 1);
     const d = way(A, B);
-    if (Math.abs(d) <= 1) return A + d * t;
+    if (!loop || Math.abs(d) <= 1) return A + d * t;
     return t < 0.5 ? A + Math.sign(d) * t : B - Math.sign(d) * (1 - t);
   };
   let telling = false;
@@ -158,11 +170,15 @@ function makeRing(start: number) {
     const c = r.anims[0]?.currentTime;
     return Math.max(0, typeof c === 'number' ? c : performance.now() - r.t0) / 1000;
   };
+  // Safari vrijeme putanje javlja zaokruženo (0,64 umjesto 0,6400000000000003), pa se kraj ne smije čekati na točan broj:
+  // klizanje se tada nikad ne bi zaključilo – odabir, visina stranice i vino u čaši ostali bi kao da traje (22. 12. 2026.)
+  const ended = (r: Run, t: number) => t > r.T - 0.0015;
+  const spot = (r: Run, t: number) => (ended(r, t) ? r.to : r.f(t));
   const speed = (r: Run | null) => {
     if (!r) return 0;
     const t = clock(r);
     const t1 = Math.max(0, t - 0.004);
-    return t >= r.T ? 0 : (r.f(t + 0.004) - r.f(t1)) / (t + 0.004 - t1);
+    return ended(r, t) ? 0 : (r.f(t + 0.004) - r.f(t1)) / (t + 0.004 - t1);
   };
   /** Mirno na stranici `page`: položaj se opet broji od početka kruga (vidi se isto). */
   const rest = (page: number) => {
@@ -177,17 +193,18 @@ function makeRing(start: number) {
     const r = run;
     if (!r || !env) return;
     const t = clock(r);
-    p = t >= r.T ? r.to : r.f(t);
+    p = spot(r, t);
     if (r.tell) say();
     height(p);
     holdLiquids(220);
-    if (t < r.T) {
+    if (!ended(r, t)) {
       r.raf = requestAnimationFrame(tick);
       return;
     }
     run = null;
     const page = pageIn(r.to);
     rest(page);
+    if (r.then !== null) return goTo(r.then);
     env.arrive(page);
     hush(page);
   };
@@ -198,7 +215,7 @@ function makeRing(start: number) {
     run = null;
     cancelAnimationFrame(r.raf);
     // (preglednik ga je u međuvremenu odveo još djelić sekunde dalje)
-    p = r.f(Math.min(r.T, clock(r) + 0.012));
+    p = spot(r, clock(r) + 0.012);
     put(p);
     height(p);
     r.anims.forEach((a) => a.cancel());
@@ -209,8 +226,8 @@ function makeRing(start: number) {
     const e = env;
     if (!e) return;
     const x = p - to;
-    // brzina prsta se nastavlja, ali najviše toliko da stranica ne preleti cilj
-    const v0 = v * x < 0 ? Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(x)) : Math.max(-2, Math.min(2, v));
+    // brzina prsta se nastavlja, ali najviše toliko da stranica ne preleti cilj (a s kraja niza nikamo)
+    const v0 = v * x < 0 ? Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(x)) : !loop && !x ? 0 : Math.max(-2, Math.min(2, v));
     const free = (t: number) => (x + (v0 + w * x) * t) * Math.exp(-w * t);
     let T = 0.1;
     while (T < 1.2 && Math.abs(free(T)) * e.width > 0.7) T += 0.02;
@@ -232,7 +249,7 @@ function makeRing(start: number) {
     // (ispod putanje već stoji konačni raspored, pa na kraju nema nikakvog skoka; `backwards`: ni dok putanja čeka početak)
     put(to);
     alive(pageIn(to), false);
-    run = { to, T, t0: performance.now(), f, anims, raf: requestAnimationFrame(tick), tell };
+    run = { to, T, t0: performance.now(), f, anims, raf: requestAnimationFrame(tick), tell, then: null };
   };
 
   /** Dodir na naziv (ili odabir izvana): jedan korak najkraćim putem. */
@@ -244,7 +261,13 @@ function makeRing(start: number) {
     }
     const v = speed(run);
     const here = run ? run.to : Math.round(p);
+    if (run) run.then = null;
     if (pageIn(here) === page) return;
+    // niz, usred klizanja: manja lekcija dolazi slijeva, veća zdesna, a ona između dviju koje se vide kreće čim se stane
+    if (run && !loop && pageIn(Math.floor(p)) < page && page < pageIn(Math.ceil(p))) {
+      run.then = page;
+      return;
+    }
     const going = run ? Math.sign(run.to - p) : 0;
     halt();
     hush(page);
@@ -254,12 +277,13 @@ function makeRing(start: number) {
       if (i === page && Math.abs(k - p) < 1) to = k;
     });
     if (to === null) {
-      to = here + (going || Math.sign(way(pageIn(here), page)));
+      if (loop) to = here + (going || Math.sign(way(pageIn(here), page)));
+      else to = page < pageIn(Math.floor(p)) ? Math.floor(p) - 1 : Math.ceil(p) + 1;
       assign(to, page);
     }
     glide(to, v, TAP, false);
   };
-  /** Za jednu kategoriju dalje ili natrag (dodirna ploha računala). */
+  /** Za jednu stranicu dalje ili natrag (dodirna ploha računala). */
   const step = (dir: number) => {
     if (grip?.on || !env) return;
     const v = speed(run);
@@ -277,7 +301,7 @@ function makeRing(start: number) {
     // (lijevi rub je „natrag”; niz koji se sam lista, polje u koje se piše i sl. zadržavaju svoj dodir)
     if (t.clientX < EDGE || ownsGesture(e.target)) return;
     claimTouch(e);
-    grip = { x: t.clientX, y: t.clientY, on: false, x0: 0, p0: 0, home: 0, xs: [{ t: e.timeStamp, x: t.clientX }], then: null };
+    grip = { start: e, x: t.clientX, y: t.clientY, on: false, x0: 0, p0: 0, home: 0, xs: [{ t: e.timeStamp, x: t.clientX }], then: null };
   };
   const move = (e: TouchEvent) => {
     const g = grip;
@@ -295,6 +319,12 @@ function makeRing(start: number) {
         grip = null;
         return;
       }
+      // kraj niza: ispred prve i iza zadnje lekcije nema ništa, pa povlačenje pripada stranici („natrag”, magnet)
+      if (!loop && !run && within(p - Math.sign(dx)) === p) {
+        freeTouch(g.start);
+        grip = null;
+        return;
+      }
       g.on = true;
       g.x0 = g.x + Math.sign(dx) * SLOP;
       g.home = halt();
@@ -304,6 +334,7 @@ function makeRing(start: number) {
     }
     if (e.cancelable) e.preventDefault();
     p = g.p0 - (t.clientX - g.x0) / env.width;
+    if (!loop) p = within(p);
     const a = Math.floor(p);
     const b = Math.ceil(p);
     need([pageIn(a), pageIn(b)]);
@@ -407,18 +438,22 @@ export type RingProps = {
   onIndex: (i: number) => void;
   pages: React.ReactNode[];
   pos?: PosChannel;
+  /** u krug (zadano) ili redom, od prve do zadnje */
+  loop?: boolean;
   /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */
   eager?: boolean;
+  /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */
+  light?: boolean;
   /** po čemu prst lista osim po samim stranicama: 'page' = po cijelom zaslonu koji se s njima lista gore-dolje, inače po tom dijelu */
   grab?: 'page' | React.RefObject<ViewInstance | null>;
 };
 
-export function Ring({ width, index, onIndex, pages, pos, eager = true, grab }: RingProps) {
+export function Ring({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false, grab }: RingProps) {
   const n = pages.length;
   const paused = useContext(LiquidPause);
   const box = useRef<ViewInstance>(null);
   const cells = useRef<(HTMLElement | null)[]>([]);
-  const [ring] = useState(() => makeRing(index));
+  const [ring] = useState(() => makeRing(index, loop));
   // Stranice koje su već složene. Odmah samo trenutna (otvaranje je zato brzo), zatim – jedna po jedna, dok aplikacija
   // miruje – njezine susjede, pa ostale. Jednom složena stranica ostaje.
   const [mounted, setMounted] = useState<number[]>([index]);
@@ -427,14 +462,24 @@ export function Ring({ width, index, onIndex, pages, pos, eager = true, grab }: 
       const more = list.filter((k) => !m.includes(k));
       return more.length ? [...m, ...more] : m;
     });
+  const born = useRef(0);
   useEffect(() => {
-    const near = [index, mod(index + 1, n), mod(index - 1, n)];
+    born.current = performance.now();
+  }, []);
+  useEffect(() => {
+    const near = [index, index + 1, index - 1].map((k) => (loop ? mod(k, n) : k)).filter((k) => k >= 0 && k < n);
     const next = [...near, ...(eager ? Array.from({ length: n }, (_, k) => k) : [])].find((k) => !mounted.includes(k));
     if (next === undefined) return;
     // (kao prijelaz: slaganje stranice se prekida čim prst nešto zatraži)
     const go = () => startTransition(() => add([next]));
-    return near.includes(next) ? whenIdle(go, 120, 700) : whenIdle(go, 400, 4000);
-  }, [index, n, mounted, eager]);
+    const soon = near.includes(next);
+    if (light) {
+      // (prvih pola sekunde ništa – tada zaslon još ulazi)
+      const enter = Math.max(0, 500 - (performance.now() - born.current));
+      return whenIdle(go, enter + (soon ? 30 : 120), enter + (soon ? 250 : 900));
+    }
+    return soon ? whenIdle(go, 120, 700) : whenIdle(go, 400, 4000);
+  }, [index, n, mounted, loop, eager, light]);
 
   useLayoutEffect(() => {
     const el = box.current as unknown as HTMLElement | null;

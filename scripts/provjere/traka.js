@@ -35,8 +35,7 @@ const IN_PAGE = () => {
   };
   const tabs = () => [...document.querySelectorAll('[role="button"]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 40 && r.top < 200 && r.height > 25 && r.height < 70 && e.textContent.length > 2; });
   const scroller = (e) => { let n = e; while (n && !(n.scrollWidth > n.clientWidth + 50 && /auto|scroll/.test(getComputedStyle(n).overflowX))) n = n.parentElement; return n; };
-  const pager = () => [...document.querySelectorAll('div')].find((d) => { const s = getComputedStyle(d); return /auto|scroll/.test(s.overflowX) && d.scrollWidth > d.clientWidth * 2.5 && d.clientWidth > 200 && d.getBoundingClientRect().height > 200; });
-  // (kategorije u analizi: Ring.tsx – stranice su djeca okvira, svaka na svom mjestu)
+  // (Ring.tsx: stranice su djeca okvira, svaka na svom mjestu)
   const ring = () => [...document.querySelectorAll('[data-ring]')].find((d) => d.offsetParent !== null && d.getBoundingClientRect().height > 200);
   const drop = () => {
     const el = document.querySelector('svg path[d^="M"][fill]');
@@ -53,21 +52,43 @@ const IN_PAGE = () => {
   // red naziva: listanje + ostatak piksela u pomaku sadržaja
   const rowX = (row) => { const t = tabs()[0]; return row.getBoundingClientRect().left - t.getBoundingClientRect().left; };
   // stranice koje se vide: [stranica, lijevi rub u širinama]
-  const pagesOn = (pg, isRing) => {
+  const pagesOn = (pg) => {
     const o = pg.getBoundingClientRect();
-    return [...(isRing ? pg : pg.firstElementChild).children].flatMap((kid, k) => {
-      const c = isRing ? kid : kid.firstElementChild || kid;
+    return [...pg.children].flatMap((c, k) => {
       const r = c.getBoundingClientRect();
       if (r.right < o.left + 3 || r.left > o.right - 3 || getComputedStyle(c).visibility === 'hidden') return [];
       return [[k, (r.left - o.left) / o.width]];
     });
+  };
+  // prst koji povuče stranicu (k = 1 naprijed, −1 natrag), pa je pusti
+  const finger = (k) => {
+    const x0 = 195 + 120 * k;
+    const y0 = 420;
+    const el = document.elementFromPoint(x0, y0);
+    const send = (type, x) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      const t = { identifier: 1, target: el, clientX: x, clientY: y0, pageX: x, pageY: y0, screenX: x, screenY: y0, force: 1, radiusX: 8, radiusY: 8 };
+      const none = type === 'touchend';
+      for (const [n, v] of [['touches', none ? [] : [t]], ['targetTouches', none ? [] : [t]], ['changedTouches', [t]]]) Object.defineProperty(e, n, { value: v });
+      el.dispatchEvent(e);
+    };
+    const t0 = performance.now();
+    send('touchstart', x0);
+    const st = () => {
+      const q = Math.min(1, (performance.now() - t0) / 300);
+      const x = x0 - k * 240 * q;
+      send('touchmove', x);
+      if (q < 1) requestAnimationFrame(st);
+      else send('touchend', x);
+    };
+    requestAnimationFrame(st);
   };
   // dodiri na nazive kategorija (analiza): bilježi samo stranice
   window.__stranice = (acts, ms) => new Promise((res) => {
     const out = [];
     let on = true;
     const pg = ring();
-    const loopF = (t) => { out.push([t, NaN, NaN, pagesOn(pg, true)]); if (on) requestAnimationFrame(loopF); };
+    const loopF = (t) => { out.push([t, NaN, NaN, pagesOn(pg)]); if (on) requestAnimationFrame(loopF); };
     // (stanje prije prvog dodira mora biti u zapisu)
     loopF(performance.now());
     for (const [at, label] of acts) setTimeout(() => [...document.querySelectorAll(`[aria-label="${label}"]`)].filter((e) => e.offsetParent !== null).pop().click(), at + 60);
@@ -84,26 +105,14 @@ const IN_PAGE = () => {
     let row = null;
     const loop = (t) => {
       if (!row && tabs().length) row = scroller(tabs()[0]);
-      const pg = pager();
-      if (row) out.push([t, rowX(row), drop(), pg ? pagesOn(pg, false) : []]);
+      const pg = ring();
+      if (row) out.push([t, rowX(row), drop(), pg ? pagesOn(pg) : []]);
       if (on) requestAnimationFrame(loop);
     };
     loop(t0);
     for (const [at, kind, k] of acts) setTimeout(() => {
-      if (kind === 'dodir') { tabs()[k].click(); return; }
-      const pg = pager();
-      const W = pg.clientWidth;
-      const x0 = pg.scrollLeft;
-      const a0 = performance.now();
-      pg.style.scrollSnapType = 'none';
-      const st = () => {
-        if (window.__stop) { window.__stop = false; pg.style.scrollSnapType = ''; return; }
-        const q = Math.min(1, (performance.now() - a0) / 420);
-        pg.scrollLeft = x0 + k * W * q * q * (3 - 2 * q);
-        if (q < 1) requestAnimationFrame(st);
-        else pg.style.scrollSnapType = '';
-      };
-      requestAnimationFrame(st);
+      if (kind === 'dodir') tabs()[k].click();
+      else finger(k);
     }, at + 60);
     setTimeout(() => {
       on = false;
@@ -197,12 +206,13 @@ const SCHOOL = [
   ['dodir natrag na daleku', [[0, 'dodir', 3]], 1500, 3, [6, 3]],
   ['povlačenje naprijed', [[0, 'prst', 1]], 1400, 4, [3, 4]],
   ['povlačenje natrag', [[0, 'prst', -1]], 1400, 3, [4, 3]],
-  ['dodir čim povlačenje stane', [[0, 'prst', 1], [470, 'dodir', 6]], 1800, 6, [3, 4, 6]],
-  ['dodir usred povlačenja natrag', [[0, 'prst', -1], [220, 'dodir', 1]], 2000, 1, [6, 5, 1]],
+  ['dodir dok se povlačenje dovršava', [[0, 'prst', 1], [470, 'dodir', 6]], 1800, 6, [3, 4, 6]],
+  ['dodir čim prst pusti (natrag)', [[0, 'prst', -1], [330, 'dodir', 1]], 2000, 1, [6, 5, 1]],
   ['dodir pa odmah drugi natrag', [[0, 'dodir', 4], [150, 'dodir', 0]], 1900, 0, [1, 4, 0], true],
   ['dva dodira prije nego što krene', [[0, 'dodir', 5], [25, 'dodir', 2]], 1600, 2, [0, 5, 2], true],
   ['dodir pa natrag na istu', [[0, 'dodir', 5], [30, 'dodir', 2]], 1500, 2, [2, 5], true],
   ['dva brza dodira, suprotni smjer', [[0, 'dodir', 5], [130, 'dodir', 0]], 1900, 0, [2, 5, 0], true],
+  ['dva brza dodira, drugi između', [[0, 'dodir', 7], [150, 'dodir', 4]], 2300, 4, [0, 7, 4], true],
 ];
 // analiza: [naziv, dodiri (ms, kategorija), kategorija na kraju, kategorije koje se smiju vidjeti]
 const CATS = ['Vidno', 'Mirisno', 'Okusno', 'Zaključno'];
