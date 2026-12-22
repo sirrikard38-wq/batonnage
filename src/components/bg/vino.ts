@@ -49,6 +49,9 @@ const BACK_DUSK_REACH = 1.16 * 0.8;
 /** Svjetlo (suton u vrhu i u pozadini) ne prati listanje u svakoj sličici nego glatko, s oko sekundu duljim prijelazom
  *  (22. 12.: pri listanju dolje je „titralo”): kritično prigušena opruga, ~95 % puta za ~1 s. */
 const LIGHT_W = 4.8;
+/** Pozadina ispod crte vrha (svjetlo iz kuta, čaša, riječi) ne odsiječe se oštro: ovoliko CSS px (~0,5 cm na mobitelu)
+ *  ispod crte postupno nestaje prema crti, kao da ulazi u zamagljenje i izlazi iz njega (22. 12.). */
+const FEATHER = 30;
 /** Korak kritično prigušene opruge prema `to` (točno za svaki dt, bez prebačaja); vraća [položaj, brzina]. */
 function follow(x: number, v: number, to: number, dt: number): [number, number] {
   if (!(dt > 0)) return [to, 0];
@@ -165,6 +168,39 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let lightBackV = 0;
   let lightK = -1;
   let lightKV = 0;
+  // pojas ispod crte vrha: podloga kakva je prije pozadine (sa svjetlom vrha), s prozirnošću koja prema dolje raste;
+  // preko pozadine se iscrta na kraju, pa pozadina prema crti mekano nestane
+  let band: HTMLCanvasElement | null = null;
+  /** Snimi podlogu pojasa [y0, y0 + FEATHER] (u pikselima platna) i pripremi je za mekani prijelaz; vraća redak platna. */
+  const snapBand = (g: CanvasRenderingContext2D, y0: number): number => {
+    const cvs = g.canvas as HTMLCanvasElement | undefined;
+    if (!cvs || typeof document === 'undefined') return -1;
+    const ky = cvs.height / Math.max(1, h);
+    const row = Math.round(y0 * ky);
+    const ph = Math.min(Math.round(FEATHER * ky), cvs.height - row);
+    if (ph < 2) return -1;
+    if (!band) band = document.createElement('canvas');
+    if (band.width !== cvs.width || band.height !== ph) {
+      band.width = cvs.width;
+      band.height = ph;
+    }
+    const b2 = band.getContext('2d');
+    if (!b2) return -1;
+    b2.globalCompositeOperation = 'copy';
+    b2.drawImage(cvs, 0, row, cvs.width, ph, 0, 0, cvs.width, ph);
+    // prozirnost: uz crtu puna podloga, na dnu pojasa nimalo (meka krivulja)
+    b2.globalCompositeOperation = 'destination-in';
+    const gr = b2.createLinearGradient(0, 0, 0, ph);
+    gr.addColorStop(0, 'rgba(0,0,0,1)');
+    gr.addColorStop(0.25, 'rgba(0,0,0,0.84)');
+    gr.addColorStop(0.5, 'rgba(0,0,0,0.5)');
+    gr.addColorStop(0.75, 'rgba(0,0,0,0.16)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    b2.fillStyle = gr;
+    b2.fillRect(0, 0, cvs.width, ph);
+    b2.globalCompositeOperation = 'source-over';
+    return row;
+  };
   let catShown = 0;
   let catKnown = false;
   let measureIn = 0;
@@ -693,6 +729,8 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       // i u pozadini zasvijetli četvrtina na strani odabrane kategorije (tamnije nego u vrhu), kad vrh ode sa zaslona
       // (samo ispod crte vrha – vidi pozadinsku čašu niže)
       const lineY = st && st.known ? Math.max(0, stageTop + st.height) : 0;
+      // (mekani prijelaz na crti: podloga pojasa se snimi prije pozadine i iscrta preko nje na kraju)
+      const bandRow = st && st.known && lineY > 0 && lineY < h && (lK > 0.002 || back > 0) ? snapBand(g, lineY) : -1;
       if (st && lK > 0.002) {
         g.save();
         g.beginPath();
@@ -857,6 +895,14 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
             g.fillText(lb[i], xIn, yy);
           }
         }
+        g.restore();
+      }
+      if (bandRow >= 0 && band) {
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        g.drawImage(band, 0, bandRow);
         g.restore();
       }
       // čaša u vrhu: na njegovu platnu (crta se samo dok je vrh na zaslonu)
