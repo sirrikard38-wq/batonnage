@@ -136,7 +136,7 @@ aplikaciju (napravljeno, `5b5447e`).
 | `e4326e7` | **Sitne upute** (`Hint` u `ui.tsx`): svjetlija slova (#B8A7B3) na tamnoj zaobljenoj pločici 50 % prozirnoj, bez ruba – grupe aroma, „više odgovora”, uputa uz kotačić, ocjena, Javno/Privatno, „Jeste li mislili”, tjedni bodovi; najtamnija slova (`C.dim`: ukloni sliku, izvor podataka, potpis fotografije) svjetlija. Izbor iz prijedloga „Uputa – svjetlina i okvir” |
 | `1fd53bd` | Pozadina vina: na crti ispod gornje čaše mekani prijelaz (`FEATHER` 30 px ≈ 0,5 cm) umjesto oštrog reza – podloga pojasa snimi se prije pozadine i gradijentom iscrta preko nje (`snapBand`) |
 | `45e0bcf` | Podrum: datum recenzije zasebno u donjem desnom kutu kartice; **datumi su uvijek u jednom retku** (pravilo vlasnika) – prikaz samo preko `logic/date.ts` (`dateLabel`, nerazdvojni razmaci) |
-| (ovaj) | **Ikonica ocjene: grozd** umjesto „Ø” (`RatingTag` u `ui.tsx`; izbor iz prijedloga „Ikonica ocjene – 10 prijedloga”) – pet bobica = pet bodova, zadnja se puni odozdo do decimala; raste s „Veličinom slova”. Otvoreno: novi način ocjenjivanja na kraju analize (umjesto `RatingShifter`) – prijedlog s 10 načina u izradi |
+| `f8d30c4` | **Ikonica ocjene: grozd** umjesto „Ø” (`RatingTag` u `ui.tsx`; izbor iz prijedloga „Ikonica ocjene – 10 prijedloga”) – pet bobica = pet bodova, zadnja se puni odozdo do decimala; raste s „Veličinom slova”. **Otvoreno (čeka izbor vlasnika):** novi način ocjenjivanja na kraju analize umjesto `RatingShifter` – artefakt „Ocjena vina – 10 načina” (točenje, kupaža, moštomjer, vrtnja čaše, suze, čep, kapaljka, pečat, pjenušac, tastevin; ocjena 0,00–5,00) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
