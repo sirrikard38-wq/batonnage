@@ -171,7 +171,8 @@ function makeRing(start: number, loop: boolean) {
     return Math.max(0, typeof c === 'number' ? c : performance.now() - r.t0) / 1000;
   };
   // Safari vrijeme putanje javlja zaokruženo (0,64 umjesto 0,6400000000000003), pa se kraj ne smije čekati na točan broj:
-  // klizanje se tada nikad ne bi zaključilo – odabir, visina stranice i vino u čaši ostali bi kao da traje (22. 12. 2026.)
+  // klizanje se tada nikad ne zaključi – aplikacija misli da je još na staroj kategoriji, a rub odabranih odgovora miruje
+  // (22. 12. 2026.)
   const ended = (r: Run, t: number) => t > r.T - 0.0015;
   const spot = (r: Run, t: number) => (ended(r, t) ? r.to : r.f(t));
   const speed = (r: Run | null) => {
