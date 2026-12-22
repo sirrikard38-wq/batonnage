@@ -13,7 +13,7 @@ import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
 import { HItem, HWheel } from './HWheel';
-import { boxed, Chip, FieldChip, Label, NARROW, PickChip, T, textWidth, useFontsTick, useLines, usePal, usePlain, valueRoom } from './ui';
+import { boxed, Chip, FieldChip, Hint, Label, NARROW, PickChip, textWidth, useFontsTick, useLines, usePal, usePlain, valueRoom } from './ui';
 
 // Tražilica vina: osam polja.
 //  · Naziv, Vinarija – upisuju se; dok se piše, polje nudi nastavak, a ispod su prijedlozi (i približni, kad se
@@ -403,7 +403,7 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
       if (!sug.list.length) return null;
       return (
         <Panel>
-          {sug.fuzzy ? <T size={12} color={C.muted} center>{t('didYouMean')}</T> : null}
+          {sug.fuzzy ? <Hint size={12}>{t('didYouMean')}</Hint> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
             {sug.list.map((s) => <Chip key={s} small wrap label={s} onPress={() => pick(k, s)} />)}
           </View>

@@ -234,7 +234,7 @@ function SearchTab() {
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
           <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <T size={12} w={600} color={C.dim} style={{ textDecorationLine: 'underline' }}>{t('removePhoto')}</T>
+            <T size={12} w={600} color={C.muted} style={{ textDecorationLine: 'underline' }}>{t('removePhoto')}</T>
           </Pressable>
         </View>
       ) : null}

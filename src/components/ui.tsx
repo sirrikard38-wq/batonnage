@@ -62,6 +62,24 @@ export function T({ size = 14, color, w = 400, center, style, ...rest }: TP) {
   return <Text {...rest} style={[body(w), { fontSize: size, lineHeight: Math.round(size * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, style]} />;
 }
 
+/** Podloga sitne upute: tamna, 50 % prozirna. */
+const HINT_BG = 'rgba(20,11,20,0.5)';
+/**
+ * Sitna uputa (objašnjenje uz pitanje, kotačić, ocjenu…): svjetlija slova na tamnoj zaobljenoj pločici prozirnoj 50 %,
+ * pa se čita i na živoj pozadini (vlasnik, 22. 12.). Pločica je široka koliko tekst (najviše cijeli redak) i raste sa
+ * slovima (postavka „Veličina slova”).
+ */
+export function Hint({ children, size = 12, color = C.muted, center = true, style, textStyle }: { children: React.ReactNode; size?: number; color?: string; center?: boolean; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle> }) {
+  const kk = useK();
+  return (
+    <View style={[{ alignSelf: center ? 'center' : 'flex-start', maxWidth: '100%', backgroundColor: HINT_BG, borderRadius: 12 * kk, paddingHorizontal: 12 * kk, paddingVertical: 5 * kk }, style]}>
+      <T size={size} color={color} center={center} style={textStyle}>
+        {children}
+      </T>
+    </View>
+  );
+}
+
 // mjerilo širine teksta za FitLine (zapamćeno po fontu, veličini, debljini i tekstu)
 let lineMeter: CanvasRenderingContext2D | null | undefined;
 const lineWidths = new Map<string, number>();

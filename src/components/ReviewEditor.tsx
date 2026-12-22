@@ -30,7 +30,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Row, T, Tone, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
+import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -143,8 +143,8 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
                 onPress={() => onStage(item.key)}
               />
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
-              {item.multi ? <T size={11} color={C.muted} style={{ marginTop: -8, letterSpacing: 0.6 }}>{t('moreAnswers')}</T> : null}
-              {item.key === 'arome' ? <T size={12} color={groups.length ? pi.text : C.dim} center style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</T> : null}
+              {item.multi ? <Hint size={11} style={{ marginTop: -8 }} textStyle={{ letterSpacing: 0.6 }}>{t('moreAnswers')}</Hint> : null}
+              {item.key === 'arome' ? <Hint size={12} color={groups.length ? pi.text : C.muted} style={{ marginTop: -4 }}>{groups.length ? t('groupsOn') : t('groupsAll')}</Hint> : null}
               {stageOpen(stage) ? (
                 <View style={{ maxWidth: 330, backgroundColor: C.panel2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
@@ -778,7 +778,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 </Pressable>
                 {draft.photo ? (
                   <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ flexShrink: 1, minHeight: 30, justifyContent: 'center' }}>
-                    <Text style={[body(600), { fontSize: 11, lineHeight: 14, color: C.dim, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
+                    <Text style={[body(600), { fontSize: 11, lineHeight: 14, color: C.muted, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -937,7 +937,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 ) : null}
             </View>
           ))(openW)}
-          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <T size={11} color={C.muted} center style={{ paddingHorizontal: 20 }}>{t('wheelHint')}</T> : null}
+          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <Hint size={11} style={{ marginHorizontal: 20 }}>{t('wheelHint')}</Hint> : null}
         </View>
       ) : null}
       {shownMissing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}
@@ -1001,14 +1001,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 16 }}>
               <H size={24} center>{t('ratePrompt')}</H>
-              <T size={12} color={C.muted} center>{t('rateHint')}</T>
+              <Hint size={12}>{t('rateHint')}</Hint>
               <RatingShifter shape={shape} colour={colour} ink={pHead.text} accent={pHead.sel} value={rating} onChange={setRating} />
               <T size={13} color={C.muted} center>{t('savePrompt')}</T>
               <Row gap={10}>
                 <Btn label={t('public')} onPress={() => finish(true)} disabled={rating === null} style={{ flex: 1 }} />
                 <Btn label={t('private')} onPress={() => finish(false)} disabled={rating === null} style={{ flex: 1 }} />
               </Row>
-              <T size={12} color={C.muted} center>{t('privacyHint')}</T>
+              <Hint size={12}>{t('privacyHint')}</Hint>
               <Btn label={t('cancel')} kind="ghost" onPress={() => setAsk(false)} />
             </Pressable>
             </ScrollView>

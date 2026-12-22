@@ -158,7 +158,7 @@ export default function WinePage() {
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
-        {wine.src === 'off' ? <FitLine text={t('offCredit')} size={10.5} color={C.dim} center={false} /> : null}
+        {wine.src === 'off' ? <FitLine text={t('offCredit')} size={10.5} color={C.muted} center={false} /> : null}
         {/* arhiva fotografija vina: slika iz baze i fotografije iz recenzija */}
         {ownPhotos.length ? (
           <View style={{ gap: 6, paddingTop: 2 }}>

@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
-import { H, T, useGold } from './ui';
+import { H, Hint, T, useGold } from './ui';
 import { useK } from '../textScale';
 
 /**
@@ -49,7 +49,7 @@ export function WeekPoints() {
         <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 36, right: -6, width: pageW + 12, paddingVertical: 12, paddingHorizontal: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
-          <T size={11.5} color={C.muted}>{t('weekPointsHint')}</T>
+          <Hint size={11.5} center={false}>{t('weekPointsHint')}</Hint>
         </Pressable>
       ) : null}
     </View>
