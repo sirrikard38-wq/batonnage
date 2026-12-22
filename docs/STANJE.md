@@ -134,6 +134,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `c5a818c` | Akademija: traka s nazivima lekcija (`LessonTabs`) pri listanju više se ne slaže iznova u svakoj sličici – pomiče se samo meta kapljice i redak naziva, kapljica je zaseban dio |
 | `d7ba713` | Pozadina vina (nova/otvorena analiza, stranica vina): svjetlo iz kuta odabrane kategorije ispod crte vrha 20 % slabije i 20 % uže (`BACK_DUSK`, `BACK_DUSK_REACH`); svjetlo (vrh i pozadina) prati listanje glatko – kritično prigušena opruga `LIGHT_W` (~95 % za ~1 s), pa ne titra; čaša i riječi i dalje prate prst |
 | `e4326e7` | **Sitne upute** (`Hint` u `ui.tsx`): svjetlija slova (#B8A7B3) na tamnoj zaobljenoj pločici 50 % prozirnoj, bez ruba – grupe aroma, „više odgovora”, uputa uz kotačić, ocjena, Javno/Privatno, „Jeste li mislili”, tjedni bodovi; najtamnija slova (`C.dim`: ukloni sliku, izvor podataka, potpis fotografije) svjetlija. Izbor iz prijedloga „Uputa – svjetlina i okvir” |
+| `1fd53bd` | Pozadina vina: na crti ispod gornje čaše mekani prijelaz (`FEATHER` 30 px ≈ 0,5 cm) umjesto oštrog reza – podloga pojasa snimi se prije pozadine i gradijentom iscrta preko nje (`snapBand`) |
+| `45e0bcf` | Podrum: datum recenzije zasebno u donjem desnom kutu kartice; **datumi su uvijek u jednom retku** (pravilo vlasnika) – prikaz samo preko `logic/date.ts` (`dateLabel`, nerazdvojni razmaci) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
