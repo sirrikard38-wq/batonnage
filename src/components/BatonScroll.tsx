@@ -39,7 +39,7 @@ const HANDLE = 100;
  * Štap na webu: glava, drška i lopatica su tri gotova dijela koja se samo pomiču i rastežu (transform), izravno na
  * elementima. Listanje stranice i promjena njezine visine (npr. između dviju kategorija) tako ne slažu ništa iznova.
  */
-const WebStick = React.memo(function WebStick({ colour, setPaint }: { colour: string; setPaint: (f: Paint) => void }) {
+const WebStick = React.memo(function WebStick({ colour, setPaint, onSize }: { colour: string; setPaint: (f: Paint) => void; onSize: (vh: number, ch: number) => void }) {
   const box = useRef<ViewInstance>(null);
   const bar = useRef<ViewInstance>(null);
   const tip = useRef<ViewInstance>(null);
@@ -66,8 +66,17 @@ const WebStick = React.memo(function WebStick({ colour, setPaint }: { colour: st
         });
       }
     });
-    return () => setPaint(() => {});
-  }, [setPaint]);
+    // Visine zaslona i sadržaja izravno od preglednika, još prije crtanja iste sličice. (React Native ih javi tek poslije,
+    // pa je štap kasnio kad visina klizi – npr. između dviju kategorija.)
+    const view = b.parentElement?.firstElementChild as HTMLElement | null | undefined;
+    const inner = view?.firstElementChild as HTMLElement | null | undefined;
+    const ro = view && inner && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onSize(view.clientHeight, inner.offsetHeight)) : null;
+    if (view && inner) [view, inner].forEach((el) => ro?.observe(el));
+    return () => {
+      ro?.disconnect();
+      setPaint(() => {});
+    };
+  }, [setPaint, onSize]);
   return (
     <View ref={box} pointerEvents="none" style={[{ position: 'absolute', right: 3, top: 8, width: W, height: 0, opacity: 0 }, { willChange: 'transform' } as object]}>
       <View ref={bar} style={[{ position: 'absolute', left: W / 2 - 1.1, top: 5, width: 2.2, height: HANDLE, backgroundColor: colour }, { transformOrigin: 'top' } as object]} />
@@ -115,6 +124,10 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
     paint.current = f;
     f(m.current.y, m.current.vh, m.current.ch);
   });
+  const [onSize] = useState(() => (vh: number, ch: number) => {
+    Object.assign(m.current, { vh, ch });
+    paint.current(m.current.y, vh, ch);
+  });
   const update = (d: Partial<{ y: number; vh: number; ch: number }>) => {
     Object.assign(m.current, d);
     if (WEB) paint.current(m.current.y, m.current.vh, m.current.ch);
@@ -143,7 +156,7 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
       >
         {children}
       </ScrollView>
-      {WEB ? <WebStick colour={gold} setPaint={setPaint} /> : <NativeStick y={y} vh={size.vh} ch={size.ch} colour={gold} />}
+      {WEB ? <WebStick colour={gold} setPaint={setPaint} onSize={onSize} /> : <NativeStick y={y} vh={size.vh} ch={size.ch} colour={gold} />}
     </View>
   );
 }

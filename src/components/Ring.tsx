@@ -1,0 +1,503 @@
+import React, { startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { View, ViewInstance } from 'react-native';
+import { scrollParentOf } from '../logic/glide';
+import { whenIdle } from '../logic/idle';
+import { holdLiquids, LiquidPause } from './liquid';
+import type { PosChannel } from './parts';
+import { claimTouch, EDGE, isIOS, ownsGesture, SLOP } from './swipe';
+
+// Kategorije u krugu (web): Vidno → Mirisno → Okusno → Zaključno → Vidno …, u oba smjera, bez početka i kraja.
+//
+// Zašto ne listanje samog preglednika: ono uvijek ima kraj. Na krajevima su zato stajale kopije zadnje i prve stranice, a
+// tihi skok s kopije na pravu došao je tek kad se listanje sasvim smiri. Povlačenje koje bi krenulo prije toga nije imalo
+// kamo – zapelo je, pa uspjelo tek iz 2. ili 3. pokušaja (22. 12. 2026.). Ovdje kopija i skokova nema: svaka stranica zna
+// svoje mjesto u krugu, a sljedeća je uvijek odmah do trenutne.
+//
+// · Dok prst vuče, stranice ga prate točno (1 px za 1 px) – ma gdje u otvorenoj analizi bio (`grab`), ne samo po njima.
+// · Kad prst pusti, stranica nastavi njegovom brzinom i mekano stane (kritično prigušena opruga). To klizanje vodi sam
+//   preglednik (gotova putanja, Web Animations), pa ostaje glatko i kad je aplikacija zauzeta. Smije se uhvatiti u svakom
+//   trenutku; svaki brzi potez je jedna kategorija dalje, i kad prethodni još nije stao.
+// · Dodir na naziv: uvijek jedan korak. Suprotna kategorija dođe odmah do trenutne, bez one između.
+// · Visina okvira je uvijek razmjerna položaju između dviju stranica (štap za listanje se rastegne, ne trzne).
+
+/** Čvrstoća opruge (1/s): nakon prsta i nakon dodira na naziv. */
+const PULL = 14;
+const TAP = 12;
+/** Brži potez od ovoga (px/ms) ide na sljedeću kategoriju i kad je kratak. */
+const FLICK = 0.25;
+/** Polagano povlačenje: od kojeg dijela širine ide dalje (inače se vrati) – kao kod kartica. */
+const REACH = 0.33;
+
+const mod = (k: number, n: number) => ((k % n) + n) % n;
+
+type Env = { n: number; width: number; box: HTMLElement; cells: (HTMLElement | null)[]; pos?: PosChannel; ensure: (pages: number[]) => void; arrive: (page: number) => void };
+/** Klizanje u tijeku: kamo, koliko dugo (s) i položaj u trenutku t. */
+type Run = { to: number; T: number; t0: number; f: (t: number) => number; anims: Animation[]; raf: number; tell: boolean };
+/** Prst: gdje je dotaknuo zaslon, vuče li već, položaj stranica kad je počeo i mjesto na kojem su stajale (ili kamo su išle). */
+type Grip = { x: number; y: number; on: boolean; x0: number; p0: number; home: number; xs: { t: number; x: number }[]; then: number | null };
+
+/**
+ * Pokret kruga, izravno na elementima (bez ponovnog slaganja). Položaj `p` je u stranicama; mjesto k drži stranicu
+ * `at.get(k)` – inače redom po krugu, a kod dodira na suprotnu kategoriju ona stoji na mjestu susjedne.
+ */
+function makeRing(start: number) {
+  let env: Env | null = null;
+  let p = start;
+  const at = new Map<number, number>([[start, start]]);
+  const hs: number[] = [];
+  const shown: string[] = [];
+  const asked = new Set<number>([start]);
+  let run: Run | null = null;
+  let grip: Grip | null = null;
+
+  // ——— mjesta u krugu ———
+  const assign = (k: number, page: number) => {
+    at.forEach((v, s) => {
+      if (v === page) at.delete(s);
+    });
+    at.set(k, page);
+  };
+  /** Stranica na mjestu k. */
+  const pageIn = (k: number): number => {
+    const has = at.get(k);
+    if (has !== undefined) return has;
+    let near = NaN;
+    at.forEach((_, s) => {
+      if (Number.isNaN(near) || Math.abs(s - k) < Math.abs(near - k)) near = s;
+    });
+    const n = env?.n ?? 1;
+    const page = Number.isNaN(near) ? mod(k, n) : mod((at.get(near) ?? 0) + k - near, n);
+    assign(k, page);
+    return page;
+  };
+  /** Najkraći put po krugu od stranice a do stranice b (−1 = jedna natrag; suprotna je uvijek naprijed). */
+  const way = (a: number, b: number) => {
+    const n = env?.n ?? 1;
+    const d = mod(b - a, n);
+    return d > n / 2 ? d - n : d;
+  };
+  /** Svaka stranica postoji samo jednom, pa se odjednom ide najdalje za cijeli krug manje jednu. */
+  const within = (to: number) => {
+    const n = env?.n ?? 1;
+    return Math.max(Math.ceil(p) - n + 1, Math.min(Math.floor(p) + n - 1, to));
+  };
+  /** Stranica koja ulazi, a još nije složena, složi se odmah – nikad ne klizi prazna. */
+  const need = (pages: number[]) => {
+    const more = pages.filter((k) => !asked.has(k));
+    if (!more.length) return;
+    more.forEach((k) => asked.add(k));
+    env?.ensure(more);
+  };
+
+  // ——— slika ———
+  const shift = (page: number, d: number) => {
+    const c = env?.cells[page];
+    if (!env || !c) return;
+    const s = `translate3d(${(d * env.width).toFixed(2)}px,0,0)`;
+    if (shown[page] === s) return;
+    shown[page] = s;
+    c.style.transform = s;
+  };
+  /** Stranice na položaju q: dvije koje se vide jedna do druge, ostale čekaju izvan okvira, svaka sa svoje strane. */
+  const put = (q: number) => {
+    if (!env) return;
+    const a = Math.floor(q);
+    const b = Math.ceil(q);
+    const A = pageIn(a);
+    const B = pageIn(b);
+    for (let i = 0; i < env.n; i++) {
+      if (i === A) shift(i, a - q);
+      else if (i === B) shift(i, b - q);
+      else {
+        const d = way(mod(Math.round(q), env.n), i);
+        shift(i, d < 0 || (d === 0 && a < q) ? Math.min(-1, d) : Math.max(1, d));
+      }
+    }
+  };
+  const height = (q: number) => {
+    if (!env) return;
+    const a = Math.floor(q);
+    const ha = hs[pageIn(a)];
+    const hb = hs[pageIn(Math.ceil(q))];
+    // (stranica koja još nije složena ne mijenja visinu)
+    if (ha || hb) env.box.style.height = `${(ha && hb ? ha + (hb - ha) * (q - a) : ha || hb).toFixed(1)}px`;
+  };
+  // stranice koje se ne gledaju ne primaju ni dodir ni fokus (npr. strelice iPhoneove tipkovnice)
+  const alive = (page: number, only: boolean) =>
+    env?.cells.forEach((c, i) => {
+      if (i === page) c?.removeAttribute('inert');
+      else if (only && c && !c.hasAttribute('inert')) c.setAttribute('inert', '');
+    });
+
+  // ——— svjetlo i nazivi (kanal položaja) ———
+  /** Položaj u kategorijama (suprotna kategorija: bez zadržavanja na onoj između). */
+  const told = (q: number) => {
+    const a = Math.floor(q);
+    const t = q - a;
+    const A = pageIn(a);
+    if (!t) return A;
+    const B = pageIn(a + 1);
+    const d = way(A, B);
+    if (Math.abs(d) <= 1) return A + d * t;
+    return t < 0.5 ? A + Math.sign(d) * t : B - Math.sign(d) * (1 - t);
+  };
+  let telling = false;
+  const say = () => {
+    telling = true;
+    env?.pos?.emit(told(p));
+  };
+  /** Kraj praćenja prsta: svjetlo i naziv ostaju na stranici `page` (ne vrate se na tren na staru). */
+  const hush = (page: number) => {
+    if (telling) env?.pos?.emit(page);
+    telling = false;
+    env?.pos?.emit(null);
+  };
+
+  // ——— klizanje ———
+  const clock = (r: Run) => {
+    const c = r.anims[0]?.currentTime;
+    return Math.max(0, typeof c === 'number' ? c : performance.now() - r.t0) / 1000;
+  };
+  const speed = (r: Run | null) => {
+    if (!r) return 0;
+    const t = clock(r);
+    const t1 = Math.max(0, t - 0.004);
+    return t >= r.T ? 0 : (r.f(t + 0.004) - r.f(t1)) / (t + 0.004 - t1);
+  };
+  /** Mirno na stranici `page`: položaj se opet broji od početka kruga (vidi se isto). */
+  const rest = (page: number) => {
+    p = page;
+    at.clear();
+    at.set(page, page);
+    put(p);
+    height(p);
+    alive(page, true);
+  };
+  const tick = () => {
+    const r = run;
+    if (!r || !env) return;
+    const t = clock(r);
+    p = t >= r.T ? r.to : r.f(t);
+    if (r.tell) say();
+    height(p);
+    holdLiquids(220);
+    if (t < r.T) {
+      r.raf = requestAnimationFrame(tick);
+      return;
+    }
+    run = null;
+    const page = pageIn(r.to);
+    rest(page);
+    env.arrive(page);
+    hush(page);
+  };
+  /** Zaustavi klizanje točno tu gdje jest; vraća mjesto na koje je išlo. */
+  const halt = (): number => {
+    const r = run;
+    if (!r) return Math.round(p);
+    run = null;
+    cancelAnimationFrame(r.raf);
+    // (preglednik ga je u međuvremenu odveo još djelić sekunde dalje)
+    p = r.f(Math.min(r.T, clock(r) + 0.012));
+    put(p);
+    height(p);
+    r.anims.forEach((a) => a.cancel());
+    return r.to;
+  };
+  /** Klizanje od sadašnjeg položaja do mjesta `to`, početnom brzinom v (stranica/s). */
+  const glide = (to: number, v: number, w: number, tell: boolean) => {
+    const e = env;
+    if (!e) return;
+    const x = p - to;
+    // brzina prsta se nastavlja, ali najviše toliko da stranica ne preleti cilj
+    const v0 = v * x < 0 ? Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(x)) : Math.max(-2, Math.min(2, v));
+    const free = (t: number) => (x + (v0 + w * x) * t) * Math.exp(-w * t);
+    let T = 0.1;
+    while (T < 1.2 && Math.abs(free(T)) * e.width > 0.7) T += 0.02;
+    // (ostatak ispod 1 px raspodijeli se po cijelom putu, pa stane točno na cilju)
+    const left = free(T);
+    const f = (t: number) => to + free(t) - (left * t) / T;
+    const N = Math.round(T * 60);
+    const path = Array.from({ length: N + 1 }, (_, j) => f((T * j) / N));
+    const lo = Math.floor(Math.min(...path));
+    const hi = Math.ceil(Math.max(...path));
+    const pages: number[] = [];
+    for (let k = lo; k <= hi; k++) pages.push(pageIn(k));
+    need(pages);
+    const anims: Animation[] = [];
+    pages.forEach((page, j) => {
+      const c = e.cells[page];
+      if (c?.animate) anims.push(c.animate(path.map((q) => ({ transform: `translate3d(${((lo + j - q) * e.width).toFixed(2)}px,0,0)` })), { duration: T * 1000, easing: 'linear', fill: 'backwards' }));
+    });
+    // (ispod putanje već stoji konačni raspored, pa na kraju nema nikakvog skoka; `backwards`: ni dok putanja čeka početak)
+    put(to);
+    alive(pageIn(to), false);
+    run = { to, T, t0: performance.now(), f, anims, raf: requestAnimationFrame(tick), tell };
+  };
+
+  /** Dodir na naziv (ili odabir izvana): jedan korak najkraćim putem. */
+  const goTo = (page: number) => {
+    if (!env) return;
+    if (grip?.on) {
+      grip.then = page;
+      return;
+    }
+    const v = speed(run);
+    const here = run ? run.to : Math.round(p);
+    if (pageIn(here) === page) return;
+    const going = run ? Math.sign(run.to - p) : 0;
+    halt();
+    hush(page);
+    // već se vidi: na njezino mjesto; inače dođe odmah iza one koja se vidi (ili prema kojoj se upravo ide)
+    let to: number | null = null;
+    at.forEach((i, k) => {
+      if (i === page && Math.abs(k - p) < 1) to = k;
+    });
+    if (to === null) {
+      to = here + (going || Math.sign(way(pageIn(here), page)));
+      assign(to, page);
+    }
+    glide(to, v, TAP, false);
+  };
+  /** Za jednu kategoriju dalje ili natrag (dodirna ploha računala). */
+  const step = (dir: number) => {
+    if (grip?.on || !env) return;
+    const v = speed(run);
+    const to = halt() + dir;
+    glide(within(to), v, TAP, true);
+  };
+
+  // ——— prst ———
+  const down = (e: TouchEvent) => {
+    if (!env || env.n < 2) return;
+    // (drugi prst: povlačenje je gotovo)
+    if (grip) return release(null);
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    // (lijevi rub je „natrag”; niz koji se sam lista, polje u koje se piše i sl. zadržavaju svoj dodir)
+    if (t.clientX < EDGE || ownsGesture(e.target)) return;
+    claimTouch(e);
+    grip = { x: t.clientX, y: t.clientY, on: false, x0: 0, p0: 0, home: 0, xs: [{ t: e.timeStamp, x: t.clientX }], then: null };
+  };
+  const move = (e: TouchEvent) => {
+    const g = grip;
+    if (!g || !env) return;
+    if (e.touches.length !== 1) return release(null);
+    const t = e.touches[0];
+    g.xs.push({ t: e.timeStamp, x: t.clientX });
+    if (g.xs.length > 12) g.xs.shift();
+    if (!g.on) {
+      const dx = t.clientX - g.x;
+      const dy = Math.abs(t.clientY - g.y);
+      if (Math.abs(dx) < SLOP && dy < SLOP) return;
+      // okomito: stranica se lista gore-dolje, ovaj dodir više nije naš
+      if (Math.abs(dx) <= dy) {
+        grip = null;
+        return;
+      }
+      g.on = true;
+      g.x0 = g.x + Math.sign(dx) * SLOP;
+      g.home = halt();
+      g.p0 = p;
+      // (gumb pod prstom više nije pritisnut – kao kod običnog listanja)
+      e.currentTarget?.dispatchEvent(new Event('scroll'));
+    }
+    if (e.cancelable) e.preventDefault();
+    p = g.p0 - (t.clientX - g.x0) / env.width;
+    const a = Math.floor(p);
+    const b = Math.ceil(p);
+    need([pageIn(a), pageIn(b)]);
+    at.forEach((_, k) => {
+      if (k < a || k > b) at.delete(k);
+    });
+    holdLiquids(220);
+    say();
+    put(p);
+    height(p);
+  };
+  const release = (e: TouchEvent | null) => {
+    const g = grip;
+    grip = null;
+    if (!g || !g.on || !env) return;
+    if (g.then !== null && pageIn(Math.round(p)) !== g.then) return goTo(g.then);
+    const last = g.xs[g.xs.length - 1];
+    const first = g.xs.find((q) => last.t - q.t <= 90) ?? last;
+    // brzina prsta (px/ms) iz zadnjih ~90 ms; ako je prije puštanja stao, nema je
+    const vx = !e || e.timeStamp - last.t > 70 || last.t - first.t < 1 ? 0 : (last.x - first.x) / (last.t - first.t);
+    let to: number;
+    if (Math.abs(vx) > FLICK && Math.abs(last.x - g.x) > 2 * SLOP) {
+      const dir = vx < 0 ? 1 : -1;
+      to = dir > 0 ? Math.floor(p) + 1 : Math.ceil(p) - 1;
+      // uhvaćena usred klizanja i gurnuta dalje istim smjerom: još jedna kategorija iza one prema kojoj je išla
+      if (Math.sign(g.home - g.p0) === dir && (g.home - to) * dir >= 0) to = g.home + dir;
+    } else {
+      // (uhvaćena usred klizanja: do bliže stranice)
+      const k = p - g.home;
+      to = g.home + Math.sign(k) * Math.max(0, Math.ceil(Math.abs(k) - (Math.abs(g.p0 - g.home) < 0.05 ? REACH : 0.5)));
+    }
+    glide(within(to), (-vx * 1000) / env.width, PULL, true);
+  };
+  const cancel = () => release(null);
+  // dodirna ploha računala: vodoravno klizanje dvama prstima je jedan korak
+  const wh = { at: -1e9, sum: 0, used: false };
+  const wheel = (e: WheelEvent) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || ownsGesture(e.target)) return;
+    e.preventDefault();
+    if (e.timeStamp - wh.at > 160) {
+      wh.sum = 0;
+      wh.used = false;
+    }
+    wh.at = e.timeStamp;
+    wh.sum += e.deltaX;
+    if (wh.used || Math.abs(wh.sum) < 30) return;
+    wh.used = true;
+    step(Math.sign(wh.sum));
+  };
+
+  /** Koliko su stranice visoke (između listanja se okvir odmah uskladi). */
+  const measure = () => {
+    env?.cells.forEach((c, i) => {
+      if (c) hs[i] = c.offsetHeight;
+    });
+    if (!run && !grip?.on) height(p);
+  };
+
+  return {
+    /** Nakon svakog slaganja. Prvo slaganje ili nova širina: sve odmah na svoje mjesto. */
+    env: (e: Env) => {
+      const w = env?.width;
+      env = e;
+      measure();
+      if (w === e.width) return;
+      const page = pageIn(halt());
+      shown.length = 0;
+      rest(page);
+    },
+    measure,
+    goTo,
+    /** Dio zaslona po kojem prst lista kategorije; vraća odjavu. */
+    listen: (el: HTMLElement) => {
+      el.addEventListener('touchstart', down, { passive: true });
+      el.addEventListener('touchmove', move, { passive: false });
+      el.addEventListener('touchend', release, { passive: true });
+      el.addEventListener('touchcancel', cancel, { passive: true });
+      el.addEventListener('wheel', wheel, { passive: false });
+      // (Android: bez ovoga preglednik nakon zamaha gore-dolje preuzme i vodoravni potez. Safari bi to spojio s pravilima
+      // samih gumba tako da se preko njih ne bi moglo listati ni gore-dolje – njemu je dovoljno preuzimanje u `move`.)
+      if (!isIOS()) el.style.touchAction = 'pan-y';
+      return () => {
+        el.removeEventListener('touchstart', down);
+        el.removeEventListener('touchmove', move);
+        el.removeEventListener('touchend', release);
+        el.removeEventListener('touchcancel', cancel);
+        el.removeEventListener('wheel', wheel);
+        el.style.touchAction = '';
+      };
+    },
+    stop: () => {
+      grip = null;
+      halt();
+    },
+  };
+}
+
+export type RingProps = {
+  width: number;
+  index: number;
+  onIndex: (i: number) => void;
+  pages: React.ReactNode[];
+  pos?: PosChannel;
+  /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */
+  eager?: boolean;
+  /** po čemu prst lista osim po samim stranicama: 'page' = po cijelom zaslonu koji se s njima lista gore-dolje, inače po tom dijelu */
+  grab?: 'page' | React.RefObject<ViewInstance | null>;
+};
+
+export function Ring({ width, index, onIndex, pages, pos, eager = true, grab }: RingProps) {
+  const n = pages.length;
+  const paused = useContext(LiquidPause);
+  const box = useRef<ViewInstance>(null);
+  const cells = useRef<(HTMLElement | null)[]>([]);
+  const [ring] = useState(() => makeRing(index));
+  // Stranice koje su već složene. Odmah samo trenutna (otvaranje je zato brzo), zatim – jedna po jedna, dok aplikacija
+  // miruje – njezine susjede, pa ostale. Jednom složena stranica ostaje.
+  const [mounted, setMounted] = useState<number[]>([index]);
+  const add = (list: number[]) =>
+    setMounted((m) => {
+      const more = list.filter((k) => !m.includes(k));
+      return more.length ? [...m, ...more] : m;
+    });
+  useEffect(() => {
+    const near = [index, mod(index + 1, n), mod(index - 1, n)];
+    const next = [...near, ...(eager ? Array.from({ length: n }, (_, k) => k) : [])].find((k) => !mounted.includes(k));
+    if (next === undefined) return;
+    // (kao prijelaz: slaganje stranice se prekida čim prst nešto zatraži)
+    const go = () => startTransition(() => add([next]));
+    return near.includes(next) ? whenIdle(go, 120, 700) : whenIdle(go, 400, 4000);
+  }, [index, n, mounted, eager]);
+
+  useLayoutEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (!el || !width) return;
+    ring.env({
+      n,
+      width,
+      box: el,
+      cells: cells.current,
+      pos,
+      ensure: add,
+      arrive: (page) => {
+        if (page !== index) onIndex(page);
+      },
+    });
+  });
+  // dodir na naziv: kreće odmah (i kad je prst stranice upravo poslao drugamo); odabir izvana čim se složi
+  useEffect(() => pos?.onGo(ring.goTo), [ring, pos]);
+  useEffect(() => ring.goTo(index), [ring, index]);
+  useEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (!el) return;
+    // visina prati sadržaj i kad ga ne promijeni slaganje (font, slika)
+    let raf = 0;
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(ring.measure);
+          });
+    cells.current.forEach((c) => c && ro?.observe(c));
+    const parts = grab === 'page' ? [scrollParentOf(el) ?? el] : [el, grab?.current as unknown as HTMLElement | null | undefined];
+    const offs = parts.map((a) => a && ring.listen(a));
+    // (preglednik zna sam pomaknuti okvir prema polju koje dobije fokus)
+    const hold = () => {
+      if (el.scrollLeft || el.scrollTop) el.scrollTo(0, 0);
+    };
+    el.addEventListener('scroll', hold, { passive: true });
+    return () => {
+      ro?.disconnect();
+      cancelAnimationFrame(raf);
+      offs.forEach((off) => off?.());
+      el.removeEventListener('scroll', hold);
+      ring.stop();
+    };
+  }, [ring, grab, n]);
+
+  return (
+    // (povlačenje mišem ne smije označavati tekst)
+    <View ref={box} {...({ dataSet: { ring: '' } } as object)} style={[{ width, overflow: 'hidden' }, { userSelect: 'none' } as object]}>
+      {pages.map((page, i) => (
+        <View
+          key={i}
+          ref={(el) => {
+            cells.current[i] = el as unknown as HTMLElement | null;
+          }}
+          style={[{ position: 'absolute', left: 0, top: 0, width }, { willChange: 'transform' } as object]}
+        >
+          {/* tekuće animacije žive samo na stranici koja se gleda */}
+          {i === index || mounted.includes(i) ? <LiquidPause.Provider value={paused || i !== index}>{page}</LiquidPause.Provider> : null}
+        </View>
+      ))}
+    </View>
+  );
+}

@@ -240,9 +240,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [customErr, setCustomErr] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [infoText, setInfoText] = useState('');
-  // povlačenje prstom: druga kategorija (prst udesno = prethodna, ulijevo = sljedeća).
-  // Prije Vidnog (ili s lijevog ruba) je „natrag” samo ako je analizu otvorilo nešto drugo (npr. stranica vina);
-  // inače, kao i iza Zaključnog, ekran se samo malo pomakne i vrati kao magnet. Na iPhoneu rub ostaje pregledniku.
+  // Povlačenje prstom bilo gdje u analizi lista kategorije u krug (Ring, `grab="page"`): nakon Zaključnog dolazi Vidno, prije
+  // Vidnog Zaključno. Natrag iz analize ide se zato samo s lijevog ruba zaslona (na iPhoneu tu gestu vodi edgeBack) ili
+  // gumbom ←; analiza koju nije otvorilo ništa drugo samo se malo pomakne i vrati, kao magnet.
   const headRef = useRef<ViewInstance>(null);
   // Andersenovo prvo slovo: pri svakom otvaranju analize nasumično jedan od pet stilova
   const [andersen] = useState(pickAndersen);
@@ -253,18 +253,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   });
   useSwipe(({ dx, x0 }) => {
     const node = headRef.current as unknown as HTMLElement | null;
-    if (!live.current || !node || node.offsetParent === null || node.closest('[aria-hidden="true"]')) return;
+    if (x0 >= EDGE || dx < 0 || isIOS() || !live.current || !node || node.offsetParent === null || node.closest('[aria-hidden="true"]')) return;
     // (ako je preglednik već sam otišao natrag gestom s ruba, ne izlazi se još jednom)
-    const back = () => (systemBackJustNow() ? undefined : onExit ? onExit() : edgeBounce(1));
-    if (x0 < EDGE) {
-      if (dx > 0 && !isIOS()) back();
-      return;
-    }
-    if (dx < 0) {
-      if (cat < 3) setCat(cat + 1);
-      else edgeBounce(-1);
-    } else if (cat > 0) setCat(cat - 1);
-    else back();
+    if (systemBackJustNow()) return;
+    if (onExit) onExit();
+    else edgeBounce(1);
   });
   // kapljice / mjehurići na gumbima razina (brojač po gumbu) i njihove veličine
   const [lvFx, setLvFx] = useState([0, 0, 0]);
@@ -991,7 +984,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} />
+        <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} grab="page" />
       </View>
 
       <Modal visible={ask} transparent animationType="fade" onRequestClose={() => setAsk(false)}>

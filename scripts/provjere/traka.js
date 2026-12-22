@@ -36,6 +36,8 @@ const IN_PAGE = () => {
   const tabs = () => [...document.querySelectorAll('[role="button"]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 40 && r.top < 200 && r.height > 25 && r.height < 70 && e.textContent.length > 2; });
   const scroller = (e) => { let n = e; while (n && !(n.scrollWidth > n.clientWidth + 50 && /auto|scroll/.test(getComputedStyle(n).overflowX))) n = n.parentElement; return n; };
   const pager = () => [...document.querySelectorAll('div')].find((d) => { const s = getComputedStyle(d); return /auto|scroll/.test(s.overflowX) && d.scrollWidth > d.clientWidth * 2.5 && d.clientWidth > 200 && d.getBoundingClientRect().height > 200; });
+  // (kategorije u analizi: Ring.tsx – stranice su djeca okvira, svaka na svom mjestu)
+  const ring = () => [...document.querySelectorAll('[data-ring]')].find((d) => d.offsetParent !== null && d.getBoundingClientRect().height > 200);
   const drop = () => {
     const el = document.querySelector('svg path[d^="M"][fill]');
     const d = window.__drop || (el && el.closest('div[style*="left"]') ? el.getAttribute('d') : null);
@@ -50,23 +52,21 @@ const IN_PAGE = () => {
   const mid = (t) => { const o = t.parentElement.getBoundingClientRect(); const r = t.getBoundingClientRect(); return r.left - o.left + r.width / 2; };
   // red naziva: listanje + ostatak piksela u pomaku sadržaja
   const rowX = (row) => { const t = tabs()[0]; return row.getBoundingClientRect().left - t.getBoundingClientRect().left; };
-  // stranice koje se vide: [stranica, lijevi rub u širinama]; u krugu (n + 2 mjesta) su krajevi kopije
-  const pagesOn = (pg, loop) => {
+  // stranice koje se vide: [stranica, lijevi rub u širinama]
+  const pagesOn = (pg, isRing) => {
     const o = pg.getBoundingClientRect();
-    const kids = [...pg.firstElementChild.children];
-    const n = kids.length - 2;
-    return kids.flatMap((kid, k) => {
-      const c = kid.firstElementChild || kid;
+    return [...(isRing ? pg : pg.firstElementChild).children].flatMap((kid, k) => {
+      const c = isRing ? kid : kid.firstElementChild || kid;
       const r = c.getBoundingClientRect();
       if (r.right < o.left + 3 || r.left > o.right - 3 || getComputedStyle(c).visibility === 'hidden') return [];
-      return [[loop ? (k === 0 ? n - 1 : k === n + 1 ? 0 : k - 1) : k, (r.left - o.left) / o.width]];
+      return [[k, (r.left - o.left) / o.width]];
     });
   };
   // dodiri na nazive kategorija (analiza): bilježi samo stranice
   window.__stranice = (acts, ms) => new Promise((res) => {
     const out = [];
     let on = true;
-    const pg = pager();
+    const pg = ring();
     const loopF = (t) => { out.push([t, NaN, NaN, pagesOn(pg, true)]); if (on) requestAnimationFrame(loopF); };
     // (stanje prije prvog dodira mora biti u zapisu)
     loopF(performance.now());

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, useWindowDimensions, View } from 'react-native';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Image, Pressable, useWindowDimensions, View, ViewInstance } from 'react-native';
 import { Text } from '../../components/Txt';
 import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -61,8 +61,9 @@ const CatPage = memo(function CatPage({ c, items, sel, type, active, stages, onT
 });
 
 export default function WinePage() {
-  // povlačenje udesno: natrag na ono što je otvorilo vino
+  // povlačenje udesno: natrag na ono što je otvorilo vino (po vrhu s čašom i po stranicama listaju se kategorije, u krug)
   useSwipeBack();
+  const top = useRef<ViewInstance>(null);
   const lines = useLines();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
@@ -203,10 +204,12 @@ export default function WinePage() {
       </View>
 
       {/* vrh: četiri kategorije u kutovima, a u sredini (u pozadini) čaša ovog vina */}
-      <SutonStage stage={stage} labels={dialLabels} active={cat} onPick={setCat} pos={pos} dots={dots} />
+      <View ref={top}>
+        <SutonStage stage={stage} labels={dialLabels} active={cat} onPick={setCat} pos={pos} dots={dots} />
+      </View>
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-        <Pager width={width} index={cat} onIndex={setCat} pages={pages} pos={pos} />
+        <Pager width={width} index={cat} onIndex={setCat} pages={pages} pos={pos} grab={top} />
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>

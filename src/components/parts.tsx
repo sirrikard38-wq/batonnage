@@ -9,6 +9,7 @@ import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
 import { holdLiquids, LiquidPause } from './liquid';
+import { Ring, RingProps } from './Ring';
 import { LiquidView, useLit, usePal } from './ui';
 import { useK } from '../textScale';
 
@@ -118,25 +119,33 @@ export function LogoMark({ size = 40, ink = C.text, accent = C.gold }: { size?: 
   );
 }
 
-/**
- * Vodoravno listanje kategorija prstom, u krug (nakon Zaključnog opet Vidno, kao na kotaču).
- * Na krajevima su kopije prve i zadnje stranice; kad se stane na kopiju, tiho se skoči na pravu.
- * Dodir na kotač prelazi ravno na odabranu kategoriju (bez treptanja kroz one između).
- */
-/** Kanal kojim listanje javlja trenutni položaj (npr. 1,4 = 40 % puta od 2. prema 3. kategoriji). */
-/** Položaj stranica dok se miču (null: stale su). `auto`: klizanje je pokrenuo dodir, a ne prst koji ih vuče. */
-export type PosChannel = { emit: (p: number | null, auto?: boolean) => void; sub: (f: (p: number | null, auto?: boolean) => void) => () => void };
-export function makePosChannel(): PosChannel {
-  const fs = new Set<(p: number | null, auto?: boolean) => void>();
+/** Lista pretplatnika: `emit` javi svima, `sub` prijavi i vrati odjavu. */
+function hub<A extends unknown[]>() {
+  const fs = new Set<(...a: A) => void>();
   return {
-    emit: (p, auto) => fs.forEach((f) => f(p, auto)),
-    sub: (f) => {
+    emit: (...a: A) => fs.forEach((f) => f(...a)),
+    sub: (f: (...a: A) => void) => {
       fs.add(f);
-      return () => {
-        fs.delete(f);
-      };
-    }
+      return () => void fs.delete(f);
+    },
   };
+}
+/** Kanal između stranica koje se listaju i onoga što ih prati (svjetlo i nazivi kategorija, traka lekcija). */
+export type PosChannel = {
+  /**
+   * Položaj stranica dok se miču (npr. 1,4 = 40 % puta od 2. prema 3.); null: stale su. `auto`: klizanje je pokrenuo dodir,
+   * a ne prst koji ih vuče.
+   */
+  emit: (p: number | null, auto?: boolean) => void;
+  sub: (f: (p: number | null, auto?: boolean) => void) => () => void;
+  /** Dodir na naziv: krug kategorija kreće odmah, i kad ga je prst upravo poslao drugamo. */
+  go: (page: number) => void;
+  onGo: (f: (page: number) => void) => () => void;
+};
+export function makePosChannel(): PosChannel {
+  const at = hub<[p: number | null, auto?: boolean]>();
+  const go = hub<[page: number]>();
+  return { emit: at.emit, sub: at.sub, go: go.emit, onGo: go.sub };
 }
 
 // Je li prst na zaslonu (web): prati se na razini prozora – touchend/touchcancel tamo uvijek stignu. Dok prst stoji,
@@ -159,7 +168,21 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 const fingerDown = () => fingers > 0 && performance.now() - fingerAt < FINGER_MAX;
 
-export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: { width: number; index: number; onIndex: (i: number) => void; pages: React.ReactNode[]; pos?: PosChannel; loop?: boolean; /** ostale stranice složi unaprijed dok aplikacija miruje (inače tek kad im se priđe) */ eager?: boolean; /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */ light?: boolean }) {
+/** Stranice koje se listaju prstom lijevo-desno: kategorije u krug (na webu ih vodi Ring) ili redom, od prve do zadnje. */
+export function Pager({ grab, light, ...p }: RingProps & Pick<ScrollPagerProps, 'loop' | 'light'>) {
+  return Platform.OS === 'web' && p.loop !== false ? <Ring {...p} grab={grab} /> : <ScrollPager {...p} light={light} />;
+}
+
+type ScrollPagerProps = Omit<RingProps, 'grab'> & {
+  loop?: boolean;
+  /** lagane stranice (tekst): slažu se brzo jedna za drugom, bez dugog čekanja na mirovanje */
+  light?: boolean;
+};
+/**
+ * Listanje samog preglednika (Akademija), a izvan weba i kategorije u krug: tada su na krajevima kopije prve i zadnje
+ * stranice, a kad se stane na kopiju, tiho se skoči na pravu. Dodir prelazi ravno na odabranu stranicu.
+ */
+function ScrollPager({ width, index, onIndex, pages, pos, loop = true, eager = true, light = false }: ScrollPagerProps) {
   const n = pages.length;
   const off = loop ? 1 : 0; // u krugu su na krajevima kopije prve i zadnje stranice
   const ref = useRef<ScrollViewInstance>(null);

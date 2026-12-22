@@ -1,5 +1,5 @@
-// Povlačenje prstom lijevo-desno (web): prelazak između kartica i kategorija analize.
-// Elementi koji se sami vodoravno pomiču (predlošci, čaše, stranice kategorija), polja za upis i prozori
+// Povlačenje prstom lijevo-desno (web): prelazak između kartica i „natrag” sa stranice (kategorije analize vodi Ring.tsx).
+// Elementi koji se sami vodoravno pomiču (predlošci, čaše, stranice lekcija), polja za upis i prozori
 // ne pokreću gestu. Rub zaslona prepušta se pregledniku (na iPhoneu je to „natrag”).
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
@@ -25,7 +25,7 @@ export function edgeSwipe(dx: number) {
   handlers.forEach((h) => h({ dx, dy: 0, x0: width - EDGE - 1, width }));
 }
 
-/** Najbliži element koji se sam vodoravno pomiče (popis predložaka, čaša, stranice kategorija). */
+/** Najbliži element koji se sam vodoravno pomiče (popis predložaka, čaša, stranice lekcija). */
 export function horizontalScroller(target: EventTarget | null): HTMLElement | null {
   for (let el = target as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
     const ox = getComputedStyle(el).overflowX;
@@ -46,8 +46,16 @@ function blocksSwipe(el: HTMLElement | null): boolean {
   return !!field && typeof document !== 'undefined' && document.activeElement === field;
 }
 
+/** Koliko px prst mora prijeći da se zna ide li vodoravno ili okomito. */
+export const SLOP = 8;
+
+// Dodiri koje je preuzeo krug kategorija (Ring): ostala povlačenja (natrag, kartice, rub zaslona) ih ne računaju.
+const claimed = new WeakSet<Event>();
+export const claimTouch = (start: Event) => void claimed.add(start);
+export const touchClaimed = (start: Event) => claimed.has(start);
+
 /** Dodir je počeo na nečemu što ima svoje vodoravno pomicanje ili upis – gesta se ne računa. */
-function ownsGesture(target: EventTarget | null): boolean {
+export function ownsGesture(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || !el.closest) return false;
   if (blocksSwipe(el)) return true;
@@ -56,7 +64,7 @@ function ownsGesture(target: EventTarget | null): boolean {
 
 /**
  * Prati povlačenje prstom; `onSwipe` dobije pomak kad je pokret jasno vodoravan (≥ 70 px, brz).
- * Na vodoravnom popisu (npr. stranice kategorija) gesta pripada popisu, osim kad je popis već na kraju
+ * Na vodoravnom popisu (npr. stranice lekcija) gesta pripada popisu, osim kad je popis već na kraju
  * u smjeru prsta – tada se nastavlja ovdje (npr. natrag ili „magnet”).
  * Handler se čita iz reference, pa se ne mora pamtiti.
  */
@@ -82,7 +90,7 @@ export function useSwipe(onSwipe: (s: Swipe) => void) {
       const p = e.touches[0];
       const el = e.target as HTMLElement | null;
       // (dodir uz desni rub koji je preuzela aplikacija javlja se zasebno, jednom – vidi edgeSwipe)
-      const blocked = blocksSwipe(el) || (rightEdgeOwned && p.clientX > window.innerWidth - EDGE);
+      const blocked = touchClaimed(e) || blocksSwipe(el) || (rightEdgeOwned && p.clientX > window.innerWidth - EDGE);
       const owner = blocked ? null : horizontalScroller(el);
       start = { x: p.clientX, y: p.clientY, t: Date.now(), skip: blocked, owner, sl: owner ? owner.scrollLeft : 0 };
     };
@@ -154,7 +162,7 @@ export function useDrag(drag: Drag) {
       s = null;
       if (e.touches.length !== 1) return;
       const p = e.touches[0];
-      if ((ownsGesture(e.target) && !fn.current.edge?.(p.clientX)) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
+      if (touchClaimed(e) || (ownsGesture(e.target) && !fn.current.edge?.(p.clientX)) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
       s = { x: p.clientX, y: p.clientY, lock: 0, lx: p.clientX, lt: performance.now(), vx: 0 };
     };
     const move = (e: TouchEvent) => {
