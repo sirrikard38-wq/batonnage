@@ -204,7 +204,7 @@ export function FitLine({ text, size = 12, min = 5, w = 400, color, center = tru
   const fs = natural > room && room > 0 ? Math.max(min, Math.floor(((size * room) / natural) * 10) / 10) : size;
   return (
     <View onLayout={(e) => setAvail(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
-      <Text numberOfLines={1} style={[body(w), { fontSize: fs, lineHeight: Math.round(fs * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, NOWRAP, style]}>
+      <Text oneLine style={[body(w), { fontSize: fs, lineHeight: Math.round(fs * 1.45), color: tint(pal, color), textAlign: center ? 'center' : undefined }, style]}>
         {text}
       </Text>
     </View>

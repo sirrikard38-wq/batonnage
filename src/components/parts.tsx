@@ -36,14 +36,14 @@ export function GlassPicker({ value, onPick, lang, title, placeholder, width }: 
         {sel ? (
           <Text
             key={sel.id}
-            numberOfLines={1}
+            oneLine
             onLayout={(e) => setTw({ id: sel.id, w: e.nativeEvent.layout.width })}
             style={[body(600), { position: 'absolute', left, top: 2, maxWidth: rowW, fontSize: 12.5, opacity: textW ? 1 : 0, color: pal.wine ? pal.text : C.text2 }]}
           >
             {sel.name[lang]}
           </Text>
         ) : (
-          <Text numberOfLines={1} style={[body(600), { top: 2, fontSize: 12, textAlign: 'center', color: pal.muted }]}>{placeholder}</Text>
+          <Text oneLine style={[body(600), { top: 2, fontSize: 12, textAlign: 'center', color: pal.muted }]}>{placeholder}</Text>
         )}
       </View>
       <View style={{ width: rowW, flexDirection: 'row' }}>

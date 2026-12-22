@@ -160,7 +160,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
             style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: inset, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
           >
             <Text
-              numberOfLines={1}
+              oneLine
               style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? SEL : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'right center' : 'left center' } as object) : null, EASE]}
             >
               {text}
