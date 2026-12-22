@@ -132,6 +132,8 @@ aplikaciju (napravljeno, `5b5447e`).
 | `5d12e4f` | **Analiza – novo prelijevanje** (prototip „Prelijevanje suzama”, nova inačica): kapi izravno iz tekućine, sloj i suze tek nakon stvarnog njihanja, suze ishlape, greben curi i rasteže se, trag blijedi od početka, novi niz suza tek kad je prethodni nestao barem 60 % (`bg/kapi.ts`) |
 | `078b6de` | **Veličina slova 0–35 %** (po 5, zadano 10): kotačići (mjesto za vrijednost najviše ~38 % širine, natpisi se po potrebi smanje), razine na stranici vina (`useLevelFit`), u Podrumu prekidač Javno/Privatno ispod teksta uz velika slova na uskom zaslonu |
 | `c5a818c` | Akademija: traka s nazivima lekcija (`LessonTabs`) pri listanju više se ne slaže iznova u svakoj sličici – pomiče se samo meta kapljice i redak naziva, kapljica je zaseban dio |
+| `d7ba713` | Pozadina vina (nova/otvorena analiza, stranica vina): svjetlo iz kuta odabrane kategorije ispod crte vrha 20 % slabije i 20 % uže (`BACK_DUSK`, `BACK_DUSK_REACH`); svjetlo (vrh i pozadina) prati listanje glatko – kritično prigušena opruga `LIGHT_W` (~95 % za ~1 s), pa ne titra; čaša i riječi i dalje prate prst |
+| `e4326e7` | **Sitne upute** (`Hint` u `ui.tsx`): svjetlija slova (#B8A7B3) na tamnoj zaobljenoj pločici 50 % prozirnoj, bez ruba – grupe aroma, „više odgovora”, uputa uz kotačić, ocjena, Javno/Privatno, „Jeste li mislili”, tjedni bodovi; najtamnija slova (`C.dim`: ukloni sliku, izvor podataka, potpis fotografije) svjetlija. Izbor iz prijedloga „Uputa – svjetlina i okvir” |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
