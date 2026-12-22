@@ -10,8 +10,8 @@ type Scan = {
 };
 export const useScan = create<Scan>()(() => ({ on: false, photo: null, step: 'check' }));
 
-/** Kraće od ovoga prozor bi samo bljesnuo. */
-const MIN_SHOWN = 900;
+/** Prozor stoji najmanje jednu cijelu grozdovu točku (10 s, components/bg/grozd), i kad je čitanje brže. */
+const MIN_SHOWN = 10000;
 let shownAt = 0;
 let busy = false;
 /** Kamera / galerija je otvorena ili se fotografija obrađuje (tada se ne prelazi na novu verziju aplikacije). */
@@ -24,8 +24,10 @@ export function openScan() {
   shownAt = Date.now();
   useScan.setState({ on: true, photo: null, step: 'check' });
 }
+/** Pričekaj da se grozdova točka odigra do kraja – ono što slijedi (analiza, poruka) ne smije početi skriveno iza prozora. */
+export const scanShown = () => new Promise<void>((done) => (useScan.getState().on ? setTimeout(done, Math.max(0, MIN_SHOWN - (Date.now() - shownAt))) : done()));
 /** Prozor se gasi tek kad je ispod njega spremno ono što slijedi (analiza, stranica vina, poruka). */
 export function closeScan() {
   if (!useScan.getState().on) return;
-  setTimeout(() => useScan.setState({ on: false }), Math.max(120, MIN_SHOWN - (Date.now() - shownAt)));
+  setTimeout(() => useScan.setState({ on: false }), 120);
 }

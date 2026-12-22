@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import { isWineLabel, LabelInfo, readLabel } from '../logic/labelRead';
 import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
 import { uid } from '../logic/types';
-import { closeScan, openScan, setScanBusy, useScan } from './scan';
+import { closeScan, openScan, scanShown, setScanBusy, useScan } from './scan';
 
 const PREFIX = 'batonnage-photo:';
 const MAX_SIDE = 1000;
@@ -238,6 +238,7 @@ export async function scanLabel(source: 'camera' | 'library'): Promise<ScanResul
   } catch {
     return { error: 'failed' };
   } finally {
+    await scanShown();
     setScanBusy(false);
     closeScan();
   }
