@@ -42,6 +42,21 @@ const BACK_MIN = 0.4;
 /** Pozadina se počne pojavljivati kad je ispod crte vrha otkriven ovaj dio zaslona, i dođe do BACK_MIN na još REVEAL_SPAN. */
 const REVEAL_FROM = 0.325;
 const REVEAL_SPAN = 0.15;
+/** Svjetlo iz kuta odabrane kategorije u pozadini (ispod crte vrha, kad se lista dolje): jačina i doseg (polumjer kao
+ *  dio veće strane zaslona). 22. 12.: 20 % slabije i 20 % uže (više prema kutu) nego prije (0,6 i 1,16). */
+const BACK_DUSK = 0.6 * 0.8;
+const BACK_DUSK_REACH = 1.16 * 0.8;
+/** Svjetlo (suton u vrhu i u pozadini) ne prati listanje u svakoj sličici nego glatko, s oko sekundu duljim prijelazom
+ *  (22. 12.: pri listanju dolje je „titralo”): kritično prigušena opruga, ~95 % puta za ~1 s. */
+const LIGHT_W = 4.8;
+/** Korak kritično prigušene opruge prema `to` (točno za svaki dt, bez prebačaja); vraća [položaj, brzina]. */
+function follow(x: number, v: number, to: number, dt: number): [number, number] {
+  if (!(dt > 0)) return [to, 0];
+  const y0 = x - to;
+  const c = v + LIGHT_W * y0;
+  const e = Math.exp(-LIGHT_W * dt);
+  return [to + (y0 + c * dt) * e, (v - LIGHT_W * c * dt) * e];
+}
 // bijeli sjaj oko posude (px) i razlučivost njegove slike
 const AURA = 30;
 const AURA_K = 2;
@@ -145,6 +160,11 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let back = stage?.current ? 0 : 1;
   // koliko je listanje već odnijelo čašu s vrha (0–1): po tome se pojavljuju riječi u kutovima i svjetlo kategorije u pozadini
   let backK = stage?.current ? 0 : 1;
+  // svjetlo koje glatko prati back / backK (−1 = još nije postavljeno: prva sličica ga postavi bez prijelaza)
+  let lightBack = -1;
+  let lightBackV = 0;
+  let lightK = -1;
+  let lightKV = 0;
   let catShown = 0;
   let catKnown = false;
   let measureIn = 0;
@@ -188,8 +208,8 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     g.fillRect(0, 0, w, h);
   };
   /** Suton: svjetlo u boji vina iz kuta odabrane kategorije (Vidno gore lijevo, pa u krug do Zaključno dolje lijevo);
-   *  `top` je vrh pozornice na zaslonu (putuje sa stranicom). */
-  const dusk = (g: CanvasRenderingContext2D, top: number, height: number, k: number) => {
+   *  `top` je vrh pozornice na zaslonu (putuje sa stranicom); `reach` = polumjer svjetla kao dio veće strane. */
+  const dusk = (g: CanvasRenderingContext2D, top: number, height: number, k: number, reach = 1.16) => {
     const bot = top + height;
     const C4: [number, number][] = [[0, top], [w, top], [w, bot], [0, bot]];
     const f = ((catShown % 4) + 4) % 4;
@@ -199,7 +219,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     const p1 = C4[(i0 + 1) % 4];
     const cx = p0[0] + (p1[0] - p0[0]) * u;
     const cy = p0[1] + (p1[1] - p0[1]) * u;
-    const R = Math.max(w, height) * 1.16;
+    const R = Math.max(w, height) * reach;
     const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
     gr.addColorStop(0, css(col, 0.736 * k));
     gr.addColorStop(0.55, css(col, 0.24 * k));
@@ -573,7 +593,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, light: { back: lightBack, k: lightK, backK }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
@@ -655,21 +675,30 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       } else backK = sg ? 0 : 1;
       back = wantBack;
       if (back < 0.002) back = 0;
+      if (lightBack < 0) {
+        lightBack = back;
+        lightK = backK;
+      } else {
+        [lightBack, lightBackV] = follow(lightBack, lightBackV, back, dt);
+        [lightK, lightKV] = follow(lightK, lightKV, backK, dt);
+      }
+      const lBack = Math.max(0, Math.min(1, lightBack));
+      const lK = Math.max(0, Math.min(1, lightK));
       // sjaj podloge iza čaše koja se vidi
       const sgx = w / 2;
       const sgy = st && st.known ? stageTop + st.height / 2 : fy0 + (S0 * (sh.rimY + sh.bowlY)) / 2;
       const bgy = fy0 + (S0 * (sh.rimY + sh.bowlY)) / 2;
       base(g, sgx, sgy + (bgy - sgy) * back);
-      if (st && st.known) dusk(g, stageTop, st.height, appear * (0.45 + 0.55 * (1 - back)));
+      if (st && st.known) dusk(g, stageTop, st.height, appear * (0.45 + 0.55 * (1 - lBack)));
       // i u pozadini zasvijetli četvrtina na strani odabrane kategorije (tamnije nego u vrhu), kad vrh ode sa zaslona
       // (samo ispod crte vrha – vidi pozadinsku čašu niže)
       const lineY = st && st.known ? Math.max(0, stageTop + st.height) : 0;
-      if (st && backK > 0.002) {
+      if (st && lK > 0.002) {
         g.save();
         g.beginPath();
         g.rect(0, lineY, w, h - lineY);
         g.clip();
-        dusk(g, 0, h, 0.6 * backK);
+        dusk(g, 0, h, BACK_DUSK * lK, BACK_DUSK_REACH);
         g.restore();
       }
       // pokret: nagib, ubrzanje mobitela i povremena sama vrtnja (gusto vino se zavrti malo teže)
