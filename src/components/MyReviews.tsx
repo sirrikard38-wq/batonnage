@@ -6,6 +6,7 @@ import { EdgeScroll } from './EdgeScroll';
 import { ITEM_BY_KEY, Lang, optionLabel, PRICES, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { Key, useT } from '../i18n';
+import { dateLabel } from '../logic/date';
 import type { Review, Wine } from '../logic/types';
 import { allWines, useApp } from '../store';
 import { useK } from '../textScale';
@@ -225,6 +226,8 @@ const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: 
       <Text style={[body(700), { fontSize: 11, color: tone.ink }]}>{r.public ? t('public') : t('private')}</Text>
     </Pressable>
   );
+  // datum recenzije: zasebno u donjem desnom kutu kartice, uvijek u jednom retku
+  const date = <T size={11} color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>{dateLabel(r.updatedAt, lang)}</T>;
   return (
       <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
         <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -235,11 +238,22 @@ const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: 
           <TitleRow text={`${w.name} ${r.year}`} size={19}>
             <RatingTag value={r.rating} />
           </TitleRow>
-          <T size={12} color={C.muted}>{[w.producer, country(w), new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')].filter(Boolean).join(' · ')}</T>
+          <T size={12} color={C.muted}>{[w.producer, country(w)].filter(Boolean).join(' · ')}</T>
           {sum ? <T size={12} color={tone.text} numberOfLines={1}>{sum}</T> : null}
-          {stacked ? toggle : null}
+          {stacked ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
+              {toggle}
+              {date}
+            </View>
+          ) : null}
         </View>
-        {stacked ? null : toggle}
+        {/* gore Javno / Privatno, dolje desno datum recenzije */}
+        {stacked ? null : (
+          <View style={{ alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
+            {toggle}
+            {date}
+          </View>
+        )}
       </TapRow>
   );
 });

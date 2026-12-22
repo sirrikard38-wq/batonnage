@@ -4,6 +4,7 @@ import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from '../../components/Txt';
 import { EdgeScroll } from '../../components/EdgeScroll';
 import { BatonScroll } from '../../components/BatonScroll';
+import { dateLabel } from '../../logic/date';
 import { openPage, pageBack } from '../../logic/nav';
 import { PageBackground } from '../../components/LiveBackground';
 import { lookFromReviews } from '../../logic/wineLook';
@@ -221,7 +222,7 @@ export default function WinePage() {
           <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: C.panel }}>
             {r.photo ? <PhotoThumb id={r.photo} width={30} height={40} radius={6} /> : <MiniGlass shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(wine.type)} colour={wineColour(wine.type, (r.values.boja || [])[0])} level={0.7} width={22} height={36} ink={pFar.text} />}
             <View style={{ flex: 1 }}>
-              <T size={14} w={700}>{r.year} · {new Date(r.updatedAt).toLocaleDateString(lang === 'hr' ? 'hr-HR' : 'en-GB')}</T>
+              <T size={14} w={700}>{r.year} · {dateLabel(r.updatedAt, lang)}</T>
               {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
             </View>
             <T size={12} color={pFar.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('edit')}</T>
