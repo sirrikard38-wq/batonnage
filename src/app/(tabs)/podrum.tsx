@@ -10,7 +10,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useGold, useLines, usePal, usePlain } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useGold, useLines, usePal, usePlain } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
 import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
 import { TextSizeSlider } from '../../components/TextSizeSlider';
@@ -51,6 +51,11 @@ function CellarTab() {
   // boja teme: naglasna boja aplikacije (zadano zlatna), u bojama vrsta vina
   const accent = useApp((s) => s.accent);
   const setAccent = useApp((s) => s.setAccent);
+  const sparkling = useApp((s) => s.sparkling);
+  const setSparkling = useApp((s) => s.setSparkling);
+  const wineType = (id: string) => WINE_TYPES.find((x) => x.id === id)?.[lang] || id;
+  // (boje su uvijek u jednom retku, da se Pjenušavo ispod njih ne pomiješa s bojom)
+  const accentFit = useChipFit(ACCENT_IDS.map(wineType), width - 40);
   const gold = useGold();
   // pristup pokretu (nagib mobitela pomiče pozadine): zadano uključen; pri isključivanju kratko objašnjenje
   const motionOn = useApp((s) => s.tiltPref !== false);
@@ -143,15 +148,17 @@ function CellarTab() {
             <Chip small label={t('themeFull')} accessibilityLabel={`${t('theme')}: ${t('themeFull')}`} on={!plain} onPress={() => setPlain(false)} />
           </Row>
         </View>
-        {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama vina */}
+        {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama
+            vina. Ispod boja, u svojem retku: Pjenušavo – dodatak bilo kojoj boji, dodir ga upali ili ugasi */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('accent')}</H>
-          <Row gap={8} wrap center>
+          <Row gap={accentFit.gap} wrap center>
             {ACCENT_IDS.map((id) => {
-              const name = WINE_TYPES.find((x) => x.id === id)?.[lang] || id;
-              return <Chip key={id} small dot={ACCENTS[id]} label={name} accessibilityLabel={`${t('accent')}: ${name}`} on={accent === id} onPress={() => setAccent(id)} />;
+              const name = wineType(id);
+              return <Chip key={id} small fit={accentFit} dot={ACCENTS[id]} label={name} accessibilityLabel={`${t('accent')}: ${name}`} on={accent === id} onPress={() => setAccent(id)} />;
             })}
           </Row>
+          <Chip small label={wineType('pjenusavo')} accessibilityLabel={`${t('accent')}: ${wineType('pjenusavo')}`} on={sparkling} onPress={() => setSparkling(!sparkling)} />
         </View>
         {/* obrub: boja obruba elemenata (odgovori, polja, okviri) – bijela ili crna */}
         <View style={{ alignItems: 'center', gap: 8 }}>

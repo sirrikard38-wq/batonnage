@@ -172,6 +172,24 @@ export function useLevelFit(labels: string[], room: number, extra: number[], siz
   return { size: fs, equal: false };
 }
 
+/** Mjere malih gumba koji zajedno stoje u jednom retku (vidi useChipFit). */
+export type ChipFit = { pad: number; gap: number; size: number };
+/**
+ * Mali gumbi s točkom (izbor boje teme) uvijek u jednom retku širokom `room` px: kad s uobičajenim razmacima ne stanu
+ * (velika slova, uzak zaslon), stisnu se razmaci, a tek ako ni to nije dosta, i slova.
+ */
+export function useChipFit(labels: string[], room: number): ChipFit {
+  const fonts = useFontsTick();
+  const n = labels.length;
+  const text = labels.reduce((a, l) => a + Math.ceil(lineWidth(l, 12, 700, fonts)), 0);
+  // (svaki gumb osim natpisa: rub 2 × 1, točka 10 i razmak iza nje 6)
+  const free = room - n * 18;
+  if (text + n * 22 + (n - 1) * 8 <= free) return { pad: 11, gap: 8, size: 12 };
+  const left = free - (n - 1) * 6;
+  const pad = Math.max(6, Math.min(11, Math.floor((left - text) / (2 * n))));
+  return { pad, gap: 6, size: Math.min(12, Math.floor((120 * (left - 2 * n * pad)) / text) / 10) };
+}
+
 /**
  * Tekst koji uvijek stane u jedan redak (npr. navod izvora podataka): ako je dulji od mjesta – zbog duljeg teksta
  * (drugi izvor, drugi jezik) ili užeg zaslona – slova se smanje točno koliko treba, nikad ne prelazi u drugi redak.
@@ -470,6 +488,8 @@ type ChipProps = {
   expanded?: boolean;
   /** Dug natpis (npr. naziv vina iz baze) ide u više redaka – gumb nikad nije širi od mjesta u kojem stoji. */
   wrap?: boolean;
+  /** Mjere za gumbe koji zajedno moraju stati u jedan redak (useChipFit). */
+  fit?: ChipFit;
 };
 
 // Web: širinu gumba drži nevidljivi podebljani natpis iz CSS-a (odabir ne mijenja veličinu gumba ni pomiče redak),
@@ -505,8 +525,9 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded, wrap }: ChipProps) {
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded, wrap, fit }: ChipProps) {
   const pal = usePal();
+  const fs = fit ? fit.size : small ? 12 : 14;
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
   const lit = !!on;
   const k = useLit(lit, 500);
@@ -541,7 +562,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
   useLayoutEffect(() => {
     // mjerenje rasporeda prije iscrtavanja (ispuna mora odmah biti točne veličine)
     if (WEB && needs) measure();
-  }, [needs, label, small, fonts, measure]);
+  }, [needs, label, small, fonts, fs, fit?.pad, measure]);
   if (WEB) ensureChipCss();
   return (
     <Pressable
@@ -572,7 +593,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
-        paddingHorizontal: small ? 11 : 12,
+        paddingHorizontal: fit ? fit.pad : small ? 11 : 12,
         ...(wrap ? { maxWidth: '100%' as const, paddingVertical: 6 } : null),
         borderRadius: 999,
         borderWidth: 1,
@@ -593,12 +614,12 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {WEB ? (
-        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
+        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
       ) : (
         // širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak
         <View>
-          <Text style={[body(700), { fontSize: small ? 12 : 14, opacity: 0 }, wrap ? null : NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
-          <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: small ? 12 : 14, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
+          <Text style={[body(700), { fontSize: fs, opacity: 0 }, wrap ? null : NOWRAP]} accessibilityElementsHidden importantForAccessibility="no" aria-hidden>{label}</Text>
+          <Text style={[body(lit ? 700 : 500), { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
         </View>
       )}
     </Pressable>

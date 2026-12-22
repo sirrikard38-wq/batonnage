@@ -301,6 +301,9 @@ type AppState = {
   /** Boja teme: naglasna boja aplikacije, nazvana po vrsti vina (zadano bijelo = zlatna). */
   accent: AccentId;
   setAccent: (a: AccentId) => void;
+  /** Pjenušavo: mjehurići u odabranim ispunama, uz bilo koju boju teme (zadano ugašeno). */
+  sparkling: boolean;
+  setSparkling: (on: boolean) => void;
   /** Veličina slova: povećanje u % (0, 5, 10, 15, 20; zadano 10). Sprema se i NE poništava pri novom pokretanju. */
   textScale: TextScale;
   setTextScale: (p: TextScale) => void;
@@ -644,6 +647,8 @@ export const useApp = create<AppState>()(
       setOutline: (outline) => set({ outline }),
       accent: 'bijelo',
       setAccent: (accent) => set({ accent }),
+      sparkling: false,
+      setSparkling: (sparkling) => set({ sparkling }),
       textScale: DEFAULT_TEXT_SCALE,
       setTextScale: (p) => set({ textScale: cleanTextScale(p) }),
       podrumView: initialPodrumView,
@@ -676,7 +681,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: 'batonnage-v1',
-      version: 6,
+      version: 7,
       migrate: (state, from) => {
         let s = state;
         if (from < 1) s = migrateGroups(s);
@@ -687,6 +692,8 @@ export const useApp = create<AppState>()(
         if (from < 5 && s && typeof s === 'object') s = { ...(s as object), traziPlain: true };
         // (stari zapisi tražilice iz vremena kad se nije pazilo na oblik kreću prazni; od verzije 6 se sprema i čisti)
         if (from < 6 && s && typeof s === 'object') s = { ...(s as object), search: initialSearch };
+        // Pjenušavo više nije boja, nego dodatak bilo kojoj boji: tko ga je imao, ima najbližu boju i mjehuriće
+        if (from < 7 && s && (s as { accent?: string }).accent === 'pjenusavo') s = { ...(s as object), accent: 'bijelo', sparkling: true };
         return s as AppState;
       },
       // neispravan spremljeni zapis ne smije srušiti aplikaciju pri svakom otvaranju (vidi clean.ts)
@@ -695,7 +702,7 @@ export const useApp = create<AppState>()(
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
       // (tražilica i sortiranje/filtri Podruma se NE spremaju: dok je aplikacija otvorena ostaju, a pri novom
       // pokretanju kreću od početka – vlasnik, 21. 12.; vrijeme učenja se sprema)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, sparkling: s.sparkling, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
     }
   )
 );

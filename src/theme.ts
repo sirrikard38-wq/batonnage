@@ -101,10 +101,11 @@ export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted
  * Boja teme (postavka „Boja teme”): naglasna boja aplikacije izvan otvorenog vina – ispune odabranog, obrubi u
  * boji, ikone, tekućine. Zovu se kao vrste vina i u njihovim su bojama; zadana je dosadašnja zlatna (bijelo).
  * Sve su dovoljno svijetle da se čitaju i kao slova na tamnoj podlozi i kao ispuna s tamnim slovima.
+ * Pjenušavo nije boja nego dodatak bilo kojoj od njih (postavka `sparkling`, components/pjena.tsx).
  */
-export type AccentId = 'bijelo' | 'rose' | 'crno' | 'pjenusavo' | 'desertno';
-export const ACCENT_IDS: AccentId[] = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
-export const ACCENTS: Record<AccentId, string> = { bijelo: C.gold, rose: '#F4A090', crno: '#DB5670', pjenusavo: '#EFE2A4', desertno: '#E0903A' };
+export type AccentId = 'bijelo' | 'rose' | 'crno' | 'desertno';
+export const ACCENT_IDS: AccentId[] = ['bijelo', 'rose', 'crno', 'desertno'];
+export const ACCENTS: Record<AccentId, string> = { bijelo: C.gold, rose: '#F4A090', crno: '#DB5670', desertno: '#E0903A' };
 const accentPals = new Map<string, Palette>();
 /** Paleta izvan vina u zadanoj boji teme. */
 export function accentPalette(id: AccentId): Palette {

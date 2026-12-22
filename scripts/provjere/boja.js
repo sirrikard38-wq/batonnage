@@ -1,4 +1,4 @@
-// Postavke: redoslijed redova, „Boja teme” (5 boja po vrstama vina), „Pristup pokretu” Da/Ne + upozorenje sa sličicom
+// Postavke: redoslijed redova, „Boja teme” (4 boje po vrstama vina; prekidač Pjenušavo ispod njih provjerava pjenusavo.js), „Pristup pokretu” Da/Ne + upozorenje sa sličicom
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
@@ -22,7 +22,7 @@ const { chromium, devices } = require('playwright');
     return { accent: st.accent, skolaBorder: sk ? getComputedStyle(sk).borderTopColor : null, tabText };
   });
   console.log('početno:', JSON.stringify(await colours()));
-  for (const [id, name] of [['rose', 'Rosé'], ['crno', 'Crno'], ['pjenusavo', 'Pjenušavo'], ['desertno', 'Desertno'], ['bijelo', 'Bijelo']]) {
+  for (const [id, name] of [['rose', 'Rosé'], ['crno', 'Crno'], ['desertno', 'Desertno'], ['bijelo', 'Bijelo']]) {
     await click('Boja teme: ' + name); await p.waitForTimeout(1300);
     console.log(name + ':', JSON.stringify(await colours()));
     const el = p.locator('[role=button][aria-label="Boja teme: Rosé"]').first(); await el.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250);

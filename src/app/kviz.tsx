@@ -12,13 +12,13 @@ import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useStudyClock } from '../logic/study';
 import { useApp } from '../store';
-import { ACCENTS, AccentId, body, C } from '../theme';
+import { ACCENTS, body, C } from '../theme';
 import { useK } from '../textScale';
 
 // Svako od pet pitanja ima svoju boju – boje vrsta vina (kao u „Boji teme”), poredane tako da su susjedne različite.
 // Točno i netočno uvijek nose i znak (✓ / ✗), da se crvenkasta boja pitanja ne zamijeni s crvenom za pogrešan odgovor.
-const Q_ORDER: AccentId[] = ['bijelo', 'rose', 'pjenusavo', 'crno', 'desertno'];
-const qColour = (k: number) => ACCENTS[Q_ORDER[k % Q_ORDER.length]];
+const Q_COLOURS = [ACCENTS.bijelo, ACCENTS.rose, '#EFE2A4' /* pjenušavo */, ACCENTS.crno, ACCENTS.desertno];
+const qColour = (k: number) => Q_COLOURS[k % Q_COLOURS.length];
 
 /** Dnevni kviz: 5 pitanja iz Škole vina; nakon odgovora točan odgovor i razlog. */
 export default function Kviz() {

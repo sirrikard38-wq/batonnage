@@ -1,6 +1,6 @@
-// „Pjenušava” tema (Boja teme = pjenušavo): u odabranim ispunama (Chip, polje, značke, razine) povremeno se
-// diže sitan mjehurić (21. 12.: 50 % više i 70 % češće), a svaki ima 10 % šanse da izleti iz ispune malo iznad
-// okvira (~0,5–0,8 cm) i pukne.
+// „Pjenušavo” (postavka `sparkling`, uz bilo koju boju teme): u odabranim ispunama (Chip, polje, značke, razine)
+// povremeno se diže sitan mjehurić (21. 12.: 50 % više i 70 % češće), a svaki ima 10 % šanse da izleti iz ispune malo
+// iznad okvira (~0,5–0,8 cm) i pukne.
 // Samo web: jedan zajednički tajmer (250 ms, bez rAF-a i bez React osvježavanja) rađa mjehuriće u ispunama koje
 // su na zaslonu (IntersectionObserver) i nisu pod LiquidPause; sam pomak rade CSS/WAAPI animacije
 // (transform, opacity). Izletnik se crta u fiksnom sloju iznad aplikacije (ništa ga ne reže). Nativno: ništa.
@@ -188,7 +188,7 @@ if (process.env.EXPO_PUBLIC_STRESS === '1' && Platform.OS === 'web' && typeof wi
 
 /** Mjehurići u odabranoj ispuni w × h (crta se na istom mjestu kao tekuća ispuna, iza natpisa). */
 export function Foam({ w, h, colour }: { w: number; h: number; colour: string }) {
-  const on = useApp((s) => s.accent === 'pjenusavo') && Platform.OS === 'web' && w > 0 && h >= 10;
+  const on = useApp((s) => s.sparkling) && Platform.OS === 'web' && w > 0 && h >= 10;
   const paused = useContext(LiquidPause);
   const ref = useRef<unknown>(null);
   useEffect(() => {
