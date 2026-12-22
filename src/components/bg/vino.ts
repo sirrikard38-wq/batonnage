@@ -21,7 +21,7 @@
 // Iza čaše je tamna podloga s blagim sjajem u boji vina.
 import type { WineType } from '../../data/form';
 import type { Stage } from '../../logic/stage';
-import { readAccel, readFullRoll, readFullRollRaw, readRollRate } from '../../logic/tilt';
+import { readAccel, readFullRoll, readFullRollRaw, readRollRate, tiltWorks } from '../../logic/tilt';
 import type { WineLook } from '../../logic/wineLook';
 import { HEAD_FAMILY } from '../../theme';
 import { getK } from '../../textScale';
@@ -144,7 +144,6 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let bCount = L0.bubbles?.count ?? 0.45;
   let bSize = L0.bubbles?.size ?? 0.45;
   let bKeep = L0.bubbles?.persist ?? 0.45;
-  let thickSeen = L0.thick;
   // mjehurići (pjenušac): nizovi na dnu posude, svaki niz pušta mjehuriće dok je „upaljen”
   const chains = Array.from({ length: CHAINS }, (_, i) => ({ fx: (((i * 0.618) % 1) * 2 - 1) * 0.72, fy: Math.random(), acc: Math.random(), ph: Math.random(), rate: 0.85 + Math.random() * 0.3 }));
   const bubbles: { x: number; y: number; age: number; life: number; r0: number; r: number; ph: number }[] = [];
@@ -154,10 +153,11 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   const foamB = Array.from({ length: FOAM_B }, () => ({ u: Math.random(), v: Math.random(), r: 0.7 + Math.random() * 1.5 }));
   // kratkotrajna pjena: otočići koji nastaju i nestaju
   const isles = Array.from({ length: 6 }, (_, i) => ({ c: 0.08 + 0.168 * i + (Math.random() - 0.5) * 0.06, per: 2.6 + Math.random() * 2, ph: i / 6 + Math.random() * 0.1, w: 0.1 + Math.random() * 0.06 }));
-  // sama vrtnja: svakih 11–16 s lagano zavrti čašu ~2,4 s (i na dodir čaše)
-  let nextSwirl = 3 + Math.random() * 3;
+  // vrtnja: vino se vrti samo od pokreta mobitela. Sama vrtnja (~2,4 s) postoji jedino kad aplikacija pokret ne prati
+  // (isključen, nije dopušten ili senzora nema) – od jedne do druge prođe nasumičnih 11–25 s
+  const pause = () => 11 + Math.random() * 14;
+  let nextSwirl = pause();
   let swirlT = -1;
-  let swirlsSeen = stage?.current?.get().swirls ?? 0;
   // vrh: čaša se pokaže tek kad se zna gdje je vrh (glatko), pa nikad ne skoči s krivog mjesta
   let appear = stage?.current ? 0 : 1;
   let back = stage?.current ? 0 : 1;
@@ -657,11 +657,6 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         setLevel(wine, level);
       }
       setTears(wine, L.tears);
-      // nova gustoća: čaša se zavrti, da se vidi kako vino teče
-      if (Math.abs(L.thick - thickSeen) > 0.01) {
-        thickSeen = L.thick;
-        if (dt > 0 && swirlT < 0) swirlT = 0;
-      }
       // vrh stranice: gdje je (ponovno se izmjeri svakih pola sekunde – nešto iznad njega se možda učitalo),
       // koja je kategorija i koliko je stranica odlistana
       const sg = stage?.current;
@@ -688,10 +683,6 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         const gTop = stageTop + box.fy + sh.rimY * box.S - AURA;
         const gBot = stageTop + box.fy + FOOT * box.S;
         stageOn = gBot > 0 && gTop < h;
-        if (st.swirls !== swirlsSeen) {
-          swirlsSeen = st.swirls;
-          if (swirlT < 0) swirlT = 0;
-        }
       } else if (!sg) appear = 1;
       // pozadinska čaša (i cijeli taj dio pozadine s riječima kategorija): na vrhu stranice je ne vidi se nimalo; tek kad
       // listanje prema gore otkrije ispod crte vrha barem trećinu zaslona (30–35 %), krene od 0 do 40 % vidljivosti, a
@@ -739,14 +730,19 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         dusk(g, 0, h, BACK_DUSK * lK, BACK_DUSK_REACH);
         g.restore();
       }
-      // pokret: nagib, ubrzanje mobitela i povremena sama vrtnja (gusto vino se zavrti malo teže)
+      // pokret: nagib i ubrzanje mobitela; bez njih povremena sama vrtnja (gusto vino se zavrti malo teže)
       const acc = readAccel();
       let ax = acc.x;
       let az = acc.z;
-      nextSwirl -= dt;
-      // (testna verzija: provjera smije isključiti samu vrtnju – da se vidi što ostane samo od nagiba ili mirovanja)
-      if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined' && (window as unknown as { __noSwirl?: boolean }).__noSwirl) nextSwirl = 5;
-      if (nextSwirl <= 0 && swirlT < 0) swirlT = 0;
+      if (tiltWorks()) {
+        // (odbrojavanje ne teče: kad se pokret isključi, do prve vrtnje opet prođe cijela stanka)
+        if (nextSwirl < 11) nextSwirl = pause();
+      } else if ((nextSwirl -= dt) <= 0) {
+        swirlT = 0;
+        nextSwirl = pause();
+        // (testna verzija: provjera čita kad se vino samo zavrtjelo)
+        if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as { __vrtnje?: number[] }).__vrtnje?.push(performance.now());
+      }
       if (swirlT >= 0) {
         swirlT += dt;
         const env = Math.sin(Math.min(1, swirlT / 2.4) * Math.PI);
@@ -754,10 +750,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         const amp = lerp(3, 2, thick);
         ax += amp * env * Math.cos(om * swirlT);
         az += amp * env * Math.sin(om * swirlT);
-        if (swirlT > 2.4) {
-          swirlT = -1;
-          nextSwirl = 11 + Math.random() * 5;
-        }
+        if (swirlT > 2.4) swirlT = -1;
       }
       const roll = (readFullRoll() * Math.PI) / 180;
       const raw = (readFullRollRaw() * Math.PI) / 180;

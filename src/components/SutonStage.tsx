@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from './Txt';
-import { useT } from '../i18n';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { SEL, WORD } from '../logic/stage';
@@ -13,7 +12,8 @@ import { lineFitSize, useFontsTick, usePalAt } from './ui';
 // u samom vrhu (crta je bg/vino.ts, isto vino kao u pozadini): putuje sa stranicom, a kad vrh ode sa zaslona, čaša
 // se tiho prebaci u pozadinu. Četiri kategorije su u kutovima: Vidno gore lijevo, Mirisno gore
 // desno, Okusno dolje desno, Zaključno dolje lijevo (u krug, kao nekad na kotaču). Dodir na riječ odabire
-// kategoriju; odabrana je bijela i malo veća, a iz njezina kuta dolazi svjetlo u boji vina. Dodir čaše je zavrti.
+// kategoriju; odabrana je bijela i malo veća, a iz njezina kuta dolazi svjetlo u boji vina. Vino u čaši vrti se samo na
+// pokret mobitela (kad ga aplikacija ne prati, samo svakih 11–25 s – vidi bg/vino.ts); dodir ga ne vrti.
 // Vodoravno povlačenje po vrhu lista kategorije u krug, kao i po stranicama ispod njega (to vodi Ring – `grab`); riječi
 // pritom stoje, a svjetlo i istaknuta riječ prate prst.
 // U analizi ispod svake riječi tanka crta pokazuje koliko je te kategorije ispunjeno.
@@ -46,7 +46,6 @@ type Props = {
 };
 
 export function SutonStage({ stage, labels, active, onPick, pos, dots, progress }: Props) {
-  const { t } = useT();
   const pal = usePalAt(0);
   const W = Math.min(useWindowDimensions().width, MAX_W);
   const box = useRef<React.ComponentRef<typeof View>>(null);
@@ -144,8 +143,6 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   const common = Math.min(...labels.map((l, i) => size(l + (dots && dots[i] ? ' •' : ''))));
   return (
     <View ref={box} style={{ height: STAGE_H }}>
-      {/* dodir čaše (sredina vrha) je zavrti */}
-      <Pressable onPress={() => stage.swirl()} accessibilityRole="button" accessibilityLabel={t('swirlGlass')} style={{ position: 'absolute', left: '34%', right: '34%', top: 24, bottom: 24 }} />
       {labels.map((l, i) => {
         const on = shown === i;
         const text = l + (dots && dots[i] ? ' •' : '');

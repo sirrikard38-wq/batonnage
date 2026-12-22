@@ -48,6 +48,11 @@ export function explainTilt(on: boolean) {
   explain = on;
   if (!on) setProblem(null);
 }
+/**
+ * Prati li aplikacija stvarno pokret mobitela: „Pristup pokretu” je uključen, a senzor je javio podatke. Nije kad je
+ * postavka isključena, kad dopuštenje nije dano ili kad uređaj senzora nema.
+ */
+export const tiltWorks = () => listening && (orientAt > 0 || motionAt > 0);
 /** Je li nagib već dopušten (nema više što pitati). */
 export const tiltGranted = () => granted;
 function setProblem(p: TiltProblem) {

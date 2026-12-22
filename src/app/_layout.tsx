@@ -267,7 +267,7 @@ function TiltNotice() {
  * Taj dodir NE radi ništa drugo dok je pitanje na ekranu: ono što je dodirnuto (gumb, vino, kartica) odradi se
  * tek kad je pitanje zatvoreno – pitanje i otvaranje stranice tako se nikad ne događaju istodobno.
  * Ako iPhone odbije, postavka prijeđe na „Ne” (bez poruke). Dok je isključen, ništa se ne pita, senzori se
- * ne slušaju i pozadine miruju.
+ * ne slušaju i pozadine ne prate mobitel (vino na vrhu otvorene analize tada se povremeno zavrti samo).
  */
 let replaying = false;
 function replayTap(target: Element | null, x: number, y: number) {

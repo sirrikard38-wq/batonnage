@@ -17,8 +17,6 @@ export type StageInfo = {
   labels: string[];
   /** Zna li se već gdje je vrh (prije prvog mjerenja čaša se ne crta na krivom mjestu). */
   known: boolean;
-  /** Raste pri svakom dodiru čaše (čaša se tada zavrti). */
-  swirls: number;
   /** Platno u samom vrhu (putuje sa stranicom): na njemu je bijela čaša dok je vrh na zaslonu. */
   canvas: HTMLCanvasElement | null;
   /** Gustoća piksela tog platna. */
@@ -32,7 +30,6 @@ export type Stage = {
   setLabels: (l: string[]) => void;
   setBox: (top: number, height: number) => void;
   setScroll: (y: number) => void;
-  swirl: () => void;
   setCanvas: (cv: HTMLCanvasElement | null, dpr?: number) => void;
   /** Vrh stranice se zna izmjeriti sam (položaj se može promijeniti kad se nešto iznad njega učita). */
   setMeasure: (f: (() => void) | null) => void;
@@ -40,7 +37,7 @@ export type Stage = {
 };
 
 export function makeStage(): Stage {
-  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, labels: [], known: false, swirls: 0, canvas: null, dpr: 1 };
+  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, labels: [], known: false, canvas: null, dpr: 1 };
   let measure: (() => void) | null = null;
   return {
     get: () => s,
@@ -60,9 +57,6 @@ export function makeStage(): Stage {
     },
     setScroll: (y) => {
       s.scroll = y;
-    },
-    swirl: () => {
-      s.swirls++;
     },
     setCanvas: (cv, dpr = 1) => {
       s.canvas = cv;

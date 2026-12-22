@@ -183,7 +183,7 @@ function CellarTab() {
           <H size={20}>{t('textSize')}</H>
           <TextSizeSlider />
         </View>
-        {/* pristup pokretu: Da = pozadine prate nagib mobitela (bez ikakvog upita aplikacije), Ne = pozadine miruju */}
+        {/* pristup pokretu: Da = pozadine prate nagib mobitela (bez ikakvog upita aplikacije), Ne = ne prate ga */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('motion')}</H>
           <Row gap={8} wrap center>
