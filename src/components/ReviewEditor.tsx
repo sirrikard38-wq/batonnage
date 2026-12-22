@@ -980,7 +980,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         active={cat}
         onPick={setCat}
         pos={pos}
-        progress={perCat.map((p) => (p.n ? p.done / p.n : 0))}
+        progress={perCat}
       />
 
       <View style={{ borderTopWidth: 1, borderColor: C.line }}>

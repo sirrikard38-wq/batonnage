@@ -4,8 +4,9 @@ import { Text } from './Txt';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { SEL, WORD } from '../logic/stage';
-import { C, head, MAX_W } from '../theme';
+import { head, MAX_W } from '../theme';
 import type { PosChannel } from './parts';
+import { ProgressGrapes } from './ProgressGrapes';
 import { lineFitSize, useFontsTick, usePalAt } from './ui';
 
 // „Suton” – vrh otvorenog vina (stranica vina, analiza): umjesto kotača s čašom, središte je velika čaša na platnu
@@ -16,7 +17,7 @@ import { lineFitSize, useFontsTick, usePalAt } from './ui';
 // pokret mobitela (kad ga aplikacija ne prati, samo svakih 11–25 s – vidi bg/vino.ts); dodir ga ne vrti.
 // Vodoravno povlačenje po vrhu lista kategorije u krug, kao i po stranicama ispod njega (to vodi Ring – `grab`); riječi
 // pritom stoje, a svjetlo i istaknuta riječ prate prst.
-// U analizi ispod svake riječi tanka crta pokazuje koliko je te kategorije ispunjeno.
+// U analizi uz svaku riječ stoji grozd (ProgressGrapes): bobica za svaku podkategoriju, ispunjene u boji vina.
 
 /** Visina vrha: u njega stane cijela čaša (rub, posuda, stalak i stopa). */
 export const STAGE_H = 280;
@@ -30,6 +31,8 @@ const SPOT = [
   { bottom: 0, left: 0 },
 ] as const;
 const LEFT = [true, false, false, true];
+// na koju stranu ide grozd: prema rubu zaslona, dalje od čaše
+const SIDE = [-1, 1, 1, -1] as const;
 const EASE = WEB ? ({ transitionProperty: 'color, transform', transitionDuration: '500ms', transitionTimingFunction: 'ease' } as object) : null;
 
 type Props = {
@@ -41,8 +44,8 @@ type Props = {
   pos?: PosChannel;
   /** Točka uz kategoriju (npr. u njoj je uključen kriterij tražilice). */
   dots?: boolean[];
-  /** Ispunjenost svake kategorije 0–1 (analiza): tanka crta ispod riječi. */
-  progress?: number[];
+  /** Ispunjenost svake kategorije (analiza): grozd uz riječ, bobica za svaku podkategoriju. */
+  progress?: { done: number; n: number }[];
 };
 
 export function SutonStage({ stage, labels, active, onPick, pos, dots, progress }: Props) {
@@ -146,7 +149,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
       {labels.map((l, i) => {
         const on = shown === i;
         const text = l + (dots && dots[i] ? ' •' : '');
-        const p = progress ? Math.max(0, Math.min(1, progress[i] || 0)) : null;
+        const p = progress?.[i];
         return (
           <Pressable
             key={i}
@@ -156,17 +159,20 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
             accessibilityState={{ selected: active === i }}
             style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: inset, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
           >
-            <Text
-              oneLine
-              style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? SEL : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'right center' : 'left center' } as object) : null, EASE]}
-            >
-              {text}
-            </Text>
-            {p !== null ? (
-              <View style={{ alignSelf: 'stretch', height: 2, borderRadius: 1, marginTop: 5, backgroundColor: C.line2, overflow: 'hidden' }}>
-                <View style={{ height: 2, width: `${Math.round(p * 100)}%`, backgroundColor: pal.sel }} />
-              </View>
-            ) : null}
+            {/* (mjesto grozda ne mijenja mjesto riječi: gore visi ispod nje, a dolje stoji iznad – ispod je rub vrha) */}
+            <View style={{ alignItems: 'center', marginBottom: p ? 7 : 0 }}>
+              <Text
+                oneLine
+                style={[head, { fontSize: common, color: on ? '#FFFFFF' : pal.muted, transform: [{ scale: on ? SEL : 1 }] }, WEB ? ({ transformOrigin: LEFT[i] ? 'right center' : 'left center' } as object) : null, EASE]}
+              >
+                {text}
+              </Text>
+              {p ? (
+                <View style={[{ position: 'absolute' }, i < 2 ? { top: '100%', marginTop: 5 } : { bottom: '100%', marginBottom: 3 }]}>
+                  <ProgressGrapes n={p.n} done={p.done} color={pal.sel} seed={i + 1} side={SIDE[i]} up={i > 1} />
+                </View>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
