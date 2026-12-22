@@ -50,6 +50,14 @@
 - "It stutters" is not always a low frame rate: also record the path of the moving element frame by frame (does it jump,
   or go back and forth?). After changes to `LessonTabs`, `Pager` or `PosChannel` run `scripts/provjere/traka.js`,
   once in Chromium and once with `webkit` (the iPhone's engine; scroll snapping differs and hides bugs in Chromium).
+  After changes to `Ring`, `swipe.ts` or `edgeBack.ts` run `scripts/provjere/krug.js` (1, 2, 3; also `webkit`): real
+  touches in quick succession. Moving pages from a script does not show what a finger landing mid-glide does.
+
+## Only what was asked (owner, 22 Dec 2026 – second complaint)
+- Never add behaviour, motion or decoration the owner did not ask for. (Glasses that touched, 20 Dec: „pa kad sam to
+  reko?”; glasses that turned over, 22 Dec: „kada sam rekao da se čaše u analizi vrte?”)
+- If a prototype contains an idea of your own, name it as yours and ask about it before it goes into the app. Approving
+  a prototype as a whole is not approval of a detail he was never told about.
 
 ## Complexity
 - Simple (variable, typo, small function, config): main agent alone, no subagents.

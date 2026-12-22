@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 19. 12. 2026.
+Zadnje ažuriranje: 22. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -138,23 +138,26 @@ aplikaciju (napravljeno, `5b5447e`).
 | `45e0bcf` | Podrum: datum recenzije zasebno u donjem desnom kutu kartice; **datumi su uvijek u jednom retku** (pravilo vlasnika) – prikaz samo preko `logic/date.ts` (`dateLabel`, nerazdvojni razmaci) |
 | `f8d30c4` | **Ikonica ocjene: grozd** umjesto „Ø” (`RatingTag` u `ui.tsx`; izbor iz prijedloga „Ikonica ocjene – 10 prijedloga”) – pet bobica = pet bodova, zadnja se puni odozdo do decimala; raste s „Veličinom slova”. **Otvoreno (čeka izbor vlasnika):** novi način ocjenjivanja na kraju analize umjesto `RatingShifter` – artefakt „Ocjena vina – 10 načina” (točenje, kupaža, moštomjer, vrtnja čaše, suze, čep, kapaljka, pečat, pjenušac, tastevin; ocjena 0,00–5,00). Vlasnik je lajkao kupažu, moštomjer, čep i pečat → artefakt „Ocjena vina – drugi krug” (ta četiri + slojevi, tri bačve, refraktometar, preša, medalja, žig na bačvi); srca se spremaju u bazu artefakta (`srca/popis`) |
 | `5d4444d` | **Ništa ne iskače:** zamućeni rub nizova (predlošci u Traži, sortiranje u Podrumu, magla na dnu Analize) više se ne gasi dok kartice klize, pa je na dolasku već tu; prva izmjerena jačina stoji odmah, rub iza kojeg nema ničega se ne računa (`data-off`). Povratak (←) sa stranice vina, iz Akademije i kviza: blijedi cijeli gornji zaslon s podlogom, pa se živi prethodni zaslon vidi kroz njega (prije se vidjela prazna podloga, pa je prethodni zaslon iskočio). Nova provjera `scripts/provjere/iskakanje.js` |
-| 2adb912 | **Dodir na daleku lekciju ili suprotnu kategoriju:** stranice više ne preskaču usred zaslona. Prije se na tren vidjela stranica uz traženu, pa tek onda tražena; dva brza dodira znala su skočiti na krivu. Sada tražena dođe odmah do trenutne (`beside` u `Pager`, pomiče se samo sadržaj, „magnetna” mjesta ostaju) i klizne se jedan korak. Klizanje koje preglednik prekine samo se nastavi; drugi dodir čeka da prvo klizanje stane. Vrijedi za Akademiju, analizu i stranicu vina. `traka.js` to provjerava u Chromiumu i WebKitu |
-| (ovaj) | **Analiza, dvije čaše:** pola-pola, nasumično pri svakom otvaranju aplikacije – vino se stvori gore i kapa dolje, ili se stvori dolje i kapa **uvis** u gornju čašu (vlasnik: „50 % šansa dolje, 50 % gore, nasumično” i „Kapa prema gore”). |
+| `2adb912` | **Dodir na daleku lekciju ili suprotnu kategoriju:** stranice više ne preskaču usred zaslona. Prije se na tren vidjela stranica uz traženu, pa tek onda tražena; dva brza dodira znala su skočiti na krivu. Sada tražena dođe odmah do trenutne (`beside` u `Pager`, pomiče se samo sadržaj, „magnetna” mjesta ostaju) i klizne se jedan korak. Klizanje koje preglednik prekine samo se nastavi; drugi dodir čeka da prvo klizanje stane. Vrijedi za Akademiju, analizu i stranicu vina. `traka.js` to provjerava u Chromiumu i WebKitu |
+| `ab28a91` | **Postavke, Pjenušavo:** više nije boja teme nego prekidač ispod boja, u svojem retku – mjehuriće dodaje bilo kojoj boji (vlasnik: „pjenušavo može biti i crno i bijelo i desertno”). Četiri boje su uvijek u jednom retku (`useChipFit`: prvo se stisnu razmaci, pa slova). Tko je imao staru boju Pjenušavo, dobije Bijelo + Pjenušavo (spremište, verzija 7) |
+| `4b70760` | **Analiza, dvije čaše: ne okreću se.** Okretanje para za 180° na kraju prelijevanja bilo je moj dodatak iz prototipa koji vlasnik nije tražio („kada sam rekao da se čaše u analizi vrte?”). Sada čaše stoje; kad je jedna prazna, a druga puna, vino 5 s miruje pa kapa natrag u suprotnom smjeru. Provjera `case.js` |
+| `e9a50b5` | **Kategorije u pravom krugu** (analiza i stranica vina): `Ring.tsx` umjesto preglednikova listanja s kopijama na krajevima, koje je na prijelazu Zaključno ↔ Vidno zapinjalo i uspijevalo tek iz 2.–3. pokušaja. Svako povlačenje je točno jedna kategorija, u oba smjera, i kad sljedeće krene prije nego što se prethodno smiri; lista se s bilo kojeg mjesta otvorene analize. Štap za listanje više ne kasni sličicu za visinom. Provjera `krug.js` |
+| `21eea9d` | **Analiza, dvije čaše:** pola-pola, nasumično pri svakom otvaranju aplikacije – vino se stvori gore i kapa dolje, ili se stvori dolje i kapa **uvis** u gornju čašu (vlasnik: „50 % šansa dolje, 50 % gore, nasumično” i „Kapa prema gore”). |
 | `f79c47d` | **Akademija, gornja traka lekcija:** nakon svakog povlačenja traka se na tren vratila na staru lekciju pa opet naprijed (red naziva 97 px u jednoj sličici – uvedeno u c5a818c), a na dodir skočila naprijed pa natrag. Sada kapljica i red naziva idu uvijek ravno prema cilju, red klizi na opruzi; kapljica i tamna slova crtaju se na platnu (bez Reacta u sličici). Štap za listanje (`BatonScroll`) na webu se pomiče izravno na elementu. Nova provjera `traka.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
 - **Stog:** Expo SDK 58, React Native Web, expo-router (`Stack` + kartice `(tabs)`), zustand s `persist`
-  (ključ `batonnage-v1`, verzija 6). Sve tri kartice ostaju složene; traka kartica i povlačenje su u
+  (ključ `batonnage-v1`, verzija 7). Sve tri kartice ostaju složene; traka kartica i povlačenje su u
   `src/app/(tabs)/_layout.tsx`.
 - **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
-  (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `pjenusavo`, `desertno`),
+  (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `desertno`), `sparkling` (Pjenušavo, uz bilo koju boju),
   `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Podrum: `podrumView` (sortiranje, filteri, Javno/Privatno)
   i tražilica (`search`) žive dok je aplikacija otvorena, ali se ne spremaju: pri novom pokretanju kreću od početka
   (vlasnik, 21. 12.). `studySeconds` (vrijeme učenja) se sprema.
 - **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
-  **Pjenušavo:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
+  **Pjenušavo** (`sparkling`, prekidač uz bilo koju boju)**:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
   mjehurići (`components/pjena.tsx`, `Foam`): jedan tajmer 250 ms, samo ispune na zaslonu i izvan `LiquidPause`, pomak
   rade WAAPI animacije; ~1 u 1,5–3 s po ispuni. Svaki ~500. rođeni (razmak ≥300, zatim p = 1/200) izleti iz ispune
   ~38 px iznad u fiksnom sloju na `document.body` i pukne. Reduced motion: ništa. Nativno: ništa.
@@ -162,13 +165,20 @@ aplikaciju (napravljeno, `5b5447e`).
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).
-- **Listač stranica (`Pager` u `components/parts.tsx`):** stranica koja uđe u kadar a nije složena složi se
-  odmah (`ensure`); `light` = lagane stranice se sve slože ubrzo nakon otvaranja (Škola); dodir na udaljenu
-  kategoriju tiho stane uz nju pa klizne jedan korak. Visina: okvir koji se lista (ScrollView s „magnetnim”
-  listanjem, CSS scroll-snap) na webu je visok kao najviša izmjerena stranica i **ne smije mijenjati veličinu dok se
-  lista** (na iPhoneu to remeti listanje – 21. 12.); razmjernu visinu (prema stvarnom položaju, `liveH`) dobiva
-  omotač s `overflow: hidden` oko njega, izravno na elementu. Dok je prst na zaslonu (praćeno na razini prozora),
-  stranica se ne lijepi sama za najbližu.
+- **Kategorije u krugu (`components/Ring.tsx`, zove ga `Pager` kad nije `loop={false}`):** četiri stranice na svojim mjestima
+  u krugu, bez kopija i skokova; pomiču se izravno na elementima (`translate3d`), bez Reacta u sličici. Prst ih vuče 1 : 1,
+  brz potez (> 0,25 px/ms) je točno jedna kategorija – i kad prethodni još klizi – a polagan prelazi od trećine širine.
+  Nakon puštanja klizi opruga kao gotova putanja (Web Animations, `fill: 'backwards'`), koja se u svakom trenutku smije
+  uhvatiti. `grab` = po čemu se još lista: `'page'` (cijela otvorena analiza) ili ref na dio (vrh stranice vina). Dodire koje
+  preuzme javi preko `claimTouch`, pa ih „natrag”, kartice i rub zaslona ne računaju; lijevih 30 px ostaje „natrag”.
+  Dodir na naziv ide kroz `PosChannel.go` – jedan korak, i do suprotne kategorije. Visina okvira je u svakoj sličici razmjerna
+  položaju između dviju stranica.
+- **Listač stranica (`ScrollPager` u `components/parts.tsx`; Akademija i izvan weba):** stranica koja uđe u kadar a nije
+  složena složi se odmah (`ensure`); `light` = lagane stranice se sve slože ubrzo nakon otvaranja; dodir na udaljenu lekciju
+  tiho stane uz nju pa klizne jedan korak. Okvir koji se lista (ScrollView s „magnetnim” listanjem, CSS scroll-snap) na webu je
+  visok kao najviša izmjerena stranica i **ne smije mijenjati veličinu dok se lista** (na iPhoneu to remeti listanje –
+  21. 12.); razmjernu visinu (prema stvarnom položaju, `liveH`) dobiva omotač s `overflow: hidden` oko njega, izravno na
+  elementu. Dok je prst na zaslonu (praćeno na razini prozora), stranica se ne lijepi sama za najbližu.
 - **Kviz:** `src/logic/quiz.ts`. Do kviz-dana 17. 12. 2026. stari raspored; od 18. 12. (`SWITCH`) sva pitanja
   idu u jednom stalnom krugu (`cycle()`), pet na dan, svaka vrsta ravnomjerno raspoređena. Dan kviza počinje u
   podne. Pitanja: 70 ručno pisanih, pitanja iz Škole (`data/svijet.ts`) i pitanja iz baze činjenica
@@ -201,9 +211,8 @@ aplikaciju (napravljeno, `5b5447e`).
   Prijelaz u pozadinu (nova verzija): tamna čaša ide 0 → 1 vezano uz listanje, bez zaglađivanja – počne kad vino
   (dno posude bijele čaše) ode s vrha zaslona, gotova je kad ode cijela čaša (put najmanje 60 px); natrag obrnuto.
   Uz nju se u njezinim kutovima crtaju blijede riječi kategorija (`stage.labels`, DM Serif Display, samo ukras;
-  odabrana jasnija i u svjetlu vina, prati `catShown`). Povlačenje po vrhu (≥ 40 px, |dx| > 1,5·|dy|, ne s rubova
-  30 px; vrh je `data-noswipe` dok traje dodir): zdesna ulijevo = sljedeća kategorija u krug, slijeva udesno =
-  prethodna; riječi stoje, svjetlo klizi.
+  odabrana jasnija i u svjetlu vina, prati `catShown`). Povlačenje po vrhu vodi `Ring` (isto kao po stranicama): zdesna
+  ulijevo = sljedeća kategorija u krug, slijeva udesno = prethodna; riječi stoje, svjetlo klizi.
 - **Vinske suze (`bg/wine.ts`, od 21. 12. model iz odobrenog prototipa „Vinske suze – prototip”,
   `docs/proposals/vinske-suze-prototip.html`):** smočena stijenka po stupcima (`top[]`, najviša razina do koje je vino
   stvarno došlo), sloj se polako povlači prema vinu; za crtanje je rub zaglađen (`smoothTop`: rupe i krajevi do stijenki
@@ -230,13 +239,14 @@ aplikaciju (napravljeno, `5b5447e`).
   raste na luku, ljepljivo klizi prema rubu i ostavlja nogu (trag = njezin put). Put prati zaobljenje čaše (meridijan:
   isti udio poluširine na svakoj visini, uz malo vijuganja), stijenka je granica. Na usni ruba 60 % kapi visi pa se
   rastegne u gumenu nit koja pukne (ostatak se trzne natrag), 40 % kratko visi i kapne; pad je ubrzan, u blagom luku
-  prema sredini, unutar otvora donje čaše; udar je krug na površini, ponekad sitni pljusak. Kad se gornja isprazni i
-  nema kapi u zraku, cijeli par se okrene za 180° (1,8 s, u sredini 0,58×; platno je zato `CARD_PAD` = 40 px šire
-  s obje strane), uloge se zamijene (`hourglass` zamijeni `wine` objekte čaša) i sve kreće ispočetka. Gornja čaša
-  ima `Wine.noWall` (suze vodi `kapi.ts`, prema rubu), donja zadržava mokru stijenku iz `wine.ts`. Vino je 3D
-  (`wine3d`, u okrenutoj čaši bez elipse plohe), uz stalno lagano njihanje (±4°) da sloj stalno nastaje; nagib i pokret
-  mobitela i dalje djeluju (`stepWine`). Testna gradnja: `window.__kapi()` (gore, okret, kapi s fazama i `hw`, `geo`,
-  `ms`, `uvis`), `__kapiBrzina` (ubrzani sat; zadana brzina se ne mijenja) i `__kapiSmjer` = 'uvis' | 'dolje' prije
+  prema sredini, unutar otvora donje čaše; udar je krug na površini, ponekad sitni pljusak. **Čaše se nikad ne okreću** (vlasnik, 22. 12.). Kad se
+  izvorna isprazni i nema kapi u zraku, vino `REST` = 5 s miruje, pa krene natrag u suprotnom smjeru (`turnBack`): `kapi.ts`
+  zamijeni `wine` objekte i u istom trenutku `rise`; par je simetričan, pa se na zaslonu ništa ne promijeni. Zadnji ostatak
+  vina, mjehurići i mokra stijenka (`Wine.wallA`) dotad izblijede. Izvorna čaša
+  ima `Wine.noWall` (suze vodi `kapi.ts`, prema rubu), druga zadržava mokru stijenku iz `wine.ts`. Vino je 3D
+  (`wine3d`, u čaši naopako bez elipse plohe), uz stalno lagano njihanje (±4°) da sloj stalno nastaje; nagib i pokret
+  mobitela i dalje djeluju (`stepWine`). Testna gradnja: `window.__kapi()` (gore, miruje, smjena, kapi s fazama i `hw`,
+  `geo`, `ms`, `uvis`), `__kapiBrzina` (ubrzani sat; zadana brzina se ne mijenja) i `__kapiSmjer` = 'uvis' | 'dolje' prije
   pokretanja (zadani smjer).
 - **Vino u čaši (`components/bg/wine.ts`):** `stepWine` – nagib površine prati gravitaciju (opruga), a vodoravno
   ubrzanje mobitela (`readAccel()` u `logic/tilt.ts`, iz `DeviceMotionEvent.acceleration`; iPhone ima obrnute
@@ -316,6 +326,9 @@ za ispis svih pitanja).
 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json /tmp/snimke
 ```
 
+- **Krug kategorija (obavezno nakon svake izmjene `Ring.tsx`, `swipe.ts`, `edgeBack.ts` ili `SutonStage`):** `node scripts/provjere/krug.js <port> <1|2|3> [webkit] [sporo] [ispis]` (1 = nizovi povlačenja u analizi, 2 = posebni slučajevi i ono što krug ne smije pokvariti, 3 = stranica vina; ~45 s svaki, mogu usporedno) – pravi dodiri s kratkim razmacima: svako povlačenje mora biti točno jedna kategorija, bez skoka, rupe i vraćanja, a visina razmjerna položaju. Provjera koja stranice pomiče programski ne vidi greške koje nastanu kad novi dodir stigne usred klizanja (22. 12.).
+- **Par čaša na Analizi (obavezno nakon izmjene `bg/kapi.ts`, `glassCardScene`):** `node scripts/provjere/case.js <port> [mapa]` – dva ubrzana kruga u oba početna smjera: čaše se ne pomaknu ni piksel, vino miruje 5 s, smjer se izmjenjuje, ništa ne skoči.
+- **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
 
