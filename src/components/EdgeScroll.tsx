@@ -39,11 +39,19 @@ export function edgeLevel(dist: number): number {
   return Math.round(k * k * (3 - 2 * k) * 20) / 20;
 }
 
+/** Jačina ruba izravno na elementu (web), bez ponovnog slaganja – za niz koji se pomiče u svakoj sličici. */
+export function paintEdge(el: HTMLElement | null, level: number) {
+  if (!el) return;
+  el.style.opacity = String(level);
+  if (level) el.removeAttribute('data-off');
+  else el.setAttribute('data-off', '1');
+}
+
 /**
  * Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun; undefined = još nije izmjereno).
  * Prva poznata jačina stoji odmah, bez prijelaza (zamućenje je tu prije nego što se niz vidi). Dodire propušta.
  */
-export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r' | 'b'; level: number | undefined; width?: number; /** promjena bez prijelaza */ instant?: boolean }) {
+export function EdgeBlur({ side, level, width = 52, instant, elRef }: { side: 'l' | 'r' | 'b'; level: number | undefined; width?: number; /** promjena bez prijelaza */ instant?: boolean; /** element ruba (web), za izravnu promjenu jačine – `paintEdge` */ elRef?: (el: HTMLElement | null) => void }) {
   if (WEB) ensureCss();
   const known = level !== undefined;
   const [first, setFirst] = useState(true);
@@ -54,7 +62,7 @@ export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r'
   }, [known, first]);
   // 'b': donji rub okomitog popisa (ispod ima još sadržaja) – `width` je tada visina
   const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0 };
-  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant || first ? '1' : undefined, off: level ? undefined : '1' } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level || 0 }} />;
+  return <View ref={elRef as never} pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant || first ? '1' : undefined, off: level ? undefined : '1' } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level || 0 }} />;
 }
 
 /**

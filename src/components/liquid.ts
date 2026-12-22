@@ -49,8 +49,26 @@ export function blob(L: number, R: number, top: number, bot: number, t: number, 
 // pozadine), radi samo dok ga netko treba
 const subs = new Set<(t: number) => void>();
 let stopClock: (() => void) | null = null;
+// vlastito vrijeme (s): dok su tekućine zadržane stoji, pa nastave točno odakle su stale, bez skoka oblika
+let clock = 0;
+let seen = 0;
+let heldUntil = 0;
+let rate = 1;
 function tick(now: number) {
-  subs.forEach((f) => f(now / 1000));
+  const dt = seen ? Math.min(0.2, (now - seen) / 1000) : 0;
+  seen = now;
+  if (now < heldUntil) {
+    rate = 0;
+    return;
+  }
+  // nakon listanja se lagano ponovno razgibaju (~0,5 s), ne trgnu se
+  rate = Math.min(1, rate + dt * 2);
+  clock += dt * rate;
+  subs.forEach((f) => f(clock));
+}
+/** Dok se stranice listaju, sitne tekućine na gumbima i crtežima miruju – mobitel tada radi samo listanje. */
+export function holdLiquids(ms: number) {
+  if (typeof performance !== 'undefined') heldUntil = Math.max(heldUntil, performance.now() + ms);
 }
 
 /** Skriveni dio aplikacije (npr. popis vina ispod otvorene analize): tekućine u njemu miruju. */
@@ -58,7 +76,7 @@ export const LiquidPause = createContext(false);
 
 /** Vrijeme (s) za lagano njihanje; dok je `on` false (ili je dio skriven) ne troši ništa. */
 export function useLiquidClock(on: boolean): number {
-  const [t, setT] = useState(0);
+  const [t, setT] = useState(() => clock);
   const paused = useContext(LiquidPause);
   const run = on && !paused;
   useEffect(() => {

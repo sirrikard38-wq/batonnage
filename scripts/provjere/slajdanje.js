@@ -6,16 +6,19 @@
 // sekunde) pa dovršetak, prijelaz preko kraja kruga (zadnja → prva). Izlaz s kodom 1 ako ijedan ne valja.
 // (Stranice imaju „magnetno” listanje – scroll-snap: programski pomak bi se odmah zalijepio za stranicu, zato se, kao
 // pod prstom, lijepljenje za vrijeme dodira isključi, a dovršetak nakon puštanja odigra sam.)
-// Pokretanje (STRESS gradnja poslužena na /batonnage/): NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js [port]
+// Pokretanje (STRESS gradnja poslužena na /batonnage/): NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js [port] [zaslon 1–4]
+// (bez zaslona ide sve, oko 6 minuta; po zaslonima – svaki u svojem procesu – oko minute i pol)
 const { chromium, devices } = require('playwright');
 const PORT = process.argv[2] || '8767';
+const ONLY = +(process.argv[3] || 0);
 const BASE = `http://localhost:${PORT}/batonnage`;
 
 // u stranici: oponašanje prsta i bilježenje svake sličice
 const IN_PAGE = () => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const pager = () => [...document.querySelectorAll('div')].find((d) => { const s = getComputedStyle(d); return (s.overflowX === 'auto' || s.overflowX === 'scroll') && d.scrollWidth > d.clientWidth * 2.5 && d.offsetParent !== null && d.clientWidth > 200; });
-  const stick = () => [...document.querySelectorAll('div')].find((d) => d.style.position === 'absolute' && d.style.right === '3px' && d.offsetParent !== null);
+  // (štap baš one stranice u kojoj se lista – popis ispod nje ima svoj)
+  const stick = () => { const pg = pager(); return [...document.querySelectorAll('div')].find((d) => d.style.position === 'absolute' && d.style.right === '3px' && d.offsetParent !== null && (!pg || d.parentElement.contains(pg))); };
   // (sh: visine svih mjesta – stranica – u okviru, da se zna kolika bi visina okvira trebala biti na položaju x)
   // štap (BatonScroll): gdje je i koliki je, i gdje bi po stanju stranice morao biti (vidi BatonScroll.tsx:
   // duljina = vh²/ch u granicama 44 … vh − 16, mjesto = 8 + pomak/(ch − vh) × (vh − 16 − duljina))
@@ -29,7 +32,9 @@ const IN_PAGE = () => {
     const track = Math.max(0, vh - 16 - len);
     const top = 8 + Math.max(0, Math.min(1, sc.scrollTop / Math.max(1, ch - vh))) * track;
     const r = st.getBoundingClientRect();
-    return { s: r.height, st: r.top - wrap.getBoundingClientRect().top, el: len, et: top };
+    // (štap su tri dijela – glava, drška i lopatica – pa je duljina do dna najnižeg)
+    const bottom = Math.max(r.bottom, ...[...st.children].map((c) => c.getBoundingClientRect().bottom));
+    return { s: bottom - r.top, st: r.top - wrap.getBoundingClientRect().top, el: len, et: top };
   };
   const vscroll = () => { const st = stick(); return st && st.parentElement ? st.parentElement.children[0] : null; };
   // (h = visina omotača koji obrezuje stranice – ona prati prst; fh = visina samog okvira koji se lista – ne smije se
@@ -180,7 +185,7 @@ function judge(name, r, { light, wrapCat }) {
   // (Prava gesta preko CDP-a – Input.synthesizeScrollGesture, dodir – u Chromiumu bez zaslona ne lista stranice ni
   // stare inačice, pa nije mjerodavna; zato se prst oponaša u stranici, a provjerava se i da okvir koji se lista ne
   // mijenja veličinu dok se lista – to je na iPhoneu remetilo listanje, 21. 12.)
-  for (const sc of screens) {
+  for (const sc of ONLY ? screens.slice(ONLY - 1, ONLY) : screens) {
     await sc.open();
     await p.waitForTimeout(7000); // stranice se slože i izmjere
     const has = await p.evaluate(() => !!window.__swipe);
@@ -197,5 +202,5 @@ function judge(name, r, { light, wrapCat }) {
   if (errs.length) bad.push('greške na stranici: ' + errs.slice(0, 3).join(' | '));
   await b.close();
   if (bad.length) { console.log('\nNE VALJA:\n- ' + bad.join('\n- ')); process.exit(1); }
-  console.log('\nListanje je glatko na svim zaslonima.');
+  console.log(ONLY ? `\nListanje je glatko: ${screens[ONLY - 1].name}.` : '\nListanje je glatko na svim zaslonima.');
 })();

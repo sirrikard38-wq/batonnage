@@ -47,6 +47,8 @@
 - Never disable an effect "while sliding" and restore it afterwards: the restore is a pop.
 - After any change to tabs, page transitions, `EdgeScroll`, or anything shown/hidden on arrival, run
   `scripts/provjere/iskakanje.js` (films every arrival and return frame by frame and fails on pops).
+- "It stutters" is not always a low frame rate: also record the path of the moving element frame by frame (does it jump,
+  or go back and forth?). After changes to `LessonTabs`, `Pager` or `PosChannel` run `scripts/provjere/traka.js`.
 
 ## Complexity
 - Simple (variable, typo, small function, config): main agent alone, no subagents.

@@ -8,7 +8,7 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
-import { LiquidPause } from './liquid';
+import { holdLiquids, LiquidPause } from './liquid';
 import { LiquidView, useLit, usePal } from './ui';
 import { useK } from '../textScale';
 
@@ -328,6 +328,7 @@ export function Pager({ width, index, onIndex, pages, pos, loop = true, eager = 
     if (!width) return;
     lastX.current = e.nativeEvent.contentOffset.x;
     moving.current = true;
+    holdLiquids(220);
     const f = lastX.current / width;
     ensure([Math.floor(f + 0.01), Math.ceil(f - 0.01)]);
     liveH(f);
