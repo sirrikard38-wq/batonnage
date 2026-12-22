@@ -281,8 +281,8 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         </View>
       </ScrollView>
       {/* na rubu iza kojeg ima još naziva: zamućenje (isto kao u ostalim nizovima koji se listaju) */}
-      <EdgeBlur side="l" level={edgeLevel(sx)} />
-      <EdgeBlur side="r" level={vw && cw ? edgeLevel(cw - vw - sx) : 0} />
+      <EdgeBlur side="l" level={vw && cw ? edgeLevel(sx) : undefined} />
+      <EdgeBlur side="r" level={vw && cw ? edgeLevel(cw - vw - sx) : undefined} />
     </View>
   );
 }

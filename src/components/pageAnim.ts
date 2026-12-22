@@ -34,11 +34,11 @@ export function animIn(el: HTMLElement | null | undefined, from: Side = 'right')
  * Stranica izlazi: izblijedi i malo se pomakne na tu stranu. Uz `hold` ostane nevidljiva i nakon kraja
  * (dok je navigacija ne makne ili je `animIn` / `clearAnim` ne vrati) – najdulje nešto više od sekunde.
  */
-export function animOut(el: HTMLElement | null | undefined, to: Side = 'left', hold = false, ms = 170) {
+export function animOut(el: HTMLElement | null | undefined, to: Side = 'left', hold = false, ms = 170, easing = OUT) {
   clearAnim(el);
   if (!can(el)) return;
   const dx = to === 'right' ? 24 : -16;
-  const a = el.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${dx}px,0,0)` }], { duration: ms, easing: OUT, fill: hold ? 'forwards' : 'none' });
+  const a = el.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${dx}px,0,0)` }], { duration: ms, easing, fill: hold ? 'forwards' : 'none' });
   a.id = ID;
   if (hold) window.setTimeout(() => a.cancel(), 1300);
 }
@@ -58,14 +58,23 @@ export function setTop(el: HTMLElement | null) {
 export function leaveTop() {
   animOut(top, 'left', true);
 }
+// povratak bez spremnog zaslona ispod (npr. nakon ponovnog učitavanja): ono što se tek otvori mora ući glatko
+let coldBackAt = -1e9;
+export const coldBackJustNow = () => performance.now() - coldBackAt < 1500;
 /** Natrag iz aplikacije (gumb ←, povlačenje): trenutna stranica izblijedi udesno, pa se tek onda ide natrag. */
 export function backFrom(go: () => void) {
   if (!can(top)) return go();
-  // zaslon ispod je već složen i iscrtan: oživi odmah (pozadina, tekućine) i pokaže se kako gornja stranica blijedi
-  const under = wakeUnder();
-  animOut(top, 'right', true, 150);
+  // zaslon ispod je već složen i iscrtan: oživi odmah (pozadina, tekućine) i pokaže se kako gornja stranica blijedi –
+  // zato blijedi cijeli gornji zaslon s podlogom, ne samo njegov sadržaj (22. 12.: ispod se nije vidjelo ništa, pa je
+  // prethodni zaslon na kraju iskočio)
+  const screen = wakeUnder();
+  if (screen) animOut(screen, 'right', true, 240, 'cubic-bezier(.4,0,.3,1)');
+  else {
+    animOut(top, 'right', true, 150);
+    coldBackAt = performance.now();
+  }
   window.setTimeout(() => {
-    if (under) markOwnBack();
+    if (screen) markOwnBack();
     go();
-  }, 130);
+  }, screen ? 225 : 130);
 }

@@ -41,6 +41,13 @@
 8. Work longer than 15 minutes: every ~15 minutes commit and push what is done so far (owner, 21 Dec 2026), so the
    owner can see progress; unfinished work goes behind a safe state (nothing broken pushed).
 
+## Motion rule (owner, 22 Dec 2026 – said several times, never break it)
+- Everything enters and exits smoothly; nothing pops in or out. What belongs to a screen (e.g. the blurred edge of a
+  row that has more items) is already there when the screen arrives – never switched on after the slide ends.
+- Never disable an effect "while sliding" and restore it afterwards: the restore is a pop.
+- After any change to tabs, page transitions, `EdgeScroll`, or anything shown/hidden on arrival, run
+  `scripts/provjere/iskakanje.js` (films every arrival and return frame by frame and fails on pops).
+
 ## Complexity
 - Simple (variable, typo, small function, config): main agent alone, no subagents.
 - Medium (new function, moderate bug, several related files): researcher if needed, main agent implements,

@@ -137,6 +137,7 @@ aplikaciju (napravljeno, `5b5447e`).
 | `1fd53bd` | Pozadina vina: na crti ispod gornje čaše mekani prijelaz (`FEATHER` 30 px ≈ 0,5 cm) umjesto oštrog reza – podloga pojasa snimi se prije pozadine i gradijentom iscrta preko nje (`snapBand`) |
 | `45e0bcf` | Podrum: datum recenzije zasebno u donjem desnom kutu kartice; **datumi su uvijek u jednom retku** (pravilo vlasnika) – prikaz samo preko `logic/date.ts` (`dateLabel`, nerazdvojni razmaci) |
 | `f8d30c4` | **Ikonica ocjene: grozd** umjesto „Ø” (`RatingTag` u `ui.tsx`; izbor iz prijedloga „Ikonica ocjene – 10 prijedloga”) – pet bobica = pet bodova, zadnja se puni odozdo do decimala; raste s „Veličinom slova”. **Otvoreno (čeka izbor vlasnika):** novi način ocjenjivanja na kraju analize umjesto `RatingShifter` – artefakt „Ocjena vina – 10 načina” (točenje, kupaža, moštomjer, vrtnja čaše, suze, čep, kapaljka, pečat, pjenušac, tastevin; ocjena 0,00–5,00) |
+| (ovaj) | **Ništa ne iskače:** zamućeni rub nizova (predlošci u Traži, sortiranje u Podrumu, magla na dnu Analize) više se ne gasi dok kartice klize, pa je na dolasku već tu; prva izmjerena jačina stoji odmah, rub iza kojeg nema ničega se ne računa (`data-off`). Povratak (←) sa stranice vina, iz Akademije i kviza: blijedi cijeli gornji zaslon s podlogom, pa se živi prethodni zaslon vidi kroz njega (prije se vidjela prazna podloga, pa je prethodni zaslon iskočio). Nova provjera `scripts/provjere/iskakanje.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -307,6 +308,8 @@ za ispis svih pitanja).
 ```bash
 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a -s "-screen 0 1024x1000x24" /usr/bin/python3.12 scripts/provjere/webkit.py koraci.json /tmp/snimke
 ```
+
+**Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
 
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Škola: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Provjerava i da okvir koji se lista ne mijenja veličinu dok se lista. Prst se oponaša u stranici (s isključenim scroll-snapom); prava gesta preko CDP-a (`Input.synthesizeScrollGesture`, dodir) u Chromiumu bez zaslona ne lista stranice ni stare inačice, pa nije mjerodavna.
 

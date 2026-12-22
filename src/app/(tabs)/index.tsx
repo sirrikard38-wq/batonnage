@@ -290,13 +290,13 @@ function ReviewTab() {
   // ispod njega (najmanje 16 px), pa se nazivi čitaju (row = dno prvog reda u sadržaju popisa).
   const sizes = useRef({ vh: 0, ch: 0, y: 0, dy: 0, fr: 0 });
   const [vh, setVh] = useState(0);
-  const [below, setBelow] = useState(0);
+  const [below, setBelow] = useState<number | undefined>(undefined); // (undefined = visina još nije poznata)
   const [fogW, setFogW] = useState(0);
   const measure = useCallback((p: { vh?: number; ch?: number; y?: number; dy?: number; fr?: number }) => {
     Object.assign(sizes.current, p);
     const q = sizes.current;
     if (p.vh !== undefined) setVh(Math.round(p.vh));
-    setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : 0);
+    setBelow(q.vh ? edgeLevel(q.ch - q.vh - q.y) : undefined);
     const full = Math.max(56, Math.round(q.vh * 0.13));
     setFogW(q.fr ? Math.max(16, Math.min(full, Math.round(q.vh - (q.dy + q.fr - q.y)))) : full);
   }, []);

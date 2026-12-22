@@ -262,11 +262,14 @@ export function installEdgeBack() {
 
 /**
  * Izlazak sa stranice bez prsta (gumb ←, povlačenje udesno po sredini): ono ispod oživi odmah, pa povratak
- * nema mrtvog trenutka. Poziva se neposredno prije nego što gornja stranica počne blijedjeti.
+ * nema mrtvog trenutka. Poziva se neposredno prije nego što gornja stranica počne blijedjeti. Vraća cijeli gornji
+ * zaslon (s njegovom neprozirnom podlogom) – blijedjeti mora on, inače se živi zaslon ispod ne vidi; null = ispod
+ * nema ničega spremnog.
  */
-export function wakeUnder(): boolean {
+export function wakeUnder(): HTMLElement | null {
   const l = topLayer();
-  if (!l || l.reveal(true) === false) return false;
+  const el = l?.el() ?? null;
+  if (!l || !el || l.reveal(true) === false) return null;
   setPeek(true, 900);
-  return true;
+  return el;
 }

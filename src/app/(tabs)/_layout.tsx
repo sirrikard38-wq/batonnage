@@ -16,7 +16,7 @@ import { useGold } from '../../components/ui';
 import { useApp } from '../../store';
 import { setBgMoving, setBgTab } from '../../components/bgState';
 import { edgeOurs } from '../../components/edgeBack';
-import { animIn, clearAnim, nativeBackAnim, setTop } from '../../components/pageAnim';
+import { animIn, clearAnim, coldBackJustNow, nativeBackAnim, setTop } from '../../components/pageAnim';
 import { body, C, paletteFor } from '../../theme';
 
 const LABELS: Record<string, Key> = { index: 'tabReview', trazi: 'tabSearch', podrum: 'tabCellar' };
@@ -187,13 +187,6 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     const box = el?.previousElementSibling as HTMLElement | null;
     return box ? (Array.from(box.children) as HTMLElement[]) : [];
   };
-  /** Dok kartice klize: zamućeni rubovi nizova (backdrop-filter) se ne računaju – Safari bi ih računao u svakoj sličici. */
-  const sliding = (on: boolean) => {
-    if (typeof document === 'undefined') return;
-    const r = document.documentElement;
-    if (on) r.setAttribute('data-sliding', '1');
-    else r.removeAttribute('data-sliding');
-  };
   /** Mirno stanje: vidi se samo odabrana kartica, nitko nije pomaknut. */
   const settle = (i: number, tries = 0) => {
     if (Platform.OS !== 'web') return;
@@ -209,7 +202,6 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       // (sloj kartice stalno spreman za pomak: pri klizanju preglednik ne slaže sloj iznova u prvoj sličici)
       s.style.willChange = 'transform';
     });
-    sliding(false);
     setBgMoving(false);
     // kartice koje su sada skrivene smiju se nevidljivo presložiti (za povratak je sve već namješteno)
     const name = state.routes[i]?.name;
@@ -218,7 +210,6 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   /** Ekrani na pomaku dx: odabrani prati prst, susjed (ako ga ima) dolazi s ruba. */
   const place = (from: number, to: number | null, dx: number, width: number) => {
     // dok se lista, crtaju se i pozadine kartica koje ulaze na ekran
-    sliding(true);
     setBgMoving(true);
     scenes().forEach((s, k) => {
       if (k === from) {
@@ -431,7 +422,7 @@ export default function TabsLayout() {
       if (was.current === false) {
         clearAnim(el);
         if (!nativeBackAnim()) animIn(el, 'left');
-      }
+      } else if (was.current === null && coldBackJustNow()) animIn(el, 'left');
     }
     was.current = focused;
   }, [focused]);

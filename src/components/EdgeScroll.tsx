@@ -1,9 +1,11 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, ScrollViewInstance, ScrollViewProps, StyleProp, View, ViewStyle } from 'react-native';
 
 // Vodoravni niz koji se lista (predlošci, sortiranje, fotografije, nazivi kategorija): na rubu iza kojeg ima
 // još elemenata zamućenje naznači da se može dalje – desno dok ih ima desno, lijevo čim se niz odskrola.
-// Zamućenje se ne pali i ne gasi: jača postupno kako se niz odmiče od ruba i stišava se kako mu prilazi.
+// Zamućenje se ne pali i ne gasi: jača postupno kako se niz odmiče od ruba i stišava se kako mu prilazi. Kad se kartica
+// ili stranica pojavi, ono je već tu – ne isključuje se ni dok kartice klize (22. 12.: prije se gasilo za vrijeme
+// klizanja pa je na dolasku iskočilo).
 
 const WEB = Platform.OS === 'web';
 let css = false;
@@ -17,9 +19,9 @@ function ensureCss() {
     `[data-edgeblur="${id}"]{-webkit-mask-image:${mask(to)};mask-image:${mask(to)};background:linear-gradient(${to},rgba(13,7,13,.55),rgba(13,7,13,0))}`;
   // (prozirnost dolazi iz stila elementa – ovdje je samo njezin mekani prijelaz; „instant” = bez prijelaza)
   st.textContent =
-    '[data-edgeblur]{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);transition:opacity .45s ease-out}' +
-    // dok kartice klize (data-sliding na <html>) zamućenje se ne računa – inače Safari pri pomaku zapinje
-    'html[data-sliding] [data-edgeblur]{-webkit-backdrop-filter:none;backdrop-filter:none}' +
+    '[data-edgeblur]{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);transition:opacity .45s ease-out,visibility 0s}' +
+    // rub iza kojeg nema ničega preglednik uopće ne računa (skrije se tek kad do kraja izblijedi)
+    '[data-edgeblur][data-off]{visibility:hidden;transition:opacity .45s ease-out,visibility 0s linear .45s}' +
     '[data-edgeblur][data-instant]{transition:none}' +
     side('l', 'to right') +
     side('r', 'to left') +
@@ -37,12 +39,22 @@ export function edgeLevel(dist: number): number {
   return Math.round(k * k * (3 - 2 * k) * 20) / 20;
 }
 
-/** Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun). Dodire propušta. */
-export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r' | 'b'; level: number; width?: number; /** promjena bez prijelaza */ instant?: boolean }) {
+/**
+ * Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun; undefined = još nije izmjereno).
+ * Prva poznata jačina stoji odmah, bez prijelaza (zamućenje je tu prije nego što se niz vidi). Dodire propušta.
+ */
+export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r' | 'b'; level: number | undefined; width?: number; /** promjena bez prijelaza */ instant?: boolean }) {
   if (WEB) ensureCss();
+  const known = level !== undefined;
+  const [first, setFirst] = useState(true);
+  useEffect(() => {
+    if (!known || !first) return;
+    const id = setTimeout(() => setFirst(false), 80);
+    return () => clearTimeout(id);
+  }, [known, first]);
   // 'b': donji rub okomitog popisa (ispod ima još sadržaja) – `width` je tada visina
   const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0 };
-  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant ? '1' : undefined } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level }} />;
+  return <View pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant || first ? '1' : undefined, off: level ? undefined : '1' } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level || 0 }} />;
 }
 
 /**
@@ -52,7 +64,8 @@ export function EdgeBlur({ side, level, width = 52, instant }: { side: 'l' | 'r'
  */
 export function EdgeScroll({ children, style, edge, home, onScroll, onContentSizeChange, ...rest }: Omit<ScrollViewProps, 'horizontal' | 'style'> & { style?: StyleProp<ViewStyle>; /** širina zamućenog ruba */ edge?: number; home?: number }) {
   const ref = useRef<ScrollViewInstance>(null);
-  const [more, setMore] = useState({ l: 0, r: 0, instant: false });
+  // (undefined = širine još nisu poznate)
+  const [more, setMore] = useState<{ l?: number; r?: number; instant: boolean }>({ instant: false });
   // (veličine i u stanju: pri vraćanju na početak zamućenje se namjesti već pri crtanju)
   const [size, setSize] = useState({ cw: 0, vw: 0 });
   const m = useRef({ x: 0, cw: 0, vw: 0 });
@@ -68,8 +81,9 @@ export function EdgeScroll({ children, style, edge, home, onScroll, onContentSiz
   }, [home]);
   const update = () => {
     const { x, cw, vw } = m.current;
+    if (!(vw > 0 && cw > 0)) return;
     const l = edgeLevel(x);
-    const r = vw > 0 ? edgeLevel(cw - vw - x) : 0;
+    const r = edgeLevel(cw - vw - x);
     setMore((q) => (q.l === l && q.r === r ? q : { l, r, instant: false }));
     setSize((s) => (s.cw === cw && s.vw === vw ? s : { cw, vw }));
   };
