@@ -729,6 +729,9 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
   const lf = w.lf;
   // vrh vina (val uz prednju stijenku, inače površina) u koordinatama površine
   const top = (i: number) => y(i) - LIFT[i] * lf;
+  // vidljivost cijele čaše (npr. pozadinska čaša koja se tek pojavljuje): svaka se prozirnost ovdje množi njome – inače
+  // vino za svakog zapljuska na tren zasja punom jačinom, pa boja titra kad se mobitel trese (scripts/provjere/titranje.js)
+  const ga = g.globalAlpha;
   g.save();
   g.clip(pathOf(s));
   // mokra stijenka: dokle je nacrtano vino došlo u svakom stupcu, sloj i suze (na staklu, u koordinatama čaše)
@@ -761,7 +764,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
       g.closePath();
       g.fill();
       g.fillStyle = fill;
-      g.globalAlpha = vis * vis * 0.55;
+      g.globalAlpha = ga * vis * vis * 0.55;
       g.beginPath();
       for (let i = 0; i < n; i++) {
         if (i) g.lineTo(X(i), top(i));
@@ -770,7 +773,7 @@ export function drawWine(g: CanvasRenderingContext2D, w: Wine, fill: string, edg
       g.strokeStyle = edge;
       g.lineWidth = (edgeW * 0.8) / scale;
       g.stroke();
-      g.globalAlpha = 1;
+      g.globalAlpha = ga;
     }
   }
   g.beginPath();
@@ -1092,6 +1095,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     if (cy > y1) y1 = cy;
   }
   am /= COLS;
+  const ga = g.globalAlpha; // (vidljivost cijele čaše)
   y1 = Math.min(y1, W.bowlY);
   g.save();
   g.lineJoin = 'round';
@@ -1118,7 +1122,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     const e = Math.min(COLS - 1, j + 3);
     const qa = (RAL[j] + RAL[e]) / 2;
     if (qa < 0.01) continue;
-    g.globalAlpha = Math.min(1, 0.5 * qa * boost);
+    g.globalAlpha = ga * Math.min(1, 0.5 * qa * boost);
     g.beginPath();
     g.moveTo(W.cx[j], RDG[j]);
     for (let k = j + 1; k <= e; k++) g.lineTo(W.cx[k], RDG[k]);
@@ -1134,7 +1138,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
       g.moveTo(s.x0, cusp);
       g.quadraticCurveTo((s.x0 + s.x) / 2 + Math.sin(s.seed) * 1.2 * f, (cusp + s.y) / 2, s.x, s.y);
       g.strokeStyle = solid;
-      g.globalAlpha = Math.min(1, 0.32 * s.trailA * a * boost);
+      g.globalAlpha = ga * Math.min(1, 0.32 * s.trailA * a * boost);
       g.lineWidth = Math.max(0.8 / scale, s.r * 0.75);
       g.stroke();
     }
@@ -1143,9 +1147,9 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
       g.beginPath();
       g.ellipse(s.x, s.y, s.r * (1 - st * 0.25), s.r * (1 + st), -w.ea, 0, Math.PI * 2);
       g.fillStyle = solid;
-      g.globalAlpha = Math.min(1, 0.78 * a * boost);
+      g.globalAlpha = ga * Math.min(1, 0.78 * a * boost);
       g.fill();
-      g.globalAlpha = 0.6 * a;
+      g.globalAlpha = ga * 0.6 * a;
       g.strokeStyle = solid;
       g.lineWidth = 0.6 / scale;
       g.stroke();
@@ -1153,7 +1157,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
         g.beginPath();
         g.arc(s.x - s.r * 0.35, s.y - s.r * 0.4, Math.max(0.35 / scale, s.r * 0.3), 0, Math.PI * 2);
         g.fillStyle = '#FFFFFF';
-        g.globalAlpha = 0.55 * a;
+        g.globalAlpha = ga * 0.55 * a;
         g.fill();
       }
     }
@@ -1165,7 +1169,7 @@ function drawWall(g: CanvasRenderingContext2D, w: Wine, fill: string, edge: stri
     const k = r.a / 0.7;
     const cy = lqAt(W, r.x);
     if (cy >= NONE) continue;
-    g.globalAlpha = 0.22 * (1 - k) * seen;
+    g.globalAlpha = ga * 0.22 * (1 - k) * seen;
     g.beginPath();
     g.ellipse(r.x, cy, (2 + k * 9) * f, (1 + k * 2) * f, -w.ea, 0, Math.PI * 2);
     g.stroke();
