@@ -10,14 +10,14 @@ import { liquidNow, LiquidPause, onLiquid } from './liquid';
 import { boxed, DemoTag, RatingTag, T, TitleRow, usePlain } from './ui';
 
 // Izgled vina u popisu (Traži i Moj podrum jednako), izbor vlasnika 23. 12.: „Površina i obris” – slojevi vina jedan na
-// drugom, gotovo prozirni, vidi se samo površina svakog vina; poneki sloj ima dvostruku crtu.
+// drugom, gotovo prozirni, vidi se samo površina svakog vina (uvijek jedna crta – dvostruku na ponekom sloju vlasnik je maknuo).
 // Lijevo je fotografija boce (gornji rub prati površinu vina), a bez fotografije čaša; ispod je ocjena, desno tekst.
 //
 // Sloj ne mora znati svoju visinu (ovisi o tekstu i veličini slova): granicu dvaju slojeva crta `LayerSeam` na vrhu
 // donjega – iznad vala je boja gornjeg vina, ispod vala boja donjega – a ostatak sloja je ravna ploha.
 
 const WEB = Platform.OS === 'web';
-/** Polovica visine pojasa u kojem se crta granica (val je unutar ±6 px, druga crta do ±11). */
+/** Polovica visine pojasa u kojem se crta granica (val je unutar ±6 px). */
 const HALF = 14;
 /** Lijevi rub teksta i širina fotografije. */
 const TEXT_X = 98;
@@ -25,13 +25,12 @@ const PIC_W = 90;
 const PIC_H = 84;
 /** Koliko različitih valova postoji (val pripada vinu, ne mjestu u popisu – pri sortiranju se ne mijenja). */
 const WAVES = 12;
-/** Koji slojevi po redu (od svakih 13) imaju dvostruku crtu: tu i tamo, nikad dva zaredom. */
-const DOUBLE = [1, 4, 6, 10];
 
 /**
  * Površina vina u trenutku t (s). Giba se kao tekućina, jako sporo: veliki val se njiše lijevo-desno (tamo i natrag za
- * 17–21 s), a sitni polako putuje preko njega – površina se u jednoj točki pomakne najviše ~2 px u sekundi.
+ * 17–21 s), a sitni polako putuje preko njega – površina se u jednoj točki pomakne oko 2 px u sekundi.
  */
+const SPEED = 1.1; // (vlasnik, 23. 12.: 10 % brže od prve inačice)
 const wave = (k: number, x: number, t: number) =>
   Math.sin((x / 350) * 6.28 * (1.05 + (k % 3) * 0.3) + k * 2.1 + 1.1 * Math.sin((t * 6.28) / (17 + (k % 4) * 1.4) + k * 1.7)) * 4.5 + Math.sin((x / 350) * 15 + k - (t * 6.28) / 24) * 1.4;
 const n1 = (v: number) => Math.round(v * 10) / 10;
@@ -41,7 +40,7 @@ const curve = (f: (x: number) => number, to: number, step: number) => {
   return d;
 };
 
-type WavePaths = { line: string; second: string; above: string; below: string; pic: string };
+type WavePaths = { line: string; above: string; below: string; pic: string };
 const PATHS: { t: number; p: WavePaths }[] = [];
 /** Obrisi vala u trenutku t (retci s istim valom dijele isti račun). */
 function pathsAt(k: number, t: number): WavePaths {
@@ -49,7 +48,6 @@ function pathsAt(k: number, t: number): WavePaths {
     const line = curve((x) => HALF + wave(k, x, t), MAX_W, 10);
     const p = {
       line,
-      second: curve((x) => HALF + 5 + wave(k, x + 34, t) * 0.9, MAX_W, 10),
       above: `${line}V0H0Z`,
       below: `${line}V${2 * HALF}H0Z`,
       // fotografija: gore po površini vina, desno i dolje mekan val
@@ -95,7 +93,7 @@ function useWaves(root: React.RefObject<ViewInstance | null>, ids: string) {
     el.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => io.observe(h));
     let last = liquidNow();
     const off = onLiquid((t) => {
-      time.current += t - last;
+      time.current += (t - last) * SPEED;
       last = t;
       near.forEach((h) => paint(h, time.current));
     });
@@ -128,7 +126,7 @@ const strength = (c: string) => (dark(c) ? 0.14 : 0.08);
 const surface = (c: string) => mix(c, '#FFFFFF', dark(c) ? 0.28 : 0.12);
 
 /** Granica dvaju slojeva: `prev` = boja vina iznad (na vrhu popisa je nema), `colour` = boja vina ispod (na dnu je nema). */
-export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev, double }: { k: number; colour?: string; prev?: string; double?: boolean }) {
+export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev }: { k: number; colour?: string; prev?: string }) {
   const plain = usePlain();
   const p = pathsFor(k);
   const up = prev ? tint(prev, plain) : null;
@@ -139,7 +137,6 @@ export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev, double
         {up ? <Path {...as('above')} d={p.above} fill={up.fill} fillOpacity={up.o} /> : null}
         {down ? <Path {...as('below')} d={p.below} fill={down.fill} fillOpacity={down.o} /> : null}
         {colour ? <Path {...as('line')} d={p.line} fill="none" stroke={surface(colour)} strokeWidth={1.8} /> : null}
-        {colour && double ? <Path {...as('second')} d={p.second} fill="none" stroke={surface(colour)} strokeOpacity={0.5} strokeWidth={0.9} /> : null}
       </Svg>
     </View>
   );
@@ -161,7 +158,7 @@ export function WineLayers<I>({ items, idOf, colourOf, render }: { items: I[]; i
           // (gornji sloj je iznad donjega: granica donjega ne prekriva ocjenu ni tekst gornjega)
           <View key={id} style={{ zIndex: items.length - i }}>
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: HALF, bottom: HALF, backgroundColor: f.fill, opacity: f.o }} />
-            <LayerSeam k={waveOf(id)} colour={c} prev={i ? colourOf(items[i - 1]) : undefined} double={DOUBLE.includes(i % 13)} />
+            <LayerSeam k={waveOf(id)} colour={c} prev={i ? colourOf(items[i - 1]) : undefined} />
             {render(x)}
           </View>
         );
