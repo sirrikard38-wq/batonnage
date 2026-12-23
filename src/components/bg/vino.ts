@@ -3,7 +3,7 @@
 // (~0,5 s); u analizi vino raste s brojem odgovora:
 //  · boja i obojenost: vino je tamnije u sredini (deblji sloj), a svjetlije uz stijenke (tanji sloj), kao kroz pravo
 //    staklo (Beer–Lambert): slabo obojeno je svijetlo i prozirno, vrlo intenzivno ima tamnu, gustu jezgru;
-//  · refleksije: pojas uz stijenke i crta površine u toj nijansi;
+//  · refleksije: tanak obrub uz stijenke i crta površine u toj nijansi, samo dok se vino giba;
 //  · bistroća: maglićasto je mliječno, s lebdećim česticama i mekim rubom; što je bistrije, to je prozirnije – kroz
 //    vino se vidi dno posude – a sjajno ima oštar svijetli rub, svjetlo u vinu i odsjaje;
 //  · fluidnost: gusto vino se miče teže i sporije, s debljim rubom uz staklo; pri promjeni se čaša zavrti;
@@ -40,6 +40,8 @@ const FULL = 0.72;
 /** Debljina po kojoj se računa jedna boja vina, i koliko se od punih nijansi vidi dok se vino vrti. */
 const BODY = 0.75;
 const SHADE = 0.15;
+// debljina obruba refleksije (60 % prijašnjih 2,4)
+const RIM_W = 1.44;
 /** Pozadinska čaša: do ove vidljivosti dođe kad je ispod crte vrha otkriveno dovoljno zaslona (dalje raste listanjem). */
 const BACK_MIN = 0.4;
 /** Pozadina se počne pojavljivati kad je ispod crte vrha otkriven ovaj dio zaslona, i dođe do BACK_MIN na još REVEAL_SPAN. */
@@ -278,6 +280,10 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let surfY = 0;
   // Vino je jednobojno i dok se puni i dok miruje; nijanse (dubina, odsjaji) pojave se samo dok se vrti – blago i kratko.
   let turn = 0;
+  // Refleksije (rubna nijansa) vide se samo dok se vino giba ili vrti, kao tanak obrub (vlasnik, 23. 12.): 0 miruje – 1 giba se;
+  // `refl` je to puta odabrani odgovor.
+  let stir = 0;
+  let refl = 0;
   // čaša koja se upravo crta: koliko je posuda bijela (1 = vrh, 0 = pozadina) i mjerilo
   let wt = 0;
   let pS = 1;
@@ -333,20 +339,26 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     } else g.fillStyle = css(flat, 1);
     g.fillRect(-3, -3, 6, 6);
     g.restore();
-    // refleksije: pojas uz stijenke u rubnoj nijansi (bez odgovora samo svjetliji rub vina)
+    // refleksije: tanak obrub uz stijenke u rubnoj nijansi (bez odgovora samo jedva svjetliji rub vina), samo dok se vino giba
     const edgeC = tint(0.3);
-    const rimC = mixc(edgeC, scale(vivid(rim), light / 255), 0.82 * rimOn);
-    const ra = (0.3 + 0.45 * rimOn) * (1 - 0.6 * milk) * SHADE * turn;
+    const rimC = mixc(edgeC, scale(vivid(rim), light / 255), 0.82 * refl);
+    const ra = (0.3 + 0.45 * refl) * (1 - 0.6 * milk) * SHADE * turn;
     g.lineJoin = 'round';
     if (ra > 0.004) {
       g.strokeStyle = css(rimC, ra * 0.55);
-      g.lineWidth = 15;
+      g.lineWidth = 9;
       g.stroke(bowl);
       g.strokeStyle = css(rimC, ra * 0.75);
-      g.lineWidth = 7.5;
+      g.lineWidth = 4.5;
       g.stroke(bowl);
       g.strokeStyle = css(rimC, ra);
-      g.lineWidth = 3.2;
+      g.lineWidth = 1.9;
+      g.stroke(bowl);
+    }
+    if (refl > 0.004) {
+      // (polovicu crte odreže posuda, a nešto pokrije crta stakla)
+      g.strokeStyle = css(rimC, 0.8 * refl * (1 - 0.6 * milk));
+      g.lineWidth = 2 * RIM_W + 1.5 / pS;
       g.stroke(bowl);
     }
     // kroz bistro vino se vidi staklo: dno posude i odsjaj na stražnjoj stijenci (bez šiljka stalka u vinu – vlasnik)
@@ -496,7 +508,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     if (!(xr > xl)) return;
     // vino se uz staklo malo podigne (meniskus), gusto jače (oblik seže preko stijenke, posuda ga odreže uz staklo)
     const mh = 0.6 + 5.4 * thick;
-    g.fillStyle = css(mixc(tint(0.35), rimC, rimOn), 0.9);
+    g.fillStyle = css(mixc(tint(0.35), rimC, refl), 0.9);
     for (const [xw, sgn] of [[xl, 1], [xr, -1]] as const) {
       const y0 = ySurf(xw + sgn * mh * 1.8);
       g.beginPath();
@@ -602,12 +614,12 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     see = through * Math.pow(1 - milk, 2) * (0.25 + 0.75 * shine);
     // sloj na stijenci i suze: boja tankog sloja vina
     const film = css(tint(0.45), white ? 0.92 : 0.6);
-    // crta površine: u rubnoj nijansi; oštra u bistrom, mekana u mutnom; pod pjenom boje pjene
-    const rimLine = mixc(tint(0.2), scale(vivid(rim), light / 255), 0.85 * rimOn);
+    // crta površine: dok se vino giba u rubnoj nijansi, inače u boji vina; oštra u bistrom, mekana u mutnom; pod pjenom boje pjene
+    const rimLine = mixc(tint(0.2), scale(vivid(rim), light / 255), 0.85 * refl);
     const edge = css(mixc(rimLine, [250, 244, 230], clamp01(foam * 3) * fizz), lerp(0.95, 0.3, milk));
     g.translate(fx, fy);
     g.scale(S, S);
-    drawWine(g, wine, film, edge, t, lerp(0.7, 0.3, thick), S, lerp(1.5, 0.8, milk) + 0.9 * rimOn, white ? 1 : 0, layers);
+    drawWine(g, wine, film, edge, t, lerp(0.7, 0.3, thick), S, lerp(lerp(1.5, 0.8, milk), RIM_W, refl), white ? 1 : 0, layers);
     if (!white) drawGlass(g, sh, 0.62, S);
     else {
       // na bijeloj posudi tamna crta (kao olovkom na papiru); stalak i stopa svijetli
@@ -637,7 +649,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, light: { back: lightBack, k: lightK, backK }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, light: { back: lightBack, k: lightK, backK }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
@@ -667,6 +679,11 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       setTears(wine, L.tears);
       // (nijanse dođu i odu meko, zajedno s vrtnjom)
       turn += (clamp01(wine.spin * 1.5) - turn) * (dt > 0 ? 1 - Math.exp(-dt / 0.25) : 1);
+      // koliko se vino giba (njihanje, naginjanje čaše ili vrtnja): refleksije se pojave brzo, a ugase polako
+      const go = clamp01(Math.max(wine.spin * 1.5, (Math.hypot(wine.sw.vx, wine.sw.vz) - 0.12) * 1.6, (Math.abs(wine.ang.v) - 0.05) * 2.5));
+      stir += (go - stir) * (dt > 0 ? 1 - Math.exp(-dt / (go > stir ? 0.25 : 0.7)) : 1);
+      if (stir < 0.004 && go === 0) stir = 0;
+      refl = rimOn * stir;
       // vrh stranice: gdje je (ponovno se izmjeri svakih pola sekunde – nešto iznad njega se možda učitalo),
       // koja je kategorija i koliko je stranica odlistana
       const sg = stage?.current;
