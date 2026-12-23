@@ -40,8 +40,8 @@ const FULL = 0.72;
 /** Debljina po kojoj se računa jedna boja vina, i koliko se od punih nijansi vidi dok se vino vrti. */
 const BODY = 0.75;
 const SHADE = 0.15;
-// debljina obruba refleksije (60 % prijašnjih 2,4)
-const RIM_W = 1.44;
+// debljina obruba refleksije (60 % prvotnih 2,4, pa još 20 % tanje – vlasnik, 23. 12.)
+const RIM_W = 1.15;
 /** Pozadinska čaša: do ove vidljivosti dođe kad je ispod crte vrha otkriveno dovoljno zaslona (dalje raste listanjem). */
 const BACK_MIN = 0.4;
 /** Pozadina se počne pojavljivati kad je ispod crte vrha otkriven ovaj dio zaslona, i dođe do BACK_MIN na još REVEAL_SPAN. */
@@ -346,13 +346,13 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
     g.lineJoin = 'round';
     if (ra > 0.004) {
       g.strokeStyle = css(rimC, ra * 0.55);
-      g.lineWidth = 9;
+      g.lineWidth = 7.2;
       g.stroke(bowl);
       g.strokeStyle = css(rimC, ra * 0.75);
-      g.lineWidth = 4.5;
+      g.lineWidth = 3.6;
       g.stroke(bowl);
       g.strokeStyle = css(rimC, ra);
-      g.lineWidth = 1.9;
+      g.lineWidth = 1.5;
       g.stroke(bowl);
     }
     if (refl > 0.004) {
