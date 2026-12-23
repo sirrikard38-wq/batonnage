@@ -1,4 +1,4 @@
-// Sommelierska akademija i Dnevni kviz u Podrumu kao par oblika (prijedlog „Akademija i kviz”: parovi 1, 4, 5, 7 i 10).
+// Vinska akademija i Dnevni kviz u Podrumu kao par oblika (prijedlog „Akademija i kviz”: parovi 1, 4, 5, 7 i 10).
 // Svaki oblik: w × h (px, crta se 1 : 1), d = obris, deco = ukrasi, tc = središte teksta, fit = najveća širina
 // 1. i 2. retka teksta (razmak od obrisa i ukrasa barem 3 px), len = duljina obrisa (za odsjaj kviza koji čeka).
 import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react';
@@ -161,7 +161,7 @@ function medal(): Shape {
   return { w, h, d: poly(pts), deco: [{ d: laurel, k: 'l' }], tc: [cx, 32.5], fit: [109, 105], len: 867.5 };
 }
 
-/** Parovi: a = Sommelierska akademija (gore), q = Dnevni kviz (dolje); oba oblika iste širine. */
+/** Parovi: a = Vinska akademija (gore), q = Dnevni kviz (dolje); oba oblika iste širine. */
 export const PAIRS: Record<ShapeId, { a: Shape; q: Shape }> = {
   label: { a: label(), q: collar() },
   oak: { a: oakLog(), q: oakLeaf() },
@@ -229,7 +229,7 @@ function useSparkle(on: boolean): number {
 
 type Props = { shape: ShapeId; schoolTitle: string; studyLine: string; quizTitle: string; quizLine: string; quizWaiting: boolean };
 
-/** Par oblika: Sommelierska akademija (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini, iste širine. */
+/** Par oblika: Vinska akademija (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini, iste širine. */
 export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, quizWaiting }: Props) {
   const p = PAIRS[shape];
   const { k } = useShapeK();

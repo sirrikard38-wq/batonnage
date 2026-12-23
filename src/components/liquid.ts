@@ -74,22 +74,28 @@ export function holdLiquids(ms: number) {
 /** Skriveni dio aplikacije (npr. popis vina ispod otvorene analize): tekućine u njemu miruju. */
 export const LiquidPause = createContext(false);
 
+/** Zovi `fn(vrijeme)` u ritmu tekućina (~15 puta u sekundi), bez slaganja Reacta; vraća odjavu. */
+export function onLiquid(fn: (t: number) => void): () => void {
+  subs.add(fn);
+  if (!stopClock) stopClock = onFrames(SLOW, tick);
+  return () => {
+    subs.delete(fn);
+    if (!subs.size && stopClock) {
+      stopClock();
+      stopClock = null;
+    }
+  };
+}
+/** Trenutačno vrijeme tekućina (s) – stoji dok ga nitko ne treba. */
+export const liquidNow = () => clock;
+
 /** Vrijeme (s) za lagano njihanje; dok je `on` false (ili je dio skriven) ne troši ništa. */
 export function useLiquidClock(on: boolean): number {
   const [t, setT] = useState(() => clock);
   const paused = useContext(LiquidPause);
   const run = on && !paused;
   useEffect(() => {
-    if (!run) return;
-    subs.add(setT);
-    if (!stopClock) stopClock = onFrames(SLOW, tick);
-    return () => {
-      subs.delete(setT);
-      if (!subs.size && stopClock) {
-        stopClock();
-        stopClock = null;
-      }
-    };
+    if (run) return onLiquid(setT);
   }, [run]);
   return t;
 }

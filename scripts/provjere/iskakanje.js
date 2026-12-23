@@ -112,7 +112,7 @@ const analyse = async ({ frames, t0, B, STEP, SHARE, AREA }) => {
   const only = process.argv[4]; // (jedan tijek: 1, 2 ili 3)
   const flows = [
     () => run(seed, [['Analiza → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Podrum', tab('PODRUM'), 'Moj podrum'], ['Podrum → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Analiza', tab('ANALIZA'), 'Nova analiza|^nova analiza|Analiza']]),
-    () => run(async (p) => { await seed(p); await tab('PODRUM')(p); await p.waitForTimeout(1500); }, [['Podrum → Akademija', textTap(/Sommelierska akademija/), 'Kako kušati'], ['Akademija → natrag', label('Natrag'), 'Moj podrum'], ['Podrum → Dnevni kviz', textTap(/Dnevni kviz/), 'Dnevni kviz|Pitanje|od 5']]),
+    () => run(async (p) => { await seed(p); await tab('PODRUM')(p); await p.waitForTimeout(1500); }, [['Podrum → Akademija', textTap(/Vinska akademija/), 'Kako kušati'], ['Akademija → natrag', label('Natrag'), 'Moj podrum'], ['Podrum → Dnevni kviz', textTap(/Dnevni kviz/), 'Dnevni kviz|Pitanje|od 5']]),
     () => run(async (p) => { await seed(p); await tab('TRAŽI')(p); await p.waitForTimeout(1500); }, [['Traži → stranica vina', textTap(/^(Plavac mali|Graševina|Pošip|Malvazija)/), 'Početnik'], ['stranica vina → natrag', label('Natrag'), 'Traži vina'], ['Traži → Podrum (2)', tab('PODRUM'), 'Moj podrum']]),
   ];
   await Promise.all((only ? [flows[+only - 1]] : flows).map((f) => f().catch((e) => { bad.push('tijek je stao: ' + e.message.split('\n')[0]); console.log('GREŠKA  tijek je stao:', e.message.split('\n')[0]); })));

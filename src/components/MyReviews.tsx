@@ -1,19 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
 import { AWAY_MS, useTabHides } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
-import { ITEM_BY_KEY, Lang, optionLabel, PRICES, WINE_TYPES, WineType } from '../data/form';
+import { Lang, PRICES, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { Key, useT } from '../i18n';
-import { dateLabel } from '../logic/date';
 import type { Review, Wine } from '../logic/types';
 import { allWines, useApp } from '../store';
-import { useK } from '../textScale';
-import { body, C, paletteFor } from '../theme';
-import { MiniGlass } from './Glass';
-import { PhotoThumb } from './parts';
-import { boxed, Chip, RatingTag, Row, T, TapRow, TitleRow, useGold, usePlain, useLines } from './ui';
+import { usePhoto } from '../store/photos';
+import { body, C } from '../theme';
+import { LayerDate, WineLayer, WineLayers } from './WineLayer';
+import { boxed, Chip, Row, T, TapRow, useGold, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
 // Popis vlastitih analiza (Podrum): Javno / Privatno, sortiranje po više kategorija, osnovni filteri, a svaka se
@@ -201,60 +199,39 @@ const S = StyleSheet.create({
   fade: (WEB ? { animationKeyframes: [{ from: { opacity: 0 }, to: { opacity: 1 } }], animationDuration: '160ms', animationTimingFunction: 'ease-out' } : {}) as ViewStyle
 });
 
-const summaryOf = (values: Record<string, string[]>, lang: Lang) =>
-  ['svjezina', 'seceri', 'arome'].map((k) => (values[k] || []).slice(0, 2).map((v) => optionLabel(ITEM_BY_KEY[k], v.startsWith('x:') ? v.slice(2) : v, lang)).join(', ')).filter(Boolean).join(' · ');
+const colourOf = (r: Review, w: Wine) => wineColour(w.type, (r.values.boja || [])[0]);
+const entryId = (x: Entry) => x.r.id;
+const entryColour = (x: Entry) => colourOf(x.r, x.w);
 
-/** Jedan redak popisa. Memoiziran: dodir na sortiranje/filter preslaže retke, a ne crta ih iznova (isti `r`, `w`, jezik). */
+/** Jedan redak popisa (sloj vina, kao u Traži). Memoiziran: dodir na sortiranje/filter preslaže retke, a ne crta ih iznova (isti `r`, `w`, jezik). */
 const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: Wine; lang: Lang }) {
   const { t } = useT();
-  const plain = usePlain();
-  const lines = useLines();
+  const gold = useGold();
   const setReviewPublic = useApp((s) => s.setReviewPublic);
-  // vrlo velika slova (25 % i više) na uskom zaslonu: prekidač Javno / Privatno ide ispod teksta, da naziv vina dobije
-  // cijelu širinu (inače se dugi nazivi lome usred riječi)
-  const kk = useK();
-  const stacked = useWindowDimensions().width < 400 && kk > 1.2;
-  const g = (r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type);
-  const col = wineColour(w.type, (r.values.boja || [])[0]);
-  const tone = paletteFor(col, 1);
-  const sum = summaryOf(r.values, lang);
-  // javno ↔ privatno u svakom trenutku: oznaka uvijek svijetli u boji tog vina i kaže što je odabrano;
-  // širinu drži dulja od dviju riječi (nevidljiva), pa je oznaka uvijek jednako dugačka
-  const toggle = (
-    <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} hitSlop={6} {...({ dataSet: { solid: '1' } } as object)} style={({ pressed }) => ({ alignSelf: stacked ? 'flex-start' : 'auto', marginTop: stacked ? 6 : 0, minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: tone.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-      <Text aria-hidden style={[body(700), { fontSize: 11, height: 0, opacity: 0 }]}>{t('public').length >= t('private').length ? t('public') : t('private')}</Text>
-      <Text style={[body(700), { fontSize: 11, color: tone.ink }]}>{r.public ? t('public') : t('private')}</Text>
-    </Pressable>
-  );
-  // datum recenzije: zasebno u donjem desnom kutu kartice, uvijek u jednom retku
-  const date = <T size={11} color={C.muted} numberOfLines={1} style={{ flexShrink: 0 }}>{dateLabel(r.updatedAt, lang)}</T>;
+  // vlastita fotografija etikete, pa ona iz baze, a bez njih čaša iz te analize
+  const own = usePhoto(r.photo);
   return (
-      <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" {...boxed(plain)} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : pressed ? C.panel2 : C.panel })}>
-        <View style={{ width: 42, height: 56, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-          <MiniGlass shape={g} colour={col} level={0.75} width={26} height={44} ink={C.glassInk} />
+    <TapRow onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button">
+      <WineLayer
+        id={r.id}
+        colour={colourOf(r, w)}
+        uri={r.photo ? own || '' : w.thumb ? w.img || w.thumb : null}
+        shape={(r.glass && GLASS_BY_ID[r.glass]) || defaultGlass(w.type)}
+        rating={r.rating}
+        name={w.name}
+        info={[w.country, w.sort, w.region]}
+        maker={[w.producer, r.year]}
+      >
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+          {/* javno ↔ privatno u svakom trenutku: dodir na riječ (dodirna površina je veća od nje) */}
+          <Pressable onPress={() => setReviewPublic(r.id, !r.public)} accessibilityRole="switch" accessibilityState={{ checked: r.public }} accessibilityLabel={(r.public ? t('public') : t('private')) + ' – ' + t('togglePublicHint')} style={({ pressed }) => ({ paddingVertical: 9, marginVertical: -9, paddingLeft: 10, marginLeft: -10, opacity: pressed ? 0.6 : 1 })}>
+            <T size={12.5} w={700} color={gold}>{r.public ? t('public') : t('private')}</T>
+          </Pressable>
+          <T size={12.5} color={C.muted}>{' · '}</T>
+          <LayerDate at={r.updatedAt} lang={lang} />
         </View>
-        {r.photo ? <PhotoThumb id={r.photo} width={42} height={56} radius={8} /> : null}
-        <View style={{ flex: 1, gap: 2 }}>
-          <TitleRow text={`${w.name} ${r.year}`} size={19}>
-            <RatingTag value={r.rating} />
-          </TitleRow>
-          <T size={12} color={C.muted}>{[w.producer, country(w)].filter(Boolean).join(' · ')}</T>
-          {sum ? <T size={12} color={tone.text} numberOfLines={1}>{sum}</T> : null}
-          {stacked ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
-              {toggle}
-              {date}
-            </View>
-          ) : null}
-        </View>
-        {/* gore Javno / Privatno, dolje desno datum recenzije */}
-        {stacked ? null : (
-          <View style={{ alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
-            {toggle}
-            {date}
-          </View>
-        )}
-      </TapRow>
+      </WineLayer>
+    </TapRow>
   );
 });
 
@@ -500,7 +477,7 @@ export function MyReviews() {
         items.length ? (
           <View key={key} style={{ gap: 10 }}>
             <T size={11} w={700} color={C.muted} style={{ letterSpacing: 1.6 }}>{t(key).toUpperCase()} · {items.length}</T>
-            {items.slice(0, Math.min(shown[key], cap)).map(({ r, w }) => <ReviewRow key={r.id} r={r} w={w} lang={lang} />)}
+            <WineLayers items={items.slice(0, Math.min(shown[key], cap))} idOf={entryId} colourOf={entryColour} render={({ r, w }) => <ReviewRow r={r} w={w} lang={lang} />} />
             {items.length > shown[key] ? <Chip dashed action label={t('showMore', { n: items.length - shown[key] })} onPress={() => setShown((q) => ({ ...q, [key]: q[key] + 30 }))} /> : null}
           </View>
         ) : null,

@@ -1,4 +1,4 @@
-// Oblik Sommelierske akademije i Dnevnog kviza u Podrumu: pet parova oblika ili „Nasumično”
+// Oblik Vinske akademije i Dnevnog kviza u Podrumu: pet parova oblika ili „Nasumično”
 // (nasumičan par pri svakom ulasku u aplikaciju; svaki dodir na „Nasumično” daje drugi).
 
 export const SHAPE_IDS = ['label', 'oak', 'scroll', 'wax', 'tablet'] as const;

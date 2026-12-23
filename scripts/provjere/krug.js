@@ -321,7 +321,7 @@ async function rest(p, finger) {
 async function school(p, play, finger, b, cdp) {
   await p.goto(BASE + '/podrum');
   await p.waitForTimeout(3500);
-  await p.locator('[aria-label="Sommelierska akademija"]').first().click();
+  await p.locator('[aria-label="Vinska akademija"]').first().click();
   await p.waitForTimeout(2600);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
   const K = (f, a) => p.evaluate(([n, x]) => window.__k[n](x), [f, a]);

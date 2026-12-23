@@ -26,7 +26,7 @@ const { chromium, devices } = require('playwright');
   // PODRUM
   await p.evaluate(() => { const s = window.__bat.useApp.getState(); const D = window.__bat.DEMO_REVIEWS || []; });
   await tab(2);
-  const order = await p.evaluate(new Function(`const pick = (re) => { const e = [...document.querySelectorAll('[role=button],div[dir=auto]')].find((e) => re.test(e.getAttribute('aria-label') || (e.innerText || '').trim()) && ${live}); return e ? Math.round(e.getBoundingClientRect().top + document.scrollingElement.scrollTop) : null; }; return { postavke: pick(/^Postavke$/), akademija: pick(/^Sommelierska akademija/), kviz: pick(/Današnji kviz čeka/), mojPodrum: pick(/^Moj podrum$/) };`));
+  const order = await p.evaluate(new Function(`const pick = (re) => { const e = [...document.querySelectorAll('[role=button],div[dir=auto]')].find((e) => re.test(e.getAttribute('aria-label') || (e.innerText || '').trim()) && ${live}); return e ? Math.round(e.getBoundingClientRect().top + document.scrollingElement.scrollTop) : null; }; return { postavke: pick(/^Postavke$/), akademija: pick(/^Vinska akademija/), kviz: pick(/Današnji kviz čeka/), mojPodrum: pick(/^Moj podrum$/) };`));
   console.log('PODRUM  redoslijed (y):', JSON.stringify(order));
   await p.screenshot({ path: 'nr-podrum-0.png' });
   const cork = await box('^Postavke$'); await p.touchscreen.tap(cork.x + cork.w / 2, cork.y + 30); await p.waitForTimeout(1800);

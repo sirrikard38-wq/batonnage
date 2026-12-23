@@ -1045,18 +1045,19 @@ const berryFill = (v: number): string =>
   }).join('');
 
 /** Prosječna ocjena vina pored naziva (0–5, dvije decimale), uz grozd koji se puni po njoj. */
-export const RatingTag = React.memo(function RatingTag({ value, size = 12 }: { value?: number; size?: number }) {
+export const RatingTag = React.memo(function RatingTag({ value, size = 12, empty }: { value?: number; size?: number; /** bez ocjene se vidi prazan grozd (inače ništa) */ empty?: boolean }) {
   const gold = useGold();
   const kk = useK();
-  if (typeof value !== 'number') return null;
+  const rated = typeof value === 'number';
+  if (!rated && !empty) return null;
   const w = size * kk * 1.1;
   return (
     // (broj je prvi u stablu, a grozd se crta lijevo od njega: redak naslova se tako ravna po slovima, ne po ikonici)
     <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: size * kk * 0.36 }}>
-      <Text style={[body(700), { fontSize: size, color: gold }]}>{value.toFixed(2).replace('.', ',')}</Text>
+      {rated ? <Text style={[body(700), { fontSize: size, color: gold }]}>{value.toFixed(2).replace('.', ',')}</Text> : null}
       <Svg width={w} height={(w * 16.5) / 18} viewBox="3 1.3 18 16.5" pointerEvents="none" aria-hidden>
         <Path d="M12 6V2.2M12 4.2c1.8-2.2 4.8-2 5.8-.9-1.6 2-4 2.1-5.8.9Z" stroke={gold} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        <Path d={berryFill(value)} fill={gold} />
+        {rated ? <Path d={berryFill(value)} fill={gold} /> : null}
         <Path d={BERRY_RINGS} stroke={gold} strokeWidth={1.1} fill="none" />
       </Svg>
     </View>

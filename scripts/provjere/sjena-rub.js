@@ -108,7 +108,7 @@ const look = async ({ data, NEAR, STEP }) => {
   const flows = [
     async ({ sweep, audit, tap }) => { await sweep('Analiza', 2); await tap('Nova analiza', 2600); await sweep('Nova analiza: Vidno', 2); for (const c of ['Mirisno', 'Okusno', 'Zaključno']) { await tap(c, 1400); await audit('Nova analiza: ' + c); } },
     async ({ sweep, tap }) => { await tap('TRAŽI', 1800); await sweep('Traži', 2); await tap('Plavac mali|Graševina|Pošip|Malvazija', 2600); await sweep('Stranica vina', 4); },
-    async ({ sweep, tap }) => { await tap('PODRUM', 1800); await sweep('Podrum'); await tap('Sommelierska akademija', 2200); await sweep('Akademija', 2); await tap('Natrag', 1500); await tap('Postavke', 1500); await sweep('Postavke', 3); },
+    async ({ sweep, tap }) => { await tap('PODRUM', 1800); await sweep('Podrum'); await tap('Vinska akademija', 2200); await sweep('Akademija', 2); await tap('Natrag', 1500); await tap('Postavke', 1500); await sweep('Postavke', 3); },
   ];
   await Promise.all((ONLY ? [flows[ONLY - 1]] : flows).map((f) => run(f).catch((e) => bad.set('tijek je stao: ' + e.message.split('\n')[0], { who: 'greška' }))));
   await b.close();

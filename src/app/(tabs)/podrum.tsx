@@ -213,7 +213,7 @@ function CellarTab() {
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
       </Pressable>
-      {/* Sommelierska akademija i Dnevni kviz: par oblika iste širine, jedan ispod drugoga, po sredini (oblik se bira
+      {/* Vinska akademija i Dnevni kviz: par oblika iste širine, jedan ispod drugoga, po sredini (oblik se bira
           u postavkama; mjesto je uvijek iste visine, pa promjena oblika ništa ne pomiče) */}
       <StudyPair
         shape={shape}

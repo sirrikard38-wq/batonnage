@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { SText, Text } from './Txt';
+import { SText } from './Txt';
 import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
-import { Chip, LiquidView, Row, T, useLines, usePal } from './ui';
-import { useK } from '../textScale';
+import { LiquidView, Row, T, useLines, usePal } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
@@ -80,36 +79,21 @@ export function Vaga({ lang }: { lang: Lang }) {
   );
 }
 
-/** Gumb godine u krivulji razvoja: uzak, svih deset stane u jedan red. */
-function YearChip({ n, on, onPress }: { n: number; on: boolean; onPress: () => void }) {
-  const pal = usePal();
-  const lines = useLines();
-  const kk = useK();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={String(n)} hitSlop={{ top: 6, bottom: 6 }} style={{ flex: 1, minWidth: 0, height: 34 * kk, borderRadius: 17 * kk, alignItems: 'center', justifyContent: 'center' }}>
-      <LiquidView bubbly fill={on ? pal.sel : null} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17 * kk, borderWidth: on ? 0 : 1, borderColor: lines.chip, backgroundColor: 'transparent' }} />
-      <Text style={[body(on ? 700 : 500), { fontSize: 12, color: on ? pal.ink : C.text2 }]}>{n}</Text>
-    </Pressable>
-  );
-}
-
-/** Krivulja razvoja vina: dodirni godinu i vidi u kojem je stupnju. */
+/** Krivulja razvoja vina (samo slika, bez dodira). */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
   const lines = useLines();
-  const [year, setYear] = useState(5);
   // crtež je širok najviše 300 px, a na uskom zaslonu koliko ima mjesta u okviru (ne ulazi u njegov rub)
   const [boxW, setBoxW] = useState(0);
   const W = boxW ? Math.min(300, boxW) : 300;
   const H = 162;
-  // natpis „zrelost” stoji iznad crteža, u svom pojasu: krivulja i kapljica (i na vrhuncu) ostaju ispod njega
+  // natpis „zrelost” stoji iznad crteža, u svom pojasu: krivulja i na vrhuncu ostaje ispod njega
   const TOP = 34;
   const q = (x: number) => 1 - Math.pow((x - 5) / 6.2, 2) * (x > 5 ? 1.25 : 1); // kakvoća kroz godine (vrhunac oko 5. godine)
   const px = (x: number) => 20 + (x / 10) * (W - 40);
   const py = (y: number) => H - 22 - Math.max(0, y) * (H - 22 - TOP);
   let d = '';
   for (let x = 0.5; x <= 10.001; x += 0.25) d += (d ? ' L' : 'M') + px(x).toFixed(1) + ' ' + py(q(x)).toFixed(1);
-  const stage = year <= 2 ? tx(lang, 'Mlado – osnovne osobine su tu, može se još razvijati', 'Young – the basics are there, still developing') : year <= 3 ? tx(lang, 'Spremno – ima sve osobine i može se piti', 'Ready – has all its qualities and can be enjoyed') : year <= 6 ? tx(lang, 'Zrelo – na vrhuncu, osobine se drže', 'Mature – at its peak, holding its qualities') : tx(lang, 'Staro – gubi osobine, treba ga što prije popiti', 'Old – losing its qualities, drink it soon');
   return (
     <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
       <View onLayout={(e) => setBoxW(Math.floor(e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
@@ -119,55 +103,32 @@ export function Razvoj({ lang }: { lang: Lang }) {
           <Path d={`M20 ${H - 22} H${W - 10}`} stroke={C.dim} strokeWidth={1} />
           <Path d={d} fill="none" stroke={pal.sel} strokeWidth={2.5} strokeLinecap="round" />
           {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => (
-            <SText key={x} x={px(x)} y={H - 8} fill={x === year ? pal.selText : C.dim} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SText>
+            <SText key={x} x={px(x)} y={H - 8} fill={C.muted} fontSize={10} textAnchor="middle" fontFamily={body(700).fontFamily as string}>{x}</SText>
           ))}
-          <Line x1={px(year)} y1={py(q(year))} x2={px(year)} y2={H - 22} stroke={pal.sel} strokeWidth={1} strokeDasharray="3 3" />
-          <Drop cx={px(year)} cy={py(q(year))} r={6} fill={pal.sel} />
         </Svg>
       </View>
-      {/* godine 1–10 u jednom redu: deset jednakih gumba koji dijele širinu (uski zaslon ih samo suzi) */}
-      <View style={{ flexDirection: 'row', gap: 3, alignSelf: 'stretch' }}>
-        {Array.from({ length: 10 }, (_, k) => k + 1).map((x) => (
-          <YearChip key={x} n={x} on={x === year} onPress={() => setYear(x)} />
-        ))}
-      </View>
       <T size={12} color={C.muted} center>{tx(lang, 'godina nakon berbe – primjer vina kojem je vrhunac 4.–6. godine', 'years after vintage – example of a wine peaking in years 4–6')}</T>
-      <T size={14} w={700} center color={pal.selText}>{stage}</T>
     </View>
   );
 }
 
-/** Tablica šećera za mirna vina i pjenušce. */
+/** Koliko šećera po litri ima koji stupanj: običan popis za mirna vina i pjenušce. */
 export function Seceri({ lang }: { lang: Lang }) {
-  const pal = usePal();
-  const lines = useLines();
-  const [sp, setSp] = useState(false);
-  const [sel, setSel] = useState<number | null>(null);
-  const still: [string, string][] = [[tx(lang, 'Suho', 'Dry'), 'do 4 g/l'], [tx(lang, 'Polusuho', 'Off-dry'), '4–12 g/l'], [tx(lang, 'Poluslatko', 'Medium sweet'), '12–50 g/l'], [tx(lang, 'Slatko', 'Sweet'), '> 50 g/l']];
+  const still: [string, string][] = [[tx(lang, 'Suho', 'Dry'), tx(lang, 'do 4 g/l', 'up to 4 g/l')], [tx(lang, 'Polusuho', 'Off-dry'), '4–12 g/l'], [tx(lang, 'Poluslatko', 'Medium sweet'), '12–50 g/l'], [tx(lang, 'Slatko', 'Sweet'), '> 50 g/l']];
   const spark: [string, string][] = [['Pas dosé', '< 3 g/l'], ['Extra brut', '< 6 g/l'], ['Brut', '< 12 g/l'], ['Extra dry', '12–17 g/l'], ['Sec', '17–32 g/l'], ['Demi sec', '33–50 g/l'], [tx(lang, 'Slatko', 'Sweet'), '> 50 g/l']];
-  const rows = sp ? spark : still;
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
-      <Row center gap={8}>
-        <Chip small label={tx(lang, 'Mirna vina', 'Still wine')} on={!sp} onPress={() => { setSp(false); setSel(null); }} />
-        <Chip small label={tx(lang, 'Pjenušci', 'Sparkling')} on={sp} onPress={() => { setSp(true); setSel(null); }} />
-      </Row>
-      {rows.map(([n, g], i) => {
-        const on = sel === i;
-        const w = ((i + 1) / rows.length) * 100;
-        return (
-          <Pressable key={n + i} onPress={() => setSel(on ? null : i)} accessibilityRole="button" accessibilityLabel={`${n} ${g}`} style={{ gap: 3 }}>
-            <Row gap={8} style={{ justifyContent: 'space-between' }}>
-              <T size={13} w={on ? 700 : 500} color={on ? pal.selText : C.text}>{n}</T>
-              <T size={12} color={C.muted}>{g}</T>
+    <View style={{ gap: 14 }}>
+      {([[tx(lang, 'Mirna vina', 'Still wine'), still], [tx(lang, 'Pjenušci', 'Sparkling'), spark]] as const).map(([title, rows]) => (
+        <View key={title} style={{ gap: 5 }}>
+          <T size={13} w={700} color={C.gold}>{title}</T>
+          {rows.map(([n, g]) => (
+            <Row key={n} gap={8} style={{ justifyContent: 'space-between' }}>
+              <T size={14} color={C.text2}>{n}</T>
+              <T size={14} color={C.text2}>{g}</T>
             </Row>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
-              <LiquidView bubbly fill={on ? pal.sel : null} style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: on ? 'transparent' : C.line2 }} />
-            </View>
-          </Pressable>
-        );
-      })}
-      <T size={12} color={C.muted} center>{tx(lang, 'neprevreli šećer u gramima po litri', 'residual sugar in grams per litre')}</T>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

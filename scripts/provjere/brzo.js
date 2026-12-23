@@ -63,10 +63,10 @@ const { chromium, devices } = require('playwright');
   const litTab = shown.filter((x) => Number(x.split(':')[1]) > 0.5).map((x) => x.split(':')[0]);
   expect('lupkanje po karticama → svijetli samo oznaka odabrane kartice', litTab.length === 1 && litTab[0] === ({ '/': 'ANALIZA', '/trazi': 'TRAŽI', '/podrum': 'PODRUM' })[s.path], { svijetli: litTab, path: s.path });
 
-  // 8) Podrum → Sommelierska akademija (bivša „Škola vina”, i dalje na /skola): dvostruki dodir → jedna stranica
-  // (podsjetnik na kviz ispod nje kaže „…iz Sommelierske akademije”, pa se traži točan naziv)
+  // 8) Podrum → Vinska akademija (bivša „Škola vina”, i dalje na /skola): dvostruki dodir → jedna stranica
+  // (podsjetnik na kviz ispod nje kaže „…iz Vinske akademije”, pa se traži točan naziv)
   await p.touchscreen.tap(325, 630); await p.waitForTimeout(1200);
-  const sk = p.locator('[role=button]').filter({ hasText: 'Sommelierska akademija' }).first(); [x, y] = await centre(sk);
+  const sk = p.locator('[role=button]').filter({ hasText: 'Vinska akademija' }).first(); [x, y] = await centre(sk);
   await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y); await p.waitForTimeout(1700);
   s = await st(); const nb8 = await backs(); expect(`dvostruki dodir na Akademiju → jedna stranica (koraka natrag: ${nb8})`, s.path === '/skola' && nb8 === 1, s);
   s = await st(); expect('natrag iz Akademije → Podrum', s.path === '/podrum' && s.topOk, s);
