@@ -1,4 +1,4 @@
-// Podrum: analize u skupinama Javno / Privatno; oznaka uvijek svijetli u boji vina, jednake širine; dodir je premjesti
+// Podrum: analize u skupinama Javno / Privatno; dodir na riječ u retku premjesti analizu
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
@@ -9,7 +9,6 @@ const { chromium, devices } = require('playwright');
   console.log('spremljeno:', JSON.stringify(made)); await p.waitForTimeout(1200);
   const state = () => p.evaluate(() => { const live = (e) => !e.closest('[inert]') && e.checkVisibility({ visibilityProperty: true }); const heads = [...document.querySelectorAll('div[dir=auto]')].filter((e) => /^(JAVNO|PRIVATNO) · \d+$/.test(e.innerText.trim()) && live(e)).map((e) => e.innerText.trim()); const tags = [...document.querySelectorAll('[role=switch]')].filter(live).map((e) => ({ t: e.innerText.trim(), w: Math.round(e.getBoundingClientRect().width), bg: getComputedStyle(e).backgroundColor, on: e.getAttribute('aria-checked') })); return { heads, tags }; });
   const s1 = await state(); console.log('skupine:', s1.heads.join(' | ')); s1.tags.forEach((t) => console.log('  oznaka', JSON.stringify(t)));
-  console.log('sve oznake iste širine:', new Set(s1.tags.map((t) => t.w)).size === 1);
   const e = p.locator('[role=switch]').first(); await e.evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500);
   await p.screenshot({ path: 'ps-0.png' });
   const r = await e.boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(900);
