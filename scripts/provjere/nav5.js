@@ -49,14 +49,14 @@ const { chromium, devices } = require('playwright');
   console.log('S4 Traži → vino → gumb ←'); await fresh(null, 'S4');
   await step('kartica Traži', () => tab(1), 1100, 'Traži'); await step('vino Pošip', () => click(/^Pošip/), 1100, 'stranica vina'); await step('gumb ← ', () => click(/^Natrag$/), 1100, 'Traži');
 
-  console.log('S5 Podrum → Vinska akademija → Kviz'); await fresh(null, 'S5');
-  await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('Vinska akademija', () => click(/^Vinska akademija/), 1100, 'Škola (/skola)'); await step('Kviz', () => click(/kviz/i), 1100, 'Kviz'); await back('Škola (/skola)'); await back('Podrum'); await back('Traži');
+  console.log('S5 Podrum → Vinska akademija'); await fresh(null, 'S5');
+  await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('Vinska akademija', () => click(/^Vinska akademija/), 1100, 'Škola (/skola)'); await back('Podrum'); await back('Traži');
 
   console.log('S6 Podrum → moja analiza'); await fresh(reviews, 'S6');
   await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('moja analiza', () => p.evaluate(() => [...document.querySelectorAll('[role=button]')].filter(e => !e.closest('[inert]') && e.checkVisibility() && /Javno|Privatno/.test(e.innerText) && e.innerText.length > 30).pop().click()), 1100, 'urednik analize (/analiza/'); await back('Podrum'); await back('Traži');
 
   console.log('S7 Podrum → kviz podsjetnik'); await fresh(null, 'S7');
-  await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('podsjetnik na kviz', () => click(/Današnji kviz/), 1100, 'Kviz'); await back('Podrum'); await back('Traži');
+  await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('podsjetnik na kviz', () => click(/^Dnevni kviz/), 1100, 'Kviz'); await back('Podrum'); await back('Traži');
 
   console.log('S8 Podrum (prazan) → Nova analiza'); await fresh(null, 'S8');
   await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('Nova analiza (Podrum)', () => click(/^Nova analiza$/), 1100, 'Analiza: čaše'); await back('Analiza: čaše'); await back('Analiza: čaše');
