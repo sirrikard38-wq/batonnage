@@ -169,7 +169,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
               </Text>
               {p ? (
                 <View style={[{ position: 'absolute' }, i < 2 ? { top: '100%', marginTop: 5 } : { bottom: '100%', marginBottom: 3, [LEFT[i] ? 'left' : 'right']: -6 }]}>
-                  <ProgressGrapes n={p.n} done={p.done} color={pal.sel} seed={i + 1} side={SIDE[i]} up={i > 1} scale={0.7 * Math.min(1, W / 360)} />
+                  <ProgressGrapes n={p.n} done={p.done} color={pal.sel} seed={i + 1} side={SIDE[i]} up={i > 1} scale={0.56 * Math.min(1, W / 360)} />
                 </View>
               ) : null}
             </View>
