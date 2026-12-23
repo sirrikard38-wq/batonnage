@@ -32,8 +32,8 @@ const DESC_FIRST: SortKey[] = ['date', 'rating', 'vintage', 'price'];
 const SUP = ['¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸'];
 const COLL = new Intl.Collator('hr');
 const WEB = Platform.OS === 'web';
-/** Koliko se redaka po skupini crta u prvom i drugom koraku nakon promjene popisa (zatim svi do „Prikaži još”). */
-const WARM = [6, 14];
+/** (Prvi korak ispuni i najviši mobitel, da se ništa vidljivo ne docrtava.) Koliko se redaka po skupini crta u prvom i drugom koraku nakon promjene popisa (zatim svi do „Prikaži još”). */
+const WARM = [10, 20];
 
 type Entry = { r: Review; w: Wine };
 const priceKey = (r: Review) => r.priceExact ?? (PRICES.findIndex((p) => p.id === r.price) + 0.5) * 20;

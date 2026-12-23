@@ -218,6 +218,7 @@ function SearchTab() {
     <LiveBackground kind="case" top={insets.top} />
     <BatonScroll
       ref={scroller}
+      stay
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
       onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, NativeScrollEvent, NativeSyntheticEvent, LayoutChangeEvent, Platform, ScrollView, ScrollViewInstance, ScrollViewProps, View, ViewInstance } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useStay } from '../logic/stay';
 import { useGold } from './ui';
 
 // Okomito pomicanje s „bâtonnage štapom” umjesto obične trake: štap (okrugla glava gore, lopatica za miješanje
@@ -114,7 +115,10 @@ function NativeStick({ y, vh, ch, colour }: { y: Animated.Value; vh: number; ch:
   );
 }
 
-export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeChange, scrollEventThrottle, style, ...rest }: ScrollViewProps & { ref?: React.Ref<ScrollViewInstance>; children?: React.ReactNode }) {
+/** `stay`: kad dodir skrati sadržaj (prekidač, sortiranje, filter), ekran ostaje gdje jest. */
+export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeChange, scrollEventThrottle, style, stay = false, ...rest }: ScrollViewProps & { ref?: React.Ref<ScrollViewInstance>; children?: React.ReactNode; stay?: boolean }) {
+  const box = useRef<ViewInstance>(null);
+  useStay(box, stay);
   const [y] = useState(() => new Animated.Value(0));
   const gold = useGold();
   const m = useRef({ y: 0, vh: 0, ch: 0 });
@@ -135,7 +139,7 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
     else setSize({ vh: m.current.vh, ch: m.current.ch });
   };
   return (
-    <View style={[{ flex: 1 }, style]}>
+    <View ref={box} style={[{ flex: 1 }, style]}>
       <ScrollView
         ref={ref}
         {...rest}
