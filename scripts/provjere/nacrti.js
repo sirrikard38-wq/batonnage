@@ -67,8 +67,8 @@ const { chromium, devices } = require('playwright');
   console.log('   nakon „Vrati”:', JSON.stringify(await list()), JSON.stringify(await state()));
   expect('e) „Vrati”: Pošip opet na istom mjestu', same(await names(), ['Graševina', 'Moje novo', 'Pošip']));
   // f) obriši konačno
-  await click(/^Obriši započetu analizu: Pošip$/); await p.waitForTimeout(7600);
-  const uf = await undoShown(); console.log('f) nakon 7,6 s:', JSON.stringify(await list()), '| „Obrisano · Vrati” još vidljivo:', uf.length);
+  await click(/^Obriši započetu analizu: Pošip$/); await p.waitForTimeout(5000);
+  const uf = await undoShown(); console.log('f) nakon 5 s:', JSON.stringify(await list()), '| „Obrisano · Vrati” još vidljivo:', uf.length);
   expect('f) nakon isteka Pošip je konačno obrisan', same(await names(), ['Graševina', 'Moje novo']) && uf.length === 0);
   // g) ponovno učitavanje
   await p.waitForTimeout(800); await start();

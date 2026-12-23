@@ -80,7 +80,7 @@ aplikaciju (napravljeno, `5b5447e`).
 |---|---|
 | `bccf7ba` | Obrisana započeta analiza: „Obrisano · Vrati” na istom mjestu; vino u Traži ubrza pri brzom naginjanju |
 | `5d679c8` | Tražilica s osam polja (po dva u retku); ocjene na dvije decimale (i mjenjač ocjene) |
-| `d28c166` | „Obrisano · Vrati” se polako gasi (5 s + 1,4 s), „Vrati” radi i tijekom gašenja |
+| `d28c166` | „Obrisano · Vrati” se polako gasi (5 s + 1,4 s; od 23. 12. na želju vlasnika 40 % kraće: 3 s + 0,84 s), „Vrati” radi i tijekom gašenja |
 | `5e4bc89` | Naslov „Odaberi ili dodaj novo vino.”; „Analiza” iznad Javno / Privatno u postavkama |
 | `141d780` | Tražilica: padajući popisi (Vrsta, Sorta), kotačići, dovršavanje upisa i prijedlozi kod pogreške u pisanju; prozirna tema zadana |
 | `87e434d` | Postavke „Tema” (Prozirna / Puna) i „Obrub” (Bijeli / Crni); bijeli obrub i u analizi |

@@ -1,4 +1,4 @@
-// „Obrisano · Vrati”: oko 5 s stoji, zatim se polako gasi (~1,4 s); „Vrati” radi i usred gašenja;
+// „Obrisano · Vrati”: 3 s stoji, zatim se polako gasi (~0,85 s); „Vrati” radi i usred gašenja;
 // kad nestane redak ili cijeli blok, sadržaj ispod se glatko podigne (bez skoka)
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -13,11 +13,12 @@ const { chromium, devices } = require('playwright');
     const tick = () => {
       requestAnimationFrame(tick);
       if (!window.__watch) return;
-      const lab = [...document.querySelectorAll('[dir=auto]')].find((e) => (e.innerText || '').trim() === 'NASTAVI ANALIZU' && !e.closest('[inert]'));
-      const box = lab ? lab.parentElement.parentElement : null; const grid = box ? box.children[1] : null;
+      // (popis se nađe po gumbima u kućicama: natpis je crtano slovo + tekst)
+      const btn0 = [...document.querySelectorAll('[role=button]')].find((e) => /^(Nastavi analizu|Vrati analizu): /.test(e.getAttribute('aria-label') || '') && e.getClientRects().length && !e.closest('[inert]'));
+      const grid = btn0 ? btn0.parentElement.parentElement.parentElement : null; const box = grid ? grid.parentElement : null;
       const cell = grid ? [...grid.children].find((c) => (c.querySelector('[role=button]') || { getAttribute: () => '' }).getAttribute('aria-label') === 'Nastavi analizu: ' + window.__watch) : null;
       const btn = [...document.querySelectorAll('[role=button]')].find((x) => (x.innerText || '').trim() === '+ Nova analiza' && !x.closest('[inert]'));
-      window.__log.push({ t: performance.now(), op: cell ? Number(getComputedStyle(cell).opacity) : -1, lab: lab ? Number(getComputedStyle(lab.parentElement).opacity) : -1, h: box ? box.getBoundingClientRect().height : 0, y: btn ? btn.getBoundingClientRect().top : -1, x: cell ? cell.getBoundingClientRect().left : -1 });
+      window.__log.push({ t: performance.now(), op: cell ? Number(getComputedStyle(cell).opacity) : -1, lab: box ? Number(getComputedStyle(box.children[0]).opacity) : -1, h: box ? box.getBoundingClientRect().height : 0, y: btn ? btn.getBoundingClientRect().top : -1, x: cell ? cell.getBoundingClientRect().left : -1 });
     };
     requestAnimationFrame(tick);
   });
@@ -36,24 +37,24 @@ const { chromium, devices } = require('playwright');
   await seed(['demo-malvazija', 'demo-posip', 'demo-grasevina']); await p.waitForTimeout(1200);
   await p.evaluate(() => { window.__log = []; window.__watch = 'Pošip'; });
   let t0 = await p.evaluate(() => performance.now()); await tapBtn(/^Obriši započetu analizu: Pošip$/);
-  await p.waitForTimeout(7600);
+  await p.waitForTimeout(5000);
   let rel = summarize(await p.evaluate(() => window.__log), t0, 'A) tri analize, obrisana druga');
-  jumps(rel, 6.2, 'h', 'visina bloka nakon gašenja'); jumps(rel, 6.2, 'y', 'gumb „+ Nova analiza” ispod');
+  jumps(rel, 3.7, 'h', 'visina bloka nakon gašenja'); jumps(rel, 3.7, 'y', 'gumb „+ Nova analiza” ispod');
   // B) „Vrati” usred gašenja: analiza se vrati na isto mjesto
   await p.evaluate(() => { window.__log = []; window.__watch = 'Graševina'; });
   t0 = await p.evaluate(() => performance.now()); await tapBtn(/^Obriši započetu analizu: Graševina$/);
-  await p.waitForTimeout(5700);
+  await p.waitForTimeout(3400);
   const mid = await p.evaluate(() => { const l = window.__log; return l[l.length - 1].op; });
   const ok = await tapBtn(/^Vrati analizu: Graševina$/); await p.waitForTimeout(900);
   console.log('B) „Vrati” usred gašenja (prozirnost u trenutku dodira ' + f2(mid) + '): dodir uspio', ok, '| prozirnost nakon 0,9 s', f2(await p.evaluate(() => { const l = window.__log; return l[l.length - 1].op; })), '| redoslijed u aplikaciji:', await p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.draft.wineId, ...s.drafts.map((d) => d.wineId)].join(' > ').replace(/demo-/g, ''); }));
   // C) ostala jedna: obriši je → gasi se zajedno s natpisom, blok se sklopi, gumb ispod se glatko podigne
-  await tapBtn(/^Obriši započetu analizu: Malvazija$/); await p.waitForTimeout(7800);
+  await tapBtn(/^Obriši započetu analizu: Malvazija$/); await p.waitForTimeout(5000);
   await p.evaluate(() => { window.__log = []; window.__watch = 'Graševina'; });
   t0 = await p.evaluate(() => performance.now()); await tapBtn(/^Obriši započetu analizu: Graševina$/);
-  await p.waitForTimeout(7900);
+  await p.waitForTimeout(5200);
   rel = summarize(await p.evaluate(() => window.__log), t0, 'C) zadnja analiza');
-  const labDim = rel.filter((q) => q.lab >= 0 && q.s > 5 && q.s < 6.5).map((q) => q.lab); console.log('   natpis „Nastavi analizu” tijekom gašenja:', labDim.filter((_, i) => i % 12 === 0).map(f2).join(' → '));
-  jumps(rel, 6.2, 'h', 'visina bloka pri sklapanju'); jumps(rel, 6.2, 'y', 'gumb „+ Nova analiza” ispod');
-  console.log('   na kraju: blok postoji?', await p.evaluate(() => !![...document.querySelectorAll('[dir=auto]')].find((e) => (e.innerText || '').trim() === 'NASTAVI ANALIZU' && !e.closest('[inert]'))), '| započetih u aplikaciji:', await p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.draft, ...s.drafts].filter((d) => d.wineId && d.notes).length; }));
+  const labDim = rel.filter((q) => q.lab >= 0 && q.s > 3 && q.s < 3.9).map((q) => q.lab); console.log('   natpis „Nastavi analizu” tijekom gašenja:', labDim.filter((_, i) => i % 12 === 0).map(f2).join(' → '));
+  jumps(rel, 3.7, 'h', 'visina bloka pri sklapanju'); jumps(rel, 3.7, 'y', 'gumb „+ Nova analiza” ispod');
+  console.log('   na kraju: blok postoji?', await p.evaluate(() => !![...document.querySelectorAll('[role=button]')].find((e) => /^(Nastavi analizu|Vrati analizu): /.test(e.getAttribute('aria-label') || '') && e.getClientRects().length && !e.closest('[inert]'))), '| započetih u aplikaciji:', await p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.draft, ...s.drafts].filter((d) => d.wineId && d.notes).length; }));
   console.log('errors', errs); await b.close();
 })();

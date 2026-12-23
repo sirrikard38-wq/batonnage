@@ -41,10 +41,11 @@ export function SpilledGlass({ size = 26, ink }: { size?: number; ink: string })
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
 const FULL = { width: '100%' } as const;
 
-// „Obrisano · Vrati” stoji na mjestu obrisane analize oko 5 s, pa se polako ugasi (kao svjetlo koje se gasi);
+// „Obrisano · Vrati” stoji na mjestu obrisane analize 3 s, pa se polako ugasi (kao svjetlo koje se gasi);
 // tek kad se ugasi, ostale kućice i sadržaj ispod glatko dođu na svoje mjesto
-const UNDO_MS = 5000;
-const FADE_MS = 1400;
+// (vlasnik, 23. 12.: cijelo vrijeme do nestanka 40 % kraće – prije 5 s + 1,4 s)
+const UNDO_MS = 3000;
+const FADE_MS = 840;
 const MOVE_MS = 380;
 const MOVE_EASE = 'cubic-bezier(.3,.7,.25,1)';
 const WEB = Platform.OS === 'web';
