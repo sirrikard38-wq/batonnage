@@ -40,7 +40,7 @@ const { chromium, devices } = require('playwright');
   // 3b) Traži: kriterij Boja – odaberi treću ponuđenu boju, izađi, vrati se → prva
   await p.touchscreen.tap(195, 630); await p.waitForTimeout(1500);
   await p.evaluate(() => window.__bat.useApp.getState().setSearch({ active: ['boja'], vals: {}, tpl: null, tpls: [] })); await p.waitForTimeout(800);
-  const colours = () => p.evaluate(new Function(`const h = [...document.querySelectorAll('div[dir=auto]')].find((e) => ${live} && e.innerText.trim() === 'Boja' && getComputedStyle(e).fontSize === '22px'); if (!h) return null; let box = h; for (let k = 0; k < 6 && box && box.querySelectorAll('[role=button]').length < 4; k++) box = box.parentElement; return [...box.querySelectorAll('[role=button]')].map((e) => (e.getAttribute('aria-label') || e.innerText).trim()).filter((s) => !/^×/.test(s));`));
+  const colours = () => p.evaluate(new Function(`const h = [...document.querySelectorAll('div[dir=auto]')].find((e) => ${live} && e.innerText.trim() === 'Boja' && parseFloat(getComputedStyle(e).fontSize) >= 21); if (!h) return null; let box = h; for (let k = 0; k < 6 && box && box.querySelectorAll('[role=button]').length < 4; k++) box = box.parentElement; return [...box.querySelectorAll('[role=button]')].map((e) => (e.getAttribute('aria-label') || e.innerText).trim()).filter((s) => !/^×/.test(s));`));
   const c0 = await colours(); console.log('   kriterij Boja prije:', JSON.stringify(c0 && c0.slice(0, 5)));
   if (c0 && c0.length > 3) {
     await tapChip(new RegExp('^' + c0[3] + '$'));

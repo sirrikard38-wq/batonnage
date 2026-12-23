@@ -68,10 +68,13 @@ const as = (role: keyof WavePaths) => ({ 'data-w': role }) as object;
 /** Giba površine svih slojeva u popisu, izravno na elementima: samo one na zaslonu i samo dok se kartica gleda. */
 function useWaves(root: React.RefObject<ViewInstance | null>, ids: string) {
   const paused = useContext(LiquidPause);
+  // Svaki popis ima svoje vrijeme: dok se ne gleda stoji, pa na povratku nastavi točno odakle je stao (zajednički sat
+  // u međuvremenu teče drugom popisu – crte bi na dolasku skočile).
+  const time = useRef(0);
   // nakon svakog slaganja (novi redak, drugi redoslijed) sve je odmah u obliku ovog trenutka
   useLayoutEffect(() => {
     const el = root.current as unknown as HTMLElement | null;
-    if (WEB) el?.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => paint(h, liquidNow()));
+    if (WEB) el?.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => paint(h, time.current));
   });
   useEffect(() => {
     const el = root.current as unknown as HTMLElement | null;
@@ -84,13 +87,18 @@ function useWaves(root: React.RefObject<ViewInstance | null>, ids: string) {
           if (!e.isIntersecting) near.delete(h);
           else {
             near.add(h);
-            paint(h, liquidNow());
+            paint(h, time.current);
           }
         }),
       { rootMargin: '80px 0px' },
     );
     el.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => io.observe(h));
-    const off = onLiquid((t) => near.forEach((h) => paint(h, t)));
+    let last = liquidNow();
+    const off = onLiquid((t) => {
+      time.current += t - last;
+      last = t;
+      near.forEach((h) => paint(h, time.current));
+    });
     return () => {
       io.disconnect();
       off();
@@ -266,15 +274,16 @@ export function WineLayer({ id, colour, uri, shape, rating, name, info, maker, d
     <View {...boxed(plain)} style={[{ minHeight: Math.round(PIC_H + 3 + 20 * kk + 5), paddingLeft: TEXT_X, paddingRight: 10, paddingVertical: 13, justifyContent: 'center', gap: 2 }, style]}>
       <LayerPicture k={waveOf(id)} uri={uri} shape={shape} colour={colour} />
       {over}
-      <View style={{ position: 'absolute', left: 0, top: PIC_H + 2, width: 82, alignItems: 'center' }}>
-        <RatingTag value={rating} size={14} empty />
-      </View>
       <TitleRow text={name} size={name.length > 20 ? 17 : 19}>
         {demo ? <DemoTag /> : null}
       </TitleRow>
       {a ? <T size={12.5} color={C.muted}>{a}</T> : null}
       {b ? <T size={12.5} color={C.muted}>{b}</T> : null}
       {children}
+      {/* (u redoslijedu čitanja iza naziva, na zaslonu ispod slike) */}
+      <View style={{ position: 'absolute', left: 0, top: PIC_H + 2, width: 82, alignItems: 'center' }}>
+        <RatingTag value={rating} size={14} empty />
+      </View>
     </View>
   );
 }
