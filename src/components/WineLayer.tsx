@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { findSpot, PhotoSpot, spotNow } from '../logic/labelSpot';
 import { Platform, StyleProp, View, ViewInstance, ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Path, Rect } from 'react-native-svg';
 import type { GlassShape } from '../data/glasses';
@@ -175,6 +176,12 @@ export function WineLayers<I>({ items, idOf, colourOf, render }: { items: I[]; i
 /** Fotografije koje su već bile učitane pokažu se odmah; nova se pojavi meko. */
 const seen = new Set<string>();
 
+/** Mjesto cijele fotografije u sličici 88 × 88 tako da se vidi isječak s etiketom (ostalo odreže val). */
+function cut(s: PhotoSpot) {
+  const k = 88 / (s.s * Math.min(s.w, s.h));
+  return { x: n1(-1 - s.x * s.w * k), y: n1(HALF - 4 - s.y * s.h * k), width: n1(s.w * k), height: n1(s.h * k), preserveAspectRatio: 'none' };
+}
+
 /** Fotografija boce u obliku vala; bez nje (ili kad se ne može učitati) čaša tog vina. `uri` '' = vlastita se još čita iz uređaja. */
 const LayerPicture = React.memo(function LayerPicture({ k, uri, shape, colour }: { k: number; uri?: string | null; shape: GlassShape; colour: string }) {
   const id = 'v' + useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -182,6 +189,18 @@ const LayerPicture = React.memo(function LayerPicture({ k, uri, shape, colour }:
   const [ready, setReady] = useState<string | null>(uri && seen.has(uri) ? uri : null);
   const p = pathsFor(k);
   const photo = uri && bad !== uri ? uri : null;
+  // isječak s etiketom (naziv, a ne vrh boce): slika se pokaže tek kad se zna gdje je, pa se poslije ne pomiče
+  const [found, setFound] = useState<string | null>(null);
+  const spot = !WEB ? null : photo ? spotNow(photo) : undefined;
+  useEffect(() => {
+    if (!WEB || !photo || spotNow(photo) !== undefined) return;
+    let on = true;
+    void findSpot(photo).then(() => on && setFound(photo));
+    return () => {
+      on = false;
+    };
+  }, [photo, found]);
+  const place = spot ? cut(spot) : { x: 0, y: HALF - 4, width: 86, height: 88, preserveAspectRatio: 'xMidYMid slice' };
   // dok se vlastita fotografija čita, mjesto je prazno (da čaša ne bljesne prije nje); ako je u uređaju više nema, čaša
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -200,13 +219,9 @@ const LayerPicture = React.memo(function LayerPicture({ k, uri, shape, colour }:
                 <Path {...as('pic')} d={p.pic} />
               </ClipPath>
             </Defs>
-            <SvgImage
-              x={0}
-              y={HALF - 4}
-              width={86}
-              height={88}
+            {spot === undefined ? null : <SvgImage
+              {...place}
               href={photo}
-              preserveAspectRatio="xMidYMid slice"
               clipPath={`url(#${id})`}
               {...({
                 onLoad: () => {
@@ -216,7 +231,7 @@ const LayerPicture = React.memo(function LayerPicture({ k, uri, shape, colour }:
                 onError: () => setBad(photo)
               } as object)}
               {...(WEB ? ({ style: { opacity: ready === photo ? 1 : 0, transition: 'opacity .35s ease-out' } } as object) : null)}
-            />
+            />}
           </>
         ) : uri !== '' || gone ? (
           <LayerGlass shape={shape} colour={colour} />

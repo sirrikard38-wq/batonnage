@@ -128,10 +128,14 @@ function CellarTab() {
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
       {/* kapljica seže do vrha podignutog vadičepa (razmak u popisu + prazan dio ispod njega) */}
       <PourOut open={settingsOpen} colour={gold} lift={46}>
-        <Row gap={8} wrap center>
-          <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
-          <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
-        </Row>
+        {/* (svaka stavka postavki ima svoj naslov; prvi je malo niže, da ga kapljica iz vadičepa ne dotiče) */}
+        <View style={{ alignItems: 'center', gap: 8, marginTop: 12 }}>
+          <H size={20}>{t('language')}</H>
+          <Row gap={8} wrap center>
+            <Chip small label="Hrvatski" on={lang === 'hr'} onPress={() => setLang('hr')} />
+            <Chip small label="English" on={lang === 'en'} onPress={() => setLang('en')} />
+          </Row>
+        </View>
         {/* javno / privatno odnosi se na analize: naslov „Analiza” stoji iznad izbora */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('tabReview')}</H>
@@ -191,15 +195,18 @@ function CellarTab() {
             <Chip small label={t('no')} accessibilityLabel={`${t('motion')}: ${t('no')}`} on={!motionOn} onPress={motionNo} />
           </Row>
         </View>
-        <HWheel
-          items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
-          value={currencyCode}
-          onPick={(v) => setCurrencyCode(v as CurrencyCode)}
-          width={Math.min(320, width - 72)}
-          color={C.text}
-          accent={gold}
-          label={t('currency')}
-        />
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('currency')}</H>
+          <HWheel
+            items={WHEEL_CURRENCIES.map((c) => ({ value: c.code, big: c.sym, small: c.name }))}
+            value={currencyCode}
+            onPick={(v) => setCurrencyCode(v as CurrencyCode)}
+            width={Math.min(320, width - 72)}
+            color={C.text}
+            accent={gold}
+            label={t('currency')}
+          />
+        </View>
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
         <FitLine text={t('offCredit')} size={12} color={C.muted} />
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
