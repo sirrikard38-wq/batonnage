@@ -30,7 +30,7 @@ const WAVES = 12;
  * Površina vina u trenutku t (s). Giba se kao tekućina, jako sporo: veliki val se njiše lijevo-desno (tamo i natrag za
  * 17–21 s), a sitni polako putuje preko njega – površina se u jednoj točki pomakne oko 2 px u sekundi.
  */
-const SPEED = 1.1; // (vlasnik, 23. 12.: 10 % brže od prve inačice)
+const SPEED = 1.21; // (vlasnik, 23. 12.: dvaput po 10 % brže od prve inačice)
 const wave = (k: number, x: number, t: number) =>
   Math.sin((x / 350) * 6.28 * (1.05 + (k % 3) * 0.3) + k * 2.1 + 1.1 * Math.sin((t * 6.28) / (17 + (k % 4) * 1.4) + k * 1.7)) * 4.5 + Math.sin((x / 350) * 15 + k - (t * 6.28) / 24) * 1.4;
 const n1 = (v: number) => Math.round(v * 10) / 10;
