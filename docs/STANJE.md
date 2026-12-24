@@ -79,6 +79,19 @@ aplikaciju (napravljeno, `5b5447e`).
   krug” (lajkane Kupaža, Moštomjer, Čep, Pečat od voska + 6 sličnih). Preporuka: Medalja. Treći krug na
   njegov zahtjev: „Ocjena čepom – 10 verzija” (inačice čepa), čeka izbor. Ocjena ostaje 0–5 na dvije decimale.
 
+### 1.27 Novi izgled cijele aplikacije — primjeri složeni, čekaju vlasnika (24. 12. 2026.)
+Vlasnik: „za temu mi primjere daj prvo, ništa u aplikaciju”. Cilj: bez pravokutnika, krugova, segmenata i „plus” izbornika;
+nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (srce, spremljen izgled ili izričito „stavljaj”).
+- **„Teme – 20 primjera”** (https://claude.ai/artifact/QGBsiSfPF9uw5r4FVapo4E, srca u `srca/teme`): 1–7 su iteracije sadašnje teme,
+  8–20 nove. Izvor na grani `primjer-studio`, mapa `primjeri/teme20`.
+- **„Cijela aplikacija – plutanje i klizač”** (https://claude.ai/artifact/1a2Qp1qgEGBH5Yyg2oFeH9): cijela aplikacija u kojoj sve
+  odabirivo pluta (najviše 5 %, svaki element svojim ritmom) i jedan klizač za 19 varijabli; spremljeni izgledi u zbirci
+  `predlosci` (`izgled-N`: `{ime, v, at, opis}`) – od njih se nastavlja dorada. Izvor na grani `primjer-studio` (nikad je ne spajati u
+  `main`), sastavlja se s `primjeri/studio/slozi.mjs`. Potezi po traci s klizačem ne smiju doći do aplikacije (`prije.js`;
+  provjera `odvojeno.js`): aplikacija sluša prst na cijelom prozoru, pa je povlačenje klizača listalo kartice.
+- **Slova s č, ć, š, đ, ž u Google Fontsu:** provjereno 40-ak; bez č/ć/đ su Fredoka, Lilita One, Philosopher, Almendra, Chango, Bowlby
+  One, Sniglet, El Messiri, Laila, Overlock, Kotta One, Elsie, Gaegu, Italiana, Cabin Sketch, Londrina Solid, Tangerine, Rancho, Cookie.
+
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
@@ -183,6 +196,9 @@ aplikaciju (napravljeno, `5b5447e`).
 | `21eea9d` | **Analiza, dvije čaše:** pola-pola, nasumično pri svakom otvaranju aplikacije – vino se stvori gore i kapa dolje, ili se stvori dolje i kapa **uvis** u gornju čašu (vlasnik: „50 % šansa dolje, 50 % gore, nasumično” i „Kapa prema gore”). |
 | `f79c47d` | **Akademija, gornja traka lekcija:** nakon svakog povlačenja traka se na tren vratila na staru lekciju pa opet naprijed (red naziva 97 px u jednoj sličici – uvedeno u c5a818c), a na dodir skočila naprijed pa natrag. Sada kapljica i red naziva idu uvijek ravno prema cilju, red klizi na opruzi; kapljica i tamna slova crtaju se na platnu (bez Reacta u sličici). Štap za listanje (`BatonScroll`) na webu se pomiče izravno na elementu. Nova provjera `traka.js` |
 | (23. 12., prijedlog) | **Ime „bâtonnage” u aplikaciji – 7 ekrana × 10 mjesta** (https://claude.ai/artifact/DWH5TWZBjXyeWJWBWK4r8m, srca u `srca/ime`, oznake `<ekran>-<broj>`). Traženo: ime se u aplikaciji gotovo nigdje ne vidi (samo na vrhu Podruma); primjeri za svaku kategoriju pa vlasnik bira. Skice na snimkama ekrana, **u aplikaciji još ništa – čeka izbor**. |
+| `55034c7` | **Boja teme u dvije razine** (vlasnik: „teme i vrste podtema isto kao u novoj analizi”): ispod vrste (Bijelo, Rosé, Crno, Desertno) pojave se njezine nijanse, iste kao „Boja” u novoj analizi (`ACCENT_HUES` u `theme.ts`, `accentHue` u spremištu, `AccentHues.tsx`); ponovni dodir na nijansu vraća osnovnu boju. **Puna tema je puna svugdje:** odabrano u boji teme, neodabrano u tamnoj nijansi iste boje, a na stranici vina i u analizi u boji tog vina (`useFills` u `ui.tsx`); promjena se pretopi (`themeFade.ts`). Provjere `puna-tema.js`, `nijanse.js` |
+| `55034c7` | **Povratak iz nove analize bez skoka pozadine:** pozadina vina je sloj iznad pozadine popisa i blijedi, i pod prstom s ruba (`WineBackdrop`). **Loza na Analizi:** 1–2 grane kreću s najviše 40 % konačne veličine, ostale od gole crte; bez započetih analiza dodatne grane popune dno (`Room` u `bg/etiketa.ts`). Provjera `povratak.js` |
+| `d3ec8d4` … `a5dbddd` | **„Nastavi analizu” su lokvice vina** (`Puddle.tsx`, `StartedDrafts.tsx`): 12 nepravilnih oblika uvijek iste veličine, i jedina je tolika, u sredini; lagano plutaju, obris se jako sporo giba (`slowWater.ts`). Briše **kanta**; uz „Vrati” teku sekunde, svaki put nasumično 8,5–10 s. Naziv se nikad ne reže. Kad nestane zadnja, čaše i natpisi glatko dođu na novo mjesto i u novu veličinu (`holdGlide` u `pageAnim.ts`, oznake `data-glide`; `GlassCard` zadrži isti prizor). Provjere `gasenje.js`, `obrisano.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -190,11 +206,11 @@ aplikaciju (napravljeno, `5b5447e`).
   (ključ `batonnage-v1`, verzija 7). Sve tri kartice ostaju složene; traka kartica i povlačenje su u
   `src/app/(tabs)/_layout.tsx`.
 - **Postavke u storeu:** `lang`, `defaultPublic`, `traziPlain` (Tema: prozirna = true, zadano), `outline`
-  (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `desertno`), `sparkling` (Pjenušavo, uz bilo koju boju),
+  (`white` / `black`), `accent` (Boja teme: `bijelo` zadano = zlatna, `rose`, `crno`, `desertno`), `accentHue` (nijansa unutar vrste ili `null`), `sparkling` (Pjenušavo, uz bilo koju boju),
   `tiltPref` (Pristup pokretu; `false` = Ne), `currency`. Podrum: `podrumView` (sortiranje, filteri, Javno/Privatno)
   i tražilica (`search`) žive dok je aplikacija otvorena, ali se ne spremaju: pri novom pokretanju kreću od početka
   (vlasnik, 21. 12.). `studySeconds` (vrijeme učenja) se sprema.
-- **Boja teme:** `ACCENTS` / `accentPalette` u `src/theme.ts`; `usePal()` i `useGold()` u `ui.tsx`; pozadine je
+- **Boja teme:** `ACCENTS`, `ACCENT_HUES`, `accentColour(id, nijansa)` / `accentPalette` u `src/theme.ts` (nikad izravno `ACCENTS[accent]` – izgubi se nijansa); `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
   **Pjenušavo** (`sparkling`, prekidač uz bilo koju boju)**:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
   mjehurići (`components/pjena.tsx`, `Foam`): jedan tajmer 250 ms, samo ispune na zaslonu i izvan `LiquidPause`, pomak
@@ -376,6 +392,9 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Vrtnja vina (nakon izmjene pozadine „vino”, `tilt.ts` ili vrha `SutonStage`):** `node scripts/provjere/vrtnja.js <port> <1|2>` (1 = bez pokreta: dodir ništa, razmaci 11–25 s; 2 = s pokretom; ~65 s svaka, mogu usporedno).
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se pozadinska čaša pojavljuje; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
+- **Tema (nakon izmjene boja, `useFills`, novih gumba ili okvira):** `node scripts/provjere/puna-tema.js <port> <mapa> [vrsta] [nijansa]` (svaki element pun i čitljiv na svim zaslonima, ~65 s) i `nijanse.js <port> [mapa]` (izbor u dvije razine bez skoka, ~50 s).
+- **Povratak iz otvorene analize (nakon izmjene `LiveBackground`, `edgeBack.ts`, `(tabs)/index.tsx`):** `node scripts/provjere/povratak.js <port> [mapa]` – pozadina mora prijeći glatko, bez jednog velikog koraka.
+- **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]` i `obrisano.js <port>` – trajanje, odbrojavanje, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
 - **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).

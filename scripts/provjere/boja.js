@@ -40,7 +40,7 @@ const { chromium, devices } = require('playwright');
   console.log('nakon „Ostavi isključeno”: dijalog', await p.evaluate(() => !!document.querySelector('[role=dialog], [aria-modal=true]')), 'tiltPref:', await pref());
   await p.reload(); await p.waitForTimeout(2600); await p.touchscreen.tap(5, 5); await p.waitForTimeout(1500);
   console.log('nakon ponovnog ulaska: tiltPref', await pref(), 'accent', (await colours()).accent);
-  const cork2 = p.getByRole('button', { name: /^Postavke$/ }); await cork2.evaluate((e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(400);
+  const cork2 = p.getByRole('button', { name: /^Postavke$/ }).first(); await cork2.evaluate((e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(400);
   const cb2 = await cork2.boundingBox(); await p.mouse.click(cb2.x + cb2.width / 2, cb2.y + 30); await p.waitForTimeout(1800);
   await click('Pristup pokretu: Ne'); await p.waitForTimeout(600);
   console.log('Ne kad je već Ne: dijalog', await p.evaluate(() => !!document.querySelector('[role=dialog], [aria-modal=true]')));
