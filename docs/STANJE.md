@@ -6,6 +6,16 @@ dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
 
+### 1.0 Bolje skeniranje na mobitelu — ČEKA PRISTANAK VLASNIKA (24. 12.)
+- Vlasnik **ne želi ništa plaćati** (umjetna inteligencija na poslužitelju otpada; ne nuditi ponovno).
+- Izmjereno na 120 nasumičnih fotografija iz baze: sada (Tesseract + `matchCatalog`) točno 3, krivo 1, ništa 116. PP-OCRv6 small
+  + uparivanje koje oprašta pogreške u slovima i spojene riječi: točno vino prvo 65, među prva tri 85, među prvih osam 97.
+  Samo novo uparivanje uz Tesseract: 22 / 38 / 40.
+- Police (3 fotografije): svih 5 boca izbliza pročitano po vinariji i sorti; police s 20-ak i više boca samo djelomično. Mnogih vina s
+  police nema u našoj bazi (Tilia, MontGras, Baby Doll), a sorta sama pogodi krivo vino – tražiti pogodak vinarije.
+- Cijena: ~30 MB jednokratnog preuzimanja (modeli 8 + 18,5, pogon onnxruntime-web 3,8). U Chromiumu ovdje, jedna nit: učitavanje
+  0,8 s, nalaženje teksta 1,7 s, 30 redaka 3,3 s. **Na iPhoneu nije isprobano** (brzina i memorija).
+
 ### 1.1 Pokret pozadina: senzor ili bez senzora — DOGOVOR IDUĆI TJEDAN
 - **Problem:** pri svakom svježem otvaranju aplikacije iPhone pokaže svoje pitanje za „pokret i orijentaciju”.
   To nije prozor aplikacije i ne može se ugasiti: iPhone web-aplikacijama s početnog zaslona to dopuštenje pamti
