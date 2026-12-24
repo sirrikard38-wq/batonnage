@@ -3,9 +3,9 @@ import { Animated, Easing, Platform, View, ViewInstance } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { TEXT_STEPS } from '../logic/textScale';
 import { useApp } from '../store';
-import { C } from '../theme';
+import { C, mix } from '../theme';
 import { useT } from '../i18n';
-import { T, useGold } from './ui';
+import { T, useFills, useGold } from './ui';
 
 // Postavka „Veličina slova”: vodoravna crta s praznim obrisima grozda – od najmanjeg (0 %) do najvećeg – pa se vidi
 // da se ide od manjih prema većim slovima. Odabrani grozd je pun (u boji teme) i prati prst glatko: između dvaju
@@ -42,6 +42,8 @@ function Grape({ h, stroke, fill, sw }: { h: number; stroke: string; fill: strin
 export function TextSizeSlider() {
   const { t } = useT();
   const gold = useGold();
+  const fills = useFills();
+  const off = fills.full ? mix(fills.chip, gold, 0.35) : C.chipLine;
   const value = useApp((s) => s.textScale);
   const set = useApp((s) => s.setTextScale);
   const box = useRef<ViewInstance>(null);
@@ -113,14 +115,14 @@ export function TextSizeSlider() {
         style={{ width: TRACK_W, height: ROW_H, justifyContent: 'center', ...(Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'pointer', userSelect: 'none' } as object) : null) }}
       >
         {/* crta i zlatni dio do punog grozda */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: PAD, width: GAP * (N - 1), height: 2, borderRadius: 1, backgroundColor: C.chipLine }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: PAD, width: GAP * (N - 1), height: 2, borderRadius: 1, backgroundColor: off }} />
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: PAD, width: fillW, height: 2, borderRadius: 1, backgroundColor: gold }} />
         {/* prazni grozdovi, od najmanjeg do najvećeg */}
         {TEXT_STEPS.map((s, i) => {
           const h = sizeAt(i);
           return (
             <View key={s} pointerEvents="none" style={{ position: 'absolute', left: PAD + GAP * i - (h * ASPECT) / 2, top: (ROW_H - h) / 2 }}>
-              <Grape h={h} stroke={i <= idx ? gold : C.chipLine} fill={C.bg} sw={1.5} />
+              <Grape h={h} stroke={i <= idx ? gold : off} fill={fills.button(C.bg)} sw={1.5} />
             </View>
           );
         })}

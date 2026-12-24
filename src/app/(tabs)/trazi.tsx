@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
-import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
+import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineLayer, WineLayers } from '../../components/WineLayer';
 import { WineSearch } from '../../components/WineSearch';
@@ -217,6 +217,7 @@ function SearchTab() {
   // prekidač ispune (čaša i boca u kutu): bez ispune ostaju samo obrubi i tekst preko pozadine
   const plain = useApp((st) => st.traziPlain);
   const lines = useLines();
+  const fills = useFills({ plain });
   return (
     <PlainCtx.Provider value={plain}>
     {/* dok je kartica u pozadini (ili prekrivena), tekuće animacije na njoj miruju */}
@@ -237,14 +238,14 @@ function SearchTab() {
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
-        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>
       </View>
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
       {/* skenirana etiketa koja još čeka analizu */}
       {scanPhoto ? (
-        <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : PANEL }}>
+        <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
           <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
@@ -298,7 +299,7 @@ function SearchTab() {
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
-                style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}
               >
                 <T size={16}>×</T>
               </Pressable>
@@ -324,7 +325,7 @@ function SearchTab() {
         <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (
-        <View {...boxed(plain)} style={{ gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : PANEL }}>
+        <View {...boxed(plain)} style={{ gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
           {/* razine i brojač dijele redak: na uskom zaslonu razine dobiju koliko im treba (i manja slova), ne preklapaju se */}
           <View onLayout={(e) => setLvRow(Math.floor(e.nativeEvent.layout.width))} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}>
             {LEVELS.map((lv, i) => {

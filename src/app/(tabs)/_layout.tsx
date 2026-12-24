@@ -12,7 +12,7 @@ import { claimNav } from '../../logic/nav';
 import { wineColour } from '../../data/glasses';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
-import { useGold } from '../../components/ui';
+import { useFills, useGold } from '../../components/ui';
 import { useApp } from '../../store';
 import { setBgMoving, setBgTab } from '../../components/bgState';
 import { edgeOurs } from '../../components/edgeBack';
@@ -72,7 +72,10 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const reviewing = cur?.name === 'index' && !!draft.wineId && reviewOpen;
   // izvan analize: boja teme iz postavki
   const gold = useGold();
-  const accent = useColourFade(reviewing ? paletteFor(wineColour(draft.type, (draft.values.boja || [])[0]), 1).selText : gold);
+  const winePal = reviewing ? paletteFor(wineColour(draft.type, (draft.values.boja || [])[0]), 1) : undefined;
+  const accent = useColourFade(winePal ? winePal.selText : gold);
+  // puna tema: i traka je u tamnoj nijansi teme, a dok se ocjenjuje vino, u nijansi vina
+  const barFill = useColourFade(useFills({ pal: winePal }).solid(C.bg));
   const n = state.routes.length;
 
   // položaj svjetla u traci (0 = prva kartica, 1 = druga …); između kartica je razlomak
@@ -323,7 +326,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     <View
       ref={bar}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}
+      style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: barFill }}
     >
       {/* kapljica (okrugla glava, tanak rep) – putuje od ikone do ikone iznad svega u traci; kad stigne, nestane uz mali krug */}
       <View ref={dropRef} pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: DROP_W, height: DROP_H, opacity: 0, zIndex: 3 }, Platform.OS === 'web' ? ({ willChange: 'transform, opacity' } as object) : null]}>
@@ -394,12 +397,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
                   if (h) h.style.opacity = litOf(posNow.current, i);
                 }}
                 pointerEvents="none"
-                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.bg }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: barFill }}
               >
                 {face(accent)}
               </View>
             ) : (
-              <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.bg, opacity: lit }}>
+              <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: barFill, opacity: lit }}>
                 {face(accent)}
               </Animated.View>
             )}

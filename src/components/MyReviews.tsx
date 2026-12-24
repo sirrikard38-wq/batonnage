@@ -11,7 +11,7 @@ import { allWines, useApp } from '../store';
 import { usePhoto } from '../store/photos';
 import { body, C } from '../theme';
 import { LayerDate, WineLayer, WineLayers } from './WineLayer';
-import { boxed, Chip, Row, T, TapRow, useGold, usePlain, useLines } from './ui';
+import { boxed, Chip, Row, T, TapRow, useFills, useGold, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
 // Popis vlastitih analiza (Podrum): Javno / Privatno, sortiranje po više kategorija, osnovni filteri, a svaka se
@@ -238,6 +238,7 @@ const ReviewRow = React.memo(function ReviewRow({ r, w, lang }: { r: Review; w: 
 export function MyReviews() {
   const { t, lang } = useT();
   const plain = usePlain();
+  const fills = useFills();
   const lines = useLines();
   const gold = useGold();
   const myReviews = useApp((s) => s.myReviews);
@@ -453,7 +454,7 @@ export function MyReviews() {
       </Row>
       ) : null}
       {open ? (
-        <View {...boxed(plain)} style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: plain ? 'transparent' : C.panel, borderWidth: 1, borderColor: lines.box }}>
+        <View {...boxed(plain)} style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: fills.box(), borderWidth: 1, borderColor: lines.box }}>
           {FILTERS.filter(([k]) => options[k].length > 1 || sel[k]?.length).map(([k, l]) => (
             <View
               key={k}
@@ -492,7 +493,7 @@ export function MyReviews() {
           {...({ dataSet: { solid: '1' } } as object)}
           style={[
             { position: 'absolute', left: 0, right: 0, ...(note.bottom !== undefined ? { bottom: note.bottom } : { top: note.top ?? 0 }) },
-            { zIndex: 40, gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+            { zIndex: 40, gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: fills.solid(), shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
             S.fade,
           ]}
         >

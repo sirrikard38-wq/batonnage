@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
-  await p.goto('http://localhost:8766/batonnage/kviz'); await p.waitForTimeout(6500);
+  await p.goto(`http://localhost:${process.argv[2] || 8781}/batonnage/kviz`); await p.waitForTimeout(6500);
   const fail = [];
   const cols = [];
   for (let k = 0; k < 5; k++) {

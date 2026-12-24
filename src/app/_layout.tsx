@@ -12,6 +12,7 @@ import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
+import { useThemeFade } from '../components/themeFade';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
 import { appBack } from '../logic/nav';
@@ -19,7 +20,7 @@ import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { scanBusy } from '../store/scan';
-import { ACCENTS, C, MAX_W } from '../theme';
+import { accentColour, C, MAX_W } from '../theme';
 
 // Na webu se fontovi učitavaju preko Google Fonts (radi i u pregledu kao link);
 // na mobitelu iz paketa aplikacije.
@@ -246,7 +247,7 @@ function useWebFonts() {
  */
 function TiltNotice() {
   const { t } = useT();
-  const gold = useApp((s) => ACCENTS[s.accent] || C.gold);
+  const gold = useApp((s) => accentColour(s.accent, s.accentHue));
   const insets = useSafeAreaInsets();
   const [p, setP] = useState<TiltProblem>(null);
   useEffect(() => onTiltProblem(setP), []);
@@ -330,6 +331,7 @@ export default function RootLayout() {
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
   useMotionAccess(!intro);
+  useThemeFade();
   // (bez uvoda – tihi prijelaz na novu verziju – ono što čeka njegov kraj, npr. slovo „N” u „Nastavi analizu”, smije odmah)
   useEffect(() => {
     if (skipIntro) markIntroDone();

@@ -4,8 +4,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
-import { C, MAX_W } from '../theme';
-import { H, Hint, T, useGold } from './ui';
+import { C, MAX_W, readable } from '../theme';
+import { H, Hint, T, useFills, useGold } from './ui';
 import { useK } from '../textScale';
 
 /**
@@ -18,6 +18,7 @@ export function WeekPoints() {
   const kk = useK();
   const { t } = useT();
   const gold = useGold();
+  const fills = useFills();
   const quiz = useApp((s) => s.quiz);
   const pts = weekPoints(quiz);
   const [open, setOpen] = useState(false);
@@ -35,18 +36,18 @@ export function WeekPoints() {
         accessibilityRole="button"
         accessibilityLabel={`${t('weekPoints')}: ${pts}`}
         hitSlop={8}
-        style={({ pressed }) => ({ height: 30 * kk, minWidth: 30 * kk, paddingHorizontal: 9, borderRadius: 15 * kk, borderWidth: 1, borderColor: gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? gold + '29' : 'rgba(20,11,20,.55)' })}
+        style={({ pressed }) => ({ height: 30 * kk, minWidth: 30 * kk, paddingHorizontal: 9, borderRadius: 15 * kk, borderWidth: 1, borderColor: gold, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pressed || open ? gold + '29' : fills.button('rgba(20,11,20,.55)') })}
       >
         {/* zvjezdica */}
         <Svg width={12 * kk} height={12 * kk} viewBox="0 0 24 24">
           <Path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill={gold} />
         </Svg>
-        <T size={13} w={700} color={C.gold}>{pts}</T>
+        <T size={13} w={700} color={fills.full ? readable(gold, fills.chip) : C.gold}>{pts}</T>
       </Pressable>
       {open ? (
         // (oblačić ima punu podlogu: slova u njemu ne dobivaju tamni obrub žive pozadine – bio bi mutna mrlja)
         // (dodir na oblačić ga zatvori – dok je otvoren, leži preko vadičepa „Postavke” i ne smije progutati dodir)
-        <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 36, right: -6, width: pageW + 12, paddingVertical: 12, paddingHorizontal: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: C.panel, zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="alert" {...({ dataSet: { solid: '1' } } as object)} style={{ position: 'absolute', top: 36, right: -6, width: pageW + 12, paddingVertical: 12, paddingHorizontal: 14, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: gold, backgroundColor: fills.solid(), zIndex: 20, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
           <T size={13} color={C.text}>{t('weekPoints')}</T>
           <H size={30} color={C.gold}>{pts}</H>
           <Hint size={11.5} center={false}>{t('weekPointsHint')}</Hint>

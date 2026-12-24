@@ -11,7 +11,7 @@ import type { Draft } from '../logic/types';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
-import { boxed, H, lineFitSize, T, TapRow, useFontsTick, useGold, useLines, usePlain } from './ui';
+import { boxed, H, lineFitSize, T, TapRow, useFills, useFontsTick, useGold, useLines, usePlain } from './ui';
 
 // isti crtež čaše kao uz nazive stavki u analizi
 const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
@@ -95,6 +95,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const deleteDraft = useApp((s) => s.deleteDraft);
   const restoreDraft = useApp((s) => s.restoreDraft);
   const plain = usePlain();
+  const fills = useFills();
   const lines = useLines();
   const gold = useGold();
   // mjesto za naziv u kućici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba 12, ikone 44 i obruba
@@ -231,7 +232,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
               }}
               {...boxed(plain)}
               style={[
-                { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? lines.box : gold, backgroundColor: plain ? 'transparent' : C.panel, opacity: g?.leaving ? 0 : 1 },
+                { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? lines.box : gold, backgroundColor: fills.box(), opacity: g?.leaving ? 0 : 1 },
                 // gašenje je sporo; povratak („Vrati” usred gašenja) i ostali prijelazi su brzi
                 g?.leaving ? DIM : SOFT,
                 view.length === 1 ? FULL : HALF,

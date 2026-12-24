@@ -8,10 +8,10 @@ import Svg, { G, Path } from 'react-native-svg';
 import { openPage } from '../logic/nav';
 import { useK } from '../textScale';
 import type { ShapeId } from '../logic/podrumShape';
-import { body, C, head, MAX_W, mix } from '../theme';
+import { body, C, head, MAX_W, mix, readable } from '../theme';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
-import { boxed, useFontsTick, useGold, usePal, usePlain, tint } from './ui';
+import { boxed, useFontsTick, useFills, useGold, usePal, usePlain, tint } from './ui';
 
 type Deco = { d: string; k: 'l' | 's' | 'ff' };
 type Shape = { w: number; h: number; d: string; deco: Deco[]; tc: [number, number]; fit: [number, number]; len: number };
@@ -249,6 +249,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const gold = useGold();
   const pal = usePal();
   const plain = usePlain();
+  const fills = useFills();
   const fonts = useFontsTick();
   const { k, K } = useShapeK();
   // pritisak se vidi i pri kratkom dodiru (barem 140 ms)
@@ -271,7 +272,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const f1 = fitSize(S1, w1, ((sh.fit[0] - 2) * k) / K);
   const f2 = fitSize(S2, w2, ((sh.fit[1] - 2) * k) / K);
   const half = Math.min(sh.tc[0], sh.w - sh.tc[0]);
-  const fill = plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
+  const fill = fills.full ? (down ? mix(pal.fill, gold, 0.12) : pal.fill) : plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
   return (
     <Pressable
       onPress={onPress}
@@ -302,7 +303,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
       </Svg>
       <View pointerEvents="none" style={{ position: 'absolute', left: (sh.tc[0] - half) * k, width: 2 * half * k, top: sh.tc[1] * k - ((LH1 + LH2) * K + MT2 * k) / 2, alignItems: 'center' }}>
         <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text }, NOWRAP]}>{title}</Text>
-        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2 * k, color: tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
+        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2 * k, color: fills.full && !lineMuted ? readable(gold, pal.fill) : tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
       </View>
     </Pressable>
   );

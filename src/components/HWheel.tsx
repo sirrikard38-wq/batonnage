@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollViewInstance, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
-import { body, C } from '../theme';
+import { body, C, readable } from '../theme';
 import { useK } from '../textScale';
-import { lineFitSize, useFontsTick } from './ui';
+import { lineFitSize, useFills, useFontsTick } from './ui';
 
 // Vodoravni kotačić (kao na budilici, samo lijevo-desno): vrijednost u sredini je odabrana.
 //  · kotačić koji stane nakon povlačenja prstom odabere vrijednost u sredini (i kad je to ona od koje je krenuo);
@@ -48,6 +48,7 @@ type Touch = { x: number; y: number; sl: number; top: number; moved: boolean; st
 export function HWheel({ items, value, start, onPick, onConfirm, width, color, accent, label, itemWidth, fontSize = 20 }: Props) {
   // (retci, širine i visina rastu sa slovima: postavka „Veličina slova”)
   const kk = useK();
+  const fills = useFills();
   // (mjesto za vrijednost ne širi se preko ~38 % kotačića, inače bi susjedne vrijednosti na uskom zaslonu bile
   // odrezane; uže od osnovne širine ne ide)
   const base = itemWidth || IW0;
@@ -244,7 +245,7 @@ export function HWheel({ items, value, start, onPick, onConfirm, width, color, a
   return (
     <View style={{ width, height: HH, alignSelf: 'center' }} accessibilityLabel={label}>
       {/* srednji okvir */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: pad + 4, width: IW - 8, top: 4, bottom: 4, borderRadius: 14, borderWidth: on ? 1.5 : 1, borderColor: on ? accent : C.dim + '88', backgroundColor: on ? accent + '18' : 'transparent' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: pad + 4, width: IW - 8, top: 4, bottom: 4, borderRadius: 14, borderWidth: on ? 1.5 : 1, borderColor: on ? accent : C.dim + '88', backgroundColor: fills.button(on ? accent + '18' : 'transparent') }} />
       <Animated.ScrollView
         ref={ref}
         horizontal
@@ -277,7 +278,7 @@ export function HWheel({ items, value, start, onPick, onConfirm, width, color, a
               style={[{ width: IW, height: HH, alignItems: 'center', justifyContent: 'center' }, snapItem]}
             >
               <Animated.View style={{ alignItems: 'center', opacity, transform: [{ perspective: 300 }, { rotateY }, { scale }] }}>
-                <Text numberOfLines={1} style={[body(700), { fontSize: lineFitSize(it.big, fontSize, room, fonts, { w: 700, min: 9 }), color: i === sel ? accent : color }]}>{it.big}</Text>
+                <Text numberOfLines={1} style={[body(700), { fontSize: lineFitSize(it.big, fontSize, room, fonts, { w: 700, min: 9 }), color: i === sel ? (fills.full ? readable(accent, fills.chip) : accent) : color }]}>{it.big}</Text>
                 {it.small ? <Text style={[body(600), { fontSize: lineFitSize(it.small, 10, room, fonts, { w: 600, min: 7 }), color: C.muted }]}>{it.small}</Text> : null}
               </Animated.View>
             </Pressable>

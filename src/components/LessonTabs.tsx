@@ -8,7 +8,7 @@ import type { PosChannel } from './parts';
 import { onFrames, SLOW } from './frameClock';
 import { blob, LiquidPause, useLiquidClock } from './liquid';
 import { EdgeBlur, edgeLevel, paintEdge } from './EdgeScroll';
-import { useFontsTick, useLines, usePal } from './ui';
+import { useFills, useFontsTick, useLines, usePal } from './ui';
 
 const WEB = Platform.OS === 'web';
 const H = 34;
@@ -285,7 +285,7 @@ const LiquidSvg = React.memo(function LiquidSvg({ motion, roll, getTgt, setKick,
 });
 
 /** Jedan naziv lekcije (zapamćen: pri promjeni lekcije osvježe se samo stari i novi odabrani, ne svi). */
-const TabName = React.memo(function TabName({ i, label, on, line, color, onPick, onBox }: { i: number; label: string; on: boolean; line: string; color: string; onPick: (i: number) => void; onBox: (i: number, x: number, w: number) => void }) {
+const TabName = React.memo(function TabName({ i, label, on, line, fill, color, onPick, onBox }: { i: number; label: string; on: boolean; line: string; fill: string; color: string; onPick: (i: number) => void; onBox: (i: number, x: number, w: number) => void }) {
   const k = useK();
   return (
     <Pressable
@@ -293,7 +293,7 @@ const TabName = React.memo(function TabName({ i, label, on, line, color, onPick,
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onLayout={(e) => onBox(i, e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
-      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: line, alignItems: 'center', justifyContent: 'center' }}
+      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: line, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}
     >
       {/* redak je visok kao gumb: crta pisma tada pada na cijeli piksel, pa se slova na kapljici poklapaju u svakom pregledniku */}
       <Text style={[body(600), { fontSize: FS, lineHeight: (H - 2) / k, color }]}>{label}</Text>
@@ -319,6 +319,7 @@ const ROW_C = 32;
  */
 export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; index: number; pos: PosChannel; onPick: (i: number) => void }) {
   const pal = usePal();
+  const fills = useFills();
   const lines = useLines();
   const [box, setBox] = useState<Tgt[]>([]);
   const ref = useRef<ScrollViewInstance>(null);
@@ -522,7 +523,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         <View ref={inner} style={[{ paddingTop: PT, paddingBottom: PB }, WEB ? ({ willChange: 'transform' } as object) : null]}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
             {labels.map((l, i) => (
-              <TabName key={i} i={i} label={l} on={i === index} line={lines.chip} color={offText} onPick={onPick} onBox={onBox} />
+              <TabName key={i} i={i} label={l} on={i === index} line={lines.chip} fill={fills.button()} color={offText} onPick={onPick} onBox={onBox} />
             ))}
           </View>
           {WEB ? <LiquidCanvas {...liquid} /> : <LiquidSvg {...liquid} labels={labels} />}

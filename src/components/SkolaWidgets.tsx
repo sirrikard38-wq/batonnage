@@ -5,7 +5,7 @@ import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
-import { LiquidView, Row, T, useLines, usePal } from './ui';
+import { LiquidView, Row, T, useFills, useLines, usePal } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
 
@@ -21,6 +21,7 @@ const Drop = React.memo(function Drop({ cx, cy, r, phase = 0, fill }: { cx: numb
 
 export function Vaga({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const fills = useFills();
   const lines = useLines();
   const soft = [tx(lang, 'Šećeri', 'Sugar'), tx(lang, 'Alkohol', 'Alcohol'), tx(lang, 'Viši alkoholi', 'Glycerol')];
   const hard = [tx(lang, 'Kiselost', 'Acidity'), tx(lang, 'Tanini', 'Tannin'), tx(lang, 'Mineralnost', 'Minerality')];
@@ -38,19 +39,19 @@ export function Vaga({ lang }: { lang: Lang }) {
   const row = (label: string, i: number) => (
     <Row key={i} gap={6} style={{ justifyContent: 'space-between' }}>
       <T size={13} style={{ flex: 1 }}>{label}</T>
-      <Pressable onPress={() => set(i, -1)} accessibilityRole="button" accessibilityLabel={`${label} −`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => set(i, -1)} accessibilityRole="button" accessibilityLabel={`${label} −`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>−</T>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {[0, 1, 2].map((k) => <LiquidView key={k} fill={k < v[i] ? pal.sel : null} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k < v[i] ? 'transparent' : C.line2 }} />)}
       </View>
-      <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>+</T>
       </Pressable>
     </Row>
   );
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
+    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: fills.solid(), borderWidth: 1, borderColor: lines.box }}>
       <View style={{ alignItems: 'center' }}>
         <Svg width={300} height={150} viewBox="0 0 300 150">
           <Path d="M150 50 L150 135 M118 140 H182" stroke={C.muted} strokeWidth={3} strokeLinecap="round" />
@@ -82,6 +83,7 @@ export function Vaga({ lang }: { lang: Lang }) {
 /** Krivulja razvoja vina (samo slika, bez dodira). */
 export function Razvoj({ lang }: { lang: Lang }) {
   const pal = usePal();
+  const fills = useFills();
   const lines = useLines();
   // crtež je širok najviše 300 px, a na uskom zaslonu koliko ima mjesta u okviru (ne ulazi u njegov rub)
   const [boxW, setBoxW] = useState(0);
@@ -95,7 +97,7 @@ export function Razvoj({ lang }: { lang: Lang }) {
   let d = '';
   for (let x = 0.5; x <= 10.001; x += 0.25) d += (d ? ' L' : 'M') + px(x).toFixed(1) + ' ' + py(q(x)).toFixed(1);
   return (
-    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: C.panel, borderWidth: 1, borderColor: lines.box }}>
+    <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: fills.solid(), borderWidth: 1, borderColor: lines.box }}>
       <View onLayout={(e) => setBoxW(Math.floor(e.nativeEvent.layout.width))} style={{ alignItems: 'center' }}>
         <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
           <Rect x={px(4)} y={4} width={px(6) - px(4)} height={H - 26} fill={pal.sel} opacity={0.1} />

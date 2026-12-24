@@ -119,7 +119,7 @@ export function waveOf(id: string): number {
 /** Boja sloja: u prozirnoj temi samo dašak boje vina, u punoj ista boja na ploči. */
 const tint = (colour: string, plain: boolean) => {
   const a = strength(colour);
-  return plain ? { fill: colour, o: a } : { fill: mix(C.panel, colour, a), o: 0.92 };
+  return plain ? { fill: colour, o: a } : { fill: mix(C.panel, colour, a), o: 1 };
 };
 const lum = (c: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0);
 const dark = (c: string) => lum(c) < 110;

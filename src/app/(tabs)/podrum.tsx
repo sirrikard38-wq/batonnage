@@ -5,12 +5,13 @@ import { Modal, Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, 
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { AccentHues } from '../../components/AccentHues';
 import { CorkLabel, Corkscrew, LogoMark, PourOut } from '../../components/parts';
 import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useGold, useLines, usePal, usePlain } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useFills, useGold, useLines, usePal } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
 import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
 import { TextSizeSlider } from '../../components/TextSizeSlider';
@@ -94,6 +95,7 @@ function CellarTab() {
     scroller.current?.scrollTo({ y: 0, animated: true });
   };
   const lines = useLines();
+  const fills = useFills({ plain });
   // nakon više od minute odsutnosti s kartice rastvorene postavke se zatvore (same postavke ostaju kakve jesu);
   // sortiranje i filteri mojih analiza se ne poništavaju (pamte se u spremištu)
   const podrumResets = useTabResets('podrum');
@@ -153,7 +155,7 @@ function CellarTab() {
           </Row>
         </View>
         {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama
-            vina. Ispod boja, u svojem retku: Pjenušavo – dodatak bilo kojoj boji, dodir ga upali ili ugasi */}
+            vina. Ispod vrsta su nijanse odabrane vrste, a ispod njih, u svojem retku: Pjenušavo – dodatak bilo kojoj boji, dodir ga upali ili ugasi */}
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('accent')}</H>
           <Row gap={accentFit.gap} wrap center>
@@ -162,7 +164,10 @@ function CellarTab() {
               return <Chip key={id} small fit={accentFit} dot={ACCENTS[id]} label={name} accessibilityLabel={`${t('accent')}: ${name}`} on={accent === id} onPress={() => setAccent(id)} />;
             })}
           </Row>
-          <Chip small label={wineType('pjenusavo')} accessibilityLabel={`${t('accent')}: ${wineType('pjenusavo')}`} on={sparkling} onPress={() => setSparkling(!sparkling)} />
+          <AccentHues />
+          <View style={{ marginTop: 8 }}>
+            <Chip small label={wineType('pjenusavo')} accessibilityLabel={`${t('accent')}: ${wineType('pjenusavo')}`} on={sparkling} onPress={() => setSparkling(!sparkling)} />
+          </View>
         </View>
         {/* obrub: boja obruba elemenata (odgovori, polja, okviri) – bijela ili crna */}
         <View style={{ alignItems: 'center', gap: 8 }}>
@@ -215,7 +220,7 @@ function CellarTab() {
           među njima. Čep je uvijek tu: dodir ga otvara, odnosno zatvara (i vraća stranicu na vrh). */}
       <Pressable onPress={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} accessibilityRole="button" accessibilityLabel={settingsOpen ? t('settingsClose') : t('settings')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 96, justifyContent: 'center', marginTop: settingsOpen ? 0 : -18, opacity: pressed ? 0.7 : 1 })}>
         <Svg width={30} height={34} viewBox="0 0 30 34">
-          <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={gold + '22'} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
+          <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={fills.button(gold + '22')} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
           <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
@@ -235,7 +240,7 @@ function CellarTab() {
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
       {!list.length ? (
-        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: plain ? 'transparent' : C.panel }}>
+        <View {...boxed(plain)} style={{ gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box() }}>
           <T size={14} color={C.text2}>{t('cellarEmpty')}</T>
           <Btn label={t('startReview')} onPress={() => router.navigate('/')} />
         </View>
@@ -249,7 +254,7 @@ function CellarTab() {
       <Pressable onPress={() => setMotionNote(false)} accessibilityLabel={t('motionKeepOff')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.78)' }}>
         {/* prozor viši od zaslona (položen mobitel) lista se; inače stoji u sredini */}
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 14, alignItems: 'center' }}>
+        <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: fills.solid(), borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 14, alignItems: 'center' }}>
           <H size={22} center>{t('motionOffTitle')}</H>
           {motionNote ? <MotionDemo width={220} /> : null}
           <T size={14} color={C.text2} center>{t('motionOffText')}</T>
@@ -271,7 +276,7 @@ function CellarTab() {
 function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; label: string; onPress: () => void }) {
   const gold = useGold();
   const pal = usePal();
-  const plain = usePlain();
+  const fills = useFills();
   const lines = useLines();
   return (
     <Pressable
@@ -286,7 +291,7 @@ function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; lab
         borderRadius: 14,
         borderWidth: 1,
         borderColor: on ? gold : lines.chip,
-        backgroundColor: on ? gold : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
+        backgroundColor: on ? gold : fills.chip,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,

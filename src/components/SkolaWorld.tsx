@@ -4,7 +4,7 @@ import { tr, type Lang } from '../data/form';
 import { COUNTRIES, GRAPE_BY_ID, GRAPES } from '../data/svijet';
 import { C } from '../theme';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
-import { Chip, H, Row, T, usePal } from './ui';
+import { Chip, H, Row, T, useFills, usePal } from './ui';
 
 // Škola vina: vinske države (područja, sorte, stil) i sorte (podrijetlo, gdje rastu, stil) – svaka stavka se
 // otvara istom ikonom boce i čaše kao u analizi.
@@ -27,8 +27,9 @@ const txt = (lang: Lang) => ({
 });
 
 function Fact({ title, children }: { title: string; children: string }) {
+  const fills = useFills();
   return (
-    <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: C.panel2 }}>
+    <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: fills.solid(C.panel2) }}>
       <T size={13} color={C.gold} w={700}>{title}</T>
       <T size={13} color={C.text2} style={{ flex: 1 }}>{children}</T>
     </View>

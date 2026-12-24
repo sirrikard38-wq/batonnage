@@ -6,13 +6,13 @@ import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
 import { pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
-import { Btn, H, Label, Row, T, Tone, useLines } from '../components/ui';
+import { Btn, H, Label, Row, T, Tone, useFills, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useStudyClock } from '../logic/study';
 import { useApp } from '../store';
-import { ACCENTS, body, C } from '../theme';
+import { ACCENTS, body, C, mix } from '../theme';
 import { useK } from '../textScale';
 
 // Svako od pet pitanja ima svoju boju – boje vrsta vina (kao u „Boji teme”), poredane tako da su susjedne različite.
@@ -28,6 +28,7 @@ export default function Kviz() {
   // i kviz je dio akademije: vrijeme u njemu se zbraja u vrijeme učenja
   useStudyClock();
   const lines = useLines();
+  const fills = useFills();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const day = today();
@@ -49,7 +50,7 @@ export default function Kviz() {
     <PageBackground kind="podrum">
     <BatonScroll contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>
       <Row gap={10}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <Label>{t('quizTitle').toUpperCase()}</Label>
@@ -63,7 +64,7 @@ export default function Kviz() {
           const wrong = has && a !== x.answer;
           const qc = qColour(k);
           return (
-            <View key={k} style={{ width: (k === i ? 24 : 13) * kk, height: 13 * kk, borderRadius: 7, backgroundColor: has && !wrong ? qc : 'transparent', borderWidth: 1.5, borderColor: wrong ? C.danger : qc, alignItems: 'center', justifyContent: 'center' }}>
+            <View key={k} style={{ width: (k === i ? 24 : 13) * kk, height: 13 * kk, borderRadius: 7, backgroundColor: has && !wrong ? qc : fills.button(), borderWidth: 1.5, borderColor: wrong ? C.danger : qc, alignItems: 'center', justifyContent: 'center' }}>
               {wrong ? <Text style={[body(700), { fontSize: 10, lineHeight: 11, color: C.danger }]}>×</Text> : null}
             </View>
           );
@@ -80,7 +81,7 @@ export default function Kviz() {
               const isChosen = answered && chosen === k;
               const qc = qColour(i);
               const border = !answered ? qc + '70' : isRight ? qc : isChosen ? C.danger : lines.box;
-              const bg = answered && isRight ? qc + '26' : answered && isChosen ? C.danger + '22' : C.panel;
+              const bg = answered && isRight ? (fills.full ? mix(C.panel, qc, 0.3) : qc + '26') : answered && isChosen ? (fills.full ? mix(C.panel, C.danger, 0.3) : C.danger + '22') : fills.button(C.panel);
               return (
                 <Pressable
                   key={k}
@@ -88,7 +89,7 @@ export default function Kviz() {
                   onPress={() => answerQuiz(day, i, k, k === q.answer, qs.length)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isChosen, disabled: answered }}
-                  style={({ pressed }) => ({ minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: border, backgroundColor: pressed ? C.panel2 : bg, justifyContent: 'center', opacity: answered && !isRight && !isChosen ? 0.55 : 1 })}
+                  style={({ pressed }) => ({ minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: border, backgroundColor: pressed ? fills.solid(C.panel2) : bg, justifyContent: 'center', opacity: answered && !isRight && !isChosen ? 0.55 : 1 })}
                 >
                   <Text style={[body(answered && isRight ? 700 : 600), { fontSize: 16, color: answered && isRight ? qColour(i) : C.text }]}>{answered && isRight ? '✓  ' : answered && isChosen ? '✗  ' : ''}{tr(o, lang)}</Text>
                 </Pressable>
@@ -96,7 +97,7 @@ export default function Kviz() {
             })}
           </View>
           {answered ? (
-            <View style={{ gap: 8, padding: 14, borderRadius: 14, backgroundColor: C.panel2 }}>
+            <View style={{ gap: 8, padding: 14, borderRadius: 14, backgroundColor: fills.solid(C.panel2) }}>
               <T size={15} w={700} color={chosen === q.answer ? qColour(i) : C.danger}>{chosen === q.answer ? '✓  ' + t('quizCorrect') : '✗  ' + t('quizWrong', { a: tr(q.options[q.answer], lang) })}</T>
               <T size={14} color={C.text2} style={{ lineHeight: 21 }}>{tr(q.why, lang)}</T>
             </View>
@@ -113,7 +114,7 @@ export default function Kviz() {
           {/* pregled današnjih pitanja */}
           <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 8 }}>
             {qs.map((x, k) => (
-              <Pressable key={k} onPress={() => setI(k)} accessibilityRole="button" style={{ padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: qColour(k), backgroundColor: C.panel, gap: 4 }}>
+              <Pressable key={k} onPress={() => setI(k)} accessibilityRole="button" style={{ padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: qColour(k), backgroundColor: fills.button(C.panel), gap: 4 }}>
                 <T size={14} w={600}>{answers[k] === x.answer ? '✓  ' : '✗  '}{tr(x.q, lang)}</T>
                 <T size={13} color={qColour(k)}>{tr(x.options[x.answer], lang)}</T>
               </Pressable>

@@ -87,6 +87,10 @@ export type Palette = {
   selText: string;
   /** Slova na ispuni sel. */
   ink: string;
+  /** Puna tema: podloga neodabranog gumba i polja – tamna, neprozirna nijansa iste boje. */
+  fill: string;
+  /** Puna tema: podloga okvira (još malo tamnija, da se gumbi u njemu razaznaju). */
+  box: string;
 };
 
 /**
@@ -95,7 +99,32 @@ export type Palette = {
  */
 export const RIGHT = '#F0C27C';
 
-export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk };
+/** Isti ton boje `c`, zadane svjetline (HSL) i najviše `sMax` zasićenosti. */
+function shade(c: string, l: number, sMax: number): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  const d = hi - lo;
+  const s0 = d ? d / (1 - Math.abs(hi + lo - 1)) : 0;
+  const h = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const a = Math.min(s0, sMax) * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h * 2) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+/**
+ * Podloge pune teme: tamna nijansa istog tona kao boja teme ili vina (crveno → tamno bordo, zlatno → tamno zlatno). Potamni se
+ * koliko treba da se sva slova koja mogu stajati na njoj čitaju (najmanje 4,5 : 1).
+ */
+function fills(sel: string, ...texts: string[]): { fill: string; box: string } {
+  let l = 0.2;
+  while (l > 0.1 && texts.some((x) => contrast(x, shade(sel, l, 0.55)) < 4.5)) l -= 0.01;
+  return { fill: shade(sel, l, 0.55), box: shade(sel, l * 0.68, 0.5) };
+}
+
+export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk, ...fills(C.gold, C.text2, C.muted) };
 
 /**
  * Boja teme (postavka „Boja teme”): naglasna boja aplikacije izvan otvorenog vina – ispune odabranog, obrubi u
@@ -106,12 +135,24 @@ export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted
 export type AccentId = 'bijelo' | 'rose' | 'crno' | 'desertno';
 export const ACCENT_IDS: AccentId[] = ['bijelo', 'rose', 'crno', 'desertno'];
 export const ACCENTS: Record<AccentId, string> = { bijelo: C.gold, rose: '#F4A090', crno: '#DB5670', desertno: '#E0903A' };
+/**
+ * Nijanse unutar vrste (ispod vrsta u postavkama): iste kao „Boja” u novoj analizi. Bijele i ružičaste su upravo boje
+ * vina (WINE_COLOURS); tamne crvene su osvijetljene u istom tonu, jer se kao slova na tamnoj podlozi ne bi čitale.
+ */
+const WHITE_HUES = { zelenkastozuta: '#D6D67A', slamnatozuta: '#E8CF6A', zlatnozuta: '#E2B23C', jantarnozuta: '#C98A2B' };
+export const ACCENT_HUES: Record<AccentId, Record<string, string>> = {
+  bijelo: WHITE_HUES,
+  rose: { svijetloruzicasta: '#F4B6C2', losos: '#F19A85', kozica_luka: '#D9875E', tresnja: '#E8587A' },
+  crno: { ljubicasta: '#C06BB0', rubin: '#E0455F', granat: '#C4666F', cigla: '#C9735A', narancastocrvena: '#E2683F' },
+  desertno: WHITE_HUES
+};
+/** Naglasna boja: odabrana nijansa, a dok nije odabrana, osnovna boja vrste. */
+export const accentColour = (id: AccentId, hue?: string | null): string => (hue && ACCENT_HUES[id]?.[hue]) || ACCENTS[id] || C.gold;
 const accentPals = new Map<string, Palette>();
 /** Paleta izvan vina u zadanoj boji teme. */
-export function accentPalette(id: AccentId): Palette {
-  const c = ACCENTS[id] || C.gold;
+export function accentPalette(c: string): Palette {
   let p = accentPals.get(c);
-  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c }));
+  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c, ...fills(c, C.text2, C.muted) }));
   return p;
 }
 
@@ -125,14 +166,18 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
   const hit = palCache.get(key);
   if (hit) return hit;
   const sel = mix(WHITE, wine, 0.75);
+  // slova: osnovno miješanje (60–70 % boje vina), pa 15 %, 20 % i još 10 % bjelje
+  const text = readable(mix(mix(mix(mix(WHITE, wine, 0.6 + 0.1 * dd), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
+  const muted = readable(mix(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
+  const selText = readable(mix(mix(mix(sel, WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
   const pal: Palette = {
     wine: true,
-    // slova: osnovno miješanje (60–70 % boje vina), pa 15 %, 20 % i još 10 % bjelje
-    text: readable(mix(mix(mix(mix(WHITE, wine, 0.6 + 0.1 * dd), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
-    muted: readable(mix(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
+    text,
+    muted,
     sel,
-    selText: readable(mix(mix(mix(sel, WHITE, 0.15), WHITE, 0.2), WHITE, 0.1)),
-    ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE
+    selText,
+    ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE,
+    ...fills(wine, text, muted)
   };
   if (palCache.size > 600) palCache.clear(); // među-boje animacije ne smiju puniti memoriju
   palCache.set(key, pal);

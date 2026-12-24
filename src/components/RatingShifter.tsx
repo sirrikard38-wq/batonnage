@@ -5,6 +5,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { GlassShape } from '../data/glasses';
 import { body, C, head, mix } from '../theme';
 import { MiniGlass } from './Glass';
+import { useFills } from './ui';
 
 // Ocjena 0–5 s dvije decimale, kao mjenjač: bâtonnage štap stoji u lijevom utoru (cijeli broj, povlačenje gore-dolje
 // skače po 0…5); povlačenjem udesno „prebaci” se u desni utor gdje gore-dolje bira decimale (,00 – ,99).
@@ -35,6 +36,7 @@ type Props = {
 };
 
 export function RatingShifter({ shape, colour, ink, accent, value, onChange }: Props) {
+  const fills = useFills();
   // (starije ocjene imaju tri decimale: mjenjač ih uzima zaokružene na dvije)
   const v = roundRating(value ?? 0);
   const int = Math.floor(v + 1e-9);
@@ -104,8 +106,8 @@ export function RatingShifter({ shape, colour, ink, accent, value, onChange }: P
         <View {...responder} {...({ dataSet: { noswipe: '1' } } as object)} accessibilityRole="adjustable" accessibilityLabel={rated ? fmtRating(v) : '–'} style={{ width: GW, height: GH, cursor: 'grab', touchAction: 'none' } as object}>
           <Svg width={GW} height={GH}>
             {/* utori */}
-            <Rect x={LX - 7} y={SLOT_T - 7} width={14} height={SLOT_B - SLOT_T + 14} rx={7} fill={C.panel2} stroke={gear === 'int' ? accent : line} strokeWidth={1.2} />
-            <Rect x={RX - 7} y={SLOT_T - 7} width={14} height={SLOT_B - SLOT_T + 14} rx={7} fill={C.panel2} stroke={gear === 'dec' ? accent : line} strokeWidth={1.2} />
+            <Rect x={LX - 7} y={SLOT_T - 7} width={14} height={SLOT_B - SLOT_T + 14} rx={7} fill={fills.solid(C.panel2)} stroke={gear === 'int' ? accent : line} strokeWidth={1.2} />
+            <Rect x={RX - 7} y={SLOT_T - 7} width={14} height={SLOT_B - SLOT_T + 14} rx={7} fill={fills.solid(C.panel2)} stroke={gear === 'dec' ? accent : line} strokeWidth={1.2} />
             {/* oznake 0…5 uz lijevi utor */}
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <Line key={n} x1={LX - 14} x2={LX - 9} y1={SLOT_B - n * STEP} y2={SLOT_B - n * STEP} stroke={n === int && rated ? accent : line} strokeWidth={1.4} />

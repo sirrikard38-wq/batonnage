@@ -6,7 +6,7 @@ import { LessonTabs } from '../components/LessonTabs';
 import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
-import { Chip, H, Label, Row, T, useLines } from '../components/ui';
+import { Chip, H, Label, Row, T, useFills, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
@@ -25,6 +25,7 @@ type Target = { key: string; ref: React.RefObject<ViewInstance | null>; room: nu
 /** Jedna lekcija. Složi se jednom i više se ne iscrtava iznova kad se promijeni odabrana kategorija. */
 const LessonPage = memo(function LessonPage({ lesson, k, onNext, target }: { lesson: Lesson; k: number; onNext: (i: number) => void; target?: Target }) {
   const { t, lang } = useT();
+  const fills = useFills();
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 16 }}>
       {/* (stavka koja je cijela lekcija, npr. Mane vina: na vrh dolazi naslov lekcije) */}
@@ -37,7 +38,7 @@ const LessonPage = memo(function LessonPage({ lesson, k, onNext, target }: { les
           <H size={22}>{tr(s.h, lang)}</H>
           <T size={14} color={C.text2} style={{ lineHeight: 21 }}>{tr(s.p, lang)}</T>
           {s.tip ? (
-            <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: C.panel2 }}>
+            <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: fills.solid(C.panel2) }}>
               <T size={13} color={C.gold} w={700}>{t('schoolTip')}</T>
               <T size={13} color={C.text2} style={{ flex: 1 }}>{tr(s.tip, lang)}</T>
             </View>
@@ -64,6 +65,7 @@ export default function Skola() {
   // (samo cijele minute – prikaz je u minutama, a sat dodaje sekunde svakih 5 s)
   const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const lines = useLines();
+  const fills = useFills();
   const { t, lang } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
@@ -127,7 +129,7 @@ export default function Skola() {
     <BatonScroll ref={ref} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <View style={{ gap: 12, paddingBottom: 12 }}>
       <Row gap={10} style={{ paddingHorizontal: 20 }}>
-        <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
@@ -137,7 +139,7 @@ export default function Skola() {
       </Row>
       </View>
       {/* zalijepljena traka s lekcijama: malo prozirna, da se pozadina naslućuje, a sadržaj ispod nje ne smeta */}
-      <View ref={barRef} style={{ paddingHorizontal: 20, backgroundColor: 'rgba(20,11,20,.9)' }}>
+      <View ref={barRef} style={{ paddingHorizontal: 20, backgroundColor: fills.solid('rgba(20,11,20,.9)') }}>
         <LessonTabs labels={labels} index={idx} pos={pos} onPick={go} />
       </View>
       {/* stranice su lagane (tekst): sve se slože ubrzo nakon otvaranja, pa je svaka spremna prije nego što se do nje dođe */}

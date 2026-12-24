@@ -15,7 +15,7 @@ import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { BatonScroll } from '../../components/BatonScroll';
-import { LiveBackground } from '../../components/LiveBackground';
+import { BgHandle, LiveBackground, WineBackdrop } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
 import { claimNav, openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
@@ -54,6 +54,10 @@ function ReviewTab() {
   // popis vina i otvorena analiza leže jedno na drugome; prijelaz među njima je gladak (pageAnim)
   const listBox = useRef<React.ComponentRef<typeof View>>(null);
   const editorBox = useRef<React.ComponentRef<typeof View>>(null);
+  // pozadine leže jedna na drugoj: popisa (etiketa s lozom) je uvijek ispod, a otvorenog vina iznad nje blijedi
+  const listBg = useRef<BgHandle>(null);
+  const wineBg = useRef<React.ComponentRef<typeof View>>(null);
+  const [covered, setCovered] = useState(false);
   // poruka skeniranja ispod čaša (provjera slike, čitanje etikete, greška)
   const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   // čim se dodirne vino ili „Nova analiza”, popis počne blijedjeti – i dok se analiza još slaže
@@ -187,8 +191,11 @@ function ReviewTab() {
       if (!list?.getAnimations?.().some((a) => a.id === 'bt-page')) animOut(list, 'left', true);
       animIn(ed, 'right');
     } else {
-      animIn(list, 'left');
-      animOut(ed, 'right', true, 190);
+      // (loza na popisu raste ispočetka dok pozadina vina iznad nje blijedi)
+      listBg.current?.restart();
+      // (popis se pojavi tek kad analiza izblijedi – slova se ne preklapaju)
+      animOut(ed, 'right', true, 190, 'cubic-bezier(.3,0,.5,1)');
+      animIn(list, 'left', 120);
     }
   }, [shown]);
   // povlačenje s lijevog ruba (iPhone) u otvorenoj analizi: analiza klizi za prstom, ispod je živi popis vina
@@ -197,8 +204,9 @@ function ReviewTab() {
     if (Platform.OS !== 'web' || !shown || !tabOn) return;
     return pushBackLayer({
       el: () => editorBox.current as unknown as HTMLElement | null,
-      // (analiza i popis dijele istu pozadinu: analiza pri povlačenju blijedi, a popis se pojavljuje)
+      // (analiza nema svoju podlogu: pri povlačenju blijedi, a popis se pojavljuje; s prstom blijedi i pozadina vina)
       fadeOver: () => listBox.current as unknown as HTMLElement | null,
+      backdrop: () => wineBg.current as unknown as HTMLElement | null,
       reveal: (on) => {
         const list = listBox.current as unknown as HTMLElement | null;
         const ed = editorBox.current as unknown as HTMLElement | null;
@@ -206,6 +214,7 @@ function ReviewTab() {
         if (on) {
           clearAnim(list);
           clearAnim(ed);
+          listBg.current?.restart();
         } else {
           // odustajanje: sve kako je bilo (analiza vidljiva, popis skriven)
           list.style.opacity = '0';
@@ -382,9 +391,11 @@ function ReviewTab() {
     // (ključ je samo redni broj otvaranja: kad se novo vino prepozna s etikete i poveže s bazom, analiza ostaje gdje jest)
     <PlainCtx.Provider value={plain}>
     <View style={{ flex: 1 }}>
-    {/* živa pozadina: na popisu tamna vinska etiketa sa zlatnom lozom; dok je analiza otvorena, čaša tog vina koja
-        se gradi s odgovorima (boja, bistroća, suze, mjehurići; vino raste s brojem odgovora) */}
-    {wine ? <LiveBackground kind="vino" look={look} stage={stage} /> : <LiveBackground kind="etiketa" />}
+    {/* živa pozadina: na popisu tamna vinska etiketa sa zlatnom lozom (kad nema započetih analiza, grane popune i prazno
+        mjesto ispod čaša); dok je analiza otvorena, preko nje je čaša tog vina koja se gradi s odgovorima (boja,
+        bistroća, suze, mjehurići; vino raste s brojem odgovora) */}
+    <LiveBackground kind="etiketa" idle={covered} handleRef={listBg} roomTop={hasDrafts || !vh ? null : titleBottom + cardGap + 2 * glassH + 76} />
+    <WineBackdrop on={!!wine} look={look} stage={stage} box={wineBg} onCover={setCovered} />
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>
       <FocusPause hidden={!!wine} tab="index">{chooser}</FocusPause>

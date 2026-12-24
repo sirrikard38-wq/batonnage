@@ -3,7 +3,7 @@
 // 1. stari zapis u kojem je Pjenušavo bilo boja postane Bijelo + Pjenušavo;
 // 2. uz svaku boju: dodir pali i gasi samo mjehuriće (boja ostaje), promjena boje ne dira mjehuriće; upaljeno ih stvara,
 //    ugašeno ih makne; izbor ostaje i nakon ponovnog ulaska;
-// 3. raspored na širinama 320–430 px i sa svim veličinama slova: boje su u jednom retku, Pjenušavo samo u svojem, ništa se
+// 3. raspored na širinama 320–430 px i sa svim veličinama slova: vrste su u jednom retku, ispod njih nijanse, Pjenušavo samo u svojem, ništa se
 //    ne preklapa ni ne izlazi.
 // Izlaz s kodom 1 ako nešto ne valja.
 // Pokretanje (STRESS gradnja poslužena na /batonnage/), oko 50 s:
@@ -90,12 +90,15 @@ async function layout(b, width) {
     await wait(500);
     const r = await p.evaluate(() => [...document.querySelectorAll('[aria-label^="Boja teme: "]')].map((e) => { const q = e.getBoundingClientRect(); const t = e.querySelector('div[dir=auto], span') || e; const u = t.getBoundingClientRect(); return { fs: getComputedStyle(t).fontSize.replace('px', ''), n: e.getAttribute('aria-label').slice(11), l: q.left, r: q.right, t: q.top, b: q.bottom, cut: t.scrollWidth > t.clientWidth + 1 || u.right > q.right || u.left < q.left }; }));
     const foam = r.find((x) => x.n === 'Pjenušavo');
-    const rest = r.filter((x) => x !== foam);
+    // vrste su u jednom retku; ispod njih (24. 12.) nijanse odabrane vrste, pa Pjenušavo
+    const rest = r.filter((x) => COLOURS.some((c) => c[1] === x.n));
+    const hues = r.filter((x) => x !== foam && !rest.includes(x));
+    const under = hues.length >= 4 && hues.every((x) => rest.every((y) => y.b <= x.t) && x.b <= (foam ? foam.t : 0));
     if (!foam) { expect(`širina ${width}, slova +${scale} %`, false, 'nema gumba Pjenušavo'); continue; }
     const lines = [...new Set(rest.map((x) => Math.round(x.t)))].length;
     const alone = rest.every((x) => x.b <= foam.t);
     const clean = r.every((x) => !x.cut && x.l >= 0 && x.r <= width) && r.every((x, i) => r.every((y, j) => i === j || x.r <= y.l || y.r <= x.l || x.b <= y.t || y.b <= x.t));
-    expect(`širina ${width}, slova +${scale} %`, alone && clean && lines === 1 && r.length === 5, `boje u ${lines} ${lines === 1 ? 'retku' : 'retka'}, slova ${rest[0].fs} px, Pjenušavo ${alone ? 'ispod njih, samo' : 'NIJE samo u retku'}`);
+    expect(`širina ${width}, slova +${scale} %`, alone && clean && under && lines === 1 && rest.length === 4, `nijansi ${hues.length}${under ? '' : ' (NISU između vrsta i Pjenušavog)'}, vrste u ${lines} ${lines === 1 ? 'retku' : 'retka'}, slova ${rest[0].fs} px, Pjenušavo ${alone ? 'ispod njih, samo' : 'NIJE samo u retku'}`);
     if (OUT) await p.screenshot({ path: `${OUT}/w${width}-${scale}.png` });
   }
 }

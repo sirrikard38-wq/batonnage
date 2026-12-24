@@ -300,7 +300,10 @@ type AppState = {
   setOutline: (o: 'white' | 'black') => void;
   /** Boja teme: naglasna boja aplikacije, nazvana po vrsti vina (zadano bijelo = zlatna). */
   accent: AccentId;
+  /** Nijansa unutar vrste (ACCENT_HUES); null = osnovna boja vrste. Nova vrsta kreće od svoje osnovne boje. */
+  accentHue: string | null;
   setAccent: (a: AccentId) => void;
+  setAccentHue: (h: string | null) => void;
   /** Pjenušavo: mjehurići u odabranim ispunama, uz bilo koju boju teme (zadano ugašeno). */
   sparkling: boolean;
   setSparkling: (on: boolean) => void;
@@ -646,7 +649,9 @@ export const useApp = create<AppState>()(
       outline: 'white',
       setOutline: (outline) => set({ outline }),
       accent: 'bijelo',
-      setAccent: (accent) => set({ accent }),
+      accentHue: null,
+      setAccent: (accent) => set(accent === get().accent ? {} : { accent, accentHue: null }),
+      setAccentHue: (accentHue) => set({ accentHue }),
       sparkling: false,
       setSparkling: (sparkling) => set({ sparkling }),
       textScale: DEFAULT_TEXT_SCALE,
@@ -702,7 +707,7 @@ export const useApp = create<AppState>()(
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
       // (tražilica i sortiranje/filtri Podruma se NE spremaju: dok je aplikacija otvorena ostaju, a pri novom
       // pokretanju kreću od početka – vlasnik, 21. 12.; vrijeme učenja se sprema)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, sparkling: s.sparkling, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, accentHue: s.accentHue, sparkling: s.sparkling, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
     }
   )
 );

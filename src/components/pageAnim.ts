@@ -21,12 +21,12 @@ export function clearAnim(el: HTMLElement | null | undefined) {
   for (const a of el.getAnimations()) if (a.id === ID) a.cancel();
 }
 
-/** Stranica ulazi: pojavi se i doklizi s te strane. */
-export function animIn(el: HTMLElement | null | undefined, from: Side = 'right') {
+/** Stranica ulazi: pojavi se i doklizi s te strane (`wait` ms kasnije, kad na istom mjestu prvo nešto mora nestati). */
+export function animIn(el: HTMLElement | null | undefined, from: Side = 'right', wait = 0) {
   clearAnim(el);
   if (!can(el)) return;
   const dx = from === 'right' ? 28 : -18;
-  const a = el.animate([{ opacity: 0, transform: `translate3d(${dx}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: 300, easing: IN });
+  const a = el.animate([{ opacity: 0, transform: `translate3d(${dx}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: 300, easing: IN, delay: wait, fill: 'backwards' });
   a.id = ID;
 }
 

@@ -1,5 +1,5 @@
 // Podrum: riječ „Postavke” ispod vadičepa (nestane kad se otvori, vrati se kad se zatvori; dodir na riječ otvara),
-// viseća kapljica dotiče tipke za jezik, klizni izbor jezika, a čep ispod vadičepa postavke otvara i zatvara.
+// viseća kapljica seže do naslova „Jezik”, klizni izbor jezika, a čep ispod vadičepa postavke otvara i zatvara.
 // (Postavke su sada na vrhu Podruma: vadičep „Postavke” i ispod njega čep. Dok su zatvorene, i čep se zove
 // „Postavke”, pa je vadičep uvijek PRVI gumb tog naziva; otvorene, čep se zove „Zatvori”.)
 const { chromium, devices } = require('playwright');
@@ -7,7 +7,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 70, gamma: 0 })), 100); });
-  await p.goto('http://localhost:8766/batonnage/podrum'); await p.waitForTimeout(2200); await p.touchscreen.tap(5, 5); await p.waitForTimeout(2000);
+  await p.goto(`http://localhost:${process.argv[2] || 8781}/batonnage/podrum`); await p.waitForTimeout(2200); await p.touchscreen.tap(5, 5); await p.waitForTimeout(2000);
   const cork = p.getByRole('button', { name: /^Postavke$/ }).first();
   await cork.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500);
   const word = () => p.evaluate(() => { const e = [...document.querySelectorAll('[role=button][aria-label="Postavke"] div[dir=auto], [role=button][aria-label="Settings"] div[dir=auto]')].find((x) => /^(POSTAVKE|SETTINGS)$/.test(x.innerText.trim())); if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e.parentElement); return { op: +(+cs.opacity).toFixed(2), h: Math.round(e.parentElement.getBoundingClientRect().height), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
@@ -28,9 +28,10 @@ const { chromium, devices } = require('playwright');
   await p.waitForTimeout(1600);
   const w1 = await word(); console.log('otvoreno: riječ', JSON.stringify(w1), 'postavke otvorene:', await open());
   expect('dodir na riječ otvara postavke, riječ nestane', goneWord(w1) && (await open()));
-  const m = await p.evaluate(() => { const host = [...document.querySelectorAll('div')].find((d) => (getComputedStyle(d).animationName || '').includes('bt-hang')); const dr = host.getBoundingClientRect(); const hr = document.querySelector('[role=button][aria-label="Hrvatski"]').getBoundingClientRect(); const en = document.querySelector('[role=button][aria-label="English"]').getBoundingClientRect(); const svg = document.querySelector('[role=button][aria-label="Postavke"] svg').getBoundingClientRect(); return { vadicep_dno: Math.round(svg.bottom), kap_vrh: Math.round(dr.top), kap_dno: Math.round(dr.bottom), kap_x: Math.round(dr.left + dr.width / 2), tipke_vrh: Math.round(hr.top), hr_desno: Math.round(hr.right), en_lijevo: Math.round(en.left) }; });
+  const m = await p.evaluate(() => { const host = [...document.querySelectorAll('div')].find((d) => (getComputedStyle(d).animationName || '').includes('bt-hang')); const dr = host.getBoundingClientRect(); const hr = document.querySelector('[role=button][aria-label="Hrvatski"]').getBoundingClientRect(); const en = document.querySelector('[role=button][aria-label="English"]').getBoundingClientRect(); const svg = document.querySelector('[role=button][aria-label="Postavke"] svg').getBoundingClientRect(); return { vadicep_dno: Math.round(svg.bottom), kap_vrh: Math.round(dr.top), kap_dno: Math.round(dr.bottom), kap_x: Math.round(dr.left + dr.width / 2), jezik: (() => { const h = [...document.querySelectorAll('div[dir=auto]')].filter((e) => e.childElementCount === 0 && e.innerText.trim() === 'Jezik' && e.checkVisibility({ visibilityProperty: true })).pop(); const q = h && h.getBoundingClientRect(); return q ? { vrh: Math.round(q.top), l: Math.round(q.left), d: Math.round(q.right) } : null; })(), tipke_vrh: Math.round(hr.top), hr_desno: Math.round(hr.right), en_lijevo: Math.round(en.left) }; });
   console.log('kapljica:', JSON.stringify(m));
-  expect('kapljica visi s vadičepa i dotiče tipke za jezik (između njih)', Math.abs(m.kap_vrh - m.vadicep_dno) <= 4 && m.kap_dno >= m.tipke_vrh - 2 && m.kap_x >= m.hr_desno - 2 && m.kap_x <= m.en_lijevo + 2);
+  // (od 23. 12. iznad tipaka stoji naslov „Jezik”: kapljica visi do njega, iznad njegove sredine)
+  expect('kapljica visi s vadičepa do naslova „Jezik”', Math.abs(m.kap_vrh - m.vadicep_dno) <= 4 && !!m.jezik && m.kap_dno <= m.jezik.vrh + 6 && m.jezik.vrh - m.kap_dno <= 24 && m.kap_x >= m.jezik.l && m.kap_x <= m.jezik.d);
   await shot('post-1.png');
   // klizni izbor jezika: English
   const en = await p.locator('[role=button][aria-label="English"]').boundingBox();

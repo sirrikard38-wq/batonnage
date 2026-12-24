@@ -4,7 +4,7 @@ import { useT } from '../i18n';
 import { useScan } from '../store/scan';
 import { C } from '../theme';
 import { startShow } from './bg/grozd/predstava';
-import { T, useGold } from './ui';
+import { T, useFills, useGold } from './ui';
 
 // Prozor dok se skenirana fotografija analizira: grozd izvodi nasumičnu točku od 10 s (bg/grozd), a iza njega je
 // fotografija koju je korisnik upravo snimio. Prozor stoji najmanje jednu cijelu točku (MIN_SHOWN u store/scan.ts).
@@ -45,11 +45,12 @@ export function ScanPopup() {
   if (WEB) ensureCss();
   const { t } = useT();
   const gold = useGold();
+  const fills = useFills();
   const { on, photo, step } = useScan();
   return (
     <Modal visible={on} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.8)', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-        <View {...tag('card')} style={{ alignItems: 'center', gap: 14, padding: 14, paddingBottom: 18, borderRadius: 28, borderWidth: 1, borderColor: C.chipLine, backgroundColor: C.bg, maxWidth: '100%' }}>
+        <View {...tag('card')} style={{ alignItems: 'center', gap: 14, padding: 14, paddingBottom: 18, borderRadius: 28, borderWidth: 1, borderColor: C.chipLine, backgroundColor: fills.solid(C.bg), maxWidth: '100%' }}>
           {WEB ? <Scene photo={photo} gold={gold} /> : <ActivityIndicator color={gold} size="large" />}
           {/* oba natpisa stoje na istom mjestu i pretope se jedan u drugi */}
           <View accessibilityLiveRegion="polite" accessibilityLabel={t(step === 'read' ? 'labelReading' : 'photoChecking')} style={{ alignItems: 'center', justifyContent: 'center' }}>

@@ -6,7 +6,7 @@ import type { Draft, Review, SearchMode, SearchState, Template, Wine } from '../
 import { FIELD_KEYS, FieldKey, readFields, WineFields } from '../logic/wineFilter';
 import { cleanTextScale } from '../logic/textScale';
 import { isShapeId } from '../logic/podrumShape';
-import { ACCENT_IDS, AccentId } from '../theme';
+import { ACCENT_HUES, ACCENT_IDS, AccentId } from '../theme';
 import type { PodrumView, QuizState } from './index';
 
 const TYPES = ['bijelo', 'rose', 'crno', 'pjenusavo', 'desertno'];
@@ -137,6 +137,7 @@ export function cleanSaved(p: unknown): Obj {
   if ('podrumView' in p) put('podrumView', podrumView(p.podrumView));
   if ('textScale' in p) out.textScale = cleanTextScale(p.textScale);
   if ('accent' in p && !ACCENT_IDS.includes(p.accent as AccentId)) delete out.accent;
+  if ('accentHue' in p && !(typeof p.accentHue === 'string' && ACCENT_HUES[(out.accent as AccentId) || 'bijelo']?.[p.accentHue])) delete out.accentHue;
   if ('sparkling' in p) out.sparkling = p.sparkling === true;
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
   // oblik Akademije i kviza: samo poznati par ili „Nasumično” (inače zadano); nasumični par se ne sprema
