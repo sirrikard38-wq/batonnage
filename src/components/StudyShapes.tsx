@@ -8,6 +8,7 @@ import Svg, { G, Path } from 'react-native-svg';
 import { openPage } from '../logic/nav';
 import { useK } from '../textScale';
 import type { ShapeId } from '../logic/podrumShape';
+import { alfa, platnoFont, podloga } from '../studio';
 import { body, C, head, MAX_W, mix, readable } from '../theme';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
@@ -196,7 +197,7 @@ function measure(text: string, font: string, size: number, fonts: number, guess:
   if (hit !== undefined) return hit;
   if (meter === undefined) meter = document.createElement('canvas').getContext('2d');
   if (!meter) return text.length * size * guess;
-  meter.font = font;
+  meter.font = platnoFont(font);
   const w = meter.measureText(text).width;
   if (widths.size > 200) widths.clear();
   widths.set(key, w);
@@ -272,7 +273,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
   const f1 = fitSize(S1, w1, ((sh.fit[0] - 2) * k) / K);
   const f2 = fitSize(S2, w2, ((sh.fit[1] - 2) * k) / K);
   const half = Math.min(sh.tc[0], sh.w - sh.tc[0]);
-  const fill = fills.full ? (down ? mix(pal.fill, gold, 0.12) : pal.fill) : plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
+  const fill = podloga(plain ? (down ? alfa(gold, 0.1) : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel, down ? mix(pal.fill, gold, 0.12) : pal.fill);
   return (
     <Pressable
       onPress={onPress}
@@ -283,7 +284,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
       onPressOut={() => setPressed(false)}
       accessibilityRole="button"
       accessibilityLabel={title}
-      {...boxed(plain)}
+      {...({ dataSet: { ...(boxed(plain) as { dataSet: object }).dataSet, z: '1' } } as object)}
       style={{ width: sh.w * k, height: sh.h * k, transform: [{ scale: down ? 0.965 : 1 }], ...TRANSITION }}
     >
       {glow > 0 ? (
@@ -292,7 +293,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
         </Svg>
       ) : null}
       <Svg pointerEvents="none" width={sh.w * k} height={sh.h * k} viewBox={`0 0 ${sh.w} ${sh.h}`}>
-        <Path d={sh.d} fill={fill} stroke={gold} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <Path {...({ 'data-o': '1.5' } as object)} d={sh.d} fill={fill} stroke={gold} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
         <G>
           {sh.deco.map((x, i) => {
             const k = DECO[x.k];

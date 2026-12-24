@@ -185,11 +185,11 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
   }, [paused]);
   const word = (s: string, strong: boolean) => (
     <View style={{ height: LABEL, justifyContent: 'center' }}>
-      <Text style={[body(700), { fontSize: 15, letterSpacing: 0.2, color: strong ? pal.selText : C.text2, textAlign: 'center' }]}>{s}</Text>
+      <Text style={[body(700), { fontSize: 15, letterSpacing: 0.2, color: strong ? pal.selText : C.text2, textAlign: 'center' }, { whiteSpace: 'nowrap' } as object]}>{s}</Text>
     </View>
   );
   return (
-    <View style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
+    <View {...({ dataSet: { p: '1' } } as object)} style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
       <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
         {word(scanLabel, true)}
         <View style={{ height: glass + gap / 2 }} />

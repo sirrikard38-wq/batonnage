@@ -215,7 +215,7 @@ function SearchTab() {
   );
 
   // prekidač ispune (čaša i boca u kutu): bez ispune ostaju samo obrubi i tekst preko pozadine
-  const plain = useApp((st) => st.traziPlain);
+  const plain = true;
   const lines = useLines();
   const fills = useFills({ plain });
   return (

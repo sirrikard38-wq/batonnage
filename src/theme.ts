@@ -1,25 +1,28 @@
 import { Platform, TextStyle } from 'react-native';
+import { cssMix, jeVar } from './studio';
+/** (studio) prave boje iza varijabli, za izračune */
+const RAW = { bg: '#140B14', text2: '#E9DDE4', muted: '#B8A7B3', gold: '#F0C27B', goldInk: '#1A0E12' };
 
 export const C = {
-  page: '#0D070D',
-  bg: '#140B14',
+  page: 'var(--st-page,#0D070D)',
+  bg: 'var(--st-bg,#140B14)',
   panel: '#1C0F19',
   panel2: '#24141F',
   line: '#2A1A28',
   line2: '#3A2433',
   chipLine: '#4A3343',
-  text: '#F5EDE6',
-  text2: '#E9DDE4',
-  muted: '#B8A7B3',
+  text: 'var(--st-txt,#F5EDE6)',
+  text2: 'var(--st-txt2,#E9DDE4)',
+  muted: 'var(--st-mut,#B8A7B3)',
   dim: '#8C7484',
-  gold: '#F0C27B',
-  goldInk: '#1A0E12',
+  gold: 'var(--st-acc,#F0C27B)',
+  goldInk: 'var(--st-ink,#1A0E12)',
   glassInk: '#2B1A26',
   danger: '#E07A7A'
 };
 
-const WEB_BODY = 'Manrope, system-ui, -apple-system, Segoe UI, sans-serif';
-const WEB_HEAD = "'DM Serif Display', Georgia, serif";
+const WEB_BODY = 'var(--st-ft,Manrope), system-ui, -apple-system, Segoe UI, sans-serif';
+const WEB_HEAD = "var(--st-fn,'DM Serif Display'), Georgia, serif";
 
 type W = 400 | 500 | 600 | 700;
 const NATIVE_BODY: Record<W, string> = {
@@ -30,11 +33,11 @@ const NATIVE_BODY: Record<W, string> = {
 };
 
 /** Font za velike naslove (DM Serif Display). */
-export const head: TextStyle = Platform.OS === 'web' ? { fontFamily: WEB_HEAD, fontWeight: '400' } : { fontFamily: 'DMSerifDisplay_400Regular' };
+export const head: TextStyle = Platform.OS === 'web' ? { fontFamily: WEB_HEAD, fontWeight: 'var(--st-fnw,400)' as unknown as '400' } : { fontFamily: 'DMSerifDisplay_400Regular' };
 
 /** Font za tekst (Manrope) zadane debljine. */
 export function body(w: W = 400): TextStyle {
-  return Platform.OS === 'web' ? { fontFamily: WEB_BODY, fontWeight: String(w) as TextStyle['fontWeight'] } : { fontFamily: NATIVE_BODY[w] };
+  return Platform.OS === 'web' ? { fontFamily: WEB_BODY, fontWeight: `var(--st-w${w},${w})` as unknown as TextStyle['fontWeight'] } : { fontFamily: NATIVE_BODY[w] };
 }
 
 export const MAX_W = 480;
@@ -44,6 +47,7 @@ export const HEAD_FAMILY = Platform.OS === 'web' ? WEB_HEAD : 'DMSerifDisplay_40
 
 /** Miješanje dviju boja (t = udio druge boje). */
 export function mix(a: string, b: string, t: number): string {
+  if (jeVar(a) || jeVar(b)) return a === b ? a : cssMix(a, b, t);
   const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
   const A = h(a);
   const B = h(b);
@@ -58,6 +62,7 @@ function chan(c: number) {
 }
 /** Relativna svjetlina boje (WCAG). */
 export function luminance(hex: string): number {
+  if (jeVar(hex)) return 0.5;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b);
 }
@@ -69,6 +74,8 @@ export function contrast(a: string, b: string): number {
 }
 /** Posvijetli boju prema bijeloj tek toliko da tekst na pozadini ostane čitljiv. */
 export function readable(c: string, bg = C.bg, min = 4.5): string {
+  if (jeVar(c)) return c === ACC ? ACC_NA : c;
+  if (jeVar(bg)) bg = C.panel2;
   let out = c;
   for (let t = 0.05; contrast(out, bg) < min && t <= 1.001; t += 0.05) out = mix(c, WHITE, t);
   return out;
@@ -124,7 +131,12 @@ function fills(sel: string, ...texts: string[]): { fill: string; box: string } {
   return { fill: shade(sel, l, 0.55), box: shade(sel, l * 0.68, 0.5) };
 }
 
-export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk, ...fills(C.gold, C.text2, C.muted) };
+/** (studio) boja teme je CSS varijabla: klizač je mijenja istog trena svugdje */
+export const ACC = C.gold;
+const ACC_NA = 'var(--st-accna,#F0C27B)';
+export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: ACC, selText: ACC, ink: C.goldInk, fill: 'var(--st-fill,#4F3A17)', box: 'var(--st-box,#332711)' };
+/** (studio) podloge za zadanu boju, kao u punoj temi */
+export const podlogeZa = (c: string) => fills(c, RAW.text2, RAW.muted);
 
 /**
  * Boja teme (postavka „Boja teme”): naglasna boja aplikacije izvan otvorenog vina – ispune odabranog, obrubi u
@@ -134,7 +146,7 @@ export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted
  */
 export type AccentId = 'bijelo' | 'rose' | 'crno' | 'desertno';
 export const ACCENT_IDS: AccentId[] = ['bijelo', 'rose', 'crno', 'desertno'];
-export const ACCENTS: Record<AccentId, string> = { bijelo: C.gold, rose: '#F4A090', crno: '#DB5670', desertno: '#E0903A' };
+export const ACCENTS: Record<AccentId, string> = { bijelo: RAW.gold, rose: '#F4A090', crno: '#DB5670', desertno: '#E0903A' };
 /**
  * Nijanse unutar vrste (ispod vrsta u postavkama): iste kao „Boja” u novoj analizi. Bijele i ružičaste su upravo boje
  * vina (WINE_COLOURS); tamne crvene su osvijetljene u istom tonu, jer se kao slova na tamnoj podlozi ne bi čitale.
@@ -147,13 +159,14 @@ export const ACCENT_HUES: Record<AccentId, Record<string, string>> = {
   desertno: WHITE_HUES
 };
 /** Naglasna boja: odabrana nijansa, a dok nije odabrana, osnovna boja vrste. */
-export const accentColour = (id: AccentId, hue?: string | null): string => (hue && ACCENT_HUES[id]?.[hue]) || ACCENTS[id] || C.gold;
-const accentPals = new Map<string, Palette>();
+/** (studio) boja koju bi dao izbor u postavkama – klizač „Boja” skoči na nju */
+export const bojaIzbora = (id: AccentId, hue?: string | null): string => (hue && ACCENT_HUES[id]?.[hue]) || ACCENTS[id] || RAW.gold;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const accentColour = (id: AccentId, hue?: string | null): string => ACC;
 /** Paleta izvan vina u zadanoj boji teme. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function accentPalette(c: string): Palette {
-  let p = accentPals.get(c);
-  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c, ...fills(c, C.text2, C.muted) }));
-  return p;
+  return GOLD_PALETTE;
 }
 
 const palCache = new Map<string, Palette>();
@@ -168,7 +181,7 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
   const sel = mix(WHITE, wine, 0.75);
   // slova: osnovno miješanje (60–70 % boje vina), pa 15 %, 20 % i još 10 % bjelje
   const text = readable(mix(mix(mix(mix(WHITE, wine, 0.6 + 0.1 * dd), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
-  const muted = readable(mix(mix(mix(mix(C.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
+  const muted = readable(mix(mix(mix(mix(RAW.muted, wine, 0.3), WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
   const selText = readable(mix(mix(mix(sel, WHITE, 0.15), WHITE, 0.2), WHITE, 0.1));
   const pal: Palette = {
     wine: true,
@@ -176,7 +189,7 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
     muted,
     sel,
     selText,
-    ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE,
+    ink: contrast(RAW.goldInk, sel) >= contrast(WHITE, sel) ? RAW.goldInk : WHITE,
     ...fills(wine, text, muted)
   };
   if (palCache.size > 600) palCache.clear(); // među-boje animacije ne smiju puniti memoriju

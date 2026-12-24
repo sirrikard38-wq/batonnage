@@ -155,7 +155,7 @@ export function engrave(letter: string, st: AndersenStyle, size: number, big: bo
   const gold = el('linearGradient', { id: uid + 'g', gradientUnits: 'userSpaceOnUse', x1: f2(cxm - S), y1: f2(cym - S * 0.4), x2: f2(cxm + S), y2: f2(cym + S * 0.4) }, defs);
   const stops: [number, string][] = look?.white
     ? [[0, '#bdb4aa'], [0.36, '#e6ded4'], [0.47, '#f7f2ea'], [0.5, '#ffffff'], [0.53, '#f7f2ea'], [0.64, '#e6ded4'], [1, '#bdb4aa']]
-    : [[0, '#a77a3c'], [0.36, '#dcb06a'], [0.47, '#f6dfa8'], [0.5, '#fff6d6'], [0.53, '#f6dfa8'], [0.64, '#dcb06a'], [1, '#a77a3c']];
+    : [[0, 'var(--st-g0,#a77a3c)'], [0.36, 'var(--st-g1,#dcb06a)'], [0.47, 'var(--st-g2,#f6dfa8)'], [0.5, 'var(--st-g3,#fff6d6)'], [0.53, 'var(--st-g2,#f6dfa8)'], [0.64, 'var(--st-g1,#dcb06a)'], [1, 'var(--st-g0,#a77a3c)']];
   stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, gold));
   const G = `url(#${uid}g)`;
   const sp = Math.max(1.15, size * 0.021);

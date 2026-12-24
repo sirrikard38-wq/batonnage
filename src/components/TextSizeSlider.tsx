@@ -20,6 +20,8 @@ const ASPECT = 24 / 28;
 const PAD = Math.ceil((S_MAX * ASPECT) / 2) + 2;
 const ROW_H = S_MAX + 14;
 const N = TEXT_STEPS.length;
+// (studio: veličina može biti i između koraka)
+const najblizi = (v: number) => (TEXT_STEPS as readonly number[]).reduce((a, s, i, L) => (Math.abs(s - v) < Math.abs(L[a] - v) ? i : a), 0);
 const GAP = (TRACK_W - 2 * PAD) / (N - 1);
 const sizeAt = (i: number) => S_MIN + ((S_MAX - S_MIN) * i) / (N - 1);
 
@@ -48,7 +50,7 @@ export function TextSizeSlider() {
   const set = useApp((s) => s.setTextScale);
   const box = useRef<ViewInstance>(null);
   const left = useRef(0);
-  const idx = Math.max(0, TEXT_STEPS.indexOf(value as (typeof TEXT_STEPS)[number]));
+  const idx = najblizi(value);
   // položaj punog grozda (0 … broj koraka − 1, i između) – prati prst, a izvan povlačenja stoji na odabranom koraku
   const [pos] = useState(() => new Animated.Value(idx));
   const dragging = useRef(false);
@@ -71,9 +73,9 @@ export function TextSizeSlider() {
   };
   const release = () => {
     dragging.current = false;
-    glide(Math.max(0, TEXT_STEPS.indexOf(now() as (typeof TEXT_STEPS)[number])));
+    glide(najblizi(now()));
   };
-  const nudge = (d: number) => set(TEXT_STEPS[Math.max(0, Math.min(N - 1, TEXT_STEPS.indexOf(now() as (typeof TEXT_STEPS)[number]) + d))]);
+  const nudge = (d: number) => set(TEXT_STEPS[Math.max(0, Math.min(N - 1, najblizi(now()) + d))]);
   // tipkovnica (web): strelice mijenjaju korak
   const key = (e: { key: string; preventDefault?: () => void }) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;

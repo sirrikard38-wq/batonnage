@@ -16,7 +16,7 @@ import { animIn, clearAnim, nativeBackAnim, setTop } from './pageAnim';
 import { pushBackLayer } from './edgeBack';
 import { appBack } from '../logic/nav';
 import { FAST, onFrames, SLOW } from './frameClock';
-import { RGB, Scene, setBgAccent, TextBox } from './bg/common';
+import { RGB, Scene, TextBox } from './bg/common';
 import { accentColour } from '../theme';
 import { etiketa, Room } from './bg/etiketa';
 import { podrum } from './bg/podrum';
@@ -177,7 +177,6 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
-    if (accent) setBgAccent(accent);
     // tamni obrub slova samo na karticama (na zatamnjenim stranicama nije potreban i slova bi bila mutna)
     const halo = dim === undefined;
     if (halo) {
@@ -278,7 +277,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
     };
   }, [kind, top, dim, accent, vinoType, handleRef, roomRef]);
 
-  return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+  return <View ref={host} pointerEvents="none" {...({ dataSet: { bg: '1' } } as object)} style={StyleSheet.absoluteFill} />;
 }
 
 const FADE_IN = 420;

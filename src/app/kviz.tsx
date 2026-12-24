@@ -12,6 +12,7 @@ import { useT } from '../i18n';
 import { dailyQuiz, today, weekPoints } from '../logic/quiz';
 import { useStudyClock } from '../logic/study';
 import { useApp } from '../store';
+import { podloga } from '../studio';
 import { ACCENTS, body, C, mix } from '../theme';
 import { useK } from '../textScale';
 
@@ -81,7 +82,7 @@ export default function Kviz() {
               const isChosen = answered && chosen === k;
               const qc = qColour(i);
               const border = !answered ? qc + '70' : isRight ? qc : isChosen ? C.danger : lines.box;
-              const bg = answered && isRight ? (fills.full ? mix(C.panel, qc, 0.3) : qc + '26') : answered && isChosen ? (fills.full ? mix(C.panel, C.danger, 0.3) : C.danger + '22') : fills.button(C.panel);
+              const bg = answered && isRight ? podloga(qc + '26', mix(C.panel, qc, 0.3)) : answered && isChosen ? podloga(C.danger + '22', mix(C.panel, C.danger, 0.3)) : fills.button(C.panel);
               return (
                 <Pressable
                   key={k}

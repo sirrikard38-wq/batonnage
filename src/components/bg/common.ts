@@ -19,7 +19,10 @@ export const rgba = (c: RGB, a: number, m = 1) => `rgba(${Math.min(255, Math.rou
 
 // Naglasna boja u pozadinama (okvir i ukrasi etikete, crta čaše): prati „Boju teme” iz postavki.
 let accentRGB: RGB = [240, 194, 123];
+/** (studio) raste kad se boja promijeni: ono što je unaprijed nacrtano u njoj crta se iznova */
+export let accentNo = 0;
 export function setBgAccent(hex: string) {
+  accentNo++;
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (m) accentRGB = [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
 }

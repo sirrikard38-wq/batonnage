@@ -4,6 +4,7 @@ import { Text, TextInput } from './Txt';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, paletteFor, readable } from '../theme';
 import { blob, useLiquidClock } from './liquid';
+import { alfa, kaoSada, kutoviStil, oblik, platnoFont, podloga, RUB, sjaj, ST } from '../studio';
 import { Foam } from './pjena';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
@@ -90,12 +91,13 @@ function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTi
   if (Platform.OS !== 'web' || typeof document === 'undefined' || !text) return 0;
   // (kad se učita font, mjeri se iznova: zamjenski font ima drugačiju širinu)
   const fam = family || String(body(w).fontFamily);
-  const key = `${fontsTick}|${w}|${size}|${fam}|${text}`;
+  const stvarni = platnoFont(fam);
+  const key = `${fontsTick}|${w}|${size}|${stvarni}|${text}`;
   const hit = lineWidths.get(key);
   if (hit !== undefined) return hit * getK();
   if (lineMeter === undefined) lineMeter = document.createElement('canvas').getContext('2d');
   if (!lineMeter) return 0;
-  lineMeter.font = `${w} ${size}px ${fam}`;
+  lineMeter.font = `${Math.max(200, Math.min(900, w + ST.deb))} ${size}px ${stvarni}`;
   const width = lineMeter.measureText(text).width;
   if (lineWidths.size > 800) lineWidths.clear();
   lineWidths.set(key, width);
@@ -181,7 +183,8 @@ export type ChipFit = { pad: number; gap: number; size: number };
  * Mali gumbi s točkom (izbor boje teme) uvijek u jednom retku širokom `room` px: kad s uobičajenim razmacima ne stanu
  * (velika slova, uzak zaslon), stisnu se razmaci, a tek ako ni to nije dosta, i slova.
  */
-export function useChipFit(labels: string[], room: number): ChipFit {
+export function useChipFit(labels: string[], room0: number): ChipFit {
+  const room = room0 / ST.vel;
   const fonts = useFontsTick();
   const n = labels.length;
   const text = labels.reduce((a, l) => a + Math.ceil(lineWidth(l, 12, 700, fonts)), 0);
@@ -251,6 +254,7 @@ export function useLit(on: boolean, ms = 300): number {
 const alphaHex = (a: number) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
 /** Boja ruba s dodatnom prozirnošću `a` – i za „rgba(…)” i za „#RRGGBB” (rub se stapa s ispunom dok se odgovor pali). */
 const lineAlpha = (c: string, a: number): string => {
+  if (c.startsWith('var(')) return alfa(c, a);
   const m = /^rgba?\(([^)]+)\)$/.exec(c);
   if (!m) return c + alphaHex(a);
   const p = m[1].split(',').map((x) => parseFloat(x));
@@ -315,7 +319,7 @@ export const PlainCtx = createContext(false);
 /** Je li ovaj dio bez ispune okvira. */
 export const usePlain = () => useContext(PlainCtx);
 /** Je li odabrana puna tema (vrijedi svugdje, i na stranicama koje i u prozirnoj temi imaju svoje podloge). */
-export const useFull = () => useApp((s) => !s.traziPlain);
+export const useFull = () => false;
 /**
  * Podloge elemenata. Puna tema: neprozirna tamna nijansa boje teme, a uz otvoreno vino boje tog vina. Prozirna tema:
  * kao prije (`own`: kad se zove iz dijela koji sam određuje prozirnost ili boju za ono ispod sebe) – `box` je bez podloge gdje je dio zaslona proziran, `solid` (prozori, stranice) zadrži svoju boju.
@@ -328,12 +332,12 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
   const full = useFull();
   return useMemo(
     () => ({
-      full,
-      chip: full ? pal.fill : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
-      box: (bg: string = C.panel) => (full ? pal.box : plain ? 'transparent' : bg),
-      solid: (bg: string = C.panel) => (full ? pal.box : bg),
+      full: full || ST.puna || !pal.wine,
+      chip: podloga(plain ? 'transparent' : 'rgba(16,8,14,0.6)', pal.fill),
+      box: (bg: string = C.panel) => podloga(plain ? 'transparent' : bg, pal.box),
+      solid: (bg: string = C.panel) => podloga(bg, pal.box),
       /** Gumbi i polja koji i u prozirnoj temi imaju svoju podlogu. */
-      button: (bg: string = 'transparent') => (full ? pal.fill : bg)
+      button: (bg: string = 'transparent') => podloga(bg, pal.fill)
     }),
     [pal, plain, full]
   );
@@ -435,9 +439,10 @@ export function FxLayer({ fire, kind, w, h, colour }: { fire: number; kind: 'dri
 }
 
 /** Sam valoviti obris – jedini dio koji se osvježava ~20 puta u sekundi (gumb oko njega se ne crta ispočetka). */
-const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed, boost = 1 }: { w: number; h: number; k: number; fill: string; seed: number; boost?: number }) {
+const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed, boost = 1, r0 }: { w: number; h: number; k: number; fill: string; seed: number; boost?: number; r0?: number }) {
   const t = useLiquidClock(k > 0) + seed;
   if (k <= 0) return null;
+  if (r0 && !kaoSada()) return <Path d={oblik(w, h, r0, seed, t, 0.6 * boost * Math.min(1, h / 24))} fill={fill} fillOpacity={k} />;
   if (h > w * 1.2) {
     // uspravni oblik (npr. traka boje vina): isti tekući obris, okrenut za 90°
     return (
@@ -451,11 +456,11 @@ const LiquidShape = React.memo(function LiquidShape({ w, h, k, fill, seed, boost
 });
 
 /** Tekuća ispuna gumba (valoviti rub koji diše) i kapljice; crta se iza natpisa. */
-function LiquidFill({ w, h, k, fill, seed, drops, boost }: { w: number; h: number; k: number; fill: string; seed: number; drops: Drip[]; boost?: number }) {
+function LiquidFill({ w, h, k, fill, seed, drops, boost, r0 }: { w: number; h: number; k: number; fill: string; seed: number; drops: Drip[]; boost?: number; r0?: number }) {
   if (k <= 0 && !drops.length) return null;
   return (
     <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      <LiquidShape w={w} h={h} k={k} fill={fill} seed={seed} boost={boost} />
+      <LiquidShape w={w} h={h} k={k} fill={fill} seed={seed} boost={boost} r0={r0} />
       {drops.map((d, i) => (d.age < 0 ? null : <Circle key={i} cx={d.x} cy={d.y} r={d.r * (1 - (d.age / d.life) * 0.4)} fill={fill} fillOpacity={Math.max(0, 1 - d.age / d.life)} />))}
     </Svg>
   );
@@ -547,6 +552,12 @@ function watchFonts(f: () => void) {
   }
   return () => void fontSubs.delete(f);
 }
+/** (studio) promijenio se font ili debljina slova */
+export function bumpFonts() {
+  fontsTick++;
+  lineWidths.clear();
+  fontSubs.forEach((g) => g());
+}
 /** Raste svaki put kad se učita neki font (tada se širine natpisa mijenjaju). */
 export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTick, () => 0);
 
@@ -591,6 +602,13 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
     // mjerenje rasporeda prije iscrtavanja (ispuna mora odmah biti točne veličine)
     if (WEB && needs) measure();
   }, [needs, label, small, fonts, fs, fit?.pad, measure]);
+  useEffect(() => {
+    const el = own.current as unknown as HTMLElement | null;
+    if (!WEB || !needs || !el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el, { box: 'border-box' });
+    return () => ro.disconnect();
+  }, [needs, measure]);
   if (WEB) ensureChipCss();
   return (
     <Pressable
@@ -618,8 +636,9 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {...({ 'aria-pressed': on === undefined || action ? undefined : !!on, 'aria-expanded': expanded } as object)}
       accessibilityLabel={accessibilityLabel || label}
       // tamni obrub slova treba samo gumbu bez podloge (obrub i slova izravno na živoj pozadini) dok nije odabran
-      {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
+      {...({ dataSet: { ...(k > 0 || !plain ? SOLID : NOT_SOLID), f: k > 0 ? '2' : '1' } } as object)}
       style={({ pressed }) => ({
+        ...kutoviStil(seed, small ? 17 : 20),
         minHeight: small ? 34 : 40,
         paddingHorizontal: fit ? fit.pad : small ? 11 : 12,
         ...(wrap ? { maxWidth: '100%' as const, paddingVertical: 6 } : null),
@@ -628,17 +647,17 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
         borderStyle: dashed ? 'dashed' : 'solid',
         borderColor: !liquid ? (k > 0 ? pal.sel : offLine) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
         // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (bez ispune: samo obrub)
-        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : fills.chip,
+        backgroundColor: !liquid && k > 0 ? alfa(pal.sel, k) : fills.chip,
         alignItems: 'center',
         justifyContent: 'center',
         ...(dot ? { flexDirection: 'row' as const, gap: 6 } : null),
         opacity: pressed ? 0.75 : 1,
         zIndex: drops.length || bubbles.length ? 2 : 0,
-        ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(k > 0 ? sjaj(pal.sel, 0.35 * k) : null)
       })}
     >
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
+      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: RUB, top: RUB }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} r0={small ? 17 : 20} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {WEB ? (
@@ -664,7 +683,7 @@ function fieldTextWidth(text: string): number {
   if (!WEB || typeof document === 'undefined' || !text) return 0;
   if (meter === undefined) meter = document.createElement('canvas').getContext('2d');
   if (!meter) return 0;
-  meter.font = `700 16px ${String(body(700).fontFamily)}`;
+  meter.font = `${Math.min(900, 700 + ST.deb)} 16px ${platnoFont(String(body(700).fontFamily))}`;
   return meter.measureText(text).width * getK();
 }
 
@@ -701,7 +720,7 @@ type ShellProps = {
 const NARROW_X = 22;
 const NARROW_MARK = 10;
 /** Rezerva zdesna (px) i razmak slijeva za vrijednost i za natpis praznog polja u uskom polju. */
-export const NARROW = { value: { side: 6, reserve: 18 }, label: { side: 8, reserve: 19 }, caption: { side: 7, spacing: 0.8 } };
+export const NARROW = { value: { side: 6, reserve: 18 }, label: { side: 8, reserve: 23 }, caption: { side: 7, spacing: 0.8 } };
 /** Najmanja slova (px) preduge vrijednosti u uskom polju (inače 16). */
 export const VALUE_MIN = 11;
 // vrijednost u dva retka: najveća slova (dva retka zauzmu cijelu visinu polja, bez natpisa iznad vrijednosti)
@@ -780,7 +799,8 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   const liquid = !!sz;
   const fade = still ? null : FIELD_FADE;
   // (usko polje: natpis se odmakne od znaka popisa desno)
-  const labelShift = compact && sz ? narrowShift(textWidth(label, 14, 500, fonts), sz.w - 2, NARROW.label) : 0;
+  const labelSize = sz ? lineFitSize(label, 14, sz.w - 2 - (compact ? NARROW.label.side + NARROW.label.reserve : 24), fonts, { w: 500, min: 9 }) : 14;
+  const labelShift = compact && sz ? narrowShift(textWidth(label, labelSize, 500, fonts), sz.w - 2, NARROW.label) : 0;
   // vrijednost u dva retka zauzme i mjesto natpisa iznad nje (natpis se ne vidi, vrijednost je dovoljno jasna)
   const capOff = lit && !!tall && !!sz && tall(sz.w - 2);
   return (
@@ -790,21 +810,22 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
         setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
       }}
       // tamni obrub slova treba samo polju bez podloge (obrub i slova izravno na živoj pozadini) dok nije ispunjeno
-      {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
+      {...({ dataSet: { ...(k > 0 || !plain ? SOLID : NOT_SOLID), f: k > 0 ? '2' : '1', p: '1' } } as object)}
       style={[
         {
+          ...kutoviStil(seed, 23 * kk),
           minHeight: 46 * kk,
           borderRadius: 23 * kk,
           borderWidth: 1,
           borderColor: liquid && k >= 1 ? 'transparent' : active || k > 0 ? pal.sel : offLine,
-          backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : fills.chip,
+          backgroundColor: !liquid && k > 0 ? alfa(pal.sel, k) : fills.chip,
           justifyContent: 'center',
-          ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+          ...(k > 0 ? sjaj(pal.sel, 0.35 * k) : null)
         },
         style
       ]}
     >
-      {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /></View> : null}
+      {liquid && k > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: RUB, top: RUB }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={NO_DROPS} r0={23 * kk} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /></View> : null}
       {/* dodir bilo gdje na polju (ispod sadržaja; križić je zaseban gumb pored, ne unutar ovoga) */}
       <Pressable
         onPress={onPress}
@@ -812,7 +833,7 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
         style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 23 * kk }}
       />
       <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.label.side : 10, right: (compact ? NARROW.label.side : 10) + 2 * labelShift, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: up ? 0 : 1 }, fade]}>
-        <Text numberOfLines={1} style={[body(500), { fontSize: 14, color: offText }, NOWRAP]}>{label}</Text>
+        <Text numberOfLines={1} style={[body(500), { fontSize: labelSize, color: offText }, NOWRAP]}>{label}</Text>
       </View>
       <View pointerEvents="none" style={[{ position: 'absolute', left: compact ? NARROW.caption.side : 10, right: compact ? NARROW.caption.side : 10, top: 6 * kk, alignItems: 'center', opacity: up && !capOff ? 1 : 0 }, fade]}>
         <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: compact ? NARROW.caption.spacing : 1, color: k > 0 ? mix(capInk, ink, k) : capInk, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
@@ -999,15 +1020,16 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
+      {...({ dataSet: { ...(primary ? SOLID : NOT_SOLID), f: primary ? '3' : '1' } } as object)}
       style={({ pressed }) => [{
+        ...kutoviStil(seed, 24),
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
         backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : lines.chip,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}
     >
-      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
+      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} r0={24} /> : null}
       {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /> : null}
       <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
     </Pressable>

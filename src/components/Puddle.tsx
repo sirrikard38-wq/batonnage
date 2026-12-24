@@ -1,13 +1,11 @@
-import React, { useContext, useLayoutEffect, useRef } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { LiquidPause } from './liquid';
 import { surface, tint } from './WineLayer';
 
 // Lokvica vina: nepravilan zaobljen oblik (započete analize na kartici Analiza) u boji tog vina – ista površina i obris kao
 // slojevi vina u Traži i Podrumu. Obris se jako sporo giba kao tekućina, a cijela lokvica lagano pluta.
 
-const WEB = Platform.OS === 'web';
 /** Koliko različitih lokvica postoji (oblik pripada analizi, ne mjestu u popisu). */
 const SHAPES = 12;
 const N = 30;
@@ -63,7 +61,7 @@ export const Puddle = React.memo(function Puddle({ k, colour, plain }: { k: numb
   return (
     <View pointerEvents="none" {...({ dataSet: { wave: k } } as object)} style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden style={{ overflow: 'visible' }}>
-        <Path d={START[k]} fill={f.fill} fillOpacity={f.o} stroke={surface(colour)} strokeWidth={1.8} vectorEffect="non-scaling-stroke" />
+        <Path d={START[k]} fill={f.fill} fillOpacity={f.o} stroke={surface(colour)} strokeWidth={1.8} {...({ 'data-o': '1.8' } as object)} vectorEffect="non-scaling-stroke" />
       </Svg>
     </View>
   );
@@ -73,30 +71,6 @@ export const Puddle = React.memo(function Puddle({ k, colour, plain }: { k: numb
  * Lagano plutanje: svaki element svojim nasumičnim zatvorenim putem, najviše `dx` × `dy` px od svog mjesta i polako
  * (cijeli krug 24–38 s). Dok se dio ne gleda, stoji i poslije nastavi odakle je stao.
  */
-export function Floating({ dx = 2.5, dy = 3, children }: { dx?: number; dy?: number; children: React.ReactNode }) {
-  const box = useRef<React.ComponentRef<typeof View>>(null);
-  const anim = useRef<Animation | null>(null);
-  const paused = useContext(LiquidPause);
-  useLayoutEffect(() => {
-    const el = box.current as unknown as HTMLElement | null;
-    if (!WEB || !el || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const r = () => Math.random() * TAU;
-    const [a, b, c, d] = [r(), r(), r(), r()];
-    const way = Math.random() < 0.5 ? 1 : -1;
-    const steps = 32;
-    const frames = Array.from({ length: steps + 1 }, (_, i) => {
-      const u = (way * i * TAU) / steps;
-      const x = dx * (0.6 * Math.sin(u + a) + 0.4 * Math.sin(2 * u + b));
-      const y = dy * (0.55 * Math.sin(2 * u + c) + 0.45 * Math.sin(3 * u + d));
-      return { transform: `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)` };
-    });
-    const run = el.animate(frames, { duration: 24000 + Math.random() * 14000, iterations: Infinity });
-    anim.current = run;
-    return () => run.cancel();
-  }, [dx, dy]);
-  useLayoutEffect(() => {
-    if (paused) anim.current?.pause();
-    else anim.current?.play();
-  }, [paused]);
-  return <View ref={box}>{children}</View>;
+export function Floating({ children }: { children: React.ReactNode }) {
+  return <View {...({ dataSet: { p: '1', z: '1' } } as object)}>{children}</View>;
 }

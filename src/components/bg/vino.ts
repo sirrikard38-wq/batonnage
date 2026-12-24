@@ -26,6 +26,7 @@ import type { WineLook } from '../../logic/wineLook';
 import { HEAD_FAMILY } from '../../theme';
 import { getK } from '../../textScale';
 import { accentRgba, RGB, Scene } from './common';
+import { platnoFont } from '../../studio';
 import { GLASS_BY_ID } from '../../data/glasses';
 import { SEL, WORD } from '../../logic/stage';
 import { drawGlass, drawWine, GlassKind, glassShape, inWine, makeWine, pathOf, setLevel, setTears, stepWine, WineLayers } from './wine';
@@ -893,7 +894,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           // (kao u SutonStage: riječ do čaše ne smije, a odabrana raste prema rubu zaslona – najviše koliko ima mjesta do njega)
           let common = WORD * kk;
           for (let i = 0; i < 4; i++) {
-            g.font = `400 ${WORD * kk}px ${HEAD_FAMILY}`;
+            g.font = `400 ${WORD * kk}px ${platnoFont(HEAD_FAMILY)}`;
             const nat0 = g.measureText(lb[i]).width;
             const room0 = Math.max(10, Math.min(w * 0.35 - inset - 6, w / 2 - occ(i < 2 ? yT : yB, 14 * kk) - 12 - inset, (inset - 8) / (SEL - 1)));
             common = Math.min(common, Math.max(8 * kk, (WORD * kk * room0) / Math.max(1, nat0)));
@@ -905,10 +906,10 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
             const yy = i < 2 ? yT : yB;
             const fs = common * (1 + (SEL - 1) * wgt);
             // unutarnji rub riječi (prema čaši) stoji, a riječ raste prema rubu zaslona
-            g.font = `400 ${common}px ${HEAD_FAMILY}`;
+            g.font = `400 ${common}px ${platnoFont(HEAD_FAMILY)}`;
             const wBase = g.measureText(lb[i]).width;
             const xIn = left ? inset + wBase : w - inset - wBase;
-            g.font = `400 ${fs}px ${HEAD_FAMILY}`;
+            g.font = `400 ${fs}px ${platnoFont(HEAD_FAMILY)}`;
             g.textAlign = left ? 'right' : 'left';
             g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
             g.globalAlpha = back * (0.13 + 0.3 * wgt);

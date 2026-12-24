@@ -323,5 +323,5 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
   }, [replay]);
   if (Platform.OS !== 'web') return <Text style={{ fontFamily: st.cap, fontSize: size * 0.8, color }}>{letter}</Text>;
   // dok se font učitava, mjesto je otprilike veličine slova
-  return <View ref={host} pointerEvents="none" style={{ width: box ? box.w : size * 0.7, height: box ? box.h : size * 0.7 }} />;
+  return <View ref={host} pointerEvents="none" style={[{ width: box ? box.w : size * 0.7, height: box ? box.h : size * 0.7 }, still ? null : ({ '--st-g0': '#a77a3c', '--st-g1': '#dcb06a', '--st-g2': '#f6dfa8', '--st-g3': '#fff6d6' } as object)]} />;
 }

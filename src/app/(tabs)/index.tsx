@@ -235,7 +235,7 @@ function ReviewTab() {
     set(editorBox, !shown);
   });
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
-  const plain = useApp((st) => st.traziPlain);
+  const plain = true;
   // skeniranje etikete: prepoznato vino iz baze otvara analizu tog vina, nepoznato novu analizu s tom slikom
   // (i nazivom pročitanim s etikete)
   // je li kartica Analiza i dalje na vrhu (za kraj skeniranja, koje traje nekoliko sekundi)

@@ -5,9 +5,10 @@ import { Platform } from 'react-native';
 import { useApp } from '../store';
 
 const MS = 450;
+const STUDIO = true as boolean;
 export function useThemeFade() {
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || STUDIO) return; // (klizač je već gladak)
     const st = document.createElement('style');
     // (:where – ništa što element sam propisuje se ne mijenja)
     st.textContent = `:where(html[data-tema] *){transition:background-color ${MS}ms ease,border-color ${MS}ms ease,color ${MS}ms ease,fill ${MS}ms ease,stroke ${MS}ms ease}`;

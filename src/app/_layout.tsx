@@ -2,7 +2,7 @@ import { installEdgeBack } from '../components/edgeBack';
 import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
 import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -19,6 +19,7 @@ import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
+import { javiPut, javiUvod } from '../studioMost';
 import { scanBusy } from '../store/scan';
 import { accentColour, C, MAX_W } from '../theme';
 
@@ -328,6 +329,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (isWeb) (window as unknown as { __BT_UP__?: boolean }).__BT_UP__ = true;
   }, []);
+  const put = usePathname();
+  useEffect(() => javiPut(put), [put]);
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
   useMotionAccess(!intro);
@@ -348,6 +351,7 @@ export default function RootLayout() {
             gate={launchCheck}
             onDone={() => {
               setIntro(false);
+              javiUvod();
               markIntroDone();
             }}
           />

@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, ScrollViewInstance, View, ViewInstance } from 'react-native';
 import { Text } from './Txt';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { kaoSada, kutoviStil, oblik, platnoBoja, platnoFont } from '../studio';
 import { body, C } from '../theme';
 import { useK } from '../textScale';
 import type { PosChannel } from './parts';
@@ -149,7 +150,7 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
     const g = cv.getContext('2d');
     if (!g) return;
     g.scale(dpr, dpr);
-    g.font = `600 ${FS * kk}px ${String(body(600).fontFamily)}`;
+    g.font = `600 ${FS * kk}px ${platnoFont(String(body(600).fontFamily))}`;
     // dio platna koji je zauzela prošla sličica – samo se on briše
     let a = 0;
     let b = cw;
@@ -158,10 +159,15 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
       const f = shown.current;
       if (!f) return;
       const q = shapeOf(f);
-      const path = new Path2D(blob(f.L, f.R, q.top, q.bot, now / 1000, q.amp, q.lead));
+      let path: Path2D;
+      if (kaoSada()) path = new Path2D(blob(f.L, f.R, q.top, q.bot, now / 1000, q.amp, q.lead));
+      else {
+        path = new Path2D();
+        path.addPath(new Path2D(oblik(Math.max(1, f.R - f.L), q.bot - q.top, H / 2, 0, now / 1000, 0.5)), new DOMMatrix().translate(f.L, q.top));
+      }
       a = f.L - 16;
       b = f.R + 16;
-      g.fillStyle = fill;
+      g.fillStyle = platnoBoja(fill);
       g.fill(path);
       for (const d of f.drops) {
         if (d.age < 0) continue;
@@ -176,7 +182,7 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
       g.globalAlpha = 1;
       g.save();
       g.clip(path);
-      g.fillStyle = ink;
+      g.fillStyle = platnoBoja(ink);
       for (const n of getNames()) if (n.x < f.R + 12 && n.x + n.w > f.L - 12) g.fillText(n.text, n.x, n.y);
       g.restore();
     };
@@ -293,7 +299,8 @@ const TabName = React.memo(function TabName({ i, label, on, line, fill, color, o
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onLayout={(e) => onBox(i, e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
-      style={{ height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: line, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}
+      {...({ dataSet: { f: 'x' } } as object)}
+      style={{ ...kutoviStil(0, H / 2), height: H, paddingHorizontal: 12, borderRadius: H / 2, borderWidth: 1, borderColor: line, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}
     >
       {/* redak je visok kao gumb: crta pisma tada pada na cijeli piksel, pa se slova na kapljici poklapaju u svakom pregledniku */}
       <Text style={[body(600), { fontSize: FS, lineHeight: (H - 2) / k, color }]}>{label}</Text>
@@ -520,7 +527,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         }}
         onContentSizeChange={(cwNew) => setCw(Math.round(cwNew))}
       >
-        <View ref={inner} style={[{ paddingTop: PT, paddingBottom: PB }, WEB ? ({ willChange: 'transform' } as object) : null]}>
+        <View ref={inner} {...({ dataSet: { p: '1' } } as object)} style={[{ '--st-raz': '1', paddingTop: PT, paddingBottom: PB } as object, WEB ? ({ willChange: 'transform' } as object) : null]}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
             {labels.map((l, i) => (
               <TabName key={i} i={i} label={l} on={i === index} line={lines.chip} fill={fills.button()} color={offText} onPick={onPick} onBox={onBox} />

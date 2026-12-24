@@ -11,7 +11,7 @@
 // biti načete – nasumično 15–40 % konačne veličine, s mladim listićima (vlasnik, 24. 12.).
 // Kad ispod čaša nema „Nastavi analizu” (room), prazan prostor do donje trake popune dodatne grane (rowsFor), svaki put
 // drugačije; kad se započeta analiza pojavi, one izblijede, a kad nestane zadnja, narastu.
-import { accentRgba, layer, rgba, rnd, RGB, Scene, TextBox } from './common';
+import { accentNo, accentRgba, layer, rgba, rnd, RGB, Scene, TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
@@ -465,7 +465,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
         }
       }
       const rc: RGB = [Math.round(mixCol[0]), Math.round(mixCol[1]), Math.round(mixCol[2])];
-      const key = rc.join(',');
+      const key = rc.join(',') + '|' + accentNo;
       if (key !== baseKey) {
         baseKey = key;
         paintBase(rc);

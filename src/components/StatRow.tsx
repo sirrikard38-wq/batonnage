@@ -1,3 +1,4 @@
+import { platnoFont } from '../studio';
 import React, { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Item, Lang, tr } from '../data/form';
@@ -28,7 +29,7 @@ function titleWidth(text: string, size: number, fontsTick: number): number {
   if (hit !== undefined) return hit;
   if (meter === undefined) meter = document.createElement('canvas').getContext('2d');
   if (!meter) return 0;
-  meter.font = `400 ${size}px ${HEAD_FAMILY}`;
+  meter.font = `400 ${size}px ${platnoFont(HEAD_FAMILY)}`;
   const w = meter.measureText(text).width;
   if (widths.size > 300) widths.clear();
   widths.set(key, w);

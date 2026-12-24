@@ -790,7 +790,7 @@ export type { Level };
 
 // samo za testiranje opterećenja (zasebna testna verzija s EXPO_PUBLIC_STRESS=1); u pravoj aplikaciji ne postoji
 if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
-  (window as unknown as Record<string, unknown>).__bat = { useApp, DEMO_REVIEWS, DEMO_WINES };
+  (window as unknown as Record<string, unknown>).__bat = { ...((window as unknown as { __bat?: object }).__bat || {}), useApp, DEMO_REVIEWS, DEMO_WINES };
 }
 
 // valuta prikaza prati spremljeni odabir (i nakon učitavanja iz uređaja)

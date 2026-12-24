@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { lookFromAnswers } from '../logic/wineLook';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
+import { ST } from '../studio';
 import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
@@ -31,7 +32,7 @@ export function Bin({ size = 25, ink }: { size?: number; ink: string }) {
 }
 
 // dvije u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
-const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
+const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px * var(--st-raz,1))' } : { width: '48%' }) as object;
 /** Rub teksta u lokvici (lijevo) i mjesto za kantu (desno). */
 const PAD = 16;
 const BIN = 42;
@@ -50,6 +51,25 @@ const SOFT = eased(380);
 const LEAVE = eased(170);
 const ENTER = eased(260, 150);
 const DIM = eased(FADE_MS, 0, 'cubic-bezier(.4,0,.6,1)');
+
+/**
+ * Naziv u lokvici, uvijek cijeli: u jednom retku dok slova ne bi pala ispod 13, inače u dva retka (lom na razmaku). Samo
+ * naziv koji ni tako ne stane s najmanjim slovima završi trotočkom.
+ */
+function fitName(name: string, room: number, fonts: number): { size: number; lines: string[] } {
+  const fit = (s: string, max: number) => lineFitSize(s, max, room, fonts, { family: String(head.fontFamily), min: 1 });
+  const one = fit(name, 18);
+  let best = { size: one, lines: [name] };
+  if (one < 13) {
+    const words = name.split(' ');
+    for (let i = 1; i < words.length; i++) {
+      const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const size = Math.min(fit(lines[0], 15), fit(lines[1], 15));
+      if (size > best.size + 0.5) best = { size, lines };
+    }
+  }
+  return { ...best, size: Math.max(8.5, best.size) };
+}
 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti); `ms` = koliko ukupno stoji. */
 type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; ms: number; leaving: boolean };
@@ -120,7 +140,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const plain = usePlain();
   const kk = useK();
   // mjesto za naziv u lokvici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba i kante
-  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 - PAD - BIN;
+  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 / ST.vel - PAD - BIN - 1;
   const fonts = useFontsTick();
   // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8,5–10 s lokvica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
@@ -253,7 +273,11 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
-          const sub = g ? g.sub : [w?.sort, w?.producer].filter(Boolean).join(' · ');
+          // (sorta i vinarija; kad oboje ne stane ni sitnije, samo sorta – ništa se ne reže)
+          const subSize = (s: string) => lineFitSize(s, 11.5, nameW, fonts, { min: 7.5 });
+          const subs = [[w?.sort, w?.producer].filter(Boolean).join(' · '), w?.sort || '', (w?.sort || '').split(',')[0]].filter(Boolean);
+          const sub = g ? g.sub : subs.find((x) => textWidth(x, Math.max(9, subSize(x)), 400, fonts) <= nameW) || '';
+          const nm = fitName(name, nameW, fonts);
           // (ista boja kao vino u čaši te analize)
           const colour = g ? g.colour : lookFromAnswers(w?.type || d.type, d.values, d.level, d.glass).colour;
           return (
@@ -275,8 +299,9 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                 {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
                 <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
                   <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: PAD, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-                    <H center size={lineFitSize(name, 18, nameW, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
-                    {sub ? <T center size={11.5} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
+                    <H center size={nm.size} numberOfLines={nm.lines.length}>{nm.lines.join('\n')}</H>
+                    {/* (naziv u dva retka zauzme i mjesto retka ispod) */}
+                    {sub && nm.lines.length === 1 ? <T center size={subSize(sub)} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
                   </TapRow>
                   <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'center', justifyContent: 'center', paddingRight: 5, opacity: pressed ? 0.55 : 1 })}>
                     <Bin ink={C.text2} />

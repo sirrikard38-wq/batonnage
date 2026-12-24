@@ -1,0 +1,56 @@
+--- a/node_modules/react-native-web/dist/modules/createDOMProps/index.js	2026-12-08 22:27:53.463002597 +0000
++++ b/node_modules/react-native-web/dist/modules/createDOMProps/index.js	2026-12-24 22:14:07.114089621 +0000
+@@ -386,6 +386,25 @@
+     }
+   }
+ 
++  // (studio) razmaci prate klizač „Razmak”, a uokvireni elementi dobiju oznaku data-f (oblik, obrub i veličina se mijenjaju u CSS-u)
++  if (style) {
++    var st = StyleSheet.flatten(style);
++    if (st) {
++      var gp = {};
++      ['gap', 'rowGap', 'columnGap'].forEach(function (k) {
++        if (typeof st[k] === 'number' && st[k] > 0) gp[k] = 'calc(' + st[k] + 'px * var(--st-raz,1))';
++      });
++      if (Object.keys(gp).length) style = [style, gp];
++      var bw = typeof st.borderWidth === 'number' ? st.borderWidth : 0;
++      var br = typeof st.borderRadius === 'number' ? st.borderRadius : 0;
++      if (bw > 0 && br >= 6 && !domProps['data-f'] && pointerEvents !== 'none') {
++        var visok = typeof st.height === 'number' ? st.height : typeof st.minHeight === 'number' ? st.minHeight : 99;
++        domProps['data-f'] = domProps.role !== 'button' || visok > 64 ? '0' : typeof st.width === 'number' && st.width <= 110 ? 'a' : 'b';
++        var vis = typeof st.height === 'number' ? st.height : typeof st.minHeight === 'number' ? st.minHeight : 40;
++        style = [style, { '--r0': Math.min(br, vis / 2 > 8 ? vis / 2 : 20) + 'px' }];
++      }
++    }
++  }
+   // Resolve styles
+   var _StyleSheet = StyleSheet([style, pointerEvents && pointerEventsStyles[pointerEvents]], _objectSpread({
+       writingDirection: 'ltr'
+--- a/node_modules/react-native-web/dist/cjs/modules/createDOMProps/index.js	2026-12-08 22:27:53.195697376 +0000
++++ b/node_modules/react-native-web/dist/cjs/modules/createDOMProps/index.js	2026-12-24 22:14:07.115287630 +0000
+@@ -390,6 +390,25 @@
+     }
+   }
+ 
++  // (studio) razmaci prate klizač „Razmak”, a uokvireni elementi dobiju oznaku data-f (oblik, obrub i veličina se mijenjaju u CSS-u)
++  if (style) {
++    var st = _StyleSheet2.default.flatten(style);
++    if (st) {
++      var gp = {};
++      ['gap', 'rowGap', 'columnGap'].forEach(function (k) {
++        if (typeof st[k] === 'number' && st[k] > 0) gp[k] = 'calc(' + st[k] + 'px * var(--st-raz,1))';
++      });
++      if (Object.keys(gp).length) style = [style, gp];
++      var bw = typeof st.borderWidth === 'number' ? st.borderWidth : 0;
++      var br = typeof st.borderRadius === 'number' ? st.borderRadius : 0;
++      if (bw > 0 && br >= 6 && !domProps['data-f'] && pointerEvents !== 'none') {
++        var visok = typeof st.height === 'number' ? st.height : typeof st.minHeight === 'number' ? st.minHeight : 99;
++        domProps['data-f'] = domProps.role !== 'button' || visok > 64 ? '0' : typeof st.width === 'number' && st.width <= 110 ? 'a' : 'b';
++        var vis = typeof st.height === 'number' ? st.height : typeof st.minHeight === 'number' ? st.minHeight : 40;
++        style = [style, { '--r0': Math.min(br, vis / 2 > 8 ? vis / 2 : 20) + 'px' }];
++      }
++    }
++  }
+   // Resolve styles
+   var _StyleSheet = (0, _StyleSheet2.default)([style, pointerEvents && pointerEventsStyles[pointerEvents]], (0, _objectSpread2.default)({
+       writingDirection: 'ltr'

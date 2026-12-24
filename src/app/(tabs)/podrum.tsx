@@ -11,7 +11,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
-import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useFills, useGold, useLines, usePal } from '../../components/ui';
+import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, lineFitSize, useChipFit, useFills, useFontsTick, useGold, useLines, usePal } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
 import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
 import { TextSizeSlider } from '../../components/TextSizeSlider';
@@ -21,10 +21,11 @@ import { studyText } from '../../logic/study';
 import { WINE_TYPES } from '../../data/form';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
+import { alfa, sjaj } from '../../studio';
 import { useTabResets } from '../../logic/tabAway';
 import { askTilt, explainTilt } from '../../logic/tilt';
 import { MotionDemo } from '../../components/MotionDemo';
-import { ACCENT_IDS, ACCENTS, C, MAX_W } from '../../theme';
+import { ACCENT_IDS, ACCENTS, C, head, MAX_W } from '../../theme';
 
 // u kotačiću valuta euro je u sredini, ostale su lijevo i desno od njega
 const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
@@ -46,7 +47,8 @@ function CellarTab() {
   const list = myReviews;
 
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine
-  const plain = useApp((s) => s.traziPlain);
+  const temaProzirna = useApp((s) => s.traziPlain);
+  const plain = true;
   const setPlain = useApp((s) => s.setTraziPlain);
   const outline = useApp((s) => s.outline);
   // boja teme: naglasna boja aplikacije (zadano zlatna), u bojama vrsta vina
@@ -94,6 +96,8 @@ function CellarTab() {
     setConfirm(false);
     scroller.current?.scrollTo({ y: 0, animated: true });
   };
+  // (najširi fontovi na uskom zaslonu: naslov se smanji da oblačić s bodovima stane)
+  const nazivVel = lineFitSize('bâtonnage', 30, Math.min(useWindowDimensions().width, MAX_W) - 40 - 34 - 24 - 78, useFontsTick(), { family: String(head.fontFamily), min: 16 });
   const lines = useLines();
   const fills = useFills({ plain });
   // nakon više od minute odsutnosti s kartice rastvorene postavke se zatvore (same postavke ostaju kakve jesu);
@@ -116,12 +120,12 @@ function CellarTab() {
       {/* zaglavlje je iznad ostatka stranice: oblačić s bodovima (ispod zvjezdice) ne smiju prekriti postavke */}
       <Row gap={12} style={{ zIndex: 10 }}>
         <LogoMark size={34} accent={gold} />
-        <H size={30} style={{ flex: 1 }}>bâtonnage</H>
+        <H size={nazivVel} style={{ flex: 1 }}>bâtonnage</H>
         {/* bodovi iz kviza ovaj tjedan */}
         <WeekPoints />
       </Row>
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
-      <Pressable onPress={() => { if (settingsOpen) setConfirm(false); setSettingsOpen(!settingsOpen); }} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} aria-expanded={settingsOpen} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
+      <Pressable onPress={() => { if (settingsOpen) setConfirm(false); setSettingsOpen(!settingsOpen); }} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} aria-expanded={settingsOpen} {...({ dataSet: settingsOpen ? { mir: '1' } : {} } as object)} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, marginBottom: 'calc(16px - 16px * var(--st-raz,1))' as unknown as number, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
           <Corkscrew size={44} color={gold} open={settingsOpen} />
         </View>
@@ -150,8 +154,8 @@ function CellarTab() {
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('theme')}</H>
           <Row gap={8} wrap center>
-            <Chip small label={t('themeClear')} accessibilityLabel={`${t('theme')}: ${t('themeClear')}`} on={plain} onPress={() => setPlain(true)} />
-            <Chip small label={t('themeFull')} accessibilityLabel={`${t('theme')}: ${t('themeFull')}`} on={!plain} onPress={() => setPlain(false)} />
+            <Chip small label={t('themeClear')} accessibilityLabel={`${t('theme')}: ${t('themeClear')}`} on={temaProzirna} onPress={() => setPlain(true)} />
+            <Chip small label={t('themeFull')} accessibilityLabel={`${t('theme')}: ${t('themeFull')}`} on={!temaProzirna} onPress={() => setPlain(false)} />
           </Row>
         </View>
         {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama
@@ -220,7 +224,7 @@ function CellarTab() {
           među njima. Čep je uvijek tu: dodir ga otvara, odnosno zatvara (i vraća stranicu na vrh). */}
       <Pressable onPress={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} accessibilityRole="button" accessibilityLabel={settingsOpen ? t('settingsClose') : t('settings')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 96, justifyContent: 'center', marginTop: settingsOpen ? 0 : -18, opacity: pressed ? 0.7 : 1 })}>
         <Svg width={30} height={34} viewBox="0 0 30 34">
-          <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={fills.button(gold + '22')} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
+          <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={fills.button(alfa(gold, 0.13))} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
           <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
@@ -295,7 +299,7 @@ function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; lab
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.75 : 1,
-        ...(on ? { shadowColor: gold, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(on ? sjaj(gold, 0.35) : null)
       })}
     >
       <ShapeThumb shape={id} width={66} color={on ? pal.ink : C.text2} />

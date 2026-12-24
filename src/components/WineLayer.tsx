@@ -6,6 +6,7 @@ import type { GlassShape } from '../data/glasses';
 import { dateLabel } from '../logic/date';
 import type { Lang } from '../data/form';
 import { useK } from '../textScale';
+import { alfa, podloga } from '../studio';
 import { C, MAX_W, mix } from '../theme';
 import { useSlowWater } from './slowWater';
 import { boxed, DemoTag, RatingTag, T, TitleRow, usePlain } from './ui';
@@ -76,9 +77,10 @@ export function waveOf(id: string): number {
 }
 
 /** Boja sloja: u prozirnoj temi samo dašak boje vina, u punoj ista boja na ploči. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const tint = (colour: string, plain: boolean) => {
   const a = strength(colour);
-  return plain ? { fill: colour, o: a } : { fill: mix(C.panel, colour, a), o: 1 };
+  return { fill: podloga(alfa(colour, a), mix(C.panel, colour, a)), o: 1 };
 };
 const lum = (c: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0);
 const dark = (c: string) => lum(c) < 110;
@@ -96,7 +98,7 @@ export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev }: { k:
       <Svg width={MAX_W} height={2 * HALF} aria-hidden>
         {up ? <Path {...as('above')} d={p.above} fill={up.fill} fillOpacity={up.o} /> : null}
         {down ? <Path {...as('below')} d={p.below} fill={down.fill} fillOpacity={down.o} /> : null}
-        {colour ? <Path {...as('line')} d={p.line} fill="none" stroke={surface(colour)} strokeWidth={1.8} /> : null}
+        {colour ? <Path {...as('line')} d={p.line} fill="none" stroke={surface(colour)} strokeWidth={1.8} {...({ 'data-o': '1.8' } as object)} /> : null}
       </Svg>
     </View>
   );
@@ -245,14 +247,16 @@ export function WineLayer({ id, colour, uri, shape, rating, name, info, maker, d
     <View {...boxed(plain)} style={[{ minHeight: Math.round(PIC_H + 3 + 20 * kk + 5), paddingLeft: TEXT_X, paddingRight: 10, paddingVertical: 13, justifyContent: 'center', gap: 2 }, style]}>
       <LayerPicture k={waveOf(id)} uri={uri} shape={shape} colour={colour} />
       {over}
+      <View {...({ dataSet: { p: '1' } } as object)} style={{ gap: 2 }}>
       <TitleRow text={name} size={name.length > 20 ? 17 : 19}>
         {demo ? <DemoTag /> : null}
       </TitleRow>
       {a ? <T size={12.5} color={C.muted}>{a}</T> : null}
       {b ? <T size={12.5} color={C.muted}>{b}</T> : null}
       {children}
+      </View>
       {/* (u redoslijedu čitanja iza naziva, na zaslonu ispod slike) */}
-      <View style={{ position: 'absolute', left: 0, top: PIC_H + 2, width: 82, alignItems: 'center' }}>
+      <View {...({ dataSet: { p: '1' } } as object)} style={{ position: 'absolute', left: 0, top: PIC_H + 2, width: 82, alignItems: 'center' }}>
         <RatingTag value={rating} size={14} empty />
       </View>
     </View>
