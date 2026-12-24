@@ -306,8 +306,11 @@ function ReviewTab() {
   const [titleH, setTitleH] = useState(118);
   const titleBottom = insets.top + 18 + titleH;
   // kad ima započetih analiza, ispod karte moraju stati naslov „Nastavi analizu” i prvi red (iznad donje trake):
-  // razmak 16 + naslov ~40 + 8 + red 54 (+ malo zraka), pa se čaše na niskom zaslonu smanje
-  const hasDrafts = useApp((s) => [s.draft, ...s.drafts].some(draftStarted));
+  // razmak 16 + naslov ~40 + 8 + prvi red (+ malo zraka), pa se čaše na niskom zaslonu smanje
+  // (i dok obrisana zadnja još stoji kao „Obrisano · Vrati”: tek kad nestane, čaše i loza dobiju to mjesto)
+  const started = useApp((s) => [s.draft, ...s.drafts].some(draftStarted));
+  const [shownDrafts, setShownDrafts] = useState(started);
+  const hasDrafts = started || shownDrafts;
   const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
   const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
   // Karta je malo iznad sredine zaslona: razmak od naslova je pola onoga koji bi bio da je karta točno u sredini
@@ -375,10 +378,10 @@ function ReviewTab() {
                 </View>
               </View>
             </View>
-            {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, ikona uz naziv briše
+            {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, kanta uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
             <View style={{ marginTop: draftsGap - MSG_H }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
-              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} />
+              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} onShown={setShownDrafts} />
             </View>
           </BatonScroll>
     ),

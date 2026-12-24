@@ -1,60 +1,83 @@
-// Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod nazivi vina – po dva u retku (na uskom
-// zaslonu naziv po potrebi manjim slovima, do 12 px, tek onda „…”).
-// Dodir na naziv nastavlja tu analizu; prolivena čaša uz naziv je briše. Na istom mjestu tada oko 5 s stoji
-// „Obrisano · Vrati”: „Vrati” je vraća točno tamo gdje je bila; inače se kućica polako ugasi, a ostalo se
-// glatko posloži (bez skoka).
+// Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod svaka analiza kao mala lokvica svog vina –
+// nepravilna, uvijek iste veličine (koliko god ih je; jedina stoji u sredini) i lagano pluta (vlasnik, 24. 12.).
+// Dodir na naziv nastavlja tu analizu; kanta je briše. Na istom mjestu tada stoji „Obrisano”, a ispod „Vrati” sa
+// sekundama do nestanka (svaki put nasumično 8,5–10 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica polako
+// ugasi, a ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewInstance } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
+import { lookFromAnswers } from '../logic/wineLook';
 import { draftKey, draftStarted, draftWine, useApp } from '../store';
+import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
-import { boxed, H, lineFitSize, T, TapRow, useFills, useFontsTick, useGold, useLines, usePlain } from './ui';
+import { Floating, paintPuddle, Puddle, puddleOf } from './Puddle';
+import { useSlowWater } from './slowWater';
+import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
 
-// isti crtež čaše kao uz nazive stavki u analizi
-const BOWL = 'M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z';
-const STEM = 'M12 12.4 V19.4 M8.6 20.4 H15.4';
-// proliveno vino (ista boja kao u prijedlogu ikone)
-const SPILL = '#C4506E';
-
-/** Znak brisanja započete analize: prevrnuta čaša iz koje se prolilo vino (odabrani prijedlog 1). */
-export function SpilledGlass({ size = 26, ink }: { size?: number; ink: string }) {
-  const p = { fill: 'none', stroke: ink, strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+/** Kanta s malo podignutim poklopcem: „obriši”. */
+export function Bin({ size = 25, ink }: { size?: number; ink: string }) {
+  const p = { fill: 'none', stroke: ink, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {/* čaša leži na boku */}
-      <G transform="translate(14.2 11.2) rotate(-76) translate(-12 -12)">
-        <Path d={BOWL} {...p} />
-        <Path d={STEM} {...p} />
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <G transform="rotate(-13 6 6.8) translate(0 -1)">
+        <Path d="M4.8 6.8H19.2M9.4 6.6V5.4a1.2 1.2 0 0 1 1.2-1.2h2.8a1.2 1.2 0 0 1 1.2 1.2V6.6" {...p} />
       </G>
-      {/* lokvica i dvije kapi */}
-      <Path d="M1.6 21.6 C3.4 19.9 8.2 20 9.8 21.6Z" fill={SPILL} />
-      <Circle cx={4.6} cy={17.6} r={0.95} fill={SPILL} />
-      <Circle cx={2.9} cy={19.3} r={0.7} fill={SPILL} />
+      <Path d="M6.4 9L7.3 19a1.7 1.7 0 0 0 1.7 1.5h6a1.7 1.7 0 0 0 1.7-1.5L17.6 9M10.2 11.8l.35 5.6M13.8 11.8l-.35 5.6" {...p} />
     </Svg>
   );
 }
 
-// dva u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
+// dvije u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
-const FULL = { width: '100%' } as const;
+/** Rub teksta u lokvici (lijevo) i mjesto za kantu (desno). */
+const PAD = 16;
+const BIN = 42;
 
-// „Obrisano · Vrati” stoji na mjestu obrisane analize 3 s, pa se polako ugasi (kao svjetlo koje se gasi);
-// tek kad se ugasi, ostale kućice i sadržaj ispod glatko dođu na svoje mjesto
-// (vlasnik, 23. 12.: cijelo vrijeme do nestanka 40 % kraće – prije 5 s + 1,4 s)
-const UNDO_MS = 3000;
+// „Obrisano · Vrati” stoji na mjestu obrisane analize nasumično 8,5–10 s (računajući i gašenje na kraju); tek kad se
+// lokvica ugasi, ostale i sadržaj ispod glatko dođu na svoje mjesto
+const undoMs = () => 8500 + Math.random() * 1500;
 const FADE_MS = 840;
 const MOVE_MS = 380;
 const MOVE_EASE = 'cubic-bezier(.3,.7,.25,1)';
 const WEB = Platform.OS === 'web';
-// meki prijelazi (izmjena sadržaja kućice, boja ruba, širina) i sporo gašenje cijele kućice
-const SOFT = WEB ? ({ transitionProperty: 'opacity, border-color, width', transitionDuration: '380ms', transitionTimingFunction: 'ease' } as object) : null;
-const DIM = WEB ? ({ transitionProperty: 'opacity, border-color, width', transitionDuration: `${FADE_MS}ms`, transitionTimingFunction: 'cubic-bezier(.4,0,.6,1)' } as object) : null;
+const eased = (ms: number, wait = 0, curve = 'ease') => (WEB ? ({ transitionProperty: 'opacity', transitionDuration: `${ms}ms`, transitionDelay: `${wait}ms`, transitionTimingFunction: curve } as object) : null);
+// meki prijelazi: sadržaj koji odlazi prvo se ugasi, a tek onda se upali novi (slova se ne preklapaju); cijela lokvica
+// se na kraju gasi sporo
+const SOFT = eased(380);
+const LEAVE = eased(170);
+const ENTER = eased(260, 150);
+const DIM = eased(FADE_MS, 0, 'cubic-bezier(.4,0,.6,1)');
 
-/** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti). */
-type Gone = { d: Draft; key: string; name: string; sub: string; at: number; leaving: boolean };
+/** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti); `ms` = koliko ukupno stoji. */
+type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; ms: number; leaving: boolean };
+
+/** Sekunde do nestanka: nova znamenka meko zamijeni prethodnu, a mjesto je široko za najširu pa se „Vrati” ne pomiče. */
+function Countdown({ ms }: { ms: number }) {
+  const from = Math.ceil(ms / 1000);
+  const [n, setN] = useState(from);
+  useEffect(() => {
+    const end = performance.now() + ms;
+    let id: ReturnType<typeof setTimeout>;
+    const next = () => {
+      const left = Math.max(1, Math.ceil((end - performance.now()) / 1000));
+      setN(left);
+      if (left > 1) id = setTimeout(next, Math.max(30, end - performance.now() - (left - 1) * 1000 + 10));
+    };
+    next();
+    return () => clearTimeout(id);
+  }, [ms]);
+  const width = Math.ceil(textWidth(`${from} s`, 14, 500, useFontsTick())) + 2;
+  return (
+    <View aria-hidden style={{ width, height: 21 * useK() }}>
+      {Array.from({ length: from }, (_, i) => (
+        <T key={i} size={14} w={500} color={C.text2} numberOfLines={1} style={[{ position: 'absolute', left: 0, top: 0, fontVariant: ['tabular-nums'], opacity: n === i + 1 ? 1 : 0 }, eased(240)]}>{`${i + 1} s`}</T>
+      ))}
+    </View>
+  );
+}
 
 // Naslov „Nastavi analizu”: prvo slovo je Andersenovo gravirano slovo koje se iscrta pri svakom dolasku na karticu
 // (`replay`) i kad završi uvod (`hold` se pusti) – uvijek iz praznog: dok kartica nije na ekranu (`blankOn`) i dok
@@ -86,7 +109,7 @@ function DraftsHeading({ text, replay, hold, blankOn }: { text: string; replay: 
   );
 }
 
-export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, hold, blankOn, onFirstRow }: { onOpen: (id: string) => void; replay?: number; /** slovo naslova prazno (npr. dok traje uvod) */ hold?: boolean; /** promjena isprazni slovo naslova (kartica je otišla s ekrana) */ blankOn?: number; /** dno prvog reda kućica (od vrha ovog dijela; 0 kad ih nema) */ onFirstRow?: (bottom: number) => void }) {
+export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, hold, blankOn, onFirstRow, onShown }: { onOpen: (id: string) => void; replay?: number; /** slovo naslova prazno (npr. dok traje uvod) */ hold?: boolean; /** promjena isprazni slovo naslova (kartica je otišla s ekrana) */ blankOn?: number; /** dno prvog reda kućica (od vrha ovog dijela; 0 kad ih nema) */ onFirstRow?: (bottom: number) => void; /** ima li dio išta na zaslonu (i dok obrisana još stoji) */ onShown?: (on: boolean) => void }) {
   const { t } = useT();
   const draft = useApp((s) => s.draft);
   const drafts = useApp((s) => s.drafts);
@@ -95,18 +118,16 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const deleteDraft = useApp((s) => s.deleteDraft);
   const restoreDraft = useApp((s) => s.restoreDraft);
   const plain = usePlain();
-  const fills = useFills();
-  const lines = useLines();
-  const gold = useGold();
-  // mjesto za naziv u kućici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba 12, ikone 44 i obruba
-  const pageW = Math.min(useWindowDimensions().width, MAX_W) - 40;
+  const kk = useK();
+  // mjesto za naziv u lokvici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba i kante
+  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 - PAD - BIN;
   const fonts = useFontsTick();
-  // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon nekoliko sekundi kućica se glatko ugasi
+  // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8,5–10 s lokvica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
   const [gone, setGone] = useState<Gone[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const waiting = useRef(new Map<string, Draft>());
-  // cijeli blok (natpis + kućice) i zadnje stanje obrisanih – za trenutak kad se zadnja kućica ugasi
+  // cijeli blok (natpis + lokvice) i zadnje stanje obrisanih – za trenutak kad se zadnja lokvica ugasi
   const wrap = useRef<HTMLElement | null>(null);
   const goneNow = useRef<Gone[]>([]);
   useEffect(() => {
@@ -118,7 +139,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     timers.current.delete(key);
     if (d) useApp.getState().dropDraftPhoto(d);
     const drop = () => setGone((g) => g.filter((x) => x.key !== key));
-    // zadnja kućica: cijeli se blok prvo glatko sklopi (i sadržaj ispod se glatko podigne), pa tek onda nestane
+    // zadnja lokvica: cijeli se blok prvo glatko sklopi (i sadržaj ispod se glatko podigne), pa tek onda nestane
     const st = useApp.getState();
     const lastOne = ![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key);
     const el = wrap.current;
@@ -153,19 +174,20 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     return out;
   }, [live, gone]);
 
-  const remove = (d: Draft, at: number, name: string, sub: string) => {
+  const remove = (d: Draft, at: number, name: string, sub: string, colour: string) => {
     const out = deleteDraft(draftKey(d));
     if (!out) return;
     const key = draftKey(d);
+    const ms = undoMs();
     waiting.current.set(key, out);
-    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, at, leaving: false }]);
-    // nakon nekoliko sekundi: kućica se ugasi (glatko), pa nestane
+    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, colour, at, ms, leaving: false }]);
+    // kad odbrojavanje istječe: lokvica se ugasi (glatko), pa nestane
     timers.current.set(
       key,
       setTimeout(() => {
         setGone((g) => g.map((x) => (x.key === key ? { ...x, leaving: true } : x)));
         timers.current.set(key, setTimeout(() => finish(key), FADE_MS + 30));
-      }, UNDO_MS),
+      }, ms - FADE_MS),
     );
   };
   const undo = (g: Gone) => {
@@ -179,7 +201,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     setGone((list) => list.filter((x) => x.key !== g.key));
   };
 
-  // kad kućica nestane (ili se popis promijeni), ostale glatko dođu na svoje novo mjesto; ako je pritom nestao
+  // kad lokvica nestane (ili se popis promijeni), ostale glatko dođu na svoje novo mjesto; ako je pritom nestao
   // cijeli redak, blok se istim pokretom glatko stanji, pa se i sadržaj ispod njega glatko podigne (bez skoka)
   const cells = useRef(new Map<string, HTMLElement>());
   const spots = useRef(new Map<string, { x: number; y: number }>());
@@ -189,7 +211,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     const next = new Map<string, { x: number; y: number }>();
     cells.current.forEach((el, key) => {
       if (!el.isConnected || !el.offsetWidth) return;
-      // položaj unutar popisa (ne na zaslonu – skrolanje stranice nije pomak kućice)
+      // položaj unutar popisa (ne na zaslonu – skrolanje stranice nije pomak lokvice)
       const x = el.offsetLeft;
       const y = el.offsetTop;
       next.set(key, { x, y });
@@ -203,10 +225,20 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     tall.current = h;
   });
 
-  if (!view.length) return null;
+  // spora voda u obrisima svih lokvica (samo na zaslonu i samo dok se popis gleda)
+  const grid = useRef<ViewInstance>(null);
+  useSlowWater(grid, view.map((x) => x.key).join(), paintPuddle);
+
+  const some = view.length > 0;
+  useEffect(() => {
+    onShown?.(some);
+  }, [some, onShown]);
+  if (!some) return null;
   // „Nastavi analizu” postoji samo dok ima barem jedna analiza za nastaviti: kad se obriše i zadnja, natpis se
   // odmah ugasi (ostaje samo „Obrisano · Vrati”), a „Vrati” ga opet upali
   const noneLive = live.length === 0;
+  // sve su jednako visoke: naziv, redak ispod njega i malo zraka
+  const cellH = Math.round(22 + 39 * kk);
   return (
     <View
       ref={(el) => {
@@ -217,11 +249,13 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
       <View aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1 }, SOFT]}>
         <DraftsHeading text={t('continueReview')} replay={replay} hold={hold} blankOn={blankOn} />
       </View>
-      <View onLayout={(e) => { const { y, height } = e.nativeEvent.layout; onFirstRow?.(height > 0 ? Math.round(y + Math.min(height, 54)) : 0); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View ref={grid} onLayout={(e) => { const { y, height } = e.nativeEvent.layout; onFirstRow?.(height > 0 ? Math.round(y + Math.min(height, cellH)) : 0); }} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
           const sub = g ? g.sub : [w?.sort, w?.producer].filter(Boolean).join(' · ');
+          // (ista boja kao vino u čaši te analize)
+          const colour = g ? g.colour : lookFromAnswers(w?.type || d.type, d.values, d.level, d.glass).colour;
           return (
             <View
               key={key}
@@ -231,32 +265,36 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                 else cells.current.delete(key);
               }}
               {...boxed(plain)}
-              style={[
-                { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 12, borderRadius: 16, borderWidth: 1, borderColor: g ? lines.box : gold, backgroundColor: fills.box(), opacity: g?.leaving ? 0 : 1 },
-                // gašenje je sporo; povratak („Vrati” usred gašenja) i ostali prijelazi su brzi
-                g?.leaving ? DIM : SOFT,
-                view.length === 1 ? FULL : HALF,
-              ]}
+              // gašenje je sporo; povratak („Vrati” usred gašenja) je brz
+              style={[HALF, { opacity: g?.leaving ? 0 : 1 }, g?.leaving ? DIM : SOFT]}
             >
-              {/* analiza: naziv (nastavi) i prolivena čaša (obriši); kad je obrisana, glatko se ugasi */}
-              <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, SOFT]}>
-                <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 52, paddingVertical: 7, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-                  <H size={lineFitSize(name, 18, (view.length === 1 ? pageW : (pageW - 8) / 2) - 58, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
-                  {sub ? <T size={11.5} color={C.muted} numberOfLines={1} style={{ marginTop: 2 }}>{sub}</T> : null}
-                </TapRow>
-                <Pressable onPress={() => remove(d, i, name, sub)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: 44, height: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
-                  <SpilledGlass ink={C.muted} />
-                </Pressable>
-              </View>
-              {/* na istom mjestu: „Obrisano” i pored njega „Vrati” (radi i dok se kućica gasi) */}
-              <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingLeft: 12, opacity: g ? 1 : 0 }, SOFT]}>
-                <T size={13} color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{t('draftDeleted')}</T>
-                {g ? (
-                  <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ minHeight: 52, paddingHorizontal: 12, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-                    <T size={14} w={700} color={C.gold}>{t('undo')}</T>
+              <Floating>
+                <View style={[StyleSheet.absoluteFill, { opacity: g ? 0.5 : 1 }, SOFT]}>
+                  <Puddle k={puddleOf(key)} colour={colour} plain={plain} />
+                </View>
+                {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
+                <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
+                  <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: PAD, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                    <H center size={lineFitSize(name, 18, nameW, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
+                    {sub ? <T center size={11.5} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
+                  </TapRow>
+                  <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'center', justifyContent: 'center', paddingRight: 5, opacity: pressed ? 0.55 : 1 })}>
+                    <Bin ink={C.text2} />
                   </Pressable>
-                ) : null}
-              </View>
+                </View>
+                {/* na istom mjestu: „Obrisano”, ispod „Vrati” i sekunde do nestanka (radi i dok se lokvica gasi) */}
+                <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { opacity: g ? 1 : 0 }, g ? ENTER : LEAVE]}>
+                  {g ? (
+                    <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                      <T size={11.5} color={C.muted} numberOfLines={1}>{t('draftDeleted')}</T>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <T size={14} w={700} color={C.gold}>{t('undo')}</T>
+                        <Countdown ms={g.ms} />
+                      </View>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </Floating>
             </View>
           );
         })}
