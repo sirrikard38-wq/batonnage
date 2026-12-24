@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { findSpot, PhotoSpot, spotNow } from '../logic/labelSpot';
 import { Platform, StyleProp, View, ViewInstance, ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Path, Rect } from 'react-native-svg';
@@ -7,7 +7,7 @@ import { dateLabel } from '../logic/date';
 import type { Lang } from '../data/form';
 import { useK } from '../textScale';
 import { C, MAX_W, mix } from '../theme';
-import { liquidNow, LiquidPause, onLiquid } from './liquid';
+import { useSlowWater } from './slowWater';
 import { boxed, DemoTag, RatingTag, T, TitleRow, usePlain } from './ui';
 
 // Izgled vina u popisu (Traži i Moj podrum jednako), izbor vlasnika 23. 12.: „Površina i obris” – slojevi vina jedan na
@@ -31,7 +31,6 @@ const WAVES = 12;
  * Površina vina u trenutku t (s). Giba se kao tekućina, jako sporo: veliki val se njiše lijevo-desno (tamo i natrag za
  * 17–21 s), a sitni polako putuje preko njega – površina se u jednoj točki pomakne oko 2 px u sekundi.
  */
-const SPEED = 1.21; // (vlasnik, 23. 12.: dvaput po 10 % brže od prve inačice)
 const wave = (k: number, x: number, t: number) =>
   Math.sin((x / 350) * 6.28 * (1.05 + (k % 3) * 0.3) + k * 2.1 + 1.1 * Math.sin((t * 6.28) / (17 + (k % 4) * 1.4) + k * 1.7)) * 4.5 + Math.sin((x / 350) * 15 + k - (t * 6.28) / 24) * 1.4;
 const n1 = (v: number) => Math.round(v * 10) / 10;
@@ -58,52 +57,12 @@ function pathsAt(k: number, t: number): WavePaths {
   }
   return PATHS[k].p;
 }
-// (React uvijek slaže početni oblik; odmah zatim, prije crtanja, `useWaves` upiše oblik ovog trenutka)
+// (React uvijek slaže početni oblik; odmah zatim, prije crtanja, `useSlowWater` upiše oblik ovog trenutka)
 const START: WavePaths[] = Array.from({ length: WAVES }, (_, k) => pathsAt(k, 0));
 const pathsFor = (k: number) => START[k];
-/** Oznaka po kojoj `useWaves` nađe obris. */
+/** Oznaka po kojoj `paint` nađe obris. */
 const as = (role: keyof WavePaths) => ({ 'data-w': role }) as object;
 
-/** Giba površine svih slojeva u popisu, izravno na elementima: samo one na zaslonu i samo dok se kartica gleda. */
-function useWaves(root: React.RefObject<ViewInstance | null>, ids: string) {
-  const paused = useContext(LiquidPause);
-  // Svaki popis ima svoje vrijeme: dok se ne gleda stoji, pa na povratku nastavi točno odakle je stao (zajednički sat
-  // u međuvremenu teče drugom popisu – crte bi na dolasku skočile).
-  const time = useRef(0);
-  // nakon svakog slaganja (novi redak, drugi redoslijed) sve je odmah u obliku ovog trenutka
-  useLayoutEffect(() => {
-    const el = root.current as unknown as HTMLElement | null;
-    if (WEB) el?.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => paint(h, time.current));
-  });
-  useEffect(() => {
-    const el = root.current as unknown as HTMLElement | null;
-    if (!WEB || paused || !el || typeof IntersectionObserver === 'undefined') return;
-    const near = new Set<HTMLElement>();
-    const io = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          const h = e.target as HTMLElement;
-          if (!e.isIntersecting) near.delete(h);
-          else {
-            near.add(h);
-            paint(h, time.current);
-          }
-        }),
-      { rootMargin: '80px 0px' },
-    );
-    el.querySelectorAll<HTMLElement>('[data-wave]').forEach((h) => io.observe(h));
-    let last = liquidNow();
-    const off = onLiquid((t) => {
-      time.current += (t - last) * SPEED;
-      last = t;
-      near.forEach((h) => paint(h, time.current));
-    });
-    return () => {
-      io.disconnect();
-      off();
-    };
-  }, [root, paused, ids]);
-}
 function paint(h: HTMLElement, t: number) {
   const p = pathsAt(Number(h.dataset.wave), t);
   h.querySelectorAll('[data-w]').forEach((e) => e.setAttribute('d', p[(e as SVGElement).dataset.w as keyof WavePaths]));
@@ -117,14 +76,14 @@ export function waveOf(id: string): number {
 }
 
 /** Boja sloja: u prozirnoj temi samo dašak boje vina, u punoj ista boja na ploči. */
-const tint = (colour: string, plain: boolean) => {
+export const tint = (colour: string, plain: boolean) => {
   const a = strength(colour);
   return plain ? { fill: colour, o: a } : { fill: mix(C.panel, colour, a), o: 0.92 };
 };
 const lum = (c: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(c.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0);
 const dark = (c: string) => lum(c) < 110;
 const strength = (c: string) => (dark(c) ? 0.14 : 0.08);
-const surface = (c: string) => mix(c, '#FFFFFF', dark(c) ? 0.28 : 0.12);
+export const surface = (c: string) => mix(c, '#FFFFFF', dark(c) ? 0.28 : 0.12);
 
 /** Granica dvaju slojeva: `prev` = boja vina iznad (na vrhu popisa je nema), `colour` = boja vina ispod (na dnu je nema). */
 export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev }: { k: number; colour?: string; prev?: string }) {
@@ -148,7 +107,7 @@ export function WineLayers<I>({ items, idOf, colourOf, render }: { items: I[]; i
   const plain = usePlain();
   const last = items[items.length - 1];
   const root = useRef<ViewInstance>(null);
-  useWaves(root, items.map(idOf).join());
+  useSlowWater(root, items.map(idOf).join(), paint);
   return (
     <View ref={root} style={{ paddingVertical: HALF - 6 }}>
       {items.map((x, i) => {

@@ -31,6 +31,8 @@ export type BackLayer = {
    * ono ispod, pri povlačenju blijedi dok se ono ispod (ovaj element) pojavljuje – isti prijelaz kao na dodir.
    */
   fadeOver?: () => HTMLElement | null;
+  /** Pozadina gornjeg sloja: stoji na mjestu i blijedi zajedno s prstom (ispod nje je pozadina onoga na što se vraća). */
+  backdrop?: () => HTMLElement | null;
 };
 
 const layers: BackLayer[] = [];
@@ -77,6 +79,8 @@ function place(l: BackLayer, el: HTMLElement, dx: number, width: number) {
     // (gornji sloj blijedi malo prije nego što se donji pojavi – manje preklapanja dvaju tekstova)
     el.style.opacity = (1 - Math.min(1, k / 0.7)).toFixed(3);
     under.style.opacity = Math.max(0, (k - 0.25) / 0.75).toFixed(3);
+    const bg = l.backdrop?.();
+    if (bg) bg.style.opacity = (1 - k * k * (3 - 2 * k)).toFixed(3);
     return;
   }
   el.style.willChange = 'transform';
@@ -90,12 +94,14 @@ function finish(l: BackLayer, el: HTMLElement, dx: number, width: number, vx: nu
   const left = Math.abs(end - dx);
   const ms = still() ? 0 : Math.round(Math.max(140, Math.min(320, left / Math.max(1.3, Math.abs(vx)))));
   const under = l.fadeOver?.();
+  const bg = l.backdrop?.();
   let fired = false;
   const done = () => {
     if (fired) return;
     fired = true;
     el.style.transition = '';
     if (under) under.style.transition = '';
+    if (bg) bg.style.transition = '';
     if (go) {
       // (pomak ostaje dok aplikacija ne makne ili sakrije sloj – inače bi na tren bljesnuo natrag)
       markOwnBack();
@@ -115,6 +121,7 @@ function finish(l: BackLayer, el: HTMLElement, dx: number, width: number, vx: nu
   const ease = `${ms}ms cubic-bezier(.2,.8,.25,1)`;
   el.style.transition = `transform ${ease}, opacity ${ease}`;
   if (under) under.style.transition = `opacity ${ease}`;
+  if (bg) bg.style.transition = `opacity ${ease}`;
   // (novi početak prijelaza)
   void el.offsetWidth;
   place(l, el, end, width);

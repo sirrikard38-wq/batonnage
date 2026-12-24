@@ -21,12 +21,12 @@ export function clearAnim(el: HTMLElement | null | undefined) {
   for (const a of el.getAnimations()) if (a.id === ID) a.cancel();
 }
 
-/** Stranica ulazi: pojavi se i doklizi s te strane. */
-export function animIn(el: HTMLElement | null | undefined, from: Side = 'right') {
+/** Stranica ulazi: pojavi se i doklizi s te strane (`wait` ms kasnije, kad na istom mjestu prvo nešto mora nestati). */
+export function animIn(el: HTMLElement | null | undefined, from: Side = 'right', wait = 0) {
   clearAnim(el);
   if (!can(el)) return;
   const dx = from === 'right' ? 28 : -18;
-  const a = el.animate([{ opacity: 0, transform: `translate3d(${dx}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: 300, easing: IN });
+  const a = el.animate([{ opacity: 0, transform: `translate3d(${dx}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: 300, easing: IN, delay: wait, fill: 'backwards' });
   a.id = ID;
 }
 
@@ -41,6 +41,27 @@ export function animOut(el: HTMLElement | null | undefined, to: Side = 'left', h
   const a = el.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${dx}px,0,0)` }], { duration: ms, easing, fill: hold ? 'forwards' : 'none' });
   a.id = ID;
   if (hold) window.setTimeout(() => a.cancel(), 1300);
+}
+
+/**
+ * Raspored će se promijeniti odjednom (npr. nestane zadnja započeta analiza pa čaše dobiju njezino mjesto): zapamti gdje su
+ * dijelovi označeni s `data-glide`, a vraćena funkcija ih, čim je novi raspored složen, pusti da s tog mjesta – i iz te
+ * veličine, ako su označeni s „2” – glatko dođu na novo.
+ */
+export function holdGlide(root: HTMLElement | null | undefined): () => void {
+  if (!can(root)) return () => {};
+  const was = [...root.querySelectorAll<HTMLElement>('[data-glide]')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+  return () => {
+    for (const { el, r } of was) {
+      if (!el.isConnected || !r.height) continue;
+      const q = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - (q.left + q.width / 2);
+      const dy = r.top - q.top;
+      const k = el.dataset.glide === '2' && q.height ? r.height / q.height : 1;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(k - 1) < 0.004) continue;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, transformOrigin: '50% 0' }, { transform: 'none', transformOrigin: '50% 0' }], { duration: 760, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
+  };
 }
 
 /**

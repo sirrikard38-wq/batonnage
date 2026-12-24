@@ -6,7 +6,7 @@
 // Slova na pozadini dobiju tamni mekani obrub, pa se dobro čitaju, a pozadina ostaje jasna.
 // Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
 import { useIsFocused } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { readRoll, readTilt, startTilt } from '../logic/tilt';
 import { useApp } from '../store';
@@ -18,7 +18,7 @@ import { appBack } from '../logic/nav';
 import { FAST, onFrames, SLOW } from './frameClock';
 import { RGB, Scene, setBgAccent, TextBox } from './bg/common';
 import { ACCENTS, C } from '../theme';
-import { etiketa } from './bg/etiketa';
+import { etiketa, Room } from './bg/etiketa';
 import { podrum } from './bg/podrum';
 import { glassKindOf, vinoScene } from './bg/vino';
 import type { Stage } from '../logic/stage';
@@ -125,18 +125,39 @@ function textProbe(host: HTMLElement) {
 const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.54, vino: 0.12 };
 const NO_LOOK: WineLook = lookFromAnswers('crno', {});
 
-export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, look, stage }: { kind: BgKind; colour?: RGB; top?: number; /** jače zatamnjenje (npr. ispod otvorene stranice) */ dim?: number; /** izgled vina za pozadinu „vino” */ look?: WineLook; /** vrh otvorenog vina: čaša stoji iza njega („Suton”) */ stage?: Stage }) {
+export type BgHandle = { restart: () => void };
+type BgProps = {
+  kind: BgKind;
+  colour?: RGB;
+  top?: number;
+  /** jače zatamnjenje (npr. ispod otvorene stranice) */
+  dim?: number;
+  /** izgled vina za pozadinu „vino” */
+  look?: WineLook;
+  /** vrh otvorenog vina: čaša stoji iza njega („Suton”) */
+  stage?: Stage;
+  /** potpuno prekrivena drugom pozadinom: ne crta se */
+  idle?: boolean;
+  /** etiketa: prazno mjesto ispod čaša (`top` px od vrha) koje popune dodatne grane; null = nema ga */
+  roomTop?: number | null;
+  /** za pokretanje ispočetka (loza ponovno raste) */
+  handleRef?: React.RefObject<BgHandle | null>;
+};
+export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, look, stage, idle = false, roomTop = null, handleRef }: BgProps) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const focused = useIsFocused();
   const col = useRef<RGB>(colour);
   const lookRef = useRef<WineLook>(look || NO_LOOK);
   const stageRef = useRef<Stage | undefined>(stage);
-  const live = useRef(focused);
-  useEffect(() => {
+  const live = useRef(focused && !idle);
+  const roomRef: Room = useRef<{ top: number } | null>(roomTop === null ? null : { top: roomTop });
+  // (layout efekt: prije nego što se scena prvi put složi)
+  useLayoutEffect(() => {
     col.current = colour;
     if (look) lookRef.current = look;
     stageRef.current = stage;
-    live.current = focused;
+    live.current = focused && !idle;
+    roomRef.current = roomTop === null ? null : { top: roomTop };
   });
   // vrsta vina (i odabrana čaša) određuje oblik čaše: novi oblik = nova scena
   const vinoType = look ? glassKindOf(look) : undefined;
@@ -145,7 +166,8 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
   // u prozoru nakon naslova); dok je isključena, pozadine ne prate mobitel
   const motionOn = useApp((s) => s.tiltPref !== false);
   // boja teme: zlatni detalji pozadina (okvir etikete, crta čaše) crtaju se u njoj; pri promjeni se pozadina složi iznova
-  const accent = useApp((s) => ACCENTS[s.accent] || C.gold);
+  // (podrum u njoj nema ništa, pa se zbog nje ne slaže iznova – boja se bira baš u njemu, i slika ne smije skočiti)
+  const accent = useApp((s) => (kind === 'podrum' ? '' : ACCENTS[s.accent] || C.gold));
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     if (motionOn) startTilt();
@@ -155,7 +177,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
-    setBgAccent(accent);
+    if (accent) setBgAccent(accent);
     // tamni obrub slova samo na karticama (na zatamnjenim stranicama nije potreban i slova bi bila mutna)
     const halo = dim === undefined;
     if (halo) {
@@ -197,7 +219,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0)) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0), roomRef) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
       // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
       // (korak 0 = priprema: scena se pokaže, a ništa se ne pokreće – npr. čaša nacrtana crtom čeka dolazak)
       if (still) paint(6000, 0, 6);
@@ -210,7 +232,9 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
     const ro = new ResizeObserver(size);
     ro.observe(el);
     size();
+    if (handleRef) handleRef.current = { restart: () => scene?.restart?.() };
     const stop = () => {
+      if (handleRef) handleRef.current = null;
       ro.disconnect();
       probe?.stop();
       cv.remove();
@@ -252,9 +276,59 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       off();
       stop();
     };
-  }, [kind, top, dim, accent, vinoType]);
+  }, [kind, top, dim, accent, vinoType, handleRef, roomRef]);
 
   return <View ref={host} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+}
+
+const FADE_IN = 420;
+const FADE_OUT = 620;
+/**
+ * Pozadina otvorene analize, u sloju IZNAD pozadine popisa: pri otvaranju se pojavi, a pri povratku izblijedi i otkrije
+ * pozadinu popisa, koja je cijelo vrijeme ispod (vlasnik, 24. 12.: pozadina u boji vina ostala bi pa naglo nestala).
+ * Dok prst vuče analizu natrag s ruba, prozirnost ovog sloja prati prst (`box`, vidi edgeBack.ts).
+ * Kad sloj potpuno pokrije pozadinu ispod, javi se `onCover(true)`, pa se ona ne mora crtati.
+ */
+export function WineBackdrop({ on, look, stage, box, onCover }: { on: boolean; look?: WineLook; stage?: Stage; box: React.RefObject<React.ComponentRef<typeof View> | null>; onCover: (covered: boolean) => void }) {
+  const [alive, setAlive] = useState(on);
+  // (dok blijedi, drži zadnji izgled vina: nacrt se u međuvremenu mogao spremiti ili isprazniti)
+  const [last, setLast] = useState(look);
+  if (on && !alive) setAlive(true);
+  if (look && look !== last) setLast(look);
+  const [web] = useState(() => Platform.OS === 'web');
+  useEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (!alive || !el) return;
+    if (!on) onCover(false);
+    const end = () => {
+      if (web) el.style.opacity = on ? '1' : '0';
+      if (on) onCover(true);
+      else setAlive(false);
+    };
+    const from = web ? parseFloat(getComputedStyle(el).opacity) : 0;
+    const to = on ? 1 : 0;
+    if (!web || typeof el.animate !== 'function' || Math.abs(from - to) < 0.02 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const id = setTimeout(end, 0);
+      return () => clearTimeout(id);
+    }
+    const a = el.animate([{ opacity: from }, { opacity: to }], { duration: Math.max(160, (on ? FADE_IN : FADE_OUT) * Math.abs(to - from)), easing: on ? 'cubic-bezier(.3,.1,.3,1)' : 'cubic-bezier(.45,.05,.45,1)', fill: 'forwards' });
+    a.onfinish = () => {
+      end();
+      a.cancel();
+    };
+    return () => {
+      // (okrenulo se usred prijelaza: nastavi odande gdje je stalo)
+      a.onfinish = null;
+      el.style.opacity = getComputedStyle(el).opacity;
+      a.cancel();
+    };
+  }, [on, alive, box, onCover, web]);
+  if (!alive) return null;
+  return (
+    <View ref={box} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: web ? 0 : 1 }]}>
+      <LiveBackground kind="vino" look={last} stage={stage} />
+    </View>
+  );
 }
 
 /** Vidi li se element (nije u skrivenom zaslonu ni u kartici koja nije odabrana). */
