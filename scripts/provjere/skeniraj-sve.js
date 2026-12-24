@@ -1,4 +1,4 @@
-// Skeniranje sa svih strana (oponašan iPhone): dozvola za pokret nakon naslova, odustajanje bez javljanja, dvostruki dodir,
+// Skeniranje sa svih strana (oponašan iPhone): mobitelovo pitanje za pokret na prvi dodir kartice ili praznog mjesta (nikad na Skeniraj), odustajanje bez javljanja, dvostruki dodir,
 // odlazak na drugu karticu, natrag usred obrade, loša datoteka, spremište koje visi, više skeniranja zaredom.
 // Testna gradnja (EXPO_PUBLIC_STRESS=1). Pokretanje: NODE_PATH=$(npm root -g) node skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]
 const { chromium, devices } = require('playwright');
@@ -34,34 +34,30 @@ async function start(b, mode, name) {
   if (mode !== 'ask') await p.waitForTimeout(6500);
   return p;
 }
-const card = (p) => p.getByRole('button', { name: 'Dopusti', exact: true });
 // (bez ispitivanja stranice dok se čeka: Playwrightov evaluate se broji kao dodir korisnika, pa bi oponašani iPhone sam pitao)
-const seen = async (p) => { await p.waitForTimeout(7200); if (!(await card(p).count())) throw new Error('nema pitanja'); };
+const intro = async (p) => { await p.waitForTimeout(7200); p.ok('aplikacija ne pokazuje svoje pitanje', !(await p.locator('[aria-modal=true]').count()) && !(await p.getByText('Dopusti pokret').count())); };
 const T = {
-  async dopusti(b) {
-    const p = await start(b, 'ask', 'dopusti');
-    await seen(p); const t = await p.evaluate(() => performance.now()); await p.waitForTimeout(500);
-    p.ok('pitanje odmah nakon naslova', true, `${Math.round(t)} ms od otvaranja`); await p.screenshot({ path: process.env.SLIKA || 'pitanje.png' });
-    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(500);
-    p.ok('iPhone pita jednom, iz gumba', (await p.st()).asks === 1);
-    await p.evaluate(() => window.__open('granted')); await p.waitForTimeout(500);
-    p.ok('kartica nestala', !(await card(p).isVisible().catch(() => false)));
-    await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('analiza otvorena sa slikom', s.open && s.photo && s.asks === 1, JSON.stringify(s)); return p;
+  async kartica(b) {
+    const p = await start(b, 'ask', 'kartica'); await intro(p);
+    await p.locator('[aria-label="TRAŽI"]').first().tap(); await p.waitForTimeout(1200); let s = await p.st();
+    p.ok('dodir kartice: iPhone pita jednom, a kartica se otvorila', s.asks === 1 && s.path === '/trazi', JSON.stringify(s));
+    await p.evaluate(() => window.__open('granted')); await p.waitForTimeout(500); await p.tab('ANALIZA');
+    await p.scan(VINO); await p.done(); s = await p.st(); p.ok('analiza otvorena sa slikom, bez novog pitanja', s.open && s.photo && s.asks === 1, JSON.stringify(s)); return p;
   },
-  async odbij(b) {
-    const p = await start(b, 'ask', 'odbij'); await seen(p); await p.waitForTimeout(400);
-    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(300); await p.evaluate(() => window.__open('denied')); await p.waitForTimeout(500);
-    p.ok('postavka na Ne', (await p.st()).pref === false); await p.scan(); return p;
+  async prazno(b) {
+    const p = await start(b, 'ask', 'prazno'); await intro(p);
+    await p.touchscreen.tap(320, 60); await p.waitForTimeout(500); let s = await p.st(); p.ok('dodir praznog mjesta: iPhone pita', s.asks === 1, JSON.stringify(s));
+    await p.evaluate(() => window.__open('denied')); await p.waitForTimeout(500); p.ok('odbijeno: postavka na Ne', (await p.st()).pref === false);
+    await p.scan(); await p.tab('TRAŽI'); p.ok('više ne pita', (await p.st()).asks === 1); return p;
   },
-  async ne(b) {
-    const p = await start(b, 'ask', 'ne'); await seen(p); await p.waitForTimeout(400);
-    await p.getByRole('button', { name: 'Ne', exact: true }).tap(); await p.waitForTimeout(500); const s = await p.st();
-    p.ok('postavka na Ne, iPhone ne pita', s.pref === false && s.asks === 0);
-    await p.scan(); await p.reload(); await p.waitForTimeout(6500); p.ok('iduće otvaranje bez pitanja', !(await card(p).isVisible().catch(() => false))); return p;
+  async skenPrvi(b) {
+    const p = await start(b, 'ask', 'skenPrvi'); await intro(p);
+    await p.scan(VINO); p.ok('Skeniraj ne pokreće pitanje', (await p.st()).asks === 0); await p.done(); let s = await p.st(); p.ok('analiza otvorena', s.open && s.photo && s.asks === 0, JSON.stringify(s));
+    await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(900); await p.tab('TRAŽI'); s = await p.st(); p.ok('pitanje dođe na karticu poslije', s.asks === 1, JSON.stringify(s)); return p;
   },
   async bezOdgovora(b) {
-    const p = await start(b, 'ask', 'bezOdgovora'); await seen(p); await p.waitForTimeout(400);
-    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(900); await p.scan(VINO); await p.done(); p.ok('analiza', (await p.st()).open); return p;
+    const p = await start(b, 'ask', 'bezOdgovora'); await intro(p); await p.tab('TRAŽI'); await p.tab('ANALIZA'); p.ok('jedno pitanje i nakon više dodira', (await p.st()).asks === 1);
+    await p.scan(VINO); await p.done(); p.ok('analiza', (await p.st()).open); return p;
   },
   async odustani(b) {
     const p = await start(b, 'none', 'odustani');

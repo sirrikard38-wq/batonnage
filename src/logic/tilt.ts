@@ -1,6 +1,6 @@
 // Nagib mobitela lijevo-desno (u stupnjevima, ±30) za žive pozadine.
 // Android i ostali preglednici javljaju nagib bez pitanja; iPhone/iPad traže dopuštenje,
-// a ono se smije zatražiti samo na dodir (zato odmah nakon naslova kartica pita s gumbom „Dopusti”).
+// a ono se smije zatražiti samo na dodir (prvi dodir praznog mjesta ili kartice – useMotionAccess u app/_layout.tsx).
 
 type OrientationCtor = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
@@ -224,7 +224,7 @@ function watchSilent() {
   }, 4000);
 }
 /**
- * Zatraži dopuštenje i počni slušati. Mora se zvati izravno iz dodira (gumb „Dopusti”).
+ * Zatraži dopuštenje i počni slušati. Mora se zvati izravno iz dodira.
  * Odgovor: 'granted', 'denied' (iPhone je stvarno odbio) ili 'nogesture' – iPhone nije htio ni pitati jer
  * poziv nije došao iz dodira; to NIJE odbijanje i ne javlja se kao poteškoća.
  */
@@ -275,7 +275,7 @@ async function decided(): Promise<'granted' | 'denied' | null> {
 
 /**
  * Što s nagibom pri ulasku u aplikaciju, bez ikakvog pitanja: 'none' (ovaj uređaj ne traži dopuštenje),
- * 'granted' (već dopušteno – radi odmah), 'denied' (iPhone je zabranio) ili 'ask' (treba pitati gumbom).
+ * 'granted' (već dopušteno – radi odmah), 'denied' (iPhone je zabranio) ili 'ask' (treba pitati iz dodira).
  */
 let deciding: Promise<'granted' | 'denied' | null> | null = null;
 // iPhone je već rekao da nije odlučeno: više ga se ne pita „na suho” – isti poziv nedugo nakon bilo kojeg dodira

@@ -4,20 +4,19 @@ import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
-import { MotionAsk } from '../components/MotionAsk';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
 import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
-import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, TiltProblem } from '../logic/tilt';
+import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { scanBusy } from '../store/scan';
 import { ACCENTS, C, MAX_W } from '../theme';
@@ -264,44 +263,53 @@ function TiltNotice() {
   );
 }
 
+/** Smije li ovaj dodir pokrenuti iPhoneovo pitanje: prazno mjesto ili kartica dolje, nikad gumb (npr. „Skeniraj”) ni polje. */
+function mayAskHere(e: Event): boolean {
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el || scanBusy()) return false;
+  if (el.closest('[role="tab"]')) return true;
+  return !el.closest('button, a, input, textarea, select, label, [role="button"], [role="link"], [role="switch"], [role="slider"], [role="radio"], [role="checkbox"], [role="dialog"], [tabindex="0"]');
+}
+
 /**
- * Pristup pokretu (postavka u Postavkama, zadano „Da”): dok je uključen, senzori se slušaju. iPhone svoje pitanje smije
- * pokazati samo na dodir, pa ga odmah nakon naslova pokrene gumb u prozoru MotionAsk (samo ako iPhone još nije
- * odlučio). Nijedan drugi dodir ga ne pokreće: prije ga je pokretao prvi dodir u aplikaciji, a kad je to bio „Skeniraj”,
- * iPhone nakon pitanja više nije dopustio otvaranje kamere i skeniranje je ostalo visjeti.
+ * Pristup pokretu (postavka u Postavkama, zadano „Da”): dok je uključen, senzori se slušaju. Aplikacija sama ne pita
+ * ništa (vlasnik, 24. 12.: jedno pitanje, i to mobitelovo). iPhone svoje pitanje smije pokazati samo na dodir, pa ga
+ * nakon naslova pokrene prvi dodir praznog mjesta ili kartice. Dodir se ne zaustavlja i ne ponavlja: kartica se otvori
+ * kao i inače. Gumbi ga ne pokreću – kad je prvi dodir bio „Skeniraj”, iPhone nakon pitanja više nije dopustio
+ * otvaranje kamere i skeniranje je ostalo visjeti.
  * Ako iPhone odbije, postavka prijeđe na „Ne” (bez poruke). Dok je isključen, ništa se ne pita, senzori se
  * ne slušaju i pozadine ne prate mobitel (vino na vrhu otvorene analize tada se povremeno zavrti samo).
  */
-function useMotionAccess() {
+function useMotionAccess(ready: boolean) {
   const on = useApp((s) => s.tiltPref !== false);
-  const [ask, setAsk] = useState(false);
   useEffect(() => {
-    if (!isWeb) return;
+    if (!isWeb || !ready) return;
     if (!on) {
       stopTilt();
       return;
     }
     let alive = true;
+    const refused = () => useApp.getState().setTiltPref(false);
+    const stop = () => window.removeEventListener('click', onTap, true);
+    const onTap = (e: Event) => {
+      if (tiltGranted()) return stop();
+      if (!mayAskHere(e)) return;
+      void askTilt().then((r) => {
+        // ('nogesture': iPhone iz ovog dodira nije htio pitati – pokuša se na idućem)
+        if (r !== 'nogesture') stop();
+        if (r === 'denied') refused();
+      });
+    };
     void tiltDecision().then((d) => {
       if (!alive) return;
-      if (d === 'denied') useApp.getState().setTiltPref(false);
-      else if (d === 'ask') setAsk(true);
+      if (d === 'denied') refused();
+      else if (d === 'ask') window.addEventListener('click', onTap, true);
     });
     return () => {
       alive = false;
+      stop();
     };
-  }, [on]);
-  const allow = useCallback(() => {
-    void askTilt().then((r) => {
-      if (r === 'denied') useApp.getState().setTiltPref(false);
-    });
-    setAsk(false);
-  }, []);
-  const refuse = useCallback(() => {
-    useApp.getState().setTiltPref(false);
-    setAsk(false);
-  }, []);
-  return { ask: ask && on, allow, refuse };
+  }, [on, ready]);
 }
 
 export default function RootLayout() {
@@ -309,7 +317,6 @@ export default function RootLayout() {
   useWebFonts();
   useAutoUpdate();
   useViewportGuard();
-  const motion = useMotionAccess();
   // ikona aplikacije (kartica preglednika, početni zaslon) u boji odabranoj u Postavkama
   useAppIconLinks(useApp((st) => st.appIcon));
   // baza vina se učitava u pozadini (dok traje uvod)
@@ -322,6 +329,7 @@ export default function RootLayout() {
   }, []);
   // uvod (staklena slova koja se napune vinom) pri svakom otvaranju aplikacije
   const [intro, setIntro] = useState(!skipIntro);
+  useMotionAccess(!intro);
   // (bez uvoda – tihi prijelaz na novu verziju – ono što čeka njegov kraj, npr. slovo „N” u „Nastavi analizu”, smije odmah)
   useEffect(() => {
     if (skipIntro) markIntroDone();
@@ -345,7 +353,6 @@ export default function RootLayout() {
           <>
             <TiltNotice />
             <ScanPopup />
-            <MotionAsk visible={motion.ask} onAllow={motion.allow} onRefuse={motion.refuse} />
           </>
         )}
       </View>
