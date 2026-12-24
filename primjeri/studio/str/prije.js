@@ -8,4 +8,19 @@
   }
   var w = Object.getOwnPropertyDescriptor(window, 'innerHeight');
   if (w && w.get && w.configurable) Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return Math.max(160, w.get.call(window) - T.h); } });
+  // Ono što se radi na traci (povlačenje, dodir, kotačić, tipke) aplikacija ne vidi. Ona poteze prsta sluša na cijelom
+  // prozoru, pa bi inače povlačenje klizača ujedno listalo kartice.
+  var RADNJE = /^(touch|pointer|mouse|wheel|click|dblclick|contextmenu|key|drag)/;
+  var naTraci = function (e) { var c = e.target; return !!(c && c.closest && c.closest('#st')); };
+  var omoti = new WeakMap();
+  [window, document].forEach(function (gdje) {
+    var dodaj = gdje.addEventListener, makni = gdje.removeEventListener;
+    gdje.addEventListener = function (vrsta, f, o) {
+      if (!f || !RADNJE.test(vrsta)) return dodaj.call(gdje, vrsta, f, o);
+      var g = omoti.get(f);
+      if (!g) omoti.set(f, (g = function (e) { if (!naTraci(e)) return typeof f === 'function' ? f.call(this, e) : f.handleEvent(e); }));
+      return dodaj.call(gdje, vrsta, g, o);
+    };
+    gdje.removeEventListener = function (vrsta, f, o) { return makni.call(gdje, vrsta, (f && RADNJE.test(vrsta) && omoti.get(f)) || f, o); };
+  });
 })();

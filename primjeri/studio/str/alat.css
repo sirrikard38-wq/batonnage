@@ -56,7 +56,7 @@ html[data-poz] [data-bg]{opacity:var(--st-po,1);filter:var(--st-pf,none)}
 .st-ime[aria-selected=true]{color:#fff!important;font-weight:700!important}
 .st-crta{position:absolute;left:0;bottom:5px;height:2px;width:100px;border-radius:2px;background:var(--b);transform-origin:0 50%;transition:transform .28s cubic-bezier(.3,.7,.25,1)}
 .st-red{position:relative;display:flex;align-items:center;height:51px;padding:0 4px 0 16px;transition:opacity .22s}
-.st-dio{position:absolute;left:16px;right:52px;top:0;bottom:0;display:flex;align-items:center;gap:12px;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.st-dio{position:absolute;left:34px;right:52px;top:0;bottom:0;display:flex;align-items:center;gap:12px;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .st-dio.tu{opacity:1;visibility:visible;transition:opacity .2s .06s,visibility 0s}
 .st-kliz{position:relative;flex:1;height:48px;touch-action:none;cursor:pointer;outline:none}
 .st-staza{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:#3a3d46;overflow:hidden}
