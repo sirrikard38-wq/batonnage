@@ -313,7 +313,10 @@ function ReviewTab() {
   const hasDrafts = started || shownDrafts;
   // (tada čaše i natpisi s mjesta na kojem jesu glatko dođu na novo, u novoj veličini)
   const glide = useRef<(() => void) | null>(null);
+  const shownNow = useRef(started);
   const onDraftsShown = useCallback((on: boolean) => {
+    if (on === shownNow.current) return;
+    shownNow.current = on;
     if (!on) glide.current = holdGlide(listBox.current as unknown as HTMLElement | null);
     setShownDrafts(on);
   }, []);
