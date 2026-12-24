@@ -4,7 +4,7 @@
 // sekundama do nestanka (svaki put nasumično 8,5–10 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica polako
 // ugasi, a ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
@@ -51,6 +51,25 @@ const LEAVE = eased(170);
 const ENTER = eased(260, 150);
 const DIM = eased(FADE_MS, 0, 'cubic-bezier(.4,0,.6,1)');
 
+/**
+ * Naziv u lokvici, uvijek cijeli: u jednom retku dok slova ne bi pala ispod 13, inače u dva retka (lom na razmaku). Samo
+ * naziv koji ni tako ne stane s najmanjim slovima završi trotočkom.
+ */
+function fitName(name: string, room: number, fonts: number): { size: number; lines: string[] } {
+  const fit = (s: string, max: number) => lineFitSize(s, max, room, fonts, { family: String(head.fontFamily), min: 1 });
+  const one = fit(name, 18);
+  let best = { size: one, lines: [name] };
+  if (one < 13) {
+    const words = name.split(' ');
+    for (let i = 1; i < words.length; i++) {
+      const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const size = Math.min(fit(lines[0], 15), fit(lines[1], 15));
+      if (size > best.size + 0.5) best = { size, lines };
+    }
+  }
+  return { ...best, size: Math.max(8.5, best.size) };
+}
+
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti); `ms` = koliko ukupno stoji. */
 type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; ms: number; leaving: boolean };
 
@@ -69,12 +88,22 @@ function Countdown({ ms }: { ms: number }) {
     next();
     return () => clearTimeout(id);
   }, [ms]);
-  const width = Math.ceil(textWidth(`${from} s`, 14, 500, useFontsTick())) + 2;
+  // mijenja se samo broj: stari izblijedi, pa se na istom mjestu pojavi novi („s” stoji)
+  const fonts = useFontsTick();
+  const k = useK();
+  const digits = Math.ceil(textWidth(String(from).replace(/\d/g, '0'), 14, 500, fonts)) + 2;
+  const line = { fontVariant: ['tabular-nums'], ...(WEB ? { whiteSpace: 'nowrap' } : null) } as TextStyle;
   return (
-    <View aria-hidden style={{ width, height: 21 * useK() }}>
-      {Array.from({ length: from }, (_, i) => (
-        <T key={i} size={14} w={500} color={C.text2} numberOfLines={1} style={[{ position: 'absolute', left: 0, top: 0, fontVariant: ['tabular-nums'], opacity: n === i + 1 ? 1 : 0 }, eased(240)]}>{`${i + 1} s`}</T>
-      ))}
+    <View aria-hidden style={{ flexDirection: 'row', height: 21 * k }}>
+      <View style={{ width: digits }}>
+        {Array.from({ length: from }, (_, i) => {
+          const on = n === i + 1;
+          return (
+            <T key={i} size={14} w={500} color={C.text2} style={[line, { position: 'absolute', right: 0, top: 0, opacity: on ? 1 : 0 }, on ? eased(170, 90) : eased(110)]}>{String(i + 1)}</T>
+          );
+        })}
+      </View>
+      <T size={14} w={500} color={C.text2} style={[line, { marginLeft: 4 }]}>s</T>
     </View>
   );
 }
@@ -120,14 +149,14 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const plain = usePlain();
   const kk = useK();
   // mjesto za naziv u lokvici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba i kante
-  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 - PAD - BIN;
+  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 - PAD - BIN - 1;
   const fonts = useFontsTick();
   // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8,5–10 s lokvica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
   const [gone, setGone] = useState<Gone[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const waiting = useRef(new Map<string, Draft>());
-  // cijeli blok (natpis + lokvice) i zadnje stanje obrisanih – za trenutak kad se zadnja lokvica ugasi
+  // cijeli blok (natpis + lokvice) i zadnje stanje obrisanih
   const wrap = useRef<HTMLElement | null>(null);
   const goneNow = useRef<Gone[]>([]);
   useEffect(() => {
@@ -139,21 +168,11 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     timers.current.delete(key);
     if (d) useApp.getState().dropDraftPhoto(d);
     const drop = () => setGone((g) => g.filter((x) => x.key !== key));
-    // zadnja lokvica: cijeli se blok prvo glatko sklopi (i sadržaj ispod se glatko podigne), pa tek onda nestane
+    // zadnja lokvica (već ugašena, i natpis s njom): ekran u istom trenutku preuzme njezino mjesto, a čaše glatko dođu na
+    // novo (vidi `holdGlide`)
     const st = useApp.getState();
-    const lastOne = ![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key);
-    const el = wrap.current;
-    if (!WEB || !lastOne || !el || !el.animate || !el.offsetHeight) return drop();
-    const gap = parseFloat(getComputedStyle(el.parentElement as Element).rowGap) || 0;
-    let done = false;
-    const end = () => {
-      if (done) return;
-      done = true;
-      drop();
-    };
-    const a = el.animate([{ height: `${el.offsetHeight}px`, marginBottom: '0px', overflow: 'hidden' }, { height: '0px', marginBottom: `${-gap}px`, overflow: 'hidden' }], { duration: MOVE_MS, easing: MOVE_EASE, fill: 'forwards' });
-    a.onfinish = end;
-    setTimeout(end, MOVE_MS + 120);
+    if (![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key)) onShown?.(false);
+    drop();
   };
   useEffect(() => {
     const tm = timers.current;
@@ -253,7 +272,11 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
-          const sub = g ? g.sub : [w?.sort, w?.producer].filter(Boolean).join(' · ');
+          // (sorta i vinarija; kad oboje ne stane ni sitnije, samo sorta – ništa se ne reže)
+          const subSize = (s: string) => lineFitSize(s, 11.5, nameW, fonts, { min: 7.5 });
+          const subs = [[w?.sort, w?.producer].filter(Boolean).join(' · '), w?.sort || '', (w?.sort || '').split(',')[0]].filter(Boolean);
+          const sub = g ? g.sub : subs.find((x) => textWidth(x, Math.max(9, subSize(x)), 400, fonts) <= nameW) || '';
+          const nm = fitName(name, nameW, fonts);
           // (ista boja kao vino u čaši te analize)
           const colour = g ? g.colour : lookFromAnswers(w?.type || d.type, d.values, d.level, d.glass).colour;
           return (
@@ -275,8 +298,9 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                 {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
                 <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
                   <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: PAD, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-                    <H center size={lineFitSize(name, 18, nameW, fonts, { family: String(head.fontFamily), min: 12 })} numberOfLines={1}>{name}</H>
-                    {sub ? <T center size={11.5} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
+                    <H center size={nm.size} numberOfLines={nm.lines.length}>{nm.lines.join('\n')}</H>
+                    {/* (naziv u dva retka zauzme i mjesto retka ispod) */}
+                    {sub && nm.lines.length === 1 ? <T center size={subSize(sub)} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
                   </TapRow>
                   <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'center', justifyContent: 'center', paddingRight: 5, opacity: pressed ? 0.55 : 1 })}>
                     <Bin ink={C.text2} />

@@ -44,6 +44,27 @@ export function animOut(el: HTMLElement | null | undefined, to: Side = 'left', h
 }
 
 /**
+ * Raspored će se promijeniti odjednom (npr. nestane zadnja započeta analiza pa čaše dobiju njezino mjesto): zapamti gdje su
+ * dijelovi označeni s `data-glide`, a vraćena funkcija ih, čim je novi raspored složen, pusti da s tog mjesta – i iz te
+ * veličine, ako su označeni s „2” – glatko dođu na novo.
+ */
+export function holdGlide(root: HTMLElement | null | undefined): () => void {
+  if (!can(root)) return () => {};
+  const was = [...root.querySelectorAll<HTMLElement>('[data-glide]')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+  return () => {
+    for (const { el, r } of was) {
+      if (!el.isConnected || !r.height) continue;
+      const q = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - (q.left + q.width / 2);
+      const dy = r.top - q.top;
+      const k = el.dataset.glide === '2' && q.height ? r.height / q.height : 1;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(k - 1) < 0.004) continue;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, transformOrigin: '50% 0' }, { transform: 'none', transformOrigin: '50% 0' }], { duration: 760, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
+  };
+}
+
+/**
  * Treba li preskočiti našu animaciju povratka: iPhone je upravo sam odradio gestu natrag sa svojom animacijom,
  * ili je povratak odradila naša gesta s ruba / naš izlazak (ono ispod je tada već na ekranu, živo).
  */
