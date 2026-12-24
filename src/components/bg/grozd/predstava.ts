@@ -1,6 +1,7 @@
 // Grozdova predstava: točke idu jedna za drugom, nasumično, i svaka se pretopi iz plesa i natrag u ples.
 import { dance, G, grape, lerp, mix, seg, SIZE } from './lik';
-import { ACTS, LONG } from './tocke';
+import { LONG } from './tocke';
+import { ACTS } from './tocke2';
 
 const FADE = 0.7;
 const FING = ['a0', 'a1', 'a2', 'a3', 'a4', 'b0', 'b1', 'b2', 'b3', 'b4'] as const;
@@ -14,7 +15,11 @@ function next(): number {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
-    if (bag[bag.length - 1] === last) bag.reverse();
+    const top = bag.length - 1;
+    if (bag[top] === last) {
+      const j = Math.floor(Math.random() * top);
+      [bag[top], bag[j]] = [bag[j], bag[top]];
+    }
   }
   last = bag.pop() as number;
   return last;

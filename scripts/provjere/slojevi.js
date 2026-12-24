@@ -7,6 +7,8 @@ const [, , PORT = '8766', OUT = '.'] = process.argv;
   const proxy = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {};
   const b = await chromium.launch(proxy);
   const p = await (await b.newContext({ ...devices['iPhone 13'], ignoreHTTPSErrors: true })).newPage();
+  // (pokret je već dopušten, inače nakon naslova sve prekrije pitanje za dozvolu)
+  await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
   let bad = 0;
   const say = (ok, t) => { console.log(ok ? 'u redu ' : 'GREŠKA ', t); if (!ok) bad++; };
   p.on('pageerror', (e) => say(false, e.message));

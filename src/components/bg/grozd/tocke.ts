@@ -1,4 +1,4 @@
-// Dvadeset blesavih točaka grozda, svaka 10 s (uvod, zaplet, finale). Točka mijenja položaj lika (`p`, na početku je to
+// Prvih dvadeset blesavih točaka grozda (ostalih deset i popis svih: tocke2.ts), svaka 10 s (uvod, zaplet, finale). Točka mijenja položaj lika (`p`, na početku je to
 // običan ples) i vraća što se crta uokolo. Ulaz i izlaz (pretapanje u ples) radi predstava.ts.
 import { clamp, during, FIST, FLOOR, G, handA, handB, HORNS, INK, Layer, lerp, line, mix, OPEN, PEACE, POINT, pop, Pose, rnd, seg, SHAKA, TAU, THUMB } from './lik';
 import { at, ball, big, bottle, box, burst, confetti, cork, dizzy, drop, fling, glass, GOLD, oval, pin, rays, shape, star, WINE } from './stvari';
@@ -14,14 +14,14 @@ export type Show = {
 };
 export type Act = { id: string; hr: string; en: string; run: (p: Pose, t: number) => Show };
 
-const PI = Math.PI;
-const sin = Math.sin;
-const cos = Math.cos;
+export const PI = Math.PI;
+export const sin = Math.sin;
+export const cos = Math.cos;
 /** Miruj: tijelo stoji na podu, ruke uz bok. */
-const still = (p: Pose, t: number) => {
+export const still = (p: Pose, t: number) => {
   Object.assign(p, { x: 150, y: 178 + sin(t * 3) * 1.5, r: 0, sx: 1, sy: 1, hip: 0, lx: -20, rx: 20, ll: 0, rl: 0, ax: -58, ay: 24, ar: -2.4, bx: 58, by: 24, br: 2.4, mo: 0.15, ex: 0, ey: 0 });
 };
-const thumbs = (p: Pose, a: boolean, b: boolean) => {
+export const thumbs = (p: Pose, a: boolean, b: boolean) => {
   if (a) {
     handA(p, THUMB);
     p.ar = -PI / 2;
@@ -42,7 +42,7 @@ const shades: Layer = (g) => {
   line(g, 2.4, 'rgba(255,255,255,.55)');
 };
 /** Stvar koja padne na lika odozgo i sjedne na mjesto. */
-const land = (t: number, a: number) => lerp(-290, 0, 1 - Math.pow(1 - clamp((t - a) / 0.55), 2)) - Math.abs(sin(clamp((t - a - 0.55) / 0.35) * PI)) * 7;
+export const land = (t: number, a: number) => lerp(-290, 0, 1 - Math.pow(1 - clamp((t - a) / 0.55), 2)) - Math.abs(sin(clamp((t - a - 0.55) / 0.35) * PI)) * 7;
 
 const palac: Act = {
   id: 'palac', hr: 'Palac gore', en: 'Thumbs up',
@@ -1347,4 +1347,4 @@ const rock: Act = {
   },
 };
 
-export const ACTS: Act[] = [palac, surfer, hula, kugla, cunj, strike, vino, disko, breakdance, moonwalk, utezi, raketa, junak, detektiv, bacva, flamenko, balerina, selfie, zongler, rock];
+export const FIRST: Act[] = [palac, surfer, hula, kugla, cunj, strike, vino, disko, breakdance, moonwalk, utezi, raketa, junak, detektiv, bacva, flamenko, balerina, selfie, zongler, rock];

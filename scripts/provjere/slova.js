@@ -9,7 +9,7 @@ let bad = 0;
 const say = (name, l) => { const ok = l.length > 0 && l.every((n) => n === 0); if (!ok) bad++; console.log(ok ? 'OK   ' : 'GREŠKA', name, JSON.stringify(l)); };
 (async () => {
   const b = await chromium.launch();
-  const open = async (h) => { const p = await (await b.newContext({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => { bad++; console.log('GREŠKA stranice', e.message.slice(0, 200)); }); return p; };
+  const open = async (h) => { const p = await (await b.newContext({ viewport: { width: 390, height: h }, isMobile: true, hasTouch: true })).newPage(); await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; }); p.on('pageerror', (e) => { bad++; console.log('GREŠKA stranice', e.message.slice(0, 200)); }); return p; };
   const start = (p) => p.evaluate(() => window.__bat.useApp.getState().startNewReview(null, 'Plavac', true));
   await Promise.all([
     (async () => {

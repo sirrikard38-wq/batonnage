@@ -10,6 +10,7 @@ const MIN = +(process.env.OD || 1);
   let bad = 0;
   let n = 0;
   p.on('pageerror', (e) => { console.log('GREŠKA ', e.message); bad++; });
+  await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
   await p.goto(`http://localhost:${PORT}/batonnage/`);
   await p.waitForTimeout(6500);
   await p.evaluate((fs) => window.__bat.useApp.setState({ textScale: +fs }), FS);

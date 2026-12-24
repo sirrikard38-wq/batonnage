@@ -1,8 +1,8 @@
 // Grozdove točke u prozoru „analiziram fotografiju” (bg/grozd): svaku prođe sličicu po sličicu (600 × 1/60 s) i ispiše
 // skokove položaja lika i slike. Brzi zamasi su namjerni (palac 2.3 s, rock 6.5–7.8 s, breakdance 3.6–4 s); sve ostalo
-// treba popraviti. Pokretanje (~10 s): NODE_PATH=$(npm root -g) node scripts/provjere/grozd.js <od> <do>   (npr. 0 20)
+// treba popraviti. Pokretanje (~10 s): NODE_PATH=$(npm root -g) node scripts/provjere/grozd.js <od> <do>   (npr. 0 15 i 15 30 istodobno)
 const ts=require('../../node_modules/typescript');
-const{chromium}=require('playwright');const fs=require('fs');const[,,from=0,to=20]=process.argv;const d=__dirname+'/../../src/components/bg/grozd/';const kod=ts.transpileModule(['lik','stvari','tocke','predstava'].map(f=>fs.readFileSync(d+f+'.ts','utf8').replace(/^import [\s\S]*?;\n/gm,'').replace(/^export /gm,'')).join('\n'),{compilerOptions:{target:'ES2020',module:'ES2020'}}).outputText.replace(/export \{\};?/g,'');
+const{chromium}=require('playwright');const fs=require('fs');const[,,from=0,to=20]=process.argv;const d=__dirname+'/../../src/components/bg/grozd/';const kod=ts.transpileModule(['lik','stvari','tocke','tocke2','predstava'].map(f=>fs.readFileSync(d+f+'.ts','utf8').replace(/^import [\s\S]*?;\n/gm,'').replace(/^export /gm,'')).join('\n'),{compilerOptions:{target:'ES2020',module:'ES2020'}}).outputText.replace(/export \{\};?/g,'');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message.slice(0,200)));
 await p.setContent('<body><canvas id=c width=100 height=100></canvas><script>'+kod+'</script>');
 console.log(await p.evaluate(([a,b])=>{const c=document.getElementById('c'),g=c.getContext('2d',{willReadFrequently:true});const o=[];

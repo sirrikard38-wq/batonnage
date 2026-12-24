@@ -9,6 +9,7 @@ const say = (ok, s) => { if (!ok) bad++; console.log(ok ? 'u redu ' : 'GREŠKA '
   const b = await (ENGINE === 'webkit' ? pw.webkit : pw.chromium).launch();
   const p = await (await b.newContext({ ...pw.devices['iPhone 13'], viewport: { width: 390, height: 760 } })).newPage();
   p.on('pageerror', (e) => say(false, e.message));
+  await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
   await p.goto(`http://localhost:${PORT}/batonnage/`);
   await p.waitForTimeout(6500);
   // 34 javne i 3 privatne analize: dug i kratak popis
