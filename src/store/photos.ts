@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import { isWineLabel, LabelInfo, readLabel } from '../logic/labelRead';
 import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
 import { uid } from '../logic/types';
-import { closeScan, openScan, scanShown, setScanBusy, useScan } from './scan';
+import { closeScan, openScan, scanShown, setPicking, setScanBusy, useScan } from './scan';
 
 const PREFIX = 'batonnage-photo:';
 const MAX_SIDE = 1000;
@@ -53,14 +53,38 @@ function tx<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (s: IDBObjectStor
   });
 }
 
+/**
+ * Radnja nad spremištem slika. iPhone vezu sa spremištem zna prekinuti dok je aplikacija u pozadini (npr. otvorena
+ * kamera): tada se otvori nova i pokuša još jednom. Ako spremište uopće ne odgovara, ne čeka se dulje od 5 s.
+ */
+async function withDb(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest, other: () => Promise<unknown>): Promise<unknown> {
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const go = async () => {
+    const db = await idb();
+    return db ? tx(db, mode, run) : other();
+  };
+  const all = go().catch(() => {
+    dbPromise = null;
+    return go();
+  });
+  try {
+    return await Promise.race([
+      all,
+      new Promise<never>((_ok, bad) => {
+        limit = setTimeout(() => {
+          dbPromise = null;
+          bad(new Error('idb'));
+        }, 5000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 async function put(id: string, data: string): Promise<boolean> {
   try {
-    const db = await idb();
-    if (db) {
-      await tx(db, 'readwrite', (s) => s.put(data, id));
-      return true;
-    }
-    await AsyncStorage.setItem(PREFIX + id, data);
+    await withDb('readwrite', (s) => s.put(data, id), () => AsyncStorage.setItem(PREFIX + id, data));
     return true;
   } catch {
     return false;
@@ -69,9 +93,7 @@ async function put(id: string, data: string): Promise<boolean> {
 
 async function get(id: string): Promise<string | null> {
   try {
-    const db = await idb();
-    if (db) return ((await tx(db, 'readonly', (s) => s.get(id))) as string | undefined) ?? null;
-    return await AsyncStorage.getItem(PREFIX + id);
+    return ((await withDb('readonly', (s) => s.get(id), () => AsyncStorage.getItem(PREFIX + id))) as string | null | undefined) ?? null;
   } catch {
     return null;
   }
@@ -196,48 +218,108 @@ export async function labelOf(id: string, data: string): Promise<LabelInfo> {
   return labels.get(id) || readLabel(data);
 }
 
+/** Koliko dugo smije trajati cijela obrada; nakon toga se prozor ugasi i javi greška, da aplikacija nikad ne ostane visjeti. */
+const WORK_MAX = 60000;
+/** Drugi dodir unutar ovoga je dvostruki dodir, a ne novi pokušaj. */
+const DOUBLE_TAP = 700;
+let pickedAt = -1e9;
+let dropPick: (() => void) | null = null;
+
+/**
+ * Izbornik fotografije na webu. Mora se otvoriti u samom dodiru. Preglednik ne javi uvijek da je korisnik odustao (stariji
+ * iPhone) ili izbornik uopće ne otvori, zato se ništa ne zaključava dok se čeka: idući dodir otvori novi izbornik, a stari
+ * se napusti.
+ */
+function pickWeb(camera: boolean): Promise<string | null> {
+  dropPick?.();
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    if (camera) input.setAttribute('capture', 'environment');
+    input.style.display = 'none';
+    const done = (f?: File | null) => {
+      input.remove();
+      if (dropPick === drop) dropPick = null;
+      resolve(f ? URL.createObjectURL(f) : null);
+    };
+    const drop = () => done(null);
+    dropPick = drop;
+    input.addEventListener('change', () => done(input.files?.[0]));
+    input.addEventListener('cancel', drop);
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+async function pickNative(source: 'camera' | 'library'): Promise<ImagePicker.ImagePickerAsset | 'permission' | null> {
+  if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return 'permission';
+  const res = await (source === 'camera'
+    ? ImagePicker.launchCameraAsync({ mediaTypes: ['images'], cameraType: ImagePicker.CameraType.back, quality: 1 })
+    : ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 }));
+  return res.canceled ? null : (res.assets?.[0] ?? null);
+}
+
 /**
  * Slikaj etiketu (kamera) ili je odaberi iz galerije; slika se smanji, provjeri, pročita i spremi. Dok traje obrada,
  * preko zaslona je prozor s animacijom (ScanPopup); ugasi se nakon što pozivatelj otvori ono što slijedi.
+ * `here`: je li korisnik i dalje ondje gdje je skeniranje pokrenuo (fotografija zna stići i nakon što ode).
  */
-export async function scanLabel(source: 'camera' | 'library'): Promise<ScanResult> {
-  setScanBusy(true);
+export async function scanLabel(source: 'camera' | 'library', here: () => boolean = () => true): Promise<ScanResult> {
+  const now = Date.now();
+  if (useScan.getState().on || (now - pickedAt < DOUBLE_TAP && now >= pickedAt)) return null;
+  pickedAt = now;
+  setPicking(true);
+  let asset: ImagePicker.ImagePickerAsset | 'permission' | null = null;
+  let uri: string | null = null;
   try {
-    let res: ImagePicker.ImagePickerResult;
-    if (source === 'camera') {
-      // na webu se izbornik mora otvoriti odmah u dodiru (bez čekanja), dopuštenje tamo nije potrebno
-      if (Platform.OS !== 'web') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return { error: 'permission' };
-      }
-      res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], cameraType: ImagePicker.CameraType.back, quality: 1 });
-    } else {
-      res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    }
-    if (res.canceled || !res.assets?.length) return null;
-    openScan();
-    const s = Platform.OS === 'web' ? await shrinkWeb(res.assets[0].uri) : await shrinkNative(res.assets[0]);
+    if (Platform.OS === 'web') uri = await pickWeb(source === 'camera');
+    else asset = await pickNative(source);
+  } catch {
+    return { error: 'failed' };
+  } finally {
+    // (izbornik napušten zbog novog dodira ne briše znak novog)
+    if (pickedAt === now) setPicking(false);
+  }
+  if (asset === 'permission') return { error: 'permission' };
+  if (!uri && !asset) return null;
+  if (!here()) {
+    if (uri) URL.revokeObjectURL(uri);
+    return null;
+  }
+  setScanBusy(true);
+  openScan();
+  let over = false;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const work = async (): Promise<ScanResult> => {
+    const s = uri ? await shrinkWeb(uri) : await shrinkNative(asset as ImagePicker.ImagePickerAsset);
     if (!s) return { error: 'failed' };
-    useScan.setState({ photo: s.data });
+    if (!over) useScan.setState({ photo: s.data });
     // pretamna, presvijetla ili mutna slika se ne sprema – korisnik dobije razlog i slika ponovno
     const problem = await checkPhotoQuality(s.data);
     if (problem) return { error: problem };
     // na slici mora biti boca vina; neprimjeren sadržaj se odbija
     const content = s.pixels ? await checkPhotoContent(s.pixels) : null;
     if (content === 'nsfw') return { error: content };
-    useScan.setState({ step: 'read' });
+    if (!over) useScan.setState({ step: 'read' });
     const info = await readLabel(s.ocr || s.data);
     // krupni plan etikete: boca se ne vidi, ali tekst govori da je to vino
     if (content && !isWineLabel(info)) return { error: content };
+    if (over) return null;
     const id = 'ph-' + uid();
     cache.set(id, s.data);
     labels.set(id, info);
     const saved = await put(id, s.data);
     notify();
     return { id, saved, info };
+  };
+  try {
+    return await Promise.race([work(), new Promise<ScanResult>((ok) => (limit = setTimeout(() => ok({ error: 'failed' }), WORK_MAX)))]);
   } catch {
     return { error: 'failed' };
   } finally {
+    over = true;
+    clearTimeout(limit);
     await scanShown();
     setScanBusy(false);
     closeScan();
@@ -251,9 +333,7 @@ export async function deletePhoto(id?: string | null): Promise<void> {
   labels.delete(id);
   notify();
   try {
-    const db = await idb();
-    if (db) await tx(db, 'readwrite', (s) => s.delete(id));
-    else await AsyncStorage.removeItem(PREFIX + id);
+    await withDb('readwrite', (s) => s.delete(id), () => AsyncStorage.removeItem(PREFIX + id));
   } catch {
     /* ništa */
   }

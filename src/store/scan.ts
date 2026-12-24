@@ -14,13 +14,21 @@ export const useScan = create<Scan>()(() => ({ on: false, photo: null, step: 'ch
 const MIN_SHOWN = 10000;
 let shownAt = 0;
 let busy = false;
+let pickingAt = 0;
+/** Izbornik (kamera / galerija) otvoren je bez odgovora najdulje ovoliko; nakon toga je napušten. */
+const PICK_MAX = 5 * 60 * 1000;
 /** Kamera / galerija je otvorena ili se fotografija obrađuje (tada se ne prelazi na novu verziju aplikacije). */
-export const scanBusy = () => busy;
+export const scanBusy = () => busy || (pickingAt > 0 && Date.now() - pickingAt < PICK_MAX);
 export const setScanBusy = (on: boolean) => {
   busy = on;
 };
+export const setPicking = (on: boolean) => {
+  pickingAt = on ? Date.now() : 0;
+};
 
+let closing: ReturnType<typeof setTimeout> | undefined;
 export function openScan() {
+  clearTimeout(closing);
   shownAt = Date.now();
   useScan.setState({ on: true, photo: null, step: 'check' });
 }
@@ -29,5 +37,6 @@ export const scanShown = () => new Promise<void>((done) => (useScan.getState().o
 /** Prozor se gasi tek kad je ispod njega spremno ono što slijedi (analiza, stranica vina, poruka). */
 export function closeScan() {
   if (!useScan.getState().on) return;
-  setTimeout(() => useScan.setState({ on: false }), 120);
+  clearTimeout(closing);
+  closing = setTimeout(() => useScan.setState({ on: false }), 120);
 }

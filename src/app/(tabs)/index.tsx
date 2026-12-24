@@ -229,42 +229,34 @@ function ReviewTab() {
   const plain = useApp((st) => st.traziPlain);
   // skeniranje etikete: prepoznato vino iz baze otvara analizu tog vina, nepoznato novu analizu s tom slikom
   // (i nazivom pročitanim s etikete)
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
   // je li kartica Analiza i dalje na vrhu (za kraj skeniranja, koje traje nekoliko sekundi)
   const onTopRef = useRef(onTop);
   useEffect(() => {
     onTopRef.current = onTop;
   });
   const scanNow = async () => {
-    if (busyRef.current || !claimNav()) return;
-    busyRef.current = true;
-    setBusy(true);
+    if (!claimNav()) return;
     setScanMsg(null);
     const seq = useApp.getState().openSeq;
-    try {
-      const res = await scanLabel('library');
-      if (!res || 'error' in res) {
-        setScanMsg(res && 'error' in res ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
-        return;
-      }
-      const info = res.info;
-      const st = useApp.getState();
-      const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
-      // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je za vrijeme čitanja sam otvorio
-      // drugu analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
-      const stillHere = st.openSeq === seq && !st.reviewOpen && onTopRef.current;
-      if (!stillHere || !claimNav()) {
-        void deletePhoto(res.id);
-        return;
-      }
-      leaveList();
-      if (hit) startReview(hit.id, res.id);
-      else startNewReview(res.id, info.name || '');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
+    // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je u međuvremenu sam otvorio drugu
+    // analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
+    const here = () => useApp.getState().openSeq === seq && !useApp.getState().reviewOpen && onTopRef.current;
+    const res = await scanLabel('library', here);
+    if (!res || 'error' in res) {
+      setScanMsg(res && here() ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
+      return;
     }
+    const info = res.info;
+    const st = useApp.getState();
+    const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
+    if (!here()) {
+      void deletePhoto(res.id);
+      return;
+    }
+    claimNav();
+    leaveList();
+    if (hit) startReview(hit.id, res.id);
+    else startNewReview(res.id, info.name || '');
   };
   const scanRef = useRef(scanNow);
   useEffect(() => {
@@ -279,7 +271,7 @@ function ReviewTab() {
   const [msgVisit, setMsgVisit] = useState(visits);
   if (msgVisit !== visits) {
     setMsgVisit(visits);
-    if (!busy && scanMsg) setScanMsg(null);
+    if (scanMsg) setScanMsg(null);
   }
   // Visina vidljivog dijela, sadržaja i pomaka: veličina čaša prati vidljivu visinu, a zamućenje pri dnu pokazuje
   // da ispod ima još započetih analiza – stišava se kako se priđe kraju.
@@ -355,7 +347,6 @@ function ReviewTab() {
                   width={Math.round(glassH * 0.84)}
                   scanLabel={t('scan')}
                   newLabel={t('newReview')}
-                  busy={busy}
                   onScan={scan}
                   onNew={() => {
                     if (!claimNav()) return;
@@ -383,7 +374,7 @@ function ReviewTab() {
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, busy, scanMsg, scan, measure, visits, introN, hides, onFirstRow],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, scanMsg, scan, measure, visits, introN, hides, onFirstRow],
   );
 
   return (

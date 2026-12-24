@@ -142,7 +142,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
   const vinoType = look ? glassKindOf(look) : undefined;
 
   // nagib prati postavku „Pristup pokretu”: dok je uključena, senzori se slušaju (iPhoneovo dopuštenje traži se
-  // drugdje, tiho na prvi dodir); dok je isključena, pozadine ne prate mobitel
+  // u prozoru nakon naslova); dok je isključena, pozadine ne prate mobitel
   const motionOn = useApp((s) => s.tiltPref !== false);
   // boja teme: zlatni detalji pozadina (okvir etikete, crta čaše) crtaju se u njoj; pri promjeni se pozadina složi iznova
   const accent = useApp((s) => ACCENTS[s.accent] || C.gold);

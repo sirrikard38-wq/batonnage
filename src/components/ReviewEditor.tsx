@@ -273,7 +273,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
   const catalog = useApp((s) => s.catalog);
   const linkDraftWine = useApp((s) => s.linkDraftWine);
-  const [busy, setBusy] = useState(false);
   const photoUri = usePhoto(draft.photo);
 
   const type = wine.type;
@@ -299,17 +298,26 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const dropPhoto = (id?: string | null) => {
     if (id && id !== keepPhoto) deletePhoto(id);
   };
+  // (analiza se može zatvoriti dok se fotografija čita: slika tada ne smije završiti u nekoj drugoj analizi)
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const shoot = async (source: 'camera' | 'library') => {
-    if (busy) return;
-    setBusy(true);
-    const res = await scanLabel(source);
-    setBusy(false);
+    const res = await scanLabel(source, () => open.current);
     if (!res) return;
+    if (!open.current) {
+      if (!('error' in res)) void deletePhoto(res.id);
+      return;
+    }
     if ('error' in res) {
       setPhotoMsg(res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed'));
       return;
     }
-    dropPhoto(draft.photo);
+    dropPhoto(draftRef.current.photo);
     onChange({ photo: res.id });
     setPhotoMsg(res.saved ? null : t('photoNotSaved'));
     setMatched(null);
@@ -359,7 +367,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   });
   useEffect(() => {
     if (mode !== 'new' || !draft.photo || draft.scanned || !photoUri) return;
-    void labelOf(draft.photo, photoUri).then((info) => fillRef.current(info));
+    let live = true;
+    void labelOf(draft.photo, photoUri).then((info) => live && fillRef.current(info));
+    return () => {
+      live = false;
+    };
   }, [mode, draft.photo, draft.scanned, photoUri]);
   // „Nije to vino?” – analiza se odvoji od prepoznatog vina i vrati na podatke pročitane s etikete
   const unlink = () => {
@@ -749,8 +761,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               }}
               accessibilityRole="button"
               accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scanLabel')}
-              accessibilityState={{ busy }}
-              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: draft.photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', gap: 4, opacity: pressed || busy ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : 'transparent' })}
+              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: draft.photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', gap: 4, opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : 'transparent' })}
             >
               {draft.photo ? (
                 <PhotoThumb id={draft.photo} width={102} height={138} radius={13} />
@@ -766,7 +777,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i „Ukloni sliku” */}
             {hasPhoto ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <ScanIcon size={18} color={pHead.text} />
                 </Pressable>
                 {draft.photo ? (

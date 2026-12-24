@@ -1,6 +1,7 @@
+import { usePathname } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import { openPage } from '../../logic/nav';
-import React, { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollViewInstance, View, ViewInstance } from 'react-native';
 import { Text } from '../../components/Txt';
 import { EdgeScroll } from '../../components/EdgeScroll';
@@ -9,7 +10,7 @@ import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { matchCatalog } from '../../logic/catalogMatch';
-import { scanLabel, usePhoto } from '../../store/photos';
+import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
 import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineLayer, WineLayers } from '../../components/WineLayer';
@@ -89,22 +90,27 @@ function SearchTab() {
   const setScanPhoto = useApp((x) => x.setScanPhoto);
   // skeniranje etikete u tražilici: prepoznato vino odmah se otvori (etiketa ide u njegovu novu analizu),
   // a nepoznato se traži po nazivu pročitanom s etikete
-  const [busy, setBusy] = useState(false);
   const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  // je li Traži i dalje na vrhu (skeniranje traje nekoliko sekundi; rezultat se ne gura preko druge stranice)
+  const path = usePathname();
+  const onTopRef = useRef(true);
+  useEffect(() => {
+    onTopRef.current = path === '/trazi';
+  });
   const scan = async () => {
-    if (busy) return;
-    setBusy(true);
+    const here = () => onTopRef.current;
     setScanMsg(null);
-    const res = await scanLabel('library');
+    const res = await scanLabel('library', here);
     if (!res || 'error' in res) {
-      setBusy(false);
-      if (res && 'error' in res) setScanMsg({ bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') });
-      else setScanMsg(null);
+      setScanMsg(res && here() ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
+      return;
+    }
+    if (!here()) {
+      void deletePhoto(res.id);
       return;
     }
     const info = res.info;
     const hit = info.text ? matchCatalog(info.text, allWines(useApp.getState().myWines, useApp.getState().catalog)) : undefined;
-    setBusy(false);
     if (hit) {
       setScanPhoto(res.id, hit.id);
       setScanMsg(null);
@@ -170,6 +176,8 @@ function SearchTab() {
   const [seenHide, setSeenHide] = useState(hides);
   if (seenHide !== hides) {
     setSeenHide(hides);
+    // (stara greška skeniranja ne čeka na povratak na karticu)
+    if (scanMsg?.bad) setScanMsg(null);
     setPicker(false);
   }
   // ugrađeni predlošci: prvih 10 u prvom redu, ostalih 10 u drugom; vlastiti se dodaju u kraći red
@@ -229,7 +237,7 @@ function SearchTab() {
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
-        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} accessibilityState={{ busy }} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed || busy ? 0.6 : 1 })}>
+        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>
       </View>

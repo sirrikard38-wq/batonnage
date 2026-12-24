@@ -1,0 +1,115 @@
+// Skeniranje sa svih strana (oponašan iPhone): dozvola za pokret nakon naslova, odustajanje bez javljanja, dvostruki dodir,
+// odlazak na drugu karticu, natrag usred obrade, loša datoteka, spremište koje visi, više skeniranja zaredom.
+// Testna gradnja (EXPO_PUBLIC_STRESS=1). Pokretanje: NODE_PATH=$(npm root -g) node skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]
+const { chromium, devices } = require('playwright');
+const [, , port = 8781, VINO, NIJE, ...only] = process.argv;
+const URL0 = `http://localhost:${port}/batonnage/`;
+const SKEN = '[role=button][aria-label="Skeniraj"],[role=button][aria-label="Slikaj etiketu"]';
+const stub = (mode) => {
+  window.__asks = 0; window.__dry = 0; window.__open = null;
+  const req = () => {
+    if (window.__answer) return Promise.resolve(window.__answer);
+    if (!navigator.userActivation.isActive) { window.__dry++; return Promise.reject(new DOMException('gesture', 'NotAllowedError')); }
+    window.__asks++;
+    return new Promise((res) => { window.__open = (a) => { window.__answer = a; window.__open = null; res(a); }; });
+  };
+  if (mode === 'none') window.__answer = 'granted';
+  window.DeviceOrientationEvent.requestPermission = req; window.DeviceMotionEvent.requestPermission = req;
+  if (mode === 'idb') { window.__answer = 'granted'; const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n) { return n === 'batonnage-photos' ? {} : o.apply(this, arguments); }; }
+};
+async function start(b, mode, name) {
+  const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+  const p = await ctx.newPage(); p.errs = []; p.choosers = [];
+  p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 160)));
+  p.on('filechooser', (f) => p.choosers.push(f));
+  await p.addInitScript(stub, mode);
+  await p.goto(URL0);
+  p.st = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return { path: location.pathname.replace('/batonnage', '') || '/', open: s.reviewOpen, photo: !!s.draft.photo, wine: s.draft.wineId, scan: !!s.scanPhoto, pref: s.tiltPref, asks: window.__asks, popup: !!document.querySelector('[data-scan=card]') }; });
+  p.tab = async (n) => { await p.locator(`[aria-label="${n}"]`).first().tap(); await p.waitForTimeout(900); };
+  p.sk = () => p.locator(SKEN).locator('visible=true').last();
+  p.till = async (f, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await p.st(); if (f(s)) return Date.now() - t0; await p.waitForTimeout(100); } return -1; };
+  p.ok = (what, c, extra = '') => console.log(`${c ? 'ok  ' : 'PAD '} ${name}: ${what} ${extra}`);
+  p.scan = async (file) => { const n = p.choosers.length; await p.sk().tap(); await p.waitForTimeout(700); p.ok('izbornik otvoren', p.choosers.length === n + 1, `(${p.choosers.length - n})`); if (file && p.choosers[n]) await p.choosers[n].setFiles(file); };
+  p.done = async () => { const a = await p.till((s) => s.popup, 4000); p.ok('prozor se pojavio', a >= 0); const e = await p.till((s) => !s.popup, 40000); p.ok('prozor se ugasio', e >= 0, `${e} ms`); await p.waitForTimeout(900); };
+  if (mode !== 'ask') await p.waitForTimeout(6500);
+  return p;
+}
+const card = (p) => p.getByRole('button', { name: 'Dopusti', exact: true });
+// (bez ispitivanja stranice dok se čeka: Playwrightov evaluate se broji kao dodir korisnika, pa bi oponašani iPhone sam pitao)
+const seen = async (p) => { await p.waitForTimeout(7200); if (!(await card(p).count())) throw new Error('nema pitanja'); };
+const T = {
+  async dopusti(b) {
+    const p = await start(b, 'ask', 'dopusti');
+    await seen(p); const t = await p.evaluate(() => performance.now()); await p.waitForTimeout(500);
+    p.ok('pitanje odmah nakon naslova', true, `${Math.round(t)} ms od otvaranja`); await p.screenshot({ path: process.env.SLIKA || 'pitanje.png' });
+    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(500);
+    p.ok('iPhone pita jednom, iz gumba', (await p.st()).asks === 1);
+    await p.evaluate(() => window.__open('granted')); await p.waitForTimeout(500);
+    p.ok('kartica nestala', !(await card(p).isVisible().catch(() => false)));
+    await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('analiza otvorena sa slikom', s.open && s.photo && s.asks === 1, JSON.stringify(s)); return p;
+  },
+  async odbij(b) {
+    const p = await start(b, 'ask', 'odbij'); await seen(p); await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(300); await p.evaluate(() => window.__open('denied')); await p.waitForTimeout(500);
+    p.ok('postavka na Ne', (await p.st()).pref === false); await p.scan(); return p;
+  },
+  async ne(b) {
+    const p = await start(b, 'ask', 'ne'); await seen(p); await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Ne', exact: true }).tap(); await p.waitForTimeout(500); const s = await p.st();
+    p.ok('postavka na Ne, iPhone ne pita', s.pref === false && s.asks === 0);
+    await p.scan(); await p.reload(); await p.waitForTimeout(6500); p.ok('iduće otvaranje bez pitanja', !(await card(p).isVisible().catch(() => false))); return p;
+  },
+  async bezOdgovora(b) {
+    const p = await start(b, 'ask', 'bezOdgovora'); await seen(p); await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Dopusti' }).tap(); await p.waitForTimeout(900); await p.scan(VINO); await p.done(); p.ok('analiza', (await p.st()).open); return p;
+  },
+  async odustani(b) {
+    const p = await start(b, 'none', 'odustani');
+    for (const t of ['ANALIZA', 'TRAŽI']) { await p.tab(t);
+      await p.scan(); await p.evaluate(() => document.querySelector('input[type=file]').dispatchEvent(new Event('cancel'))); await p.waitForTimeout(400);
+      await p.scan(); /* bez ikakvog javljanja */ await p.waitForTimeout(900);
+      p.ok('ostao jedan izbornik', (await p.evaluate(() => document.querySelectorAll('input[type=file]').length)) === 1);
+      const n = p.choosers.length; const bx = await p.sk().boundingBox(); for (let i = 0; i < 4; i++) { await p.touchscreen.tap(bx.x + bx.width / 2, bx.y + 15); await p.waitForTimeout(60); } await p.waitForTimeout(600);
+      p.ok(t + ' četiri brza dodira = jedan izbornik', p.choosers.length === n + 1, `(${p.choosers.length - n})`); await p.waitForTimeout(300); }
+    await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('nakon svega Traži radi', s.scan, JSON.stringify(s)); return p;
+  },
+  async odlazak(b) {
+    const p = await start(b, 'none', 'odlazak');
+    await p.scan(); await p.tab('TRAŽI'); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); let s = await p.st();
+    p.ok('Analiza → Traži: bez prozora i bez analize', !s.popup && !s.open && s.path === '/trazi', JSON.stringify(s));
+    await p.scan(); await p.tab('MOJ PODRUM').catch(() => p.tab('PODRUM')); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); s = await p.st();
+    p.ok('Traži → Podrum: ništa', !s.popup && s.path === '/podrum', JSON.stringify(s));
+    await p.tab('ANALIZA'); await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1500);
+    await p.scan(); await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(700); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); s = await p.st();
+    p.ok('zatvorena analiza: ništa', !s.popup && !s.photo, JSON.stringify(s)); await p.scan(VINO); await p.done(); p.ok('i dalje radi', (await p.st()).open); return p;
+  },
+  async natrag(b) {
+    const p = await start(b, 'none', 'natrag');
+    await p.tab('TRAŽI'); await p.scan(VINO); await p.till((s) => s.popup, 4000); await p.waitForTimeout(1500); await p.goBack().catch(() => {}); await p.waitForTimeout(500); console.log('     natrag usred obrade:', JSON.stringify(await p.st()));
+    await p.done(); let s = await p.st(); p.ok('ništa se nije otvorilo preko druge kartice', !/vino/.test(s.path) || s.path === '/trazi', JSON.stringify(s));
+    await p.tab('ANALIZA'); await p.scan(VINO); await p.done(); p.ok('Analiza nakon toga radi', (await p.st()).open); return p;
+  },
+  async lose(b) {
+    const p = await start(b, 'none', 'lose');
+    for (const t of ['ANALIZA', 'TRAŽI']) { await p.tab(t); await p.scan({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('nije slika') }); await p.done(); p.ok(t + ' poruka o grešci', await p.getByText('Slika se nije mogla učitati').locator('visible=true').first().isVisible().catch(() => false)); }
+    await p.tab('ANALIZA'); await p.tab('TRAŽI'); p.ok('stara greška ne čeka', (await p.getByText('Slika se nije mogla učitati').locator('visible=true').count()) === 0);
+    await p.scan(NIJE); await p.done(); const s = await p.st(); p.ok('nije vino: ništa se ne otvara', !s.scan && s.path === '/trazi', JSON.stringify(s)); return p;
+  },
+  async spremiste(b) { const p = await start(b, 'idb', 'spremiste'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('analiza i kad spremište visi', s.open && s.photo, JSON.stringify(s)); return p; },
+  async uAnalizi(b) {
+    const p = await start(b, 'none', 'uAnalizi'); await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1500);
+    await p.scan(); await p.waitForTimeout(500); await p.scan(VINO); await p.done(); let s = await p.st(); p.ok('slika u analizi', s.open && s.photo, JSON.stringify(s));
+    await p.scan(VINO); await p.done(); s = await p.st(); p.ok('ponovno skeniranje', s.open && s.photo); return p;
+  },
+  async zaredom(b) {
+    const p = await start(b, 'none', 'zaredom');
+    for (let i = 0; i < 2; i++) { await p.tab('TRAŽI'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('Traži ' + i, s.scan, s.path); if (/vino/.test(s.path)) { await p.goBack(); await p.waitForTimeout(1200); }
+      await p.tab('ANALIZA'); await p.scan(VINO); await p.done(); p.ok('Analiza ' + i, (await p.st()).open); await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(900); }
+    return p;
+  },
+};
+(async () => {
+  const b = await chromium.launch(); const names = only.length ? only : Object.keys(T);
+  await Promise.all(names.map(async (n) => { try { const p = await T[n](b); if (p.errs.length) console.log('PAD ', n, 'greške', p.errs); await p.context().close(); } catch (e) { console.log('PAD ', n, String(e).slice(0, 300)); } }));
+  await b.close();
+})();

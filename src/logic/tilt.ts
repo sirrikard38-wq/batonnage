@@ -278,6 +278,9 @@ async function decided(): Promise<'granted' | 'denied' | null> {
  * 'granted' (već dopušteno – radi odmah), 'denied' (iPhone je zabranio) ili 'ask' (treba pitati gumbom).
  */
 let deciding: Promise<'granted' | 'denied' | null> | null = null;
+// iPhone je već rekao da nije odlučeno: više ga se ne pita „na suho” – isti poziv nedugo nakon bilo kojeg dodira
+// (npr. na „Skeniraj”) otvorio bi njegov prozor usred posla
+let mustAsk = false;
 export async function tiltDecision(): Promise<'none' | 'granted' | 'denied' | 'ask'> {
   if (typeof window === 'undefined') return 'none';
   startTilt();
@@ -288,6 +291,7 @@ export async function tiltDecision(): Promise<'none' | 'granted' | 'denied' | 'a
     const r = await asking;
     return r === 'nogesture' ? 'ask' : r;
   }
+  if (mustAsk) return 'ask';
   // svi koji pitaju u isto vrijeme (pozadine kartica, kartica s pitanjem) dijele jedan upit
   if (!deciding) deciding = decided().finally(() => (deciding = null));
   const d = await deciding;
@@ -300,17 +304,8 @@ export async function tiltDecision(): Promise<'none' | 'granted' | 'denied' | 'a
     setProblem('denied');
     return 'denied';
   }
+  mustAsk = true;
   return 'ask';
-}
-
-/** Nagib za žive pozadine: senzori se slušaju odmah; ako je iPhone već dopustio, radi bez pitanja. (Pita kartica nakon naslova.) */
-export function armTiltPrompt(done: (ok: boolean) => void) {
-  if (typeof window === 'undefined') return;
-  startTilt();
-  if (!tiltNeedsPermission() || granted) return;
-  void tiltDecision().then((d) => {
-    if (d === 'granted') done(true);
-  });
 }
 
 /** Prestani slušati i vrati pozadinu u mirni položaj. */

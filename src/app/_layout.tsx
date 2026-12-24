@@ -4,19 +4,20 @@ import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
+import { MotionAsk } from '../components/MotionAsk';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
 import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
-import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
+import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import { scanBusy } from '../store/scan';
 import { ACCENTS, C, MAX_W } from '../theme';
@@ -264,29 +265,16 @@ function TiltNotice() {
 }
 
 /**
- * Pristup pokretu (postavka u Postavkama, zadano „Da”): aplikacija ne pokazuje nikakav svoj upit.
- * Dok je uključen, senzori se slušaju. iPhone dopuštenje smije dati samo na dodir, pa se ono zatraži na prvi
- * dodir (iPhone tada, ako još nije odlučio, pokaže svoje pitanje – jedino koje se ne može izbjeći).
- * Taj dodir NE radi ništa drugo dok je pitanje na ekranu: ono što je dodirnuto (gumb, vino, kartica) odradi se
- * tek kad je pitanje zatvoreno – pitanje i otvaranje stranice tako se nikad ne događaju istodobno.
+ * Pristup pokretu (postavka u Postavkama, zadano „Da”): dok je uključen, senzori se slušaju. iPhone svoje pitanje smije
+ * pokazati samo na dodir, pa ga odmah nakon naslova pokrene gumb u prozoru MotionAsk (samo ako iPhone još nije
+ * odlučio). Nijedan drugi dodir ga ne pokreće: prije ga je pokretao prvi dodir u aplikaciji, a kad je to bio „Skeniraj”,
+ * iPhone nakon pitanja više nije dopustio otvaranje kamere i skeniranje je ostalo visjeti.
  * Ako iPhone odbije, postavka prijeđe na „Ne” (bez poruke). Dok je isključen, ništa se ne pita, senzori se
  * ne slušaju i pozadine ne prate mobitel (vino na vrhu otvorene analize tada se povremeno zavrti samo).
  */
-let replaying = false;
-function replayTap(target: Element | null, x: number, y: number) {
-  if (!target || !target.isConnected) return;
-  // samo ako je ono što je dodirnuto i dalje na istom mjestu pod prstom (u međuvremenu se zaslon nije promijenio)
-  const under = document.elementFromPoint(x, y);
-  if (!under || !(under === target || target.contains(under) || under.contains(target))) return;
-  replaying = true;
-  try {
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-  } finally {
-    replaying = false;
-  }
-}
 function useMotionAccess() {
   const on = useApp((s) => s.tiltPref !== false);
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
     if (!isWeb) return;
     if (!on) {
@@ -294,46 +282,26 @@ function useMotionAccess() {
       return;
     }
     let alive = true;
-    let armed = false;
-    let pending = false;
-    let misses = 0;
-    const refused = () => useApp.getState().setTiltPref(false);
-    const onTap = (e: Event) => {
-      // (vlastiti ponovljeni dodir i dodiri dok pitanje traje prolaze normalno)
-      if (replaying || pending) return;
-      if (tiltGranted()) return disarm();
-      const target = e.target instanceof Element ? e.target : null;
-      const { clientX: x, clientY: y } = e as MouseEvent;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      pending = true;
-      const done = (r: 'granted' | 'denied' | 'nogesture') => {
-        if (!pending) return;
-        pending = false;
-        if (r === 'denied') refused();
-        // 'nogesture': iPhone nije htio pitati iz ovog dodira – pokušat će se na idućem (najviše tri puta)
-        if (r !== 'nogesture' || ++misses >= 3) disarm();
-        replayTap(target, x, y);
-      };
-      void askTilt().then(done, () => done('nogesture'));
-    };
-    const disarm = () => {
-      if (!armed) return;
-      armed = false;
-      window.removeEventListener('click', onTap, true);
-    };
     void tiltDecision().then((d) => {
       if (!alive) return;
-      if (d === 'denied') return refused();
-      if (d !== 'ask') return;
-      armed = true;
-      window.addEventListener('click', onTap, true);
+      if (d === 'denied') useApp.getState().setTiltPref(false);
+      else if (d === 'ask') setAsk(true);
     });
     return () => {
       alive = false;
-      disarm();
     };
   }, [on]);
+  const allow = useCallback(() => {
+    void askTilt().then((r) => {
+      if (r === 'denied') useApp.getState().setTiltPref(false);
+    });
+    setAsk(false);
+  }, []);
+  const refuse = useCallback(() => {
+    useApp.getState().setTiltPref(false);
+    setAsk(false);
+  }, []);
+  return { ask: ask && on, allow, refuse };
 }
 
 export default function RootLayout() {
@@ -341,7 +309,7 @@ export default function RootLayout() {
   useWebFonts();
   useAutoUpdate();
   useViewportGuard();
-  useMotionAccess();
+  const motion = useMotionAccess();
   // ikona aplikacije (kartica preglednika, početni zaslon) u boji odabranoj u Postavkama
   useAppIconLinks(useApp((st) => st.appIcon));
   // baza vina se učitava u pozadini (dok traje uvod)
@@ -377,6 +345,7 @@ export default function RootLayout() {
           <>
             <TiltNotice />
             <ScanPopup />
+            <MotionAsk visible={motion.ask} onAllow={motion.allow} onRefuse={motion.refuse} />
           </>
         )}
       </View>

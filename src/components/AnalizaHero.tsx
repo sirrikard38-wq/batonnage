@@ -124,7 +124,7 @@ const LABEL = 30;
  * Dvije čaše zrcalno kao na igraćoj karti: gornja (naopaka, samo obrub) skenira etiketu, donja (uspravna, s
  * vinom koje se njiše) otvara novu analizu. Oblik čaše i vino svaki su put drugi.
  */
-export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, width = 132, glass = 158, gap = 16 }: { scanLabel: string; newLabel: string; onScan: () => void; onNew: () => void; busy?: boolean; width?: number; glass?: number; gap?: number }) {
+export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, glass = 158, gap = 16 }: { scanLabel: string; newLabel: string; onScan: () => void; onNew: () => void; width?: number; glass?: number; gap?: number }) {
   const pal = usePal();
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const paused = useContext(LiquidPause);
@@ -190,7 +190,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, busy = false, wi
   );
   return (
     <View style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
-      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} accessibilityState={{ busy }} aria-busy={busy} aria-disabled={busy} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: busy ? 0.5 : pressed ? 0.7 : 1 })}>
+      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
         {word(scanLabel, true)}
         <View style={{ height: glass + gap / 2 }} />
       </Pressable>

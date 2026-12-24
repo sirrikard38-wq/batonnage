@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 22. 12. 2026.
+Zadnje ažuriranje: 24. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -10,9 +10,10 @@ dopuni nakon svake veće cjeline.
 - **Problem:** pri svakom svježem otvaranju aplikacije iPhone pokaže svoje pitanje za „pokret i orijentaciju”.
   To nije prozor aplikacije i ne može se ugasiti: iPhone web-aplikacijama s početnog zaslona to dopuštenje pamti
   samo dok je aplikacija otvorena (provjereno u izvorima: W3C deviceorientation #74, WebKit bug 269706).
-- **Sada u aplikaciji:** postavka „Pristup pokretu” Da / Ne (zadano Da). Uz „Da” pozadine prate nagib; aplikacija
-  nema svoj upit, a iPhoneovo pitanje pokrene prvi dodir – taj dodir ne radi ništa drugo dok pitanje traje, a
-  dodirnuto se odradi nakon odgovora (`useMotionAccess` u `src/app/_layout.tsx`). Ako iPhone odbije, postavka
+- **Sada u aplikaciji (24. 12.):** postavka „Pristup pokretu” Da / Ne (zadano Da). Uz „Da” pozadine prate nagib. iPhoneovo
+  pitanje traži dodir, pa ga odmah nakon naslova pokrene gumb u prozoru `MotionAsk` (`useMotionAccess` u
+  `src/app/_layout.tsx`); „Ne” isključi postavku i više ne pita. **Nijedan drugi dodir ga ne smije pokrenuti**: dok ga je
+  pokretao prvi dodir, „Skeniraj” bi ostao visjeti (izbornik slike se nakon pitanja nije otvorio, a gumb je čekao zauvijek). Ako iPhone odbije, postavka
   sama prijeđe na „Ne”. Uz „Ne” pozadine ne prate mobitel, a vino na vrhu otvorene analize i stranice vina
   zavrti se samo svakih 11–25 s (nasumično).
 - **Prijedlog (čeka izbor):** pozadine se miču BEZ senzora, pa pitanja nikad nema. Načini: „Same od sebe”
@@ -364,6 +365,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se pozadinska čaša pojavljuje; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
+- **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `MotionAsk.tsx`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
