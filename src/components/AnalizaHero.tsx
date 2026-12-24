@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
 import { body, C, head, HEAD_FAMILY, mix } from '../theme';
@@ -133,7 +133,11 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
   const pausedRef = useRef(paused);
   const run = useRef<{ start: () => void; stop: () => void } | null>(null);
   const h = glass * 2 + gap;
-  useEffect(() => {
+  // Iste čaše s istim vinom i kad im se promijeni veličina (nestane zadnja započeta analiza): crtež se samo poveća, a za novu
+  // se veličinu složi tek dok se kartica ne gleda.
+  const kept = useRef<{ s: ReturnType<typeof glassCardScene>; w: number; h: number } | null>(null);
+  const [fresh, setFresh] = useState(0);
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const el = host.current as unknown as HTMLElement | null;
     if (!el) return;
@@ -147,14 +151,16 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
     el.appendChild(cv);
     const g = cv.getContext('2d');
     if (!g) return;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const scene = glassCardScene(width, glass, gap);
+    if (!kept.current || pausedRef.current) kept.current = { s: glassCardScene(width, glass, gap), w: width, h };
+    const { s: scene, w: w0, h: h0 } = kept.current;
+    const k = h / h0;
+    g.setTransform(dpr * k, 0, 0, dpr * k, (dpr * (width - w0 * k)) / 2, 0);
     el.setAttribute('data-glass', scene.kind + '/' + scene.wine);
     let drawn = 0;
     const paint = (now: number) => {
       const step = drawn ? Math.min(0.08, (now - drawn) / 1000) : 0.016;
       drawn = now;
-      scene.draw(g, width, h, now / 1000, 0, step);
+      scene.draw(g, w0, h0, now / 1000, 0, step);
     };
     paint(performance.now());
     let off: (() => void) | null = null;
@@ -176,15 +182,17 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
       run.current = null;
       cv.remove();
     };
-  }, [width, glass, gap, h]);
+  }, [width, glass, gap, h, fresh]);
   // čaša živi samo dok se kartica gleda
   useEffect(() => {
     pausedRef.current = paused;
-    if (paused) run.current?.stop();
-    else run.current?.start();
-  }, [paused]);
+    if (paused) {
+      run.current?.stop();
+      if (kept.current && kept.current.h !== h) setFresh((n) => n + 1);
+    } else run.current?.start();
+  }, [paused, h]);
   const word = (s: string, strong: boolean) => (
-    <View style={{ height: LABEL, justifyContent: 'center' }}>
+    <View {...({ dataSet: { glide: '1' } } as object)} style={{ height: LABEL, justifyContent: 'center' }}>
       <Text style={[body(700), { fontSize: 15, letterSpacing: 0.2, color: strong ? pal.selText : C.text2, textAlign: 'center' }, { whiteSpace: 'nowrap' } as object]}>{s}</Text>
     </View>
   );
@@ -198,7 +206,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
         <View style={{ height: glass + gap / 2 }} />
         {word(newLabel, true)}
       </Pressable>
-      <View ref={host} pointerEvents="none" style={{ position: 'absolute', top: LABEL, left: 40, width, height: h }} />
+      <View ref={host} {...({ dataSet: { glide: '2' } } as object)} pointerEvents="none" style={{ position: 'absolute', top: LABEL, left: 40, width, height: h }} />
     </View>
   );
 }

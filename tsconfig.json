@@ -4,9 +4,10 @@
     "strict": true
   },
   "exclude": [
+    "dist",
+    "dist-single",
     "ios-shell",
     "node_modules",
-    "dist",
-    "dist-single"
+    "primjeri"
   ]
 }

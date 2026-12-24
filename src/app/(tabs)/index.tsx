@@ -18,7 +18,7 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { BgHandle, LiveBackground, WineBackdrop } from '../../components/LiveBackground';
 import { FocusPause } from '../../components/FocusPause';
 import { claimNav, openPage } from '../../logic/nav';
-import { animIn, animOut, clearAnim, nativeBackAnim } from '../../components/pageAnim';
+import { animIn, animOut, clearAnim, holdGlide, nativeBackAnim } from '../../components/pageAnim';
 import { clearEdge, pushBackLayer } from '../../components/edgeBack';
 import { useT } from '../../i18n';
 import { allWines, draftStarted, draftWine, useApp } from '../../store';
@@ -311,6 +311,16 @@ function ReviewTab() {
   const started = useApp((s) => [s.draft, ...s.drafts].some(draftStarted));
   const [shownDrafts, setShownDrafts] = useState(started);
   const hasDrafts = started || shownDrafts;
+  // (tada čaše i natpisi s mjesta na kojem jesu glatko dođu na novo, u novoj veličini)
+  const glide = useRef<(() => void) | null>(null);
+  const onDraftsShown = useCallback((on: boolean) => {
+    if (!on) glide.current = holdGlide(listBox.current as unknown as HTMLElement | null);
+    setShownDrafts(on);
+  }, []);
+  useLayoutEffect(() => {
+    glide.current?.();
+    glide.current = null;
+  }, [hasDrafts]);
   const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
   const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
   // Karta je malo iznad sredine zaslona: razmak od naslova je pola onoga koji bi bio da je karta točno u sredini
@@ -350,7 +360,7 @@ function ReviewTab() {
           >
             {/* naslov s graviranim prvim slovom i „karta” s dvije čaše u sredini zaslona */}
             <View>
-              <View onLayout={(e) => setTitleH(Math.round(e.nativeEvent.layout.height))}>
+              <View {...({ dataSet: { glide: '1' } } as object)} onLayout={(e) => setTitleH(Math.round(e.nativeEvent.layout.height))}>
                 <GlassTitle text={t('tabReview')} />
               </View>
               <View style={{ marginTop: cardGap, gap: 8 }}>
@@ -381,12 +391,12 @@ function ReviewTab() {
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, kanta uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
             <View style={{ marginTop: draftsGap - MSG_H }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
-              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} onShown={setShownDrafts} />
+              <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} onShown={onDraftsShown} />
             </View>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, scanMsg, scan, measure, visits, introN, hides, onFirstRow],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, scanMsg, scan, measure, visits, introN, hides, onFirstRow, onDraftsShown],
   );
 
   return (

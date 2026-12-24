@@ -4,7 +4,7 @@
 // sekundama do nestanka (svaki put nasumično 8,5–10 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica polako
 // ugasi, a ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, ViewInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
@@ -89,12 +89,22 @@ function Countdown({ ms }: { ms: number }) {
     next();
     return () => clearTimeout(id);
   }, [ms]);
-  const width = Math.ceil(textWidth(`${from} s`, 14, 500, useFontsTick())) + 2;
+  // mijenja se samo broj: stari izblijedi, pa se na istom mjestu pojavi novi („s” stoji)
+  const fonts = useFontsTick();
+  const k = useK();
+  const digits = Math.ceil(textWidth(String(from).replace(/\d/g, '0'), 14, 500, fonts)) + 2;
+  const line = { fontVariant: ['tabular-nums'], ...(WEB ? { whiteSpace: 'nowrap' } : null) } as TextStyle;
   return (
-    <View aria-hidden style={{ width, height: 21 * useK() }}>
-      {Array.from({ length: from }, (_, i) => (
-        <T key={i} size={14} w={500} color={C.text2} numberOfLines={1} style={[{ position: 'absolute', left: 0, top: 0, fontVariant: ['tabular-nums'], opacity: n === i + 1 ? 1 : 0 }, eased(240)]}>{`${i + 1} s`}</T>
-      ))}
+    <View aria-hidden style={{ flexDirection: 'row', height: 21 * k }}>
+      <View style={{ width: digits }}>
+        {Array.from({ length: from }, (_, i) => {
+          const on = n === i + 1;
+          return (
+            <T key={i} size={14} w={500} color={C.text2} style={[line, { position: 'absolute', right: 0, top: 0, opacity: on ? 1 : 0 }, on ? eased(170, 90) : eased(110)]}>{String(i + 1)}</T>
+          );
+        })}
+      </View>
+      <T size={14} w={500} color={C.text2} style={[line, { marginLeft: 4 }]}>s</T>
     </View>
   );
 }
@@ -159,21 +169,11 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     timers.current.delete(key);
     if (d) useApp.getState().dropDraftPhoto(d);
     const drop = () => setGone((g) => g.filter((x) => x.key !== key));
-    // zadnja lokvica: cijeli se blok prvo glatko sklopi (i sadržaj ispod se glatko podigne), pa tek onda nestane
+    // zadnja lokvica (već ugašena, i natpis s njom): ekran u istom trenutku preuzme njezino mjesto, a čaše glatko dođu na
+    // novo (vidi `holdGlide`)
     const st = useApp.getState();
-    const lastOne = ![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key);
-    const el = wrap.current;
-    if (!WEB || !lastOne || !el || !el.animate || !el.offsetHeight) return drop();
-    const gap = parseFloat(getComputedStyle(el.parentElement as Element).rowGap) || 0;
-    let done = false;
-    const end = () => {
-      if (done) return;
-      done = true;
-      drop();
-    };
-    const a = el.animate([{ height: `${el.offsetHeight}px`, marginBottom: '0px', overflow: 'hidden' }, { height: '0px', marginBottom: `${-gap}px`, overflow: 'hidden' }], { duration: MOVE_MS, easing: MOVE_EASE, fill: 'forwards' });
-    a.onfinish = end;
-    setTimeout(end, MOVE_MS + 120);
+    if (![st.draft, ...st.drafts].some(draftStarted) && goneNow.current.every((x) => x.key === key)) onShown?.(false);
+    drop();
   };
   useEffect(() => {
     const tm = timers.current;

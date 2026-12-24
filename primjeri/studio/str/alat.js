@@ -251,6 +251,7 @@
       if (n.textScale !== p.textScale) postavi({ slova: n.textScale });
     });
     slozi();
+    B.pomak = plutanje.pomak;
     plutanje.start();
     window.__studio = { postavi: postavi, V: V, P: P, plutanje: plutanje, odaberi: odaberi, visina: visina };
     var pokazi = function () { setTimeout(function () { traka.classList.add('tu'); }, 250); };

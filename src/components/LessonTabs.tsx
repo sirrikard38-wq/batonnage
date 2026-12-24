@@ -126,14 +126,19 @@ function shapeOf(f: Frame) {
 }
 
 /** Naziv točno gdje ga je preglednik nacrtao (lijevi rub, širina i crta pisma), u koordinatama trake. */
-type Name = { text: string; x: number; w: number; y: number };
-type LiquidProps = { motion: Motion; /** pomakne red naziva za jedan korak; je li još u pokretu */ roll: (dt: number) => boolean; getTgt: () => Tgt | null; getNames: () => Name[]; setKick: (f: () => void) => void; cw: number; fill: string; ink: string };
+type Name = { text: string; x: number; w: number; y: number; el: Element };
+/** Koliko je naziv upravo otplutao (SAMO PRIMJER „STUDIO”: gibanje vodi plutanje.js izvan aplikacije). */
+type Most = { pomak?: (el: Element) => [number, number] | null; naPomak?: ((now: number) => void) | null };
+const most = () => (window as unknown as { __bat?: Most }).__bat;
+const NULA: [number, number] = [0, 0];
+const pomak = (el: Element | undefined) => (el && most()?.pomak?.(el)) || NULA;
+type LiquidProps = { motion: Motion; /** pomakne red naziva za jedan korak; je li još u pokretu */ roll: (dt: number) => boolean; getTgt: () => Tgt | null; getNames: () => Name[]; /** pomak kapljice koja je na tom mjestu */ getOff: (x: number) => [number, number]; setKick: (f: () => void) => void; cw: number; fill: string; ink: string };
 
 /**
  * Kapljica na webu: crta se izravno na platnu preko naziva, zajedno s tamnim slovima ispod kojih prolazi. U sličici se
  * ne slaže ništa kroz React ni raspored stranice (22. 12.: prije se sve to slagalo iznova pa je na iPhoneu zapinjalo).
  */
-const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, getNames, setKick, cw, fill, ink }: LiquidProps) {
+const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, getNames, getOff, setKick, cw, fill, ink }: LiquidProps) {
   const host = useRef<ViewInstance>(null);
   const shown = useRef<Frame | null>(null);
   const kk = useK();
@@ -165,8 +170,11 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
         path = new Path2D();
         path.addPath(new Path2D(oblik(Math.max(1, f.R - f.L), q.bot - q.top, H / 2, 0, now / 1000, 0.5)), new DOMMatrix().translate(f.L, q.top));
       }
-      a = f.L - 16;
-      b = f.R + 16;
+      a = f.L - 28;
+      b = f.R + 28;
+      const [ox, oy] = getOff((f.L + f.R) / 2);
+      g.save();
+      g.translate(ox, oy);
       g.fillStyle = platnoBoja(fill);
       g.fill(path);
       for (const d of f.drops) {
@@ -176,14 +184,18 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
         g.beginPath();
         g.arc(d.x, d.y, d.r * (1 - k * 0.5), 0, 6.3);
         g.fill();
-        a = Math.min(a, d.x - 6);
-        b = Math.max(b, d.x + 6);
+        a = Math.min(a, d.x - 18);
+        b = Math.max(b, d.x + 18);
       }
       g.globalAlpha = 1;
-      g.save();
       g.clip(path);
+      g.translate(-ox, -oy);
       g.fillStyle = platnoBoja(ink);
-      for (const n of getNames()) if (n.x < f.R + 12 && n.x + n.w > f.L - 12) g.fillText(n.text, n.x, n.y);
+      for (const n of getNames()) {
+        if (n.x > f.R + 24 || n.x + n.w < f.L - 24) continue;
+        const [nx, ny] = pomak(n.el);
+        g.fillText(n.text, n.x + nx, n.y + ny);
+      }
       g.restore();
     };
     let raf = 0;
@@ -218,13 +230,20 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
     const stop = paused ? null : onFrames(SLOW, (now) => {
       if (!running) paint(now);
     });
+    // nazivi plutaju: kapljica se crta u istoj sličici
+    const m = most();
+    const naPomak = (now: number) => {
+      if (!running) paint(now);
+    };
+    if (m) m.naPomak = naPomak;
     return () => {
+      if (m && m.naPomak === naPomak) m.naPomak = null;
       cancelAnimationFrame(raf);
       stop?.();
       setKick(() => {});
       cv.remove();
     };
-  }, [motion, roll, getTgt, getNames, setKick, cw, fill, ink, kk, fonts, paused]);
+  }, [motion, roll, getTgt, getNames, getOff, setKick, cw, fill, ink, kk, fonts, paused]);
   return <View ref={host} aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: cw, height: TOTAL }} />;
 });
 
@@ -375,14 +394,30 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
       if (!t.textContent || !t.parentNode) return [];
       range.selectNodeContents(t);
       const r = range.getBoundingClientRect();
+      const [nx, ny] = pomak(c);
       if (y === null) {
         t.parentNode.insertBefore(dot, t);
-        y = dot.getBoundingClientRect().bottom - o.top;
+        y = dot.getBoundingClientRect().bottom - o.top - ny;
         dot.remove();
       }
-      return [{ text: t.textContent, x: r.left - o.left, w: r.width, y }];
+      return [{ text: t.textContent, x: r.left - o.left - nx, w: r.width, y, el: c }];
     });
     return names.current;
+  });
+  // pomak na mjestu kapljice: između dva naziva prelazi s jednoga na drugi (na nazivu je točno njegov)
+  const [getOff] = useState(() => (x: number): [number, number] => {
+    const row = (inner.current as unknown as HTMLElement | null)?.firstElementChild;
+    const bs = live.current.box;
+    if (!row || !bs.length) return NULA;
+    let i = 0;
+    while (i < bs.length - 1 && bs[i + 1] && bs[i + 1].x + bs[i + 1].w / 2 <= x) i++;
+    const m = bs[i].x + bs[i].w / 2;
+    const p = pomak(row.children[i]);
+    const nx = bs[i + 1];
+    if (x <= m || !nx) return p;
+    const t = (x - m) / (nx.x + nx.w / 2 - m);
+    const q = pomak(row.children[i + 1]);
+    return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
   });
   const [setKick] = useState(() => (f: () => void) => {
     kick.current = f;
@@ -503,7 +538,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
   );
 
   const offText = pal.wine ? pal.text : C.text2;
-  const liquid = { motion, roll, getTgt, getNames, setKick, cw, fill: pal.sel, ink: pal.ink };
+  const liquid = { motion, roll, getTgt, getNames, getOff, setKick, cw, fill: pal.sel, ink: pal.ink };
   return (
     <View onLayout={(e) => setVw(Math.round(e.nativeEvent.layout.width))}>
       <ScrollView
@@ -527,7 +562,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         }}
         onContentSizeChange={(cwNew) => setCw(Math.round(cwNew))}
       >
-        <View ref={inner} {...({ dataSet: { p: '1' } } as object)} style={[{ '--st-raz': '1', paddingTop: PT, paddingBottom: PB } as object, WEB ? ({ willChange: 'transform' } as object) : null]}>
+        <View ref={inner} style={[{ '--st-raz': '1', paddingTop: PT, paddingBottom: PB } as object, WEB ? ({ willChange: 'transform' } as object) : null]}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
             {labels.map((l, i) => (
               <TabName key={i} i={i} label={l} on={i === index} line={lines.chip} fill={fills.button()} color={offText} onPick={onPick} onBox={onBox} />

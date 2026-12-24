@@ -4,6 +4,8 @@
   var plutanje = (function () {
     var IZBOR = '[role=button],[role=tab],[role=radio],[role=checkbox],[role=switch],[role=link],a[href],input,textarea';
     var SVE = '[data-p],' + IZBOR;
+    // dijelovi kojima klizač „Veličina elemenata” mijenja mjerilo (pomak se tada računa u njihovu mjerilu)
+    var ZUM = '[data-f="1"],[data-f="2"],[data-f="3"],[data-f="a"],[data-f="b"],[data-z]';
     var korijen = null, oko = null;
     var ST = new Map(); // element → stanje plutanja
     var radi = 0, bilo = 0, faza = 0, ceka = 0, zadnji = 0;
@@ -37,9 +39,11 @@
       var l = lomi.get(el);
       if (l) return l;
       l = [];
+      var hvata = getComputedStyle(el).scrollSnapAlign; // kotačić hvata sredinu stavke, a stranice koje se listaju njezin početak
       for (var p = el.parentElement; p && p !== korijen; p = p.parentElement) {
         var c = getComputedStyle(p);
-        if (c.scrollSnapType && c.scrollSnapType !== 'none' && c.scrollSnapType.indexOf('x') === 0 && c.overflowX !== 'visible') l.kotac = true;
+        if (c.scrollSnapType && c.scrollSnapType !== 'none' && c.scrollSnapType.indexOf('x') === 0 && c.overflowX !== 'visible' && hvata.indexOf('center') >= 0) l.kotac = true;
+        if (c.scrollSnapAlign && c.scrollSnapAlign !== 'none') hvata = c.scrollSnapAlign;
         var ox = c.overflowX, oy = c.overflowY;
         if (ox !== 'visible' || oy !== 'visible') l.push({ el: p, x: ox === 'hidden' || ox === 'clip', y: oy === 'hidden' || oy === 'clip', sx: ox === 'auto' || ox === 'scroll', sy: oy === 'auto' || oy === 'scroll' });
       }
@@ -84,6 +88,7 @@
         var s = ST.get(el);
         if (!s) { s = novo(el); ST.set(el, s); oko.observe(el); }
         var r = okvir(el);
+        s.z = !!el.closest(ZUM);
         if (r.right - r.left < 4 || r.bottom < k0.top - 60 || r.top > k0.top + H + 60 || r.right < lijevo - 40 || r.left > desno + 40) { s.cx = s.cy = 0; return; }
         popis.push({ s: s, el: el, l: r.left - s.x, r: r.right - s.x, t: r.top - s.y, b: r.bottom - s.y, pluta: true });
       });
@@ -110,6 +115,9 @@
           var e = rez[j], c = e.r || e.el.getBoundingClientRect();
           if (e.x) gx = Math.min(gx, a.l - c.left - 0.5, c.right - a.r - 0.5);
           if (e.y) gy = Math.min(gy, a.t - c.top - 0.5, c.bottom - a.b - 0.5);
+          // na početku i na kraju onoga što se lista nema kamo: preko ruba bi bio odrezan
+          if (e.sx) { var pl = c.left - e.el.scrollLeft; gx = Math.min(gx, a.l - pl - 0.5, pl + Math.max(e.el.scrollWidth, e.el.clientWidth) - a.r - 0.5); }
+          if (e.sy) { var pt = c.top - e.el.scrollTop; gy = Math.min(gy, a.t - pt - 0.5, pt + Math.max(e.el.scrollHeight, e.el.clientHeight) - a.b - 0.5); }
         }
         for (j = 0; j < popis.length; j++) {
           if (j === i) continue;
@@ -153,8 +161,10 @@
         if (!s.x && !s.y) el.style.willChange = 'translate';
         s.x = x || 0.001;
         s.y = y;
-        el.style.translate = (x / z).toFixed(2) + 'px ' + (y / z).toFixed(2) + 'px';
+        var m = s.z ? z : 1;
+        el.style.translate = (x / m).toFixed(2) + 'px ' + (y / m).toFixed(2) + 'px';
       });
+      if (B && B.naPomak) B.naPomak(t); // traka lekcija: kapljica ide točno sa svojim nazivom
       if (zivo) radi = requestAnimationFrame(korakP);
       else bilo = 0;
     }
@@ -179,5 +189,10 @@
       setInterval(function () { if (!document.hidden && P.plut > 0.01 && performance.now() - zadnji > 900) izmjeri(); }, 1000);
       izmjeri();
     }
-    return { start: start, kreni: function () { izmjeri(); }, pregled: function (ms) { if (korijen) pregled(ms); }, stanje: ST, izmjeri: izmjeri };
+    // koliko je element upravo otplutao (u svojem mjerilu)
+    function pomak(el) {
+      var s = ST.get(el), m = s && s.z ? P.vel / 100 : 1;
+      return s && (s.x || s.y) ? [s.x / m, s.y / m] : null;
+    }
+    return { start: start, pomak: pomak, kreni: function () { izmjeri(); }, pregled: function (ms) { if (korijen) pregled(ms); }, stanje: ST, izmjeri: izmjeri };
   })();
