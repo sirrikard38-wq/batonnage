@@ -61,10 +61,12 @@ type Group = {
   box: string;
   ro: ResizeObserver | null;
   mo: MutationObserver | null;
-  /** Koliko puta zaredom je viđen na zaslonu i kad zadnji put (ms); vrijeme zadnjeg crtanja (s). */
+  /** Koliko puta zaredom je viđen na zaslonu i kad zadnji put (ms). */
   seen: number;
   last: number;
+  /** Vrijeme zadnjeg crtanja i vlastito vrijeme (s): ono stoji dok se redak ne gleda, pa valovi nastave točno odakle su stali. */
   t: number;
+  time: number;
   turn: number;
 };
 
@@ -226,7 +228,11 @@ function measure(g: Group): boolean {
     r.x -= left;
     r.y -= top;
   });
-  g.box = [left - at.left - g.host.clientLeft, top - at.top - g.host.clientTop, right - left + PAD, bottom - top + PAD].map(n2).join(' ');
+  // (desno i dolje crtež ne smije preko retka, inače bi se niz dao odlistati dalje od zadnjeg elementa; val se crta i izvan njega)
+  const bx = g.host.clientLeft;
+  const by = g.host.clientTop;
+  const fit = (v: number) => Math.max(0, Math.floor(v * 100) / 100);
+  g.box = [n2(left - at.left - bx), n2(top - at.top - by), fit(Math.min(right + PAD, at.right - bx) - left), fit(Math.min(bottom + PAD, at.bottom - by) - top)].join(' ');
   return true;
 }
 
@@ -240,12 +246,13 @@ function draw(g: Group, t: number) {
     g.svg.setAttribute('width', w);
     g.svg.setAttribute('height', h);
   }
-  const dt = Math.max(0, Math.min(0.5, t - g.t));
+  const dt = Math.max(0, Math.min(0.2, t - g.t));
   g.t = t;
+  g.time += dt;
   const ds = new Map<string, string>();
   g.recs.forEach((r) => {
     r.amp = r.amp < r.fade ? Math.min(r.fade, r.amp + dt / RISE) : Math.max(r.fade, r.amp - dt / FALL);
-    if (r.on) ds.set(r.line, (ds.get(r.line) || '') + waves(r, t));
+    if (r.on) ds.set(r.line, (ds.get(r.line) || '') + waves(r, g.time));
   });
   ds.forEach((d, line) => {
     let p = g.paths.get(line);
@@ -267,7 +274,7 @@ function draw(g: Group, t: number) {
 function make(g: Group, t: number) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('aria-hidden', 'true');
-  svg.style.cssText = 'position:absolute;pointer-events:none;overflow:hidden;will-change:transform';
+  svg.style.cssText = 'position:absolute;pointer-events:none;overflow:visible;will-change:transform';
   g.svg = svg;
   g.t = t;
   g.recs.forEach((r) => {
@@ -351,7 +358,7 @@ function add(el: HTMLElement, host: HTMLElement, scope: Rec['scope'], line: stri
   const r: Rec = { el, scope, line, fade, amp: 0, on: false, x: 0, y: 0, w: 0, h: 0, r: 0, bw: 0, dir: R() < 0.5 ? 1 : -1, waves: R() < 0.35 ? [one] : [one, two] };
   let g = groups.get(host);
   if (!g) {
-    g = { host, recs: new Set(), svg: null, paths: new Map(), box: '', ro: null, mo: null, seen: 0, last: 0, t: 0, turn: turns++ };
+    g = { host, recs: new Set(), svg: null, paths: new Map(), box: '', ro: null, mo: null, seen: 0, last: 0, t: 0, time: 0, turn: turns++ };
     groups.set(host, g);
   }
   const own = g;

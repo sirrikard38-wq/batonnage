@@ -63,7 +63,11 @@ const IN_PAGE = () => {
     return out;
   };
   // raspored: gdje je svaki gumb (za usporedbu bez valova)
-  window.__raspored = () => [...document.querySelectorAll('[role=button],[role=tab],input,textarea')].filter(vis).map((e) => { const r = e.getBoundingClientRect(); return `${name(e)}|${r.x.toFixed(2)}|${r.y.toFixed(2)}|${r.width.toFixed(2)}|${r.height.toFixed(2)}`; });
+  // i dokle se svaki niz i stranica daju odlistati
+  window.__raspored = () => [
+    ...[...document.querySelectorAll('[role=button],[role=tab],input,textarea')].filter(vis).map((e) => { const r = e.getBoundingClientRect(); return `${name(e)}|${r.x.toFixed(2)}|${r.y.toFixed(2)}|${r.width.toFixed(2)}|${r.height.toFixed(2)}`; }),
+    ...[...document.querySelectorAll('div')].filter((e) => vis(e) && /auto|scroll/.test(getComputedStyle(e).overflowX + getComputedStyle(e).overflowY)).map((e, k) => `listanje ${k}|${e.scrollWidth - e.clientWidth}|${e.scrollHeight - e.clientHeight}|${e.clientWidth}|${e.clientHeight}`),
+  ];
 };
 
 (async () => {
@@ -148,15 +152,22 @@ const IN_PAGE = () => {
   };
   if (DIR !== '-') fs.mkdirSync(DIR, { recursive: true });
   await Promise.all([run(true), run(false)]);
+  // raspored s valovima i bez njih: isti gumbi na istom mjestu, i svaki se niz da odlistati jednako daleko
+  const byName = (list) => { const n = {}; return new Map(list.map((x) => { const [a, ...v] = x.split('|'); n[a] = (n[a] || 0) + 1; return [`${a} (${n[a]})`, v.map(Number)]; })); };
   for (const ime of Object.keys(now)) {
-    const was = new Map(plain[ime].map((x) => [x.split('|')[0], x]));
-    const dy = (x) => +x.split('|')[2] - +(was.get(x.split('|')[0]) || x).split('|')[2];
+    const was = byName(plain[ime]);
+    const is = byName(now[ime]);
     // (ukrasno slovo naslova kategorije svaki je put drugo i do 3 px više ili niže – tada se sve ispod pomakne jednako)
-    const first = now[ime].map(dy).find((v) => Math.abs(v) > 0.05) || 0;
-    const letter = Math.abs(first) < 3.5 ? first : 0;
-    const same = (x) => { const w = was.get(x.split('|')[0]); if (!w) return false; const [a, c] = [x, w].map((q) => q.split('|')); return [1, 3, 4].every((i) => a[i] === c[i]) && [0, letter].some((v) => Math.abs(dy(x) - v) < 0.05); };
-    const moved = now[ime].filter((x) => !same(x) && (was.has(x.split('|')[0]) || letter === 0));
-    if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).join('  ')}`); console.log(`   bez valova: ${plain[ime].filter((x) => moved.some((m) => m.split('|')[0] === x.split('|')[0])).slice(0, 3).join('  ')}`); }
+    const dy = [...is].filter(([k]) => was.has(k) && !k.startsWith('listanje')).map(([k, v]) => v[1] - was.get(k)[1]).sort((a, z) => a - z);
+    const mid = dy.length ? dy[dy.length >> 1] : 0;
+    const letter = Math.abs(mid) < 3.5 ? mid : 0;
+    const moved = [...is].filter(([k, v]) => {
+      const w = was.get(k);
+      if (!w) return !letter;
+      const near = k.startsWith('listanje') ? 1.01 : 0.06;
+      return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter].some((d) => Math.abs(v[1] - w[1] - d) <= near);
+    });
+    if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).map(([k, v]) => `${k}: ${v.join(' · ')} umjesto ${(was.get(k) || ['nema']).join(' · ')}`).join('; ')}`); }
   }
   console.log(bad ? `NE VALJA (${bad})` : 'U REDU');
   await b.close();

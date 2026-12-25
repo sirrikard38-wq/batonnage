@@ -101,6 +101,9 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
+- **Ikona za brisanje započete analize** (25. 12.: „ne svida mi se ikona smeca”): 20 primjera, od toga 10 vinskih, u artefaktu „Ikona za
+  brisanje – 20 primjera” (https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu, srca u `srca/brisanje`). U aplikaciji je zasad kanta (`Bin`
+  u `StartedDrafts.tsx`); kad vlasnik odabere, zamijeniti nju i pokrenuti `gasenje.js`, `obrisano.js`, `lokvice.js`.
 - **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
   Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
@@ -210,6 +213,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | `66325f9` | **Loza na Analizi: na dnu najviše tri grane, i nijedna ne dira drugu** (vlasnik 25. 12.: „na dnu malo previse grana koje se preklapaju”; bile su četiri). `vinesFor` / `rowsFor` / `between` u `bg/etiketa.ts`: grana koja bi došla na manje od 12 px od druge je manja ili kraća, a ako ni tako nema mjesta, nema je. Isto vrijedi i za dvije donje uz „Nastavi analizu” i za uske zaslone. Provjera `grane.js` |
 | 25. 12. | **Loza na Analizi ne prolazi ni iza čega:** ni iza čaša i natpisa „Skeniraj” / „Nova analiza”, ni iza naslova „Nastavi analizu”, ni iza započetih analiza (dotad su kutne grane prolazile iza lokvica, a srednje iza čaša). Dijelovi zaslona to jave oznakom `data-smeta` (vrijednost = dio širine koji je zauzet), `solids` u `LiveBackground.tsx` ih mjeri u rasporedu, a `vineAt` u `bg/etiketa.ts` traži mjesto: loza je manja ili više, a u donjem kutu je nema ako bi bila sasvim sitna. Kad se raspored promijeni, stara izblijedi pa nova naraste (`settle`). **Tekst i kanta u lokvici** stoje prema njezinu obliku (`puddleInset`), pa ne dodiruju obris ni na širokom zaslonu. Provjere `grane.js`, `lokvice.js` |
 | 25. 12. | **Stranica vina: susjedni postoci ispod grozdova više se ne dodiruju** (najuži zaslon i najveća slova; na 320 px događalo se i sa zadanim slovima): razmak se računa po stvarnoj širini broja, najmanje 5 px (`Vine.tsx`, provjera `postoci.js`) |
+| 25. 12. | **Obrub neodabranih elemenata je slaba kružna tekućina** (vlasnik 25. 12.: „da obrub elemenata koji nisu odabrani isto jako jako slabo se ponasa kao tekucina … kao da kroz obrub ide jedan do dva nekakva vala”): kroz crtu svakog neodabranog odgovora, polja i gumba s crtom ukrug putuju jedan do dva vala, svaki element svojim tempom (krug 12–30 s, val najviše 0,85 px). Odabrani ga nemaju. Kako radi: „Val u obrubu” u odjeljku 3; provjera `valovi.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -256,6 +260,21 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   sorta, vrsta vina, boja i podrijetlo sorte, druga imena). Novo pitanje = novi red u bazi.
 - **Nizovi koji se listaju vodoravno:** `components/EdgeScroll.tsx` (`EdgeScroll`, `EdgeBlur`, `edgeLevel`) – zamućeni rub
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
+- **Val u obrubu neodabranih elemenata (`components/rub.tsx`, samo web):** `useRub(ref, boja crte, koliko se crta vidi)` u `Chip`,
+  `FieldShell` i `Btn` (samo onaj s crtom), a pojedinačni elementi dobiju `<Rub line={…} on={!odabran} />` kao **zadnje dijete**
+  (uz polje za upis `before`, odmah iza njega). Novi odabirivi element s crtom treba isto.
+  - Crta ostaje običan CSS obrub; val je tanak srp iste boje uz njezin vanjski rub. Pokušaj da se cijeli obrub crta u SVG-u odbačen je:
+    preglednik CSS crtu zaokruži na piksele zaslona drukčije nego SVG, pa bi crta pri zamjeni skočila.
+  - Svi elementi istog retka dijele jedan `svg[data-rub]`, umetnut u redak iza zadnjeg od njih. **Tko prolazi po djeci retka mora
+    preskočiti SVG** (tako rade `LessonTabs` i `logic/stay.ts`). Jedan crtež po gumbu usporavao je analizu (8 umjesto 13 sličica u
+    sekundi na 4× sporijem procesoru), po retku razlike nema (14 prema 15).
+  - Ritam daje `onLiquid` (dok se stranice listaju sve stoji), a tko je na zaslonu gleda se svakih pola sekunde i samo u dijelu koji
+    se gleda (`LiquidScope`). Zato dio aplikacije koji se skriva treba `LiquidGate paused` umjesto golog `LiquidPause.Provider`.
+  - Svaki redak ima vlastito vrijeme koje stoji dok se redak ne gleda. (Sa zajedničkim satom su valovi pri povratku na karticu u jednoj
+    sličici skočili na novo mjesto – ulovio je `iskakanje.js`.)
+  - Crtež ne smije biti širi ni viši od retka (val se crta i izvan njega): inače se niz da odlistati 2 px dalje od zadnjeg elementa.
+  - `EdgeScroll` ima 2 px zraka oko retka da val ne bude odrezan (gumbi su ostali na istom mjestu).
+  - Bez vala, namjerno: okviri koji nisu za odabir (`lines.box`), popisi vina, crtani gumbi Akademije i Kviza. Uz „manje kretanja” ga nema.
 - **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
   `components/WineSearch.tsx`.
 - **Odlazak s kartice i povratak (`logic/tabAway.ts`):** filteri, predlošci, sortiranje i unosi se NIKAD ne
@@ -458,6 +477,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
 
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Akademija: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Prst se oponaša u stranici (dodiri kakve šalje mobitel); prave dodire šalje `krug.js`.
+
+**Val u obrubu (nakon izmjene `rub.tsx`, `LiquidGate`, `EdgeScroll`, i kad se doda element s crtom):** `NODE_PATH=$(npm root -g) node scripts/provjere/valovi.js <port> <mapa | -> <1 = analiza | 2 = Traži, Podrum, postavke | 3 = Akademija, kviz, vino> [širina] [slova %] [crni] [puna]` na STRESS gradnji (mogu istodobno, ~50 s): val mora biti točno uz crtu, odabrani ga nemaju, raspored je isti kao bez valova (`window.__bezVala`), a ispiše i gumbe s crtom koji ga nemaju. **Crte se ne smiju ocjenjivati na snimkama s Playwrightovim `deviceScaleFactor`** – tamo se obrubi zaokruže na cijele CSS piksele; pravi omjer daje Chromium pokrenut s `--force-device-scale-factor=3` i `viewport: null`.
 
 **Grozdove točke (nakon izmjene u `components/bg/grozd/`):** `NODE_PATH=$(npm root -g) node scripts/provjere/grozd.js 0 15` i `… 15 30` (istodobno) – traži skokove sličicu po sličicu. Namjerno brzo: palac, rock, breakdance i pljesak u jogi.
 

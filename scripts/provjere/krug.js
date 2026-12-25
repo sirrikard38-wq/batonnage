@@ -67,7 +67,7 @@ const IN_PAGE = () => {
     lekcija: (k) => {
       // (na jednoj točki može biti i razmak između dvaju naziva)
       const name = [120, 150, 180, 210, 90].map((x) => document.elementFromPoint(x, window.__k.traka()).closest('[role="button"]')).find(Boolean);
-      const all = [...name.parentElement.children];
+      const all = [...name.parentElement.children].filter((c) => c instanceof HTMLElement);
       if (k === undefined) return all.length;
       all[k].click();
       return all.length;
