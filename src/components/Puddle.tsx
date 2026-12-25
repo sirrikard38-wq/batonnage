@@ -13,9 +13,11 @@ const SHAPES = 12;
 const N = 30;
 const TAU = Math.PI * 2;
 // osnovni oblik: oblutak, lijevo i desno različito zaobljen
+const leftRound = (k: number) => 2.6 + 0.45 * Math.sin(k * 1.9 + 1);
+const rightRound = (k: number) => 2.6 + 0.45 * Math.sin(k * 2.7 + 1);
 const BASE = Array.from({ length: SHAPES }, (_, k) => {
-  const left = 2 / (2.6 + 0.45 * Math.sin(k * 1.9 + 1));
-  const right = 2 / (2.6 + 0.45 * Math.sin(k * 2.7 + 1));
+  const left = 2 / leftRound(k);
+  const right = 2 / rightRound(k);
   return Array.from({ length: N }, (_, i) => {
     const a = (i / N) * TAU;
     const c = Math.cos(a);
@@ -44,6 +46,15 @@ function outline(k: number, t: number): string {
   return d + 'Z';
 }
 const START = Array.from({ length: SHAPES }, (_, k) => outline(k, 0));
+
+/**
+ * Koliko je lijevi (ili desni) rub lokvice `k` najviše uvučen (dio širine) na visini do `reach` od sredine (dio visine), u
+ * bilo kojem trenutku gibanja (najmanja lokvica iz `outline`) – da tekst i kanta nikad ne dotaknu obris.
+ */
+export function puddleInset(k: number, reach: number, side: 'left' | 'right' = 'left'): number {
+  const p = side === 'left' ? leftRound(k) : rightRound(k);
+  return 0.5 - 0.466 * (1 - Math.min(1, reach / 0.39) ** p) ** (1 / p);
+}
 
 /** Lokvica za `useSlowWater`: upiši oblik ovog trenutka. */
 export function paintPuddle(h: HTMLElement, t: number) {

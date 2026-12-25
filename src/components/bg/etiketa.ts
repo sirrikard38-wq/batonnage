@@ -12,7 +12,8 @@
 // Kad ispod čaša nema „Nastavi analizu” (room), prazan prostor do donje trake popune dodatne grane (rowsFor), svaki put
 // drugačije; kad se započeta analiza pojavi, one izblijede, a kad nestane zadnja, narastu.
 // Grane se nikad ne preklapaju (vlasnik, 25. 12.): koja bi dotaknula drugu, manja je ili kraća (apart), a kad ni tako nema
-// mjesta, nema je.
+// mjesta, nema je. Isto vrijedi za sve iza čega bi mogla proći (solids): čaše i njihove natpise, naslov „Nastavi analizu” i
+// započete analize (clear) – pa su u donjim kutovima samo dok ondje imaju mjesta.
 import { accentRgba, layer, rgba, rnd, type RGB, type Scene, type TextBox } from './common';
 
 type Pt = [number, number];
@@ -220,22 +221,40 @@ export function between(a: Vine, b: Vine, stop = -Infinity): number {
   return min;
 }
 const apart = (a: Vine, others: Vine[]) => others.every((b) => between(a, b, GAP) >= GAP);
+/** Koliko je loza udaljena od pravokutnika (px; manje od 0 = prolazi iza njega). */
+export function away(v: Vine, b: TextBox): number {
+  let min = Infinity;
+  for (const [x, y, q] of reachOf(v)) min = Math.min(min, Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b)) - q);
+  return min;
+}
+/** Najmanji razmak do čaša, započetih analiza i njihova naslova (lokvice lagano plutaju). */
+const CLEAR = 9;
+const clear = (v: Vine, busy: TextBox[]) => busy.every((b) => away(v, b) >= CLEAR);
+
+/** Loza za mjesto `a` (na zaslonu užem od 390 px razmjerno manja), umanjena `k` puta i podignuta za `up` px. */
+const edgeVine = (w: number, h: number, a: Placed, no: number, k: number, up: number): Vine => ({ x0: a.fx ? w - 18 : 18, y0: Math.max(18, Math.min(h - 18, a.fy * h + a.dy - up)), dir: a.fx ? -1 : 1, vd: a.vd, sc: a.sc * Math.min(1, w / 390) * k, shape: CORNER, fill: false, low: a.vd < 0, dy: 0, dep: no === 2 ? 0.08 : 0.05, no, age: 0, young: 0, k: 1, on: true });
 
 /**
- * Loze uz rubove i u kutovima za zaslon w × h (na užem od 390 px razmjerno manje). Dy je pomak loze za skrolanje –
- * paralaksa koja polako sustiže sadržaj.
+ * Loza za mjesto `a` koja ne dotiče druge (`near`) ni ono iza čega ne smije proći (`busy`), ili null. Ona u donjem kutu smije
+ * biti samo manja, a kad bi morala biti sasvim sitna, nema je; ostale se prvo malo smanje, pa podignu, pa smanje koliko treba.
  */
-export function vinesFor(w: number, h: number, places: Placed[]): Vine[] {
-  const out: Vine[] = [];
-  places.forEach((a, i) => {
-    const low = a.vd < 0;
-    for (let k = 1; ; k *= 0.95) {
-      const v: Vine = { x0: a.fx ? w - 18 : 18, y0: Math.max(18, Math.min(h - 18, a.fy * h + a.dy)), dir: a.fx ? -1 : 1, vd: a.vd, sc: a.sc * Math.min(1, w / 390) * k, shape: CORNER, fill: false, low, dy: 0, dep: i === 2 ? 0.08 : 0.05, no: i, age: 0, young: 0, k: 1, on: true };
-      if (apart(v, out) || (!low && k < 0.5)) out.push(v);
-      else if (k >= (low ? 0.65 : 0.5)) continue;
-      return;
-    }
-  });
+export function vineAt(w: number, h: number, a: Placed, no: number, near: Vine[], busy: TextBox[]): Vine | null {
+  const tries = a.vd < 0 ? [[0.4 / a.sc, 0]] : [[0.75, 0.24], [0.5, 0.24], [0.28 / (a.sc * Math.min(1, w / 390)), 0.24]];
+  for (const [least, lift] of tries)
+    for (let up = 0; up <= lift; up += 0.04)
+      for (let k = 1; k >= least; k *= 0.95) {
+        const v = edgeVine(w, h, a, no, k, up * h);
+        if (clear(v, busy) && apart(v, near)) return v;
+      }
+  return null;
+}
+/** Loze za sva mjesta rasporeda, prvo stalne pa (kad je `corners`) donji kutovi; null = ondje sada nema mjesta. */
+export function vinesFor(w: number, h: number, places: Placed[], busy: TextBox[], corners: boolean): (Vine | null)[] {
+  const out: (Vine | null)[] = places.map(() => null);
+  for (const low of corners ? [false, true] : [false])
+    places.forEach((a, i) => {
+      if (a.vd < 0 === low) out[i] = vineAt(w, h, a, i, out.filter((v) => v !== null), busy);
+    });
   return out;
 }
 
@@ -243,7 +262,7 @@ export function vinesFor(w: number, h: number, places: Placed[]): Vine[] {
  * Dodatne grane za prazno mjesto od `top` do dna, naizmjence s lijeve i desne strane, odozdo prema gore: na niskom
  * prostoru dvije kratke, inače tri. Svaka ima mjesta oko sebe (i od loza uz rubove, `near`).
  */
-export function rowsFor(w: number, h: number, top: number, near: Vine[]): Vine[] {
+export function rowsFor(w: number, h: number, top: number, near: Vine[], busy: TextBox[]): Vine[] {
   const H = h - top;
   if (H < 44) return [];
   const W = w - 36;
@@ -253,8 +272,8 @@ export function rowsFor(w: number, h: number, top: number, near: Vine[]): Vine[]
   const add = (l: boolean, y: number, len: number, rise: number, sc: number) => {
     for (let i = 0; i < 16; i++) {
       const s = 1 - 0.035 * i;
-      const v: Vine = { x0: l ? 18 : w - 18, y0: y, dir: l ? 1 : -1, vd: -1, sc, shape: fillShape((len * s) / sc, (rise * s) / sc, amp / sc, Math.random), fill: true, low: false, dy: 0, dep: 0.05, no: 6 + out.length, age: 0, young: 0, k: 1, on: true };
-      if (!apart(v, [...near, ...out])) continue;
+      const v: Vine = { x0: l ? 18 : w - 18, y0: y, dir: l ? 1 : -1, vd: -1, sc, shape: fillShape((len * s) / sc, (rise * s) / sc, amp / sc, Math.random), fill: true, low: true, dy: 0, dep: 0.05, no: 6 + out.length, age: 0, young: 0, k: 1, on: true };
+      if (!clear(v, busy) || !apart(v, [...near, ...out])) continue;
       out.push(v);
       return;
     }
@@ -274,7 +293,7 @@ export function rowsFor(w: number, h: number, top: number, near: Vine[]): Vine[]
 /** Prazno mjesto ispod čaša (kad nema „Nastavi analizu”): `top` je gdje počinje (px), null = zauzeto. */
 export type Room = { current: { top: number } | null };
 
-export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[], scroll: () => number = () => 0, room: Room = { current: null }): Scene {
+export function etiketa(w: number, h: number, dpr: number, colour: { current: RGB }, texts: () => TextBox[], scroll: () => number = () => 0, room: Room = { current: null }, solids: (fresh?: boolean) => TextBox[] = () => []): Scene {
   const r = rnd(11);
   const [grain, gg] = layer(w, h, dpr);
   for (let k = 0; k < w * h * 0.08; k++) {
@@ -306,8 +325,11 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   shg.fillRect(0, 0, 160, 8);
 
   // loze: raspored odabran za ovo otvaranje aplikacije (dir: na koju stranu raste, vd: prema dolje ili prema gore; young je
-  // koliko je loza već načeta na početku)
-  const vines = vinesFor(w, h, arrangement());
+  // koliko je loza već načeta na početku); `spots` su loze po mjestima rasporeda (null = sada nema mjesta), `rows` dodatne
+  // grane koje popune prazno mjesto ispod čaša kad nema „Nastavi analizu”
+  let spots: (Vine | null)[] = [];
+  let rows: Vine[] = [];
+  let vines: Vine[] = [];
   // povjetarac: grane se povijaju u smjeru skrolanja; vjetar je opruga (malo se zanjiše pa smiri), a vrh
   // grane ga osjeti malo kasnije od dna – kao da val prolazi granom
   const BREEZE = 26;
@@ -397,35 +419,64 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     });
     leaves.push(...mine);
   };
-  let fills: Vine[] = [];
-  let roomTop = -1;
-  /** Dodatne grane u praznom mjestu (nove, od početka). */
-  const plant = (top: number) => {
-    leaves = leaves.filter((l) => !l.v.fill);
-    bunches = bunches.filter((b) => !b.v.fill);
-    fills = rowsFor(w, h, top, vines.filter((v) => !v.low));
-    fills.forEach(dress);
-    roomTop = top;
+  // Za što su loze složene: prazno mjesto pri dnu (null = ondje je „Nastavi analizu”) i ono iza čega ne smiju proći. Kad se to
+  // promijeni (obrisana analiza, veće čaše), loza koja više ne stane izblijedi, pa na slobodno mjesto naraste nova.
+  let top: number | null = null;
+  let busy: TextBox[] = [];
+  let open = false;
+  const all = () => [...spots, ...rows].filter((v) => v !== null);
+  const drop = (v: Vine) => {
+    leaves = leaves.filter((l) => l.v !== v);
+    bunches = bunches.filter((b) => b.v !== v);
+  };
+  const settle = (dt: number) => {
+    const free = room.current ? room.current.top : null;
+    const now = solids();
+    if (now !== busy || (free === null) !== (top === null) || Math.abs((free ?? 0) - (top ?? 0)) > 6) {
+      const same = free !== null && top !== null && Math.abs(free - top) <= 6;
+      busy = now;
+      for (const v of spots) if (v) v.on = clear(v, busy) && (free === null || !v.low);
+      for (const v of rows) v.on = same;
+      if (!same) top = free;
+      open = true;
+    }
+    for (const v of vines) {
+      // (ono što se vrati prije nego što je nestalo samo se opet upali)
+      v.k = Math.max(0, Math.min(1, v.k + (v.on ? dt : -dt) / 0.9));
+      v.age += dt;
+    }
+    if (!open || vines.some((v) => !v.on && v.k > 0)) return;
+    open = false;
+    vines.filter((v) => !v.on).forEach(drop);
+    rows = rows.filter((v) => v.on);
+    spots = spots.map((v) => (v && v.on ? v : null));
+    arrangement().forEach((a, i) => {
+      if (spots[i] || (a.vd < 0 && top !== null)) return;
+      const v = vineAt(w, h, a, i, all(), busy);
+      spots[i] = v;
+      if (v) dress(v);
+    });
+    if (top !== null && !rows.length) {
+      rows = rowsFor(w, h, top, all(), busy);
+      rows.forEach(dress);
+    }
+    vines = all();
   };
   /** Sve kreće ispočetka: gole grane, a jedna ili dvije (nasumično koje) već načete 15–40 % konačne veličine. */
   const begin = () => {
     leaves = [];
     bunches = [];
-    fills = [];
-    roomTop = -1;
-    if (room.current) plant(room.current.top);
-    for (const v of vines) {
-      v.on = !(v.low && fills.length);
-      v.k = v.on ? 1 : 0;
-      dress(v);
-    }
-    const all = [...vines.filter((v) => v.on), ...fills];
-    all.forEach((v) => {
-      v.age = 0;
-      v.young = 0;
-    });
-    for (let n = 1 + Math.floor(Math.random() * 2); n > 0 && all.length; n--) {
-      const v = all.splice(Math.floor(Math.random() * all.length), 1)[0];
+    open = false;
+    top = room.current ? room.current.top : null;
+    busy = solids(true);
+    rows = [];
+    spots = vinesFor(w, h, arrangement(), busy, top === null);
+    if (top !== null) rows = rowsFor(w, h, top, all(), busy);
+    vines = all();
+    vines.forEach(dress);
+    const rest = [...vines];
+    for (let n = 1 + Math.floor(Math.random() * 2); n > 0 && rest.length; n--) {
+      const v = rest.splice(Math.floor(Math.random() * rest.length), 1)[0];
       v.young = 0.15 + Math.random() * 0.25;
     }
   };
@@ -483,22 +534,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     restart: begin,
     draw(g, _w, _h, t, tilt, dt) {
       now = t;
-      // prazno mjesto ispod čaša: kad se oslobodi, izrastu dodatne grane; kad ga zauzme „Nastavi analizu”, izblijede
-      const free = room.current;
-      if (free && (!fills.length || Math.abs(free.top - roomTop) > 6) && fills.every((v) => v.k <= 0 || !v.on)) plant(free.top);
-      const filled = !!free && fills.length > 0 && Math.abs(free.top - roomTop) <= 6;
-      for (const v of fills) v.on = filled;
-      for (const v of vines) if (v.low) v.on = !filled && !(free && fills.length);
-      for (const v of [...vines, ...fills]) {
-        // (ono što se tek pojavi raste od početka; ono što nestaje izblijedi)
-        if (v.on && v.k <= 0) {
-          v.age = 0;
-          v.young = 0;
-          v.k = 1;
-        } else if (v.on) v.k = Math.min(1, v.k + dt / 0.9);
-        else v.k = Math.max(0, v.k - dt / 0.9);
-        v.age += dt;
-      }
+      settle(dt);
       // skrolanje: loza zaostaje za sadržajem (do ~50 px), a grane se povijaju u smjeru pomicanja
       const sc = scroll();
       let ds = sc - lastScroll;
@@ -524,7 +560,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
       hist.push({ t, v: wind });
       while (hist.length > 2 && t - hist[0].t > 1) hist.shift();
       const kS = 1 - Math.exp(-dt / 0.3);
-      const seenVines = [...vines, ...fills].filter((v) => v.k > 0);
+      const seenVines = vines.filter((v) => v.k > 0);
       for (const v of seenVines) v.dy += (Math.max(-50, Math.min(50, -sc * v.dep)) - v.dy) * kS;
       // boja podloge se pri promjeni (npr. otvaranje analize u boji vina) glatko pretopi
       const wantCol = colour.current;

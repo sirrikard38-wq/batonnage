@@ -64,6 +64,23 @@ function textProbe(host: HTMLElement) {
   };
   const base0 = () => host.clientHeight || 1;
   root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  // Ono iza čega loza ne smije proći (`data-smeta`: čaše s natpisima, naslov „Nastavi analizu” i započete analize; vrijednost je
+  // dio širine koji je stvarno zauzet, u sredini): mjesto u rasporedu, bez plutanja, klizanja i skrolanja. Popis je novi samo kad
+  // se nešto stvarno pomaknulo.
+  let held: TextBox[] = [];
+  const hold = () => {
+    const out = [...root.querySelectorAll<HTMLElement>('[data-smeta]')].filter((el) => el.offsetWidth > 0).map((el) => {
+      let l = 0;
+      let t = 0;
+      for (let p: HTMLElement | null = el; p && p !== root; p = p.offsetParent as HTMLElement | null) {
+        l += p.offsetLeft;
+        t += p.offsetTop;
+      }
+      const side = (el.offsetWidth * (1 - Number(el.dataset.smeta))) / 2;
+      return { l: l + side, t, r: l + el.offsetWidth - side, b: t + el.offsetHeight };
+    });
+    if (out.length !== held.length || out.some((b, i) => Math.abs(b.l - held[i].l) + Math.abs(b.t - held[i].t) + Math.abs(b.r - held[i].r) + Math.abs(b.b - held[i].b) > 3)) held = out;
+  };
   const range = document.createRange();
   const read = () => {
     const now = performance.now();
@@ -78,6 +95,7 @@ function textProbe(host: HTMLElement) {
     }
     at = now;
     dirty = false;
+    hold();
     measuredAt = scrolled;
     shiftedBy = 0;
     const base = host.getBoundingClientRect();
@@ -116,7 +134,11 @@ function textProbe(host: HTMLElement) {
     boxes = out;
     return boxes;
   };
-  return { read, scroll: () => scrolled, stop: () => root.removeEventListener('scroll', onScroll, { capture: true }) };
+  const solids = (fresh = false) => {
+    if (fresh) hold();
+    return held;
+  };
+  return { read, solids, scroll: () => scrolled, stop: () => root.removeEventListener('scroll', onScroll, { capture: true }) };
 }
 
 /** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
@@ -219,7 +241,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0), roomRef) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0), roomRef, (fresh) => (probe ? probe.solids(fresh) : [])) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
       // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
       // (korak 0 = priprema: scena se pokaže, a ništa se ne pokreće – npr. čaša nacrtana crtom čeka dolazak)
       if (still) paint(6000, 0, 6);
