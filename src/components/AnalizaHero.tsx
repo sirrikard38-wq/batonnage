@@ -157,6 +157,8 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
     const k = h / h0;
     g.setTransform(dpr * k, 0, 0, dpr * k, (dpr * (width - w0 * k)) / 2, 0);
     el.setAttribute('data-glass', scene.kind + '/' + scene.wine);
+    // (loza u pozadini ne prolazi ni iza čaša ni iza natpisa: vidi `solids` u LiveBackground.tsx)
+    el.setAttribute('data-smeta', scene.wide.toFixed(2));
     let drawn = 0;
     const paint = (now: number) => {
       const step = drawn ? Math.min(0.08, (now - drawn) / 1000) : 0.016;
@@ -193,7 +195,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
     } else run.current?.start();
   }, [paused, h]);
   const word = (s: string, strong: boolean) => (
-    <View {...({ dataSet: { glide: '1' } } as object)} style={{ height: LABEL, justifyContent: 'center' }}>
+    <View {...({ dataSet: { glide: '1', smeta: '1' } } as object)} style={{ height: LABEL, justifyContent: 'center' }}>
       <Text style={[body(700), { fontSize: 15, letterSpacing: 0.2, color: strong ? pal.selText : C.text2, textAlign: 'center' }, { whiteSpace: 'nowrap' } as object]}>{s}</Text>
     </View>
   );

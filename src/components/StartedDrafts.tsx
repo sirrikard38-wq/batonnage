@@ -15,7 +15,7 @@ import { ST } from '../studio';
 import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
-import { Floating, paintPuddle, Puddle, puddleOf } from './Puddle';
+import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
 import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
 
@@ -34,8 +34,8 @@ export function Bin({ size = 25, ink }: { size?: number; ink: string }) {
 
 // dvije u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px * var(--st-raz,1))' } : { width: '48%' }) as object;
-/** Rub teksta u lokvici (lijevo) i mjesto za kantu (desno). */
-const PAD = 16;
+/** Najmanji razmak teksta (lijevo) i kante (desno) do obrisa lokvice; mjesto za kantu. */
+const PAD = 5;
 const BIN = 42;
 
 // „Obrisano · Vrati” stoji na mjestu obrisane analize nasumično 8,5–10 s (računajući i gašenje na kraju); tek kad se
@@ -71,6 +71,9 @@ function fitName(name: string, room: number, fonts: number): { size: number; lin
   }
   return { ...best, size: Math.max(8.5, best.size) };
 }
+
+/** Loza u pozadini ne prolazi iza ovoga (vidi `solids` u LiveBackground.tsx); `own` su vlastite oznake dijela. */
+const holds = (own?: object) => ({ dataSet: { ...(own as { dataSet?: object } | undefined)?.dataSet, smeta: '1' } }) as object;
 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti); `ms` = koliko ukupno stoji. */
 type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; ms: number; leaving: boolean };
@@ -150,8 +153,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const restoreDraft = useApp((s) => s.restoreDraft);
   const plain = usePlain();
   const kk = useK();
-  // mjesto za naziv u lokvici: pola stranice (rubovi 20 + 20, razmak 8) bez lijevog ruba i kante
-  const nameW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2 / ST.vel - PAD - BIN - 1;
+  // širina lokvice: pola stranice (rubovi 20 + 20, razmak 8)
+  const cellW = (Math.min(useWindowDimensions().width, MAX_W) / ST.vel - 40 - 8 * ST.raz) / 2;
   const fonts = useFontsTick();
   // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8,5–10 s lokvica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
@@ -267,13 +270,19 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
       }}
       style={{ gap: 8 }}
     >
-      <View aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1 }, SOFT]}>
+      <View {...holds()} aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1, alignSelf: 'center' }, SOFT]}>
         <DraftsHeading text={t('continueReview')} replay={replay} hold={hold} blankOn={blankOn} />
       </View>
       <View ref={grid} onLayout={(e) => { const { y, height } = e.nativeEvent.layout; onFirstRow?.(height > 0 ? Math.round(y + Math.min(height, cellH)) : 0); }} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
+          // tekst počinje ondje gdje ga oblik te lokvice propušta (dva retka sežu 15 px od sredine) i ide do kante
+          const shape = puddleOf(key);
+          const left = Math.ceil(cellW * puddleInset(shape, (15 * kk + 0.5) / cellH)) + PAD;
+          const nameW = cellW - left - BIN - 1;
+          // (kanta seže 10 px od sredine, a slika joj je s desne strane 4 px šira od crteža)
+          const right = Math.ceil(cellW * puddleInset(shape, 10 / cellH, 'right')) + PAD - 3;
           // (sorta i vinarija; kad oboje ne stane ni sitnije, samo sorta – ništa se ne reže)
           const subSize = (s: string) => lineFitSize(s, 11.5, nameW, fonts, { min: 7.5 });
           const subs = [[w?.sort, w?.producer].filter(Boolean).join(' · '), w?.sort || '', (w?.sort || '').split(',')[0]].filter(Boolean);
@@ -289,22 +298,22 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                 if (node) cells.current.set(key, node);
                 else cells.current.delete(key);
               }}
-              {...boxed(plain)}
+              {...holds(boxed(plain))}
               // gašenje je sporo; povratak („Vrati” usred gašenja) je brz
               style={[HALF, { opacity: g?.leaving ? 0 : 1 }, g?.leaving ? DIM : SOFT]}
             >
               <Floating>
                 <View style={[StyleSheet.absoluteFill, { opacity: g ? 0.5 : 1 }, SOFT]}>
-                  <Puddle k={puddleOf(key)} colour={colour} plain={plain} />
+                  <Puddle k={shape} colour={colour} plain={plain} />
                 </View>
                 {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
                 <View {...(g ? null : mark('zapoceto'))} pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
-                  <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: PAD, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                  <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: left, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                     <H center size={nm.size} numberOfLines={nm.lines.length}>{nm.lines.join('\n')}</H>
                     {/* (naziv u dva retka zauzme i mjesto retka ispod) */}
                     {sub && nm.lines.length === 1 ? <T center size={subSize(sub)} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
                   </TapRow>
-                  <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'center', justifyContent: 'center', paddingRight: 5, opacity: pressed ? 0.55 : 1 })}>
+                  <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'flex-end', justifyContent: 'center', paddingRight: right, opacity: pressed ? 0.55 : 1 })}>
                     <Bin ink={C.text2} />
                   </Pressable>
                 </View>

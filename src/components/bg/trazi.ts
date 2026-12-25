@@ -516,7 +516,7 @@ function buttonGlass() {
  * lagano njihanje (tiho: sloj i suze nastaju tek kad se vino stvarno zanjiše); vino je 3D kao u Traži.
  * `hh` je visina jedne čaše, `gap` dodatna visina karte.
  */
-export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string } {
+export function glassCardScene(w: number, hh: number, gap: number): Scene & { kind: GlassKind; wine: string; /** koliki dio širine zauzmu čaše */ wide: number } {
   const pick = buttonGlass();
   const h = hh * 2 + gap;
   const low = bigGlass(w, hh, pick.kind, LEVEL[pick.kind]);
@@ -571,6 +571,7 @@ export function glassCardScene(w: number, hh: number, gap: number): Scene & { ki
   return {
     kind: pick.kind,
     wine: pick.style.id,
+    wide: (2 * sh.mw * low.S) / w,
     draw(g, _w, _h, t, _tilt, dt) {
       g.clearRect(0, 0, w, h);
       // vino u svakoj čaši: prati nagib i pokret mobitela, uvijek uz dno svoje čaše; uz to stalno lagano

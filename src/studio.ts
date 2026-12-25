@@ -13,8 +13,9 @@ export const ST = {
   n: 0,
   /** ispuna je veća od pola (slova na njoj trebaju svjetliju inačicu boje) */
   puna: false,
-  /** veličina elemenata */
-  vel: 1
+  /** veličina elemenata i razmak */
+  vel: 1,
+  raz: 1
 };
 export const jeVar = (c: unknown): boolean => typeof c === 'string' && c.startsWith('var(');
 /** Miješanje boja u CSS-u (ime --st-0 ne postoji, pa uvijek vrijedi drugi dio; „var(” propušta React Native Web). */
