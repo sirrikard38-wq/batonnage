@@ -203,6 +203,13 @@ const T = {
     ok('spremljeno je sve, i svih 61 fotografija', m === 'U kopiji: vina 2, analize 60, započete 2, fotografije 61, predlošci 1.', m);
     const sh = await p.evaluate(() => window.__shares[2]);
     ok('izborniku ide samo datoteka (bez teksta koji bi se spremio posebno)', sh.keys === 'files' && sh.type === 'application/json' && sh.size > 9e6, JSON.stringify(sh));
+    // mobitel ni iz novog dodira ne dopusti izbornik: datoteka se preuzme
+    await p.evaluate(() => { window.__how = ['NotAllowedError', 'NotAllowedError']; });
+    await tap(saveBtn(p));
+    await note(p);
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }).catch(() => null), tap(saveBtn(p))]);
+    m = await note(p);
+    ok('izbornik nije dopušten: datoteka se preuzme', !!dl && /^U kopiji: /.test(m), m);
     // raspored na najmanjem zaslonu s najvećim slovima; poruka se otvara glatko
     const fit = await p.evaluate(() => {
       const out = [];

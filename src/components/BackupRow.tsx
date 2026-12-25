@@ -11,8 +11,11 @@ import { Chip, H, Hint, Row } from './ui';
 /** Obavijest da se radi tek ako potraje. */
 const SLOW = 400;
 
-/** Predaj datoteku mobitelu ili računalu: `kasno` = mobitel traži novi dodir (kopija se dugo slagala), `ne` = korisnik je odustao. */
-async function handOver(file: File): Promise<'da' | 'ne' | 'kasno'> {
+/**
+ * Predaj datoteku mobitelu ili računalu: `kasno` = mobitel traži novi dodir (kopija se dugo slagala), `ne` = korisnik je
+ * odustao. Ako izbornik ne dopusti ni iz novog dodira (`again`), datoteka se preuzme.
+ */
+async function handOver(file: File, again: boolean): Promise<'da' | 'ne' | 'kasno'> {
   if (window.matchMedia?.('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -20,7 +23,7 @@ async function handOver(file: File): Promise<'da' | 'ne' | 'kasno'> {
     } catch (e) {
       const name = e instanceof Error || e instanceof DOMException ? e.name : '';
       if (name === 'AbortError') return 'ne';
-      if (name === 'NotAllowedError') return 'kasno';
+      if (name === 'NotAllowedError' && !again) return 'kasno';
     }
   }
   const a = document.createElement('a');
@@ -71,12 +74,13 @@ export function BackupRow() {
   };
   const save = () =>
     once(async () => {
+      const again = !!ready.current;
       if (!ready.current) {
         const { file, count } = await makeBackup();
         ready.current = { file, done: [list(count) ? t('backupSaved', { v: list(count) }) : t('backupOnly'), count.lost ? t('backupMissing', { n: count.lost }) : ''].filter(Boolean).join(' ') };
       }
       const { file, done } = ready.current;
-      const how = await handOver(file);
+      const how = await handOver(file, again);
       if (how === 'kasno') return t('backupReady');
       ready.current = null;
       return how === 'da' ? done : '';
