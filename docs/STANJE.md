@@ -89,6 +89,12 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   `predlosci` (`izgled-N`: `{ime, v, at, opis}`) – od njih se nastavlja dorada. Izvor na grani `primjer-studio` (nikad je ne spajati u
   `main`), sastavlja se s `primjeri/studio/slozi.mjs`. Potezi po traci s klizačem ne smiju doći do aplikacije (`prije.js`;
   provjera `odvojeno.js`): aplikacija sluša prst na cijelom prozoru, pa je povlačenje klizača listalo kartice.
+  **Popravak 25. 12.** (vlasnik: „daj mi popravi onaj slajder”): klizač je ležao u najdonjih ~25 px, gdje iPhone vodoravan potez uzima za
+  prebacivanje aplikacija → podignut, taj pojas je prazan; palac je kasnio do 23 px (zaostali CSS prijelaz) → sada je točno pod
+  prstom, a povlači se događajima dodira koje preglednik ne može preuzeti; kod fontova se staza skraćivala pod prstom → stalna
+  širina vrijednosti; „Zaobljenost” i „Nepravilnost” na prvom zaslonu nisu mijenjale ništa → mijenjaju i započete analize, a kad
+  odabrana stvar na tom zaslonu nema što promijeniti, traka to kaže; izgled spremljen samo na uređaju ima „Kopiraj”. (Te dvije
+  zadnje stvari su dodatak, vlasnik ih nije tražio.) Provjere dodirom u okviru kao u aplikaciji Claude: `primjeri/studio/okvir/`.
 - **Slova s č, ć, š, đ, ž u Google Fontsu:** provjereno 40-ak; bez č/ć/đ su Fredoka, Lilita One, Philosopher, Almendra, Chango, Bowlby
   One, Sniglet, El Messiri, Laila, Overlock, Kotta One, Elsie, Gaegu, Italiana, Cabin Sketch, Londrina Solid, Tangerine, Rancho, Cookie.
 
@@ -203,6 +209,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | `f5a5f97`, `b6369b5` … `5832e4c` | **Savjeti i vodič** (vlasnik vidio u prototipu i odobrio 25. 12.: „super izgledaju savjeti, odlicno, moze u aplikaciju”; kako rade: „Savjeti i vodič” u odjeljku 3): prvi put na zaslonu jedan kratak savjet, nakon nasumičnih 20–40 s bez dodira nešto zasvijetli; 29 savjeta, 28 koraka vodiča, kategorija „Vodič” u Akademiji, „Savjeti” Da / Ne u postavkama. Provjere `savjeti.js`, `vodic.js` |
 | `66325f9` | **Loza na Analizi: na dnu najviše tri grane, i nijedna ne dira drugu** (vlasnik 25. 12.: „na dnu malo previse grana koje se preklapaju”; bile su četiri). `vinesFor` / `rowsFor` / `between` u `bg/etiketa.ts`: grana koja bi došla na manje od 12 px od druge je manja ili kraća, a ako ni tako nema mjesta, nema je. Isto vrijedi i za dvije donje uz „Nastavi analizu” i za uske zaslone. Provjera `grane.js` |
 | 25. 12. | **Loza na Analizi ne prolazi ni iza čega:** ni iza čaša i natpisa „Skeniraj” / „Nova analiza”, ni iza naslova „Nastavi analizu”, ni iza započetih analiza (dotad su kutne grane prolazile iza lokvica, a srednje iza čaša). Dijelovi zaslona to jave oznakom `data-smeta` (vrijednost = dio širine koji je zauzet), `solids` u `LiveBackground.tsx` ih mjeri u rasporedu, a `vineAt` u `bg/etiketa.ts` traži mjesto: loza je manja ili više, a u donjem kutu je nema ako bi bila sasvim sitna. Kad se raspored promijeni, stara izblijedi pa nova naraste (`settle`). **Tekst i kanta u lokvici** stoje prema njezinu obliku (`puddleInset`), pa ne dodiruju obris ni na širokom zaslonu. Provjere `grane.js`, `lokvice.js` |
+| 25. 12. | **Stranica vina: susjedni postoci ispod grozdova više se ne dodiruju** (najuži zaslon i najveća slova; na 320 px događalo se i sa zadanim slovima): razmak se računa po stvarnoj širini broja, najmanje 5 px (`Vine.tsx`, provjera `postoci.js`) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -438,6 +445,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Tema (nakon izmjene boja, `useFills`, novih gumba ili okvira):** `node scripts/provjere/puna-tema.js <port> <mapa> [vrsta] [nijansa]` (svaki element pun i čitljiv na svim zaslonima, ~65 s) i `nijanse.js <port> [mapa]` (izbor u dvije razine bez skoka, ~50 s).
 - **Sigurnosna kopija (nakon izmjene `store/backup.ts`, `BackupRow.tsx`, `Swap.tsx`, `store/clean.ts` ili polja u `partialize`):** `node scripts/provjere/kopija.js <port> <mapa> <1|2|3>` (1 = na prazan mobitel, 2 = na mobitel u uporabi i loše datoteke, 3 = izbornik mobitela i raspored; ~30 s svaki).
 - **Loza na Analizi (nakon izmjene `bg/etiketa.ts`):** `node --no-warnings scripts/provjere/grane.js [koliko]` – bez preglednika, ~10 s: tisuće nasumičnih rasporeda na osam zaslona, najmanji razmak među granama, do čaša, naslova i analiza, i koliko ih je na dnu. Mjesta dijelova zaslona u njoj su izmjerena; kad se raspored Analize promijeni, izmjeriti ih iznova.
+- **Postoci na lozi (nakon izmjene `Vine.tsx`):** `postoci.js <port> [koliko raspodjela = 4] [širina]` – nasumične analize, dodiruju li se brojevi ili diraju
+  susjedni grozd (~60 s; samo jedna širina ~20 s).
 - **Lokvice (nakon izmjene `Puddle.tsx` ili `StartedDrafts.tsx`):** `lokvice.js <port> [širina] [slova %]` – dira li tekst ili kanta obris (~20 s; provjeriti 320, 390 i 430 s 0, 10 i 35 %).
 - **Povratak iz otvorene analize (nakon izmjene `LiveBackground`, `edgeBack.ts`, `(tabs)/index.tsx`):** `node scripts/provjere/povratak.js <port> [mapa]` – pozadina mora prijeći glatko, bez jednog velikog koraka.
 - **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]` i `obrisano.js <port>` – trajanje, odbrojavanje, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.

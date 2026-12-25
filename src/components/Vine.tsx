@@ -2,6 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { SText } from './Txt';
+import { useK } from '../textScale';
 import { body, mix } from '../theme';
 import { T, textWidth, useFontsTick } from './ui';
 
@@ -479,6 +480,7 @@ export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, tot
   const shownIdx = hover ?? label;
   const shownSlot = label !== null ? slots[label] : null;
   const fonts = useFontsTick();
+  const kk = useK();
   const cap = useMemo(() => {
     if (!shownSlot) return null;
     const stat = ` · ${shownSlot.n}\u00A0${unit(shownSlot.n)}${total ? ` · ${Math.round((shownSlot.n / total) * 100)}\u00A0%` : ''}`;
@@ -621,6 +623,22 @@ export const Vine = memo(function Vine({ slots, colour, sel, selText, muted, tot
     // postotak visi odmah ispod svog grozda (raste s njim): na prvi pogled se vidi čiji je
     return { x, y, sz, L, bx: gx, by: gy, cx: gx - Math.sin(th) * c, cy: gy + Math.cos(th) * c, px: gx - Math.sin(th) * BUNCH_LOW * sz, py: gy + BUNCH_LOW * sz + PCT_GAP, lit: s.on || shownIdx === i };
   });
+  // Postoci susjeda na istoj visini: kad bi se slova dotaknula (uzak zaslon, velika slova), razmaknu se taman toliko
+  // da ostane 5 px, oba jednako. Inače je svaki točno ispod svog grozda.
+  const wide = slots.map((s) => (s.n > 0 ? textWidth(s.pct + ' %', 10, 700, fonts) : 0));
+  for (let k = 0; k < 4; k++) {
+    for (let i = 1; i < n; i++) {
+      if (!wide[i - 1] || !wide[i]) continue;
+      const a = bunches[i - 1];
+      const b = bunches[i];
+      const level = Math.max(0, Math.min(1, (8 * kk + 4 - Math.abs(a.py - b.py)) / 4));
+      const lack = ((wide[i - 1] + wide[i]) / 2 + 5 - (b.px - a.px)) * level;
+      if (lack > 0) {
+        a.px -= lack / 2;
+        b.px += lack / 2;
+      }
+    }
+  }
   // područja dodira: granica između susjeda je na sredini razmaka između njihovih grozdova (pune veličine, s
   // pomakom i nagibom), pa svako pokriva cijeli svoj grozd, a ne preklapaju se. Ciljna veličina (ne trenutna) –
   // područja stoje mirno dok grozdovi rastu.
