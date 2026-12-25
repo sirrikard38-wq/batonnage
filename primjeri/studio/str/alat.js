@@ -163,7 +163,7 @@
     zaob: oblici, nepr: oblici,
     obr: function () { oznaci('data-obr', Math.abs(P.obr - 1) > 0.03); stavi('--st-obr', P.obr.toFixed(2)); },
     sjaj: function () { stavi('--st-sj', (P.sjaj / 100).toFixed(2)); stavi('--st-sjr', (0.4 + 0.006 * P.sjaj).toFixed(2)); },
-    raz: function () { stavi('--st-raz', (P.raz / 100).toFixed(2)); mjeri(); },
+    raz: function () { B.ST.raz = P.raz / 100; stavi('--st-raz', (P.raz / 100).toFixed(2)); mjeri(); },
     plut: function () { plutanje.kreni(); }, brz: function () {}
   };
   function oblici() {
@@ -172,12 +172,21 @@
     stavi('--st-z1', z1.toFixed(3)); stavi('--st-z2', z2.toFixed(2) + 'px'); stavi('--st-n', n.toFixed(3));
     oznaci('data-obl', n > 0.004 || Math.abs(P.zaob - 60) > 0.3);
     B.javiPromjenu();
+    mjeri(); // tekst u započetim analizama stoji prema njihovu obliku
   }
 
   // ——— glatko prema zadanom ———
   var vrti = 0, prije = 0, sporo = 0;
+  // Palac mora pratiti prst i kad mobitel jednu promjenu aplikacije slaže dulje od dviju sličica: tada aplikacija između
+  // dviju promjena predahne koliko joj je trebalo, a palac se crta u svakoj sličici.
+  var zadnjaSl = 0, mijenjao = false, odmor = 0;
   function korak(t) {
-    var dt = prije ? Math.min(0.05, (t - prije) / 1000) : 0.016;
+    var sl = zadnjaSl ? t - zadnjaSl : 0;
+    zadnjaSl = t;
+    if (mijenjao && sl > 38) odmor = t + Math.min(160, sl);
+    mijenjao = false;
+    if (drzi && t < odmor) { nacrtajKlizac(); vrti = requestAnimationFrame(korak); return; }
+    var dt = prije ? Math.min(0.12, (t - prije) / 1000) : 0.016;
     prije = t;
     var tau = t < sporo ? 0.17 : 0.045;
     var k = MIRNO ? 1 : 1 - Math.exp(-dt / tau);
@@ -199,12 +208,13 @@
     }
     var bilo = [];
     radi.forEach(function (id) { var f = PRIMJENA[id]; if (bilo.indexOf(f) < 0) { bilo.push(f); f(); } });
+    mijenjao = radi.length > 0;
     if (tinta !== tintaCilj) jos = true;
     nacrtajKlizac();
     if (jos) vrti = requestAnimationFrame(korak);
-    else { vrti = 0; prije = 0; plutanje.pregled(120); zapamti(); }
+    else { vrti = 0; prije = 0; zadnjaSl = 0; plutanje.pregled(120); zapamti(); }
   }
-  function kreni() { if (!vrti) { prije = 0; vrti = requestAnimationFrame(korak); } }
+  function kreni() { if (!vrti) { prije = 0; zadnjaSl = 0; vrti = requestAnimationFrame(korak); } }
   function postavi(novo, polako) {
     if (polako) sporo = performance.now() + 900;
     for (var id in novo) if (PO[id] && typeof novo[id] === 'number' && isFinite(novo[id])) V[id] = Math.max(PO[id].min, Math.min(PO[id].max, novo[id]));

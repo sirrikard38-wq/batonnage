@@ -1,6 +1,6 @@
 // Prije aplikacije: ona „vidi” zaslon bez donje trake, pa se sve u njoj samo posloži iznad klizača.
 (function () {
-  var T = (window.__traka = { h: 96 });
+  var T = (window.__traka = { h: 124, puna: 124, mala: 48 });
   var vv = window.visualViewport;
   if (vv && window.VisualViewport) {
     var d = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
@@ -11,7 +11,7 @@
   // Ono što se radi na traci (povlačenje, dodir, kotačić, tipke) aplikacija ne vidi. Ona poteze prsta sluša na cijelom
   // prozoru, pa bi inače povlačenje klizača ujedno listalo kartice.
   var RADNJE = /^(touch|pointer|mouse|wheel|click|dblclick|contextmenu|key|drag)/;
-  var naTraci = function (e) { var c = e.target; return !!(c && c.closest && c.closest('#st')); };
+  var naTraci = function (e) { var c = e.target; if (c && c.nodeType === 3) c = c.parentNode; return !!(c && c.closest && c.closest('#st')); };
   var omoti = new WeakMap();
   [window, document].forEach(function (gdje) {
     var dodaj = gdje.addEventListener, makni = gdje.removeEventListener;

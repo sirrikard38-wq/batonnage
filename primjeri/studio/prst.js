@@ -50,10 +50,10 @@ const lazna = (kasni) => { // lažna baza artefakta (kasni = koliko ms do odgovo
   await p.evaluate(() => { window.__h = []; const f = () => { { const a = document.getElementById('root').getBoundingClientRect().height; window.__h.push(a); window.__raz = Math.max(window.__raz || 0, Math.abs(a - document.getElementById('st').getBoundingClientRect().top)); } window.__r = requestAnimationFrame(f); }; f(); });
   await p.getByRole('button', { name: 'Sakrij klizač' }).tap(); await wait(1700);
   let hs = await p.evaluate(() => { const h = window.__h; window.__h = []; return h; });
-  ok('skupljanje glatko', hs[hs.length - 1] === 628 && Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))) < 14, `${hs[0]} → ${hs[hs.length - 1]}, najveći korak ${Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))).toFixed(1)} px`);
+  ok('skupljanje glatko', hs[hs.length - 1] === 616 && Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))) < 14, `${hs[0]} → ${hs[hs.length - 1]}, najveći korak ${Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))).toFixed(1)} px`);
   await p.screenshot({ path: 'prst3.png' });
   await p.getByRole('button', { name: 'Namjesti izgled' }).tap(); await wait(1700);
-  hs = await p.evaluate(() => window.__h); ok('otvaranje glatko', hs[hs.length - 1] === 568 && Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))) < 14, `najveći korak ${Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))).toFixed(1)} px, sličica ${hs.length}`);
+  hs = await p.evaluate(() => window.__h); ok('otvaranje glatko', hs[hs.length - 1] === 540 && Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))) < 14, `najveći korak ${Math.max(...hs.slice(1).map((x, i) => Math.abs(x - hs[i]))).toFixed(1)} px, sličica ${hs.length}`);
   ok('traka i aplikacija bez razmaka', await p.evaluate(() => window.__raz) < 1.1, String(await p.evaluate(() => window.__raz.toFixed(2))));
   await ime('Boja'); (await vuci(0.3, 0.5))(); await wait(700); const pr = await V();
   await p.reload(); await wait(7000); const nk = await V();

@@ -1,0 +1,5 @@
+const { chromium } = require('playwright'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 1100 }, hasTouch: true, isMobile: true })).newPage();
+  await p.goto('http://localhost:8795/'); await wait(8000); await p.evaluate(() => { const A = window.__bat.useApp; ['demo-plavac', 'demo-teran', 'demo-rose', 'demo-muskat'].forEach((id) => { A.getState().startReview(id, null, false); A.getState().setDraft({ values: { a: 1 }, level: 2 }); }); A.setState({ reviewOpen: false }); }); await wait(2500);
+  const sl = []; for (const v of [{ zaob: 0 }, { zaob: 100 }, { zaob: 60, nepr: 100 }, { zaob: 0, nepr: 100 }, { zaob: 100, nepr: 100 }]) { await p.evaluate((v) => window.__studio.postavi(v), v); await wait(900); const f = `okvir/obl-${sl.length}.png`; await p.screenshot({ path: f, clip: { x: 0, y: 640, width: 390, height: 336 } }); sl.push(f); }
+  await b.close(); })();

@@ -80,6 +80,7 @@
       kliz.setAttribute('aria-label', o.ime);
       kliz.setAttribute('aria-valuemin', o.min);
       kliz.setAttribute('aria-valuemax', o.max);
+      vrij.classList.toggle('ime', !!KORAK[id]);
       zad.style.left = ((o.zad - o.min) / (o.max - o.min)) * 100 + '%';
       prelaz = odmah ? 1 : 0;
       prelazOd = polozaj;
@@ -101,15 +102,29 @@
     var put = B.put || '';
     var vino = /\/(vino|analiza)\//.test(put) || (put === '/' && B.useApp.getState().reviewOpen);
     if (vino && /^(boja|jac|svj|bslova)$/.test(odabrano)) kazi('Ovdje vrijedi boja vina, a ova boja na ostalim stranicama.');
+    else if (!vidiSe(odabrano)) kazi(odabrano === 'sjaj' ? 'Sjaje samo odabrani gumbi, npr. u Postavkama.' : 'Na ovom se zaslonu ne vidi. Pogledaj Traži ili Moj podrum.');
+  }
+  // ima li na zaslonu išta što odabrana stvar mijenja (inače bi klizač izgledao pokvareno)
+  var MIJENJA = { zaob: '[data-f],[data-wave]', nepr: '[data-f],[data-wave]', obr: '[data-f],[data-o]', isp: '[data-f],[data-wave]', vel: '[data-f],[data-z]', sjaj: '[data-f],[role=button],[role=radio]' };
+  function vidiSe(id) {
+    if (!MIJENJA[id]) return true;
+    var kor = document.getElementById('root'), k = kor.getBoundingClientRect(), svi = kor.querySelectorAll(MIJENJA[id]);
+    for (var i = 0; i < svi.length; i++) {
+      var r = svi[i].getBoundingClientRect();
+      if (r.width < 6 || r.right < k.left + 8 || r.left > k.right - 8 || r.bottom < k.top + 8 || r.top > k.bottom - 8) continue;
+      if (svi[i].checkVisibility && !svi[i].checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (id !== 'sjaj' || getComputedStyle(svi[i]).boxShadow !== 'none') return true;
+    }
+    return false;
   }
   // palac prati vrijednost; kad se odabere druga stvar, glatko sklizne na njezino mjesto
   var polozaj = 0, prelaz = 1, prelazOd = 0, prelazId = 0, natpis = '', zadDugi = '';
-  function pokreniPrelaz() {
+  function pokreniPrelaz(trajanje) {
     cancelAnimationFrame(prelazId);
     var t0 = 0;
     (function ide(t) {
       if (t && !t0) t0 = t;
-      prelaz = MIRNO ? 1 : t ? Math.min(1, (t - t0) / 260) : 0;
+      prelaz = MIRNO ? 1 : t ? Math.min(1, (t - t0) / (trajanje || 260)) : 0;
       nacrtajKlizac();
       if (prelaz < 1) prelazId = requestAnimationFrame(ide);
     })(0);
@@ -117,8 +132,7 @@
   function nacrtajKlizac() {
     if (!kliz || odabrano === 'izgledi') return;
     var o = PO[odabrano];
-    var v = drzi ? V[odabrano] : P[odabrano];
-    var u = (v - o.min) / (o.max - o.min);
+    var u = drzi && sirovo !== null ? sirovo : (P[odabrano] - o.min) / (o.max - o.min); // dok se drži, palac je točno pod prstom
     if (prelaz < 1) { var e = 1 - Math.pow(1 - prelaz, 3); u = prelazOd + (u - prelazOd) * e; }
     polozaj = u;
     var w = kliz.clientWidth;
@@ -140,34 +154,69 @@
     if (d !== zadDugi) { zadDugi = d; if (d) dugi.style.background = d; dugi.style.opacity = d ? 1 : 0; }
   }
   // povlačenje: bilo gdje na stazi; uz zadanu vrijednost klizač malo „zapne”
-  var drzi = false;
+  var drzi = false, sirovo = null;
   function povlacenje() {
-    var pomak = 0;
+    // koliko je prst bio od sredine palca kad ga je uhvatio: kroz prvih 60 px povlačenja palac dođe točno pod prst
+    var pomak = 0, odakle = 0, proslo = 0;
     var vrijednost = function (x) {
       var r = kliz.getBoundingClientRect(), o = PO[odabrano];
-      var u = Math.max(0, Math.min(1, (x - pomak - r.left) / r.width));
-      var v = o.min + u * (o.max - o.min);
+      proslo = Math.max(proslo, Math.abs(x - odakle));
+      sirovo = Math.max(0, Math.min(1, (x - pomak * Math.max(0, 1 - proslo / 60) - r.left) / r.width));
+      var v = o.min + sirovo * (o.max - o.min);
       if (!KORAK[odabrano] && Math.abs(v - o.zad) < (o.max - o.min) * 0.013) v = o.zad;
       return Math.round(v / o.kor) * o.kor;
     };
     var stavi1 = function (x) { var n = {}; n[odabrano] = vrijednost(x); if (n[odabrano] !== V[odabrano]) { oznaciIzgled(null); postavi(n); } nacrtajKlizac(); };
-    kliz.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
+    var uhvati = function (x) {
       drzi = true;
-      prelaz = 1;
       kliz.classList.add('drzi');
-      try { kliz.setPointerCapture(e.pointerId); } catch (x) { /* bez hvatanja */ }
-      // dodir na palac ga ne pomakne; dodir drugdje ga dovede pod prst
+      // dodir na palac ga ne pomakne; dodir drugdje ga glatko dovede pod prst
       var r = kliz.getBoundingClientRect();
-      var od = e.clientX - r.left - polozaj * r.width;
-      pomak = Math.abs(od) < 22 ? od : 0;
-      stavi1(e.clientX);
+      var od = x - r.left - polozaj * r.width;
+      var naPalcu = Math.abs(od) < 16;
+      pomak = naPalcu ? od : 0;
+      odakle = x;
+      proslo = 0;
+      prelazOd = polozaj;
+      cancelAnimationFrame(prelazId);
+      prelaz = naPalcu ? 1 : 0;
+      stavi1(x);
+      if (!naPalcu) pokreniPrelaz(140);
+      napomena();
+    };
+    var pusti = function () { drzi = false; sirovo = null; kliz.classList.remove('drzi'); prelazOd = polozaj; pokreniPrelaz(180); kreni(); };
+    // Prst: događaji dodira, a ne pokazivača. Tako preglednik i aplikacija oko primjera ne mogu preuzeti potez (listanje
+    // stranice, povlačenje prozora, „natrag” s ruba) i klizač ne ispadne iz ruke dok se prst ne digne.
+    var IMA_DODIR = 'ontouchstart' in window, dodir = null;
+    var moj = function (e) { for (var i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === dodir) return e.changedTouches[i]; return null; };
+    kliz.addEventListener('touchstart', function (e) {
+      if (e.cancelable) e.preventDefault();
+      if (dodir !== null && [].some.call(e.touches, function (t) { return t.identifier === dodir; })) return; // drugi prst ne smeta
+      dodir = e.changedTouches[0].identifier;
+      uhvati(e.changedTouches[0].clientX);
+    }, { passive: false });
+    kliz.addEventListener('touchmove', function (e) {
+      if (e.cancelable) e.preventDefault();
+      var t = moj(e);
+      if (t) stavi1(t.clientX);
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (d) { kliz.addEventListener(d, function (e) { if (!moj(e)) return; dodir = null; pusti(); }); });
+    // miš i olovka
+    kliz.addEventListener('pointerdown', function (e) {
+      if (e.button || (IMA_DODIR && e.pointerType === 'touch')) return;
+      try { kliz.setPointerCapture(e.pointerId); } catch (x) { /* bez hvatanja */ }
+      uhvati(e.clientX);
       e.preventDefault();
       kliz.focus({ preventScroll: true });
-      napomena();
     });
-    kliz.addEventListener('pointermove', function (e) { if (drzi) stavi1(e.clientX); });
-    ['pointerup', 'pointercancel'].forEach(function (d) { kliz.addEventListener(d, function () { drzi = false; kliz.classList.remove('drzi'); kreni(); }); });
+    kliz.addEventListener('pointermove', function (e) { if (drzi && dodir === null) stavi1(e.clientX); });
+    ['pointerup', 'pointercancel'].forEach(function (d) { kliz.addEventListener(d, function () { if (drzi && dodir === null) pusti(); }); });
+    // što se radi na traci ne ide dalje; povlačenje po njoj ne pomiče ni stranicu oko primjera (nazivi i izgledi se listaju)
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'click', 'wheel'].forEach(function (d) { traka.addEventListener(d, function (e) { e.stopPropagation(); }); });
+    traka.addEventListener('touchmove', function (e) { if (e.cancelable && !e.target.closest('.st-imena,.st-izgledi')) e.preventDefault(); }, { passive: false });
+    // okvir oko klizača samo kad se radi tipkovnicom
+    K.addEventListener('keydown', function () { traka.classList.add('tipke'); }, true);
+    traka.addEventListener('pointerdown', function () { traka.classList.remove('tipke'); }, true);
     kliz.addEventListener('keydown', function (e) {
       var o = PO[odabrano], s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key], n = {};
       if (e.key === 'Home') n[odabrano] = o.min; else if (e.key === 'End') n[odabrano] = o.max; else if (s) n[odabrano] = V[odabrano] + s * o.kor; else return;
@@ -182,10 +231,11 @@
   function visina(malo) {
     traka.classList.add('vodi');
     traka.classList.toggle('malo', malo);
+    javi.classList.remove('tu');
     imena.inert = malo;
     traka.querySelector('.st-red').inert = malo;
     cancelAnimationFrame(vis);
-    var od = T.h, doK = malo ? 36 : 96, pros = 0, zadnje = 0;
+    var od = T.h, doK = malo ? T.mala : T.puna, pros = 0, zadnje = 0;
     (function ide(t) {
       // (sličica koja kasni ne preskače put)
       if (t && zadnje) pros += Math.min(34, t - zadnje);
@@ -238,6 +288,14 @@
       var v = p.v || {};
       var o = g(aktivan === p.id ? 'on' : '', p.ime, function () { oznaciIzgled(p.id); postavi(Object.assign({}, ZADANO, v), true); }, hsl(+v.boja || 0, +v.jac || 0, +v.svj || 50));
       if (aktivan === p.id) {
+        // (kad spremljeno ostane samo u ovom pregledniku, izgled se može poslati kao tekst)
+        if (stanje === 'lokalno') {
+          var kop = h('button', 'st-kanta', 'Kopiraj');
+          kop.type = 'button';
+          kop.setAttribute('aria-label', 'Kopiraj ' + p.ime);
+          kop.addEventListener('click', function () { kopiraj(p); });
+          o.appendChild(kop);
+        }
         var k = h('button', 'st-kanta');
         k.type = 'button';
         k.setAttribute('aria-label', 'Obriši ' + p.ime);

@@ -11,11 +11,12 @@
     LISTA = lok.slice();
     crtajIzglede();
     var gotovo = false;
-    setTimeout(function () { if (!gotovo && stanje === 'ucitava') stanje = 'lokalno'; }, 90000);
-    if (!(window.claude && window.claude.use)) { stanje = 'lokalno'; return; }
+    var samoOvdje = function () { if (baz) return; stanje = 'lokalno'; crtajIzglede(); };
+    setTimeout(function () { if (!gotovo && stanje === 'ucitava') samoOvdje(); }, 90000);
+    if (!(window.claude && window.claude.use)) { samoOvdje(); return; }
     Promise.resolve(window.claude.use('db')).then(function (db) {
       gotovo = true;
-      if (!db) { stanje = 'lokalno'; return; }
+      if (!db) { samoOvdje(); return; }
       var zb = db.collection('predlosci');
       zb.onSnapshot(function (s) {
         var prvi = !baz;
@@ -25,8 +26,8 @@
         if (prvi && lok.length) preseli(iz);
         LISTA = uredi(iz.concat(lok));
         crtajIzglede();
-      }, function () { if (!baz) stanje = 'lokalno'; });
-    }, function () { gotovo = true; stanje = 'lokalno'; });
+      }, samoOvdje);
+    }, function () { gotovo = true; samoOvdje(); });
   }
   // što je spremljeno prije nego što je baza odgovorila, sada ide u bazu (pod slobodnim brojem)
   function preseli(iz) {
@@ -44,6 +45,20 @@
     return br + 1;
   }
   function opis(v) { return STO.map(function (o) { return o[1] + ': ' + o[6](typeof v[o[0]] === 'number' ? v[o[0]] : o[5]).replace(/\u00a0/g, ' '); }).join(' · '); }
+  function kopiraj(p) {
+    var t = p.ime + ': ' + opis(p.v);
+    var javiK = function (da) { kazi(da ? 'Kopirano. Zalijepi u razgovor.' : 'Nije kopirano. Pokušaj ponovno.'); };
+    var rucno = function () {
+      var a = h('textarea'), da = false;
+      a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:10px;opacity:0;font-size:16px';
+      traka.appendChild(a);
+      a.select(); a.setSelectionRange(0, t.length);
+      try { da = document.execCommand('copy'); } catch (e) { /* ne može */ }
+      a.remove();
+      javiK(da);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { javiK(true); }, rucno); else rucno();
+  }
   function spremi() {
     var n = sljedeci(LISTA), v = {};
     for (var id in V) v[id] = Math.round(V[id] * 100) / 100;
@@ -52,7 +67,10 @@
       if (!LISTA.some(function (x) { return x.id === p.id; })) LISTA = uredi(LISTA.concat([p]));
       aktivan = p.id;
       crtajIzglede();
-      requestAnimationFrame(function () { izgledi.scrollTo({ left: izgledi.scrollWidth, behavior: MIRNO ? 'auto' : 'smooth' }); });
+      requestAnimationFrame(function () {
+        var on = izgledi.querySelector('.st-izg.on'); // novi izgled cijeli, izvan mekog ruba
+        izgledi.scrollTo({ left: on ? on.getBoundingClientRect().left - izgledi.getBoundingClientRect().left + izgledi.scrollLeft - 22 : izgledi.scrollWidth, behavior: MIRNO ? 'auto' : 'smooth' });
+      });
     };
     if (baz) {
       baz.doc(p.id).set({ ime: p.ime, v: v, at: p.at, opis: opis(v) }).then(function () { gore(); kazi('Spremljeno: ' + p.ime); }, function () { kazi('Nije spremljeno. Pokušaj ponovno.'); });
@@ -61,7 +79,7 @@
     lok.push(p);
     if (!spremiLokalno()) { lok.pop(); kazi('Nije spremljeno. Pokušaj ponovno.'); return; }
     gore();
-    kazi(stanje === 'lokalno' ? 'Spremljeno samo u ovom pregledniku: ' + p.ime : 'Spremljeno: ' + p.ime);
+    kazi(stanje === 'lokalno' ? 'Spremljeno samo ovdje. Dodirni „Kopiraj” i zalijepi u razgovor.' : 'Spremljeno: ' + p.ime);
   }
   function obrisi(p) {
     var makni = function () { LISTA = LISTA.filter(function (x) { return x.id !== p.id; }); aktivan = null; crtajIzglede(); };
@@ -72,7 +90,7 @@
   function podaci() {
     var A = B.useApp, s = A.getState(), D = 86400000;
     if (window.__vina && window.__vina.length) A.setState({ catalog: window.__vina, catalogState: 'ready' });
-    A.setState({ tiltPref: false });
+    A.setState({ tiltPref: false, hints: false }); // (savjeti bi iskakali dok se namješta izgled)
     if ((s.myReviews || []).length || (s.drafts || []).length || (s.draft && s.draft.wineId)) return;
     var po = {};
     (B.DEMO_REVIEWS || []).forEach(function (r) { if (r.wineId && !po[r.wineId] && r.values) po[r.wineId] = r; });
