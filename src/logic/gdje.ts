@@ -71,7 +71,9 @@ export function linesNear(y0: number, y1: number): { b: Box; button: boolean }[]
     if (b.w < 2 || b.h < 2 || b.y > y1 || b.y + b.h < y0 || b.x + b.w < 0 || b.x > window.innerWidth) return;
     const button = el.getAttribute('role') === 'button';
     if ((button && b.h > 60) || el.closest('[data-zastor], [inert]') || el.checkVisibility?.({ opacityProperty: true }) === false) return;
-    out.push({ b, button });
+    // (ukrasno prvo slovo naslova malo izlazi iznad svojeg retka)
+    const up = /^H\d$/.test(el.tagName) || el.getAttribute('role') === 'heading' ? 5 : 0;
+    out.push({ b: { ...b, y: b.y - up, h: b.h + up }, button });
   });
   return out;
 }

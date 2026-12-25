@@ -62,9 +62,10 @@ const look = async ({ data, NEAR, STEP }) => {
             if (!inside || gap >= NEAR || gap < -2) continue;
             if (c.self && side === 'desno' && el.scrollWidth > el.clientWidth + 1) continue; // (skraćen natpis: ondje je „…”, ne slova)
             const e = Math.round(edge);
-            const v = side === 'lijevo' ? mean(e - 2, T, e, B) - mean(e, T, e + 2, B) : side === 'desno' ? mean(e, T, e + 2, B) - mean(e - 2, T, e, B)
-              : side === 'gore' ? mean(q.left, e - 2, q.right, e) - mean(q.left, e, q.right, e + 2) : mean(q.left, e, q.right, e + 2) - mean(q.left, e - 2, q.right, e);
-            if (v >= STEP) out.push({ t: k.nodeValue.trim().slice(0, 26), side, gap: +gap.toFixed(1), v: +v.toFixed(1), who: c.self ? 'sam natpis' : 'okvir ' + (c.a.getAttribute('role') || Object.keys(c.a.dataset).join(',') || 'div') + ' ' + Math.round(c.a.clientWidth) + '×' + Math.round(c.a.clientHeight), x: Math.round(q.left), y: Math.round(q.top) });
+            const two = side === 'lijevo' ? [[e - 2, T, e, B], [e, T, e + 2, B]] : side === 'desno' ? [[e, T, e + 2, B], [e - 2, T, e, B]]
+              : side === 'gore' ? [[q.left, e - 2, q.right, e], [q.left, e, q.right, e + 2]] : [[q.left, e, q.right, e + 2], [q.left, e - 2, q.right, e]];
+            const v = mean(...two[0]) - mean(...two[1]);
+            if (v >= STEP) out.push({ two, t: k.nodeValue.trim().slice(0, 26), side, gap: +gap.toFixed(1), v: +v.toFixed(1), who: c.self ? 'sam natpis' : 'okvir ' + (c.a.getAttribute('role') || Object.keys(c.a.dataset).join(',') || 'div') + ' ' + Math.round(c.a.clientWidth) + '×' + Math.round(c.a.clientHeight), x: Math.round(q.left), y: Math.round(q.top) });
           }
         }
       }
@@ -73,17 +74,42 @@ const look = async ({ data, NEAR, STEP }) => {
   return { out, n };
 };
 
+// razlika svjetline istih pojaseva u drugoj snimci
+const bare = async ({ data, two }) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode();
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const mean = (b) => {
+    const [x0, y0, x1, y1] = b.map(Math.round), l = Math.max(0, x0), t = Math.max(0, y0), w = Math.min(img.width, x1) - l, h = Math.min(img.height, y1) - t;
+    if (w < 1 || h < 1) return 0;
+    const px = g.getImageData(l, t, w, h).data; let s = 0;
+    for (let i = 0; i < px.length; i += 4) s += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+    return s / (w * h);
+  };
+  return two.map((q) => (q ? mean(q[0]) - mean(q[1]) : 0));
+};
+
 (async () => {
   const b = await chromium.launch(); const bad = new Map(); let seen = 0;
   const run = async (steps) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], viewport: { width: W, height: 844 }, deviceScaleFactor: 1 });
     const p = await ctx.newPage(); p.on('pageerror', (e) => bad.set('greška ' + e.message, { who: 'greška na stranici' }));
-    await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
+    // (bez savjeta: sjaj oko osvijetljenog dijela nije sjena slova)
+    await p.addInitScript(() => { window.__savjeti = { only: 'nema' }; const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; });
     await p.goto(`http://localhost:${PORT}/batonnage/`); await p.waitForTimeout(7000);
     await p.evaluate(() => { const { useApp, DEMO_REVIEWS, DEMO_WINES } = window.__bat; useApp.setState({ myReviews: DEMO_REVIEWS.slice(0, 8).map((r, i) => ({ ...r, id: 'sj' + i, public: i % 2 === 0, notes: r.notes || 'Voće, začin i dug završetak', updatedAt: Date.now() - i * 8.64e7 })), drafts: DEMO_WINES.slice(0, 6).map((w, i) => ({ ...useApp.getState().draft, id: 'nd' + i, wineId: w.id, notes: 'Započeto', updatedAt: Date.now() - i * 3.6e6 })) }); });
     const audit = async (where) => {
       const r = await p.evaluate(look, { data: (await p.screenshot()).toString('base64'), NEAR, STEP }); seen += r.n; if (OUT) await p.screenshot({ path: OUT + '/' + where.replace(/[^a-zčćžšđ0-9]+/gi, '-') + '-' + (shots++) + '.png' });
-      for (const o of r.out) { const k = where + ' | ' + o.t + ' | ' + o.side; if (!bad.has(k)) bad.set(k, o); }
+      // ista mjesta bez slova: razlika koja ondje ostane dolazi od pozadine (svod, zraka svjetla), a ne od odrezane sjene
+      const two = r.out.map((o) => o.two || null);
+      let base = [];
+      if (two.some(Boolean)) {
+        const st = await p.addStyleTag({ content: '[data-halo] [dir="auto"]{visibility:hidden!important}' });
+        await p.waitForTimeout(60);
+        base = await p.evaluate(bare, { data: (await p.screenshot()).toString('base64'), two });
+        await st.evaluate((e) => e.remove());
+      }
+      r.out.forEach((o, i) => { if (o.two && o.v - base[i] < STEP) return; const k = where + ' | ' + o.t + ' | ' + o.side; if (!bad.has(k)) bad.set(k, o); });
     };
     await p.waitForTimeout(700);
     const scroll = (y) => p.evaluate((y) => { const s = [...document.querySelectorAll('div')].filter((e) => e.scrollHeight > e.clientHeight + 40 && e.clientHeight > 300 && /auto|scroll/.test(getComputedStyle(e).overflowY) && !e.closest('[inert]') && e.checkVisibility({ visibilityProperty: true }) && Math.abs(e.getBoundingClientRect().left) < 5).pop(); if (s) s.scrollTop = y; return s ? s.scrollHeight - s.clientHeight : 0; }, y);

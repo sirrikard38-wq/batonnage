@@ -195,7 +195,8 @@ const SPECIAL = [
   ['prst na ploči i dodir na naziv usred puta', 'odgovori', [{ t: 0, x0: 330, path: [[300, -60, 0], [700, -60, 0]] }, { t: 450, tap: 1 }], 1, { free: true }],
 ];
 
-// Akademija (niz od 8 lekcija, `lekcija`: s koje se kreće)
+// Akademija (niz od 9 lekcija – prva je „Vodič” – `lekcija`: s koje se kreće)
+const LEKCIJA = 9;
 const L = { line: true };
 const SCHOOL = [];
 for (const place of ['odgovori', 'nisko'])
@@ -207,9 +208,9 @@ const LINE = [
   ['po zaglavlju', 60, [flick(0, 1)], 1, { ...L, lekcija: 2 }],
   ['dodir na naziv dok stranica još klizi', 'odgovori', [flick(0, 1), { t: 230, tap: 2 }], 2, L],
   ['dodir na staru lekciju dok je prst šalje dalje', 'odgovori', [flick(0, 1), { t: 230, tap: 0 }], 0, { ...L, free: true }],
-  ['zadnja lekcija: ulijevo nema dalje', 'odgovori', [flick(0, 1)], 0, { ...L, lekcija: 7 }],
+  ['zadnja lekcija: ulijevo nema dalje', 'odgovori', [flick(0, 1)], 0, { ...L, lekcija: LEKCIJA - 1 }],
   ['zadnja lekcija: brzo tri puta ulijevo', 'odgovori', row(1, 3, 60), 0, L],
-  ['predzadnja: tri poteza stanu na zadnjoj', 'odgovori', row(1, 3, 60), 1, { ...L, lekcija: 6 }],
+  ['predzadnja: tri poteza stanu na zadnjoj', 'odgovori', row(1, 3, 60), 1, { ...L, lekcija: LEKCIJA - 2 }],
   ['druga: potez usred klizanja stane na prvoj', 'odgovori', [flick(0, -1), { t: 190, x0: 90, path: [[60, 50, 2], [500, 60, 2]] }], -1, { ...L, lekcija: 1 }],
   ['prva lekcija: kratko udesno ostaje', 'odgovori', [{ t: 0, x0: 150, path: [[80, 50, 2]] }], 0, { ...L, lekcija: 0 }],
 ];
@@ -326,7 +327,7 @@ async function school(p, play, finger, b, cdp) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
   const K = (f, a) => p.evaluate(([n, x]) => window.__k[n](x), [f, a]);
   const n = await K('lekcija');
-  if (n !== 8) report('broj lekcija', { bad: [`nađeno ${n} naziva umjesto 8`], info: '' });
+  if (n !== LEKCIJA) report('broj lekcija', { bad: [`nađeno ${n} naziva umjesto ${LEKCIJA}`], info: '' });
   for (const c of (PART === 4 ? SCHOOL : LINE).filter((x) => x[0].includes(SOME))) await play(c);
   if (PART === 4) return b.close();
   // desni rub: jedna lekcija dalje
