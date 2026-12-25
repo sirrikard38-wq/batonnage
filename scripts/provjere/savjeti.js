@@ -29,7 +29,7 @@ const tools = () => {
     // koliko redaka ispod sebe podloga prereže (vodoravni rub prođe kroz slova)
     const half = [...document.querySelectorAll('[dir="auto"], h1, h2, h3')].filter((e) => { if (e.closest('[data-zastor], [inert]') || !e.checkVisibility({ opacityProperty: true })) return false; const q = e.getBoundingClientRect(); if (q.height < 4 || q.left > b[2] - 6 || q.right < b[0] + 6) return false; return [b[1], b[3]].some((y) => y > q.top + 4 && y < q.bottom - 4); }).map((e) => e.innerText.slice(0, 24));
     const col = Math.min(innerWidth, 480), left = (innerWidth - col) / 2;
-    return { o: +getComputedStyle(bub).opacity, text: bub.innerText, bub: b, hole: g && g.getAttribute('d') ? r(g) : null, cut, half, left, right: left + col, h: innerHeight };
+    return { o: +getComputedStyle(bub).opacity, text: bub.innerText, bub: b, hole: g && g.getAttribute('d') ? r(g) : null, cut, half, near: window.__obrub(z, z.dataset.korak), left, right: left + col, h: innerHeight };
   };
   window.__log = [];
   const step = (t) => { requestAnimationFrame(step); const z = document.querySelector('[data-zastor="savjet"]'); const bub = z && z.querySelector('[data-solid]'); const g = z && z.querySelector('[data-svjetlo="sjaj"]'); window.__log.push({ t, k: bub ? bub.innerText.slice(0, 18) : '', o: bub ? +getComputedStyle(bub).opacity : 0, g: g ? +getComputedStyle(g.parentElement).opacity : 0 }); };
@@ -44,6 +44,7 @@ const place = (q, name) => {
   const err = [];
   if (q.bub[0] < q.left + 3 || q.bub[2] > q.right - 3 || q.bub[1] < 3 || q.bub[3] > q.h - 3) err.push('rečenica izlazi sa zaslona ' + q.bub.map(Math.round));
   if (q.cut) err.push('tekst izlazi iz podloge');
+  if (q.near.length) err.push('obrub dira: ' + q.near.join(', '));
   if (q.hole) { if (q.hole[0] < q.left - 1 || q.hole[2] > q.right + 1 || q.hole[1] < -1 || q.hole[3] > q.h + 1) err.push('sjaj je odrezan ' + q.hole.map(Math.round)); if (q.bub[0] < q.hole[2] - 1 && q.bub[2] > q.hole[0] + 1 && q.bub[1] < q.hole[3] - 1 && q.bub[3] > q.hole[1] + 1) err.push('rečenica prekriva osvijetljeno'); }
   ok(!err.length, `${name.padEnd(12)} ${q.text}${err.length ? ' – ' + err.join('; ') : ''}${q.half.length ? '   (siječe: ' + q.half.join(', ') + ')' : ''}`);
 };
@@ -54,6 +55,7 @@ const place = (q, name) => {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => ok(false, 'greška u stranici: ' + e.message.slice(0, 200)));
     p.on('console', (m) => m.type() === 'error' && ok(false, 'konzola: ' + m.text().slice(0, 200)));
+    await p.addInitScript(require('./obrub'));
     await p.addInitScript(`window.__savjeti = ${JSON.stringify(hook)}; for (const n of ['DeviceOrientationEvent', 'DeviceMotionEvent']) window[n].requestPermission = () => Promise.resolve('granted');`);
     await p.goto(`http://localhost:${PORT}/batonnage/`); await p.evaluate(tools);
     const tip = () => p.evaluate(() => window.__tip());

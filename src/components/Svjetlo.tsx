@@ -24,8 +24,11 @@ function smooth(pts: [number, number][]): string {
   return d + 'Z';
 }
 
-/** Nepravilan zaobljen obris oko okvira `b`: `m` px od njega, s valovima visine `amp` (uvijek prema van), oblik `k`. */
-export function blob(b: Box, m: number, amp: number, k: number, radius = 30): string {
+/**
+ * Nepravilan zaobljen obris oko okvira `b`: `m` px od njega, s valovima visine `amp` (uvijek prema van), oblik `k`.
+ * Niski dijelovi (naslov s gumbima) imaju manje zaobljene kutove, da obris u kutu ne dotakne gumb ni slovo.
+ */
+export function blob(b: Box, m: number, amp: number, k: number, radius = Math.min(30, 14 + Math.min(b.w, b.h) * 0.07)): string {
   const x = b.x - m;
   const y = b.y - m;
   const w = Math.max(1, b.w + 2 * m);
@@ -55,7 +58,7 @@ export function blob(b: Box, m: number, amp: number, k: number, radius = 30): st
 }
 
 /** Koliko je sjaj oko osvijetljenog dijela udaljen od njega i koliko se najviše valja prema van. */
-export const HALO = 5;
+export const HALO = 6;
 export const WAVE = 4;
 /** Razmak rečenice od osvijetljenog dijela. */
 const GAP = HALO + WAVE + 9;

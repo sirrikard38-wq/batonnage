@@ -179,7 +179,7 @@ function Hints() {
 
   const tip = now?.tip;
   return (
-    <View ref={layer} {...({ dataSet: { zastor: 'savjet' } } as object)} pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' }}>
+    <View ref={layer} {...({ dataSet: { zastor: 'savjet', korak: tip?.at } } as object)} pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' }}>
       {now && tip ? (
         <React.Fragment key={now.n}>
           {now.el ? (

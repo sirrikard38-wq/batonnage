@@ -61,6 +61,7 @@ function smooth(log, name, quick) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => ok(false, 'greška u stranici: ' + e.message.slice(0, 200)));
   p.on('console', (m) => m.type() === 'error' && ok(false, 'konzola: ' + m.text().slice(0, 200)));
+  await p.addInitScript(require('./obrub'));
   await p.addInitScript(() => { window.__savjeti = { only: 'nema' }; const g = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = g; window.DeviceMotionEvent.requestPermission = g; });
   await p.goto(`http://localhost:${PORT}/batonnage/`); await wait(6500);
   const cdp = await ctx.newCDPSession(p);
@@ -90,7 +91,7 @@ function smooth(log, name, quick) {
     const btn = [...bub.querySelectorAll('[role="button"]')].map((e) => { const q = e.getBoundingClientRect(); return { t: e.innerText, h: Math.round(q.height), w: Math.round(q.width), x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
     const el = [...document.querySelectorAll(`[data-savjet="${z.dataset.korak}"]`)].map(r).filter((q) => q[2] - q[0] > 4);
     const col = Math.min(innerWidth, 480), left = (innerWidth - col) / 2;
-    return { at: z.dataset.korak, on: +getComputedStyle(bub).opacity, text: bub.innerText.replace(/\n+/g, ' | '), bub: r(bub), hole: g && g.getAttribute('d') ? r(g) : null, cut, btn, el, w: innerWidth, h: innerHeight, left, right: left + col };
+    return { at: z.dataset.korak, on: +getComputedStyle(bub).opacity, text: bub.innerText.replace(/\n+/g, ' | '), bub: r(bub), hole: g && g.getAttribute('d') ? r(g) : null, cut, near: window.__obrub(z, z.dataset.korak), btn, el, w: innerWidth, h: innerHeight, left, right: left + col };
   });
   const press2 = async (q, last) => { const x = q.btn[last ? q.btn.length - 1 : 0]; await p.touchscreen.tap(x.x, x.y); };
   /** Prođi korake; `how`: prst | dalje; `until` = stani kad dođe taj korak (n-ti). Vraća popis viđenih koraka. */
@@ -115,6 +116,7 @@ function smooth(log, name, quick) {
         if (!q.el.some((e) => x > e[0] - 2 && x < e[2] + 2 && y > e[1] - 2 && y < e[3] + 2)) err.push('otvor nije na traženom dijelu');
         if (q.hole[3] - q.hole[1] < 30 || q.hole[2] - q.hole[0] < 30) err.push('otvor je premalen');
       }
+      if (q.near.length) err.push('obrub dira: ' + q.near.join(', '));
       if (q.cut.length) err.push('tekst izlazi iz podloge: ' + q.cut.join(' / '));
       if (q.btn.some((x) => x.h < 44 || x.w < 44)) err.push('gumb manji od 44 px ' + JSON.stringify(q.btn));
       if (err.length) ok(false, `${tag} ${err.join('; ')} – ${q.text}`);
