@@ -369,7 +369,7 @@ klizi gdje treba povući prstom; analiza koju otvori vodič briše se sama ako u
   sljedeći slobodni broj. **Postavke se vrate samo na mobitel na kojem još nema ničega** (npr. novi).
 - Na mobitelu Spremi otvori izbornik (`navigator.share` s datotekom → „Spremi u Datoteke”); gdje to ne ide (računalo, Chrome
   na Androidu za JSON), datoteka se preuzme. Ako se kopija slagala predugo pa mobitel traži novi dodir, poruka to kaže i
-  drugi dodir odmah otvori izbornik.
+  drugi dodir odmah otvori izbornik; ako ga mobitel ni tada ne dopusti, datoteka se preuzme.
 - Poruke idu kroz `Swap.tsx` (sadržaj koji se mijenja na svojem mjestu: ugasi se, visina klizne, upali se); isti dio koriste i
   nijanse boje teme.
 
