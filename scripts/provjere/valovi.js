@@ -64,6 +64,13 @@ const IN_PAGE = () => {
   };
   // raspored: gdje je svaki gumb (za usporedbu bez valova)
   // i dokle se svaki niz i stranica daju odlistati
+  // [visina ukrasnog slova na ovoj stranici, koliko je stranica odlistana]
+  window.__slovo = () => {
+    const here = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left > -1 && r.right < innerWidth + 1 && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden'; };
+    const a = [...document.querySelectorAll('[data-textbox]')].filter((e) => here(e) && e.querySelector('svg'));
+    const page = [...document.querySelectorAll('div')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4 && e.clientHeight > 300 && here(e));
+    return [a.length ? Math.max(...a.map((e) => e.getBoundingClientRect().height)) : 0, page.length ? page[page.length - 1].scrollTop : 0];
+  };
   window.__raspored = () => [
     ...[...document.querySelectorAll('[role=button],[role=tab],input,textarea')].filter(vis).map((e) => { const r = e.getBoundingClientRect(); return `${name(e)}|${r.x.toFixed(2)}|${r.y.toFixed(2)}|${r.width.toFixed(2)}|${r.height.toFixed(2)}`; }),
     ...[...document.querySelectorAll('div')].filter((e) => vis(e) && /auto|scroll/.test(getComputedStyle(e).overflowX + getComputedStyle(e).overflowY)).map((e, k) => `listanje ${k}|${e.scrollWidth - e.clientWidth}|${e.scrollHeight - e.clientHeight}|${e.clientWidth}|${e.clientHeight}`),
@@ -75,6 +82,7 @@ const IN_PAGE = () => {
   let bad = 0;
   // raspored po zaslonima, s valovima i bez njih (obje inačice idu istodobno, istim koracima)
   const plain = {};
+  const slova = { bez: {} };
   const now = {};
   const run = async (bez) => {
     const c = await b.newContext({ viewport: null, hasTouch: true });
@@ -111,6 +119,7 @@ const IN_PAGE = () => {
     const look = async (ime, ms = 3200) => {
       await wait(ms);
       (bez ? plain : now)[ime] = await p.evaluate(() => window.__raspored());
+      (bez ? slova.bez : slova)[ime] = await p.evaluate(() => window.__slovo());
       if (bez) return;
       const v = await p.evaluate(() => window.__valovi());
       if (DIR !== '-') await p.screenshot({ path: `${DIR}/${ime}.png`, scale: 'device' });
@@ -157,15 +166,15 @@ const IN_PAGE = () => {
   for (const ime of Object.keys(now)) {
     const was = byName(plain[ime]);
     const is = byName(now[ime]);
-    // (ukrasno slovo naslova kategorije svaki je put drugo i do 3 px više ili niže – tada se sve ispod pomakne jednako)
-    const dy = [...is].filter(([k]) => was.has(k) && !k.startsWith('listanje')).map(([k, v]) => v[1] - was.get(k)[1]).sort((a, z) => a - z);
-    const mid = dy.length ? dy[dy.length >> 1] : 0;
-    const letter = Math.abs(mid) < 3.5 ? mid : 0;
+    // (ukrasno slovo naslova kategorije svaki je put drugo: sve ispod njega niže je točno za razliku visine slova, a dok je
+    // stranica na dnu pomaknuta je i za razliku listanja)
+    const letter = slova[ime][0] - slova.bez[ime][0];
+    const rolled = slova[ime][1] - slova.bez[ime][1];
     const moved = [...is].filter(([k, v]) => {
       const w = was.get(k);
-      if (!w) return !letter;
-      const near = k.startsWith('listanje') ? 1.01 : 0.06;
-      return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter].some((d) => Math.abs(v[1] - w[1] - d) <= near);
+      if (!w) return Math.abs(letter) < 0.06;
+      if (k.startsWith('listanje')) return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter].some((d) => Math.abs(v[1] - w[1] - d) <= 1.01);
+      return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter, -rolled, letter - rolled].some((d) => Math.abs(v[1] - w[1] - d) <= 0.06);
     });
     if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).map(([k, v]) => `${k}: ${v.join(' · ')} umjesto ${(was.get(k) || ['nema']).join(' · ')}`).join('; ')}`); }
   }
