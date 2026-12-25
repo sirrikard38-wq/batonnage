@@ -11,7 +11,9 @@
 // biti načete – nasumično 15–40 % konačne veličine, s mladim listićima (vlasnik, 24. 12.).
 // Kad ispod čaša nema „Nastavi analizu” (room), prazan prostor do donje trake popune dodatne grane (rowsFor), svaki put
 // drugačije; kad se započeta analiza pojavi, one izblijede, a kad nestane zadnja, narastu.
-import { accentRgba, layer, rgba, rnd, RGB, Scene, TextBox } from './common';
+// Grane se nikad ne preklapaju (vlasnik, 25. 12.): koja bi dotaknula drugu, manja je ili kraća (apart), a kad ni tako nema
+// mjesta, nema je.
+import { accentRgba, layer, rgba, rnd, type RGB, type Scene, type TextBox } from './common';
 
 type Pt = [number, number];
 type Life = { phase: 0 | 1 | 2 | 3 | 4; t: number; dur: number };
@@ -34,10 +36,8 @@ const SPOTS: Spot[] = [
 const MUST = ['gd', 'gl', 'sd', 'sl'];
 type Placed = { id: string; fx: 0 | 1; fy: number; dy: number; vd: 1 | -1; sc: number };
 const LAST_ARR = 'bt-loza';
-let arr: Placed[] | null = null;
-/** Raspored loza za ovo otvaranje aplikacije: četiri, pet ili šest mjesta, nasumično (ne isti raspored dvaput zaredom). */
-function arrangement(): Placed[] {
-  if (arr) return arr;
+/** Četiri, pet ili šest mjesta, nasumično (ne isti raspored dvaput zaredom). */
+export function pickPlaces(): Placed[] {
   let last = '';
   try {
     last = window.localStorage.getItem(LAST_ARR) || '';
@@ -65,9 +65,11 @@ function arrangement(): Placed[] {
   } catch {
     // ništa
   }
-  arr = pick.map((q) => ({ id: q.id, fx: q.fx, fy: q.fy, dy: (Math.random() - 0.5) * q.dy, vd: q.vd, sc: q.sc[0] + Math.random() * (q.sc[1] - q.sc[0]) }));
-  return arr;
+  return pick.map((q) => ({ id: q.id, fx: q.fx, fy: q.fy, dy: (Math.random() - 0.5) * q.dy, vd: q.vd, sc: q.sc[0] + Math.random() * (q.sc[1] - q.sc[0]) }));
 }
+let arr: Placed[] | null = null;
+/** Raspored loza za ovo otvaranje aplikacije. */
+const arrangement = () => (arr ??= pickPlaces());
 
 // faze: 0 skriven, 1 raste, 2 stoji, 3 nestaje (blijedi), 4 pada
 const GROW = 3.2;
@@ -182,6 +184,92 @@ function fillShape(w: number, h: number, amp: number, rand: () => number): Shape
 }
 /** Jedna loza na zaslonu: gdje raste, kakva je, koliko je stara (s) i koliko se vidi (0–1). */
 type Vine = { x0: number; y0: number; dir: 1 | -1; vd: 1 | -1; sc: number; shape: Shape; fill: boolean; low: boolean; dy: number; dep: number; no: number; age: number; young: number; k: number; on: boolean };
+const toScreen = (c: Vine, p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.vd * c.sc * p[1]];
+
+/** Najmanji razmak između dviju loza (px): i dok se njišu, ništa se ne dotakne. */
+const GAP = 12;
+type Disc = [number, number, number];
+const reach = new WeakMap<Vine, Disc[]>();
+/** Dokle loza seže: krugovi uz stabljiku (listići), na vrhovima grančica, oko grozdića i vitice. */
+function reachOf(v: Vine): Disc[] {
+  let out = reach.get(v);
+  if (out) return out;
+  const { segs, tips, bunches, curl } = v.shape;
+  const n = segs.length * 6;
+  out = Array.from({ length: n + 1 }, (_, i) => [...toScreen(v, along(segs, i / n).slice(0, 2) as Pt), 18 * v.sc] as Disc);
+  for (const [x, y] of tips) out.push([...toScreen(v, [x, y]), 14 * v.sc] as Disc);
+  for (const u of bunches) {
+    const [x, y] = along(segs, u);
+    const [sx, sy] = toScreen(v, [x, y + 6 * v.vd]);
+    out.push([sx, sy + 8, 13]);
+  }
+  out.push([...toScreen(v, [curl.x, curl.y]), 17 * curl.k * v.sc] as Disc);
+  reach.set(v, out);
+  return out;
+}
+/** Koliko su dvije loze udaljene (px, od ruba do ruba; manje od 0 = preklapaju se). Čim je manje od `stop`, dalje se ne mjeri. */
+export function between(a: Vine, b: Vine, stop = -Infinity): number {
+  const B = reachOf(b);
+  let min = Infinity;
+  for (const [x, y, q] of reachOf(a))
+    for (const [X, Y, Q] of B) {
+      const d = Math.sqrt((X - x) * (X - x) + (Y - y) * (Y - y)) - q - Q;
+      if (d < min) min = d;
+      if (min < stop) return min;
+    }
+  return min;
+}
+const apart = (a: Vine, others: Vine[]) => others.every((b) => between(a, b, GAP) >= GAP);
+
+/**
+ * Loze uz rubove i u kutovima za zaslon w × h (na užem od 390 px razmjerno manje). Dy je pomak loze za skrolanje –
+ * paralaksa koja polako sustiže sadržaj.
+ */
+export function vinesFor(w: number, h: number, places: Placed[]): Vine[] {
+  const out: Vine[] = [];
+  places.forEach((a, i) => {
+    const low = a.vd < 0;
+    for (let k = 1; ; k *= 0.95) {
+      const v: Vine = { x0: a.fx ? w - 18 : 18, y0: Math.max(18, Math.min(h - 18, a.fy * h + a.dy)), dir: a.fx ? -1 : 1, vd: a.vd, sc: a.sc * Math.min(1, w / 390) * k, shape: CORNER, fill: false, low, dy: 0, dep: i === 2 ? 0.08 : 0.05, no: i, age: 0, young: 0, k: 1, on: true };
+      if (apart(v, out) || (!low && k < 0.5)) out.push(v);
+      else if (k >= (low ? 0.65 : 0.5)) continue;
+      return;
+    }
+  });
+  return out;
+}
+
+/**
+ * Dodatne grane za prazno mjesto od `top` do dna, naizmjence s lijeve i desne strane, odozdo prema gore: na niskom
+ * prostoru dvije kratke, inače tri. Svaka ima mjesta oko sebe (i od loza uz rubove, `near`).
+ */
+export function rowsFor(w: number, h: number, top: number, near: Vine[]): Vine[] {
+  const H = h - top;
+  if (H < 44) return [];
+  const W = w - 36;
+  const left = Math.random() < 0.5;
+  const amp = Math.max(6, Math.min(13, H * 0.07));
+  const out: Vine[] = [];
+  const add = (l: boolean, y: number, len: number, rise: number, sc: number) => {
+    for (let i = 0; i < 16; i++) {
+      const s = 1 - 0.035 * i;
+      const v: Vine = { x0: l ? 18 : w - 18, y0: y, dir: l ? 1 : -1, vd: -1, sc, shape: fillShape((len * s) / sc, (rise * s) / sc, amp / sc, Math.random), fill: true, low: false, dy: 0, dep: 0.05, no: 6 + out.length, age: 0, young: 0, k: 1, on: true };
+      if (!apart(v, [...near, ...out])) continue;
+      out.push(v);
+      return;
+    }
+  };
+  // (korijen najniže grane je malo iznad okvira etikete)
+  if (H < 130) {
+    add(left, h - 34, W * 0.52, Math.max(6, H * 0.3), 0.7);
+    add(!left, h - 32, W * 0.34, Math.max(4, H * 0.2), 0.64);
+    return out;
+  }
+  add(left, h - 34, W * 0.6, H * 0.1, 0.76);
+  add(!left, top + H * 0.62, W * 0.54, H * 0.2, 0.72);
+  add(left, top + H * 0.42, W * 0.38, H * 0.2, 0.66);
+  return out;
+}
 
 /** Prazno mjesto ispod čaša (kad nema „Nastavi analizu”): `top` je gdje počinje (px), null = zauzeto. */
 export type Room = { current: { top: number } | null };
@@ -217,25 +305,9 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   shg.fillStyle = shGrad;
   shg.fillRect(0, 0, 160, 8);
 
-  // loze: raspored odabran za ovo otvaranje aplikacije (dir: na koju stranu raste, vd: prema dolje ili prema gore)
-  // (dy je pomak loze za skrolanje – paralaksa koja polako sustiže sadržaj; young koliko je loza već načeta na početku)
-  const vines: Vine[] = arrangement().map((a, i) => ({ x0: a.fx ? w - 18 : 18, y0: Math.max(18, Math.min(h - 18, a.fy * h + a.dy)), dir: a.fx ? -1 : 1, vd: a.vd, sc: a.sc, shape: CORNER, fill: false, low: a.vd < 0, dy: 0, dep: i === 2 ? 0.08 : 0.05, no: i, age: 0, young: 0, k: 1, on: true }));
-  const toScreen = (c: Vine, p: Pt): Pt => [c.x0 + c.dir * c.sc * p[0], c.y0 + c.vd * c.sc * p[1]];
-  /** Dodatne grane za prazno mjesto od `top` do dna: iz donjih kutova dvije duge, a kad je mjesta više, još dvije s bokova. */
-  const rowsFor = (top: number): Vine[] => {
-    const H = h - top;
-    if (H < 44) return [];
-    const one = (left: boolean, y: number, len: number, rise: number, amp: number, sc: number, i: number): Vine => ({ x0: left ? 18 : w - 18, y0: y, dir: left ? 1 : -1, vd: -1, sc, shape: fillShape(len / sc, rise / sc, amp / sc, Math.random), fill: true, low: false, dy: 0, dep: 0.05, no: 6 + i, age: 0, young: 0, k: 1, on: true });
-    const L = Math.random() < 0.5;
-    const amp = Math.max(7, Math.min(15, H * 0.1));
-    const W = w - 36;
-    // (na niskom prostoru dvije kraće koje se jedva preklope; korijen je malo iznad okvira etikete)
-    const low = H < 104;
-    const out = [one(L, h - 34, W * (low ? 0.6 : 0.74), Math.max(6, H * (low ? 0.3 : 0.38)), amp, low ? 0.7 : 0.8, 0), one(!L, h - 30, W * (low ? 0.44 : 0.62), Math.max(4, H * 0.06), amp * 0.7, low ? 0.64 : 0.72, 1)];
-    if (H > 104) out.push(one(!L, top + H * 0.5, W * 0.4, H * 0.24, amp * 0.8, 0.68, 2));
-    if (H > 128) out.push(one(L, top + H * 0.36, W * 0.32, H * 0.14, amp * 0.7, 0.62, 3));
-    return out;
-  };
+  // loze: raspored odabran za ovo otvaranje aplikacije (dir: na koju stranu raste, vd: prema dolje ili prema gore; young je
+  // koliko je loza već načeta na početku)
+  const vines = vinesFor(w, h, arrangement());
   // povjetarac: grane se povijaju u smjeru skrolanja; vjetar je opruga (malo se zanjiše pa smiri), a vrh
   // grane ga osjeti malo kasnije od dna – kao da val prolazi granom
   const BREEZE = 26;
@@ -331,7 +403,7 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   const plant = (top: number) => {
     leaves = leaves.filter((l) => !l.v.fill);
     bunches = bunches.filter((b) => !b.v.fill);
-    fills = rowsFor(top);
+    fills = rowsFor(w, h, top, vines.filter((v) => !v.low));
     fills.forEach(dress);
     roomTop = top;
   };
