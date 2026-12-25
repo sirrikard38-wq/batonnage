@@ -92,14 +92,6 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 - **Slova s č, ć, š, đ, ž u Google Fontsu:** provjereno 40-ak; bez č/ć/đ su Fredoka, Lilita One, Philosopher, Almendra, Chango, Bowlby
   One, Sniglet, El Messiri, Laila, Overlock, Kotta One, Elsie, Gaegu, Italiana, Cabin Sketch, Londrina Solid, Tangerine, Rancho, Cookie.
 
-### 1.28 Savjeti i vodič — u prototipu, čeka vlasnika (25. 12. 2026.)
-Vlasnik (24. 12.): kratki savjeti prvi put „ovisno o tome gdje se nalaziš, da ne bude prenaporno”, nakon nasumičnih 20–40 s bez
-dodira nešto zasvijetli i kaže što se može, prekidač u postavkama, a u Vinskoj akademiji kategorija koja vodi kroz cijelu
-aplikaciju interaktivno. Napravljeno na grani **`savjeti`** (nije u `main`), prvo u prototipu
-(https://claude.ai/artifact/FLBVupn3pzqcX7EAzWdDkY). U aplikaciju tek kad vlasnik kaže. Moje odluke koje mu treba izričito reći:
-Akademija se prvi put otvori na „Vodič”; „Savjeti: Ne → Da” kreće ih ispočetka; zaslon se zatamni oko mjesta koje svijetli; kap
-klizi gdje treba povući prstom; analiza koju otvori vodič briše se sama ako u nju ništa ne upišeš; brojač koraka.
-
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
@@ -208,8 +200,7 @@ klizi gdje treba povući prstom; analiza koju otvori vodič briše se sama ako u
 | `55034c7` | **Povratak iz nove analize bez skoka pozadine:** pozadina vina je sloj iznad pozadine popisa i blijedi, i pod prstom s ruba (`WineBackdrop`). **Loza na Analizi:** 1–2 grane kreću s najviše 40 % konačne veličine, ostale od gole crte; bez započetih analiza dodatne grane popune dno (`Room` u `bg/etiketa.ts`). Provjera `povratak.js` |
 | `d3ec8d4` … `a5dbddd` | **„Nastavi analizu” su lokvice vina** (`Puddle.tsx`, `StartedDrafts.tsx`): 12 nepravilnih oblika uvijek iste veličine, i jedina je tolika, u sredini; lagano plutaju, obris se jako sporo giba (`slowWater.ts`). Briše **kanta**; uz „Vrati” teku sekunde, svaki put nasumično 8,5–10 s. Naziv se nikad ne reže. Kad nestane zadnja, čaše i natpisi glatko dođu na novo mjesto i u novu veličinu (`holdGlide` u `pageAnim.ts`, oznake `data-glide`; `GlassCard` zadrži isti prizor). Provjere `gasenje.js`, `obrisano.js` |
 | `abbf148` | **Sigurnosna kopija** (Postavke, iznad „Obriši sve moje podatke”; vlasnik je 24. 12. odobrio prije računa): **Spremi** složi cijeli podrum u jednu datoteku (`batonnage-kopija-GGGG-MM-DD.json`: vina, analize, započete analize, fotografije, predlošci, kviz, postavke), a **Vrati** iz nje doda ono čega na mobitelu nema. Ništa se ne briše; kad isto postoji na oba mjesta, ostaje novije. Provjera `kopija.js` |
-
-| grana `savjeti` (`f5a5f97`, `b6369b5` …) | **Savjeti i vodič** (vidi 1.28 i „Savjeti i vodič” u odjeljku 3): 29 savjeta, 28 koraka vodiča, kategorija „Vodič” u Akademiji, „Savjeti” Da / Ne u postavkama. Provjere `savjeti.js`, `vodic.js` |
+| `f5a5f97`, `b6369b5` … `5832e4c` | **Savjeti i vodič** (vlasnik vidio u prototipu i odobrio 25. 12.: „super izgledaju savjeti, odlicno, moze u aplikaciju”; kako rade: „Savjeti i vodič” u odjeljku 3): prvi put na zaslonu jedan kratak savjet, nakon nasumičnih 20–40 s bez dodira nešto zasvijetli; 29 savjeta, 28 koraka vodiča, kategorija „Vodič” u Akademiji, „Savjeti” Da / Ne u postavkama. Provjere `savjeti.js`, `vodic.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
