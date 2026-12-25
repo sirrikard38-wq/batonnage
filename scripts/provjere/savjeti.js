@@ -48,6 +48,17 @@ const place = (q, name) => {
   if (q.hole) { if (q.hole[0] < q.left - 1 || q.hole[2] > q.right + 1 || q.hole[1] < -1 || q.hole[3] > q.h + 1) err.push('sjaj je odrezan ' + q.hole.map(Math.round)); if (q.bub[0] < q.hole[2] - 1 && q.bub[2] > q.hole[0] + 1 && q.bub[1] < q.hole[3] - 1 && q.bub[3] > q.hole[1] + 1) err.push('rečenica prekriva osvijetljeno'); }
   ok(!err.length, `${name.padEnd(12)} ${q.text}${err.length ? ' – ' + err.join('; ') : ''}${q.half.length ? '   (siječe: ' + q.half.join(', ') + ')' : ''}`);
 };
+// zašto se savjet nije pojavio: gdje je njegov dio, što leži preko njega i ima li preko zaslona prozora ili tipkovnice
+const ZASTO = (id) => {
+  const at = { 'p-postavke': 'postavke', 'p-akademija': 'akademija', 'p-kviz': 'kviz', 'p-bodovi': 'bodovi', 'p-sort': 'sort' }[id] || id.slice(2);
+  const all = [...document.querySelectorAll(`[data-savjet="${at}"]`)];
+  const short = (e) => (e ? `${e.tagName.toLowerCase()} „${(e.getAttribute('aria-label') || e.innerText || '').replace(/\s+/g, ' ').slice(0, 24)}” ${(e.getAttribute('style') || '').slice(0, 60)}` : 'ništa');
+  const where = all.map((e) => { const r = e.getBoundingClientRect(); const hit = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((x) => !x.closest('[data-zastor]')); return `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}${e.closest('[inert]') ? ' inert' : ''}${hit && (e.contains(hit) || hit.contains(e)) ? '' : `, na vrhu: ${short(hit)}`}`; });
+  const modal = [...document.querySelectorAll('[aria-modal="true"], [role="dialog"], [role="alert"]')].filter((e) => !e.closest('[data-zastor]') && !e.closest('[inert]') && e.getBoundingClientRect().height > 0);
+  const layer = document.querySelector('[data-zastor="savjet"]');
+  return `${location.pathname}, dio „${at}”: ${where.join(' | ') || 'nema ga'}; prozor: ${modal.map(short).join(' | ') || 'nema'}; u polju: ${/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') ? 'da' : 'ne'}; sloj savjeta: ${layer ? `${layer.getAttribute('data-korak')} „${(layer.innerText || '').slice(0, 30)}”` : 'nema'}; savjeti ${window.__bat.useApp.getState().hints ? 'uključeni' : 'ISKLJUČENI'}`;
+};
+
 (async () => {
   const b = await chromium.launch();
   const open = async (hook) => {
@@ -96,7 +107,8 @@ const place = (q, name) => {
       // isključeni savjeti ne dolaze; kad se opet uključe, krenu ispočetka
       await a.set({ idle: [400, 700], read: 900 }); await tab('podrum'); await press('postavke'); await wait(1500);
       const pick = async (n) => { await p.evaluate((n) => { const e = [...document.querySelectorAll('[data-savjet="p-savjeti"] [role="button"]')].find((x) => x.innerText.trim() === n); e.scrollIntoView({ block: 'center' }); e.click(); }, n); await wait(300); };
-      await pick('Ne'); const none = await until(3500, (q) => !!q && q.o > 0.05); await tab('trazi'); const none2 = await until(3500, (q) => !!q && q.o > 0.05); ok(!none && !none2, 'isključeno: savjeta nema ni na Podrumu ni na Traži');
+      // (savjet koji je došao dok su se postavke otvarale prvo se ugasi – pravi dodir ga ugasi odmah, a ovdje se klikne iz stranice)
+      await pick('Ne'); await until(2500, off); const none = await until(3500, (q) => !!q && q.o > 0.05); await tab('trazi'); const none2 = await until(3500, (q) => !!q && q.o > 0.05); ok(!none && !none2, 'isključeno: savjeta nema ni na Podrumu ni na Traži');
       await a.set({}); await tab('podrum'); await pick('Da'); await tab('trazi', 300); const back = await until(5000, on); ok(!!back, 'opet uključeno: savjet pri dolasku na Traži' + (back ? ': ' + back.q.text : ''));
       smooth(await p.evaluate(() => window.__log), name);
     };
@@ -124,7 +136,7 @@ const place = (q, name) => {
           window.__savjeti = { only: id, read: 1e9 };
         }, id);
         const w = await a.until(2600, a.on);
-        if (!w && (+W < 360 || +H < 640)) console.log('preskočen', `${id.padEnd(12)} na ovako malom zaslonu nema mjesta`); else if (!w) ok(false, `${id.padEnd(12)} savjet se ne pojavi`); else { place(await a.tip(), id); await p.screenshot({ path: `${OUT}/3-${id}.png` }); }
+        if (!w && (+W < 360 || +H < 640)) console.log('preskočen', `${id.padEnd(12)} na ovako malom zaslonu nema mjesta`); else if (!w) ok(false, `${id.padEnd(12)} savjet se ne pojavi – ${await p.evaluate(ZASTO, id)}`); else { place(await a.tip(), id); await p.screenshot({ path: `${OUT}/3-${id}.png` }); }
         await quiet(); await wait(380);
       }
       if (name === 'vino' || name === 'skola') { await p.evaluate(() => history.back()); await wait(1000); }

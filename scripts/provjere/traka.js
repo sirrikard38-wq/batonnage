@@ -50,7 +50,9 @@ const IN_PAGE = () => {
   // položaj naziva u traci (sredina), neovisno o tome koliko je red odlistan
   const mid = (t) => { const o = t.parentElement.getBoundingClientRect(); const r = t.getBoundingClientRect(); return r.left - o.left + r.width / 2; };
   // red naziva: listanje + ostatak piksela u pomaku sadržaja
-  const rowX = (row) => { const t = tabs()[0]; return row.getBoundingClientRect().left - t.getBoundingClientRect().left; };
+  // (red je sa svake strane za `pad` širi od svojeg mjesta, da val u obrubu ne bude odrezan)
+  const pad = (row) => parseFloat(getComputedStyle(row.firstElementChild).paddingLeft) || 0;
+  const rowX = (row) => { const t = tabs()[0]; return row.getBoundingClientRect().left + pad(row) - t.getBoundingClientRect().left; };
   // stranice koje se vide: [stranica, lijevi rub u širinama]
   const pagesOn = (pg) => {
     const o = pg.getBoundingClientRect();
@@ -117,7 +119,7 @@ const IN_PAGE = () => {
     setTimeout(() => {
       on = false;
       const t = tabs()[target];
-      const want = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, mid(t) - row.clientWidth / 2));
+      const want = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, mid(t) - row.clientWidth / 2 + pad(row)));
       res({ rec: out.map(([a, b, c, s]) => [Math.round(a - t0), Math.round(b * 10) / 10, Math.round(c * 10) / 10, s]), want, drop: mid(t) });
     }, ms + 60);
   });

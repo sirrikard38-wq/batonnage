@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, ScrollViewInstance, ScrollViewProps, StyleProp, View, ViewStyle } from 'react-native';
+import { Platform, ScrollView, ScrollViewInstance, ScrollViewProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 // Vodoravni niz koji se lista (predlošci, sortiranje, fotografije, nazivi kategorija): na rubu iza kojeg ima
 // još elemenata zamućenje naznači da se može dalje – desno dok ih ima desno, lijevo čim se niz odskrola.
@@ -48,10 +48,16 @@ export function paintEdge(el: HTMLElement | null, level: number) {
 }
 
 /**
+ * Val u obrubu gumba (rub.tsx) viri manje od piksela preko gumba, a niz ga ne smije odrezati: zato je niz sa svake strane
+ * za ovoliko (px) veći od svojeg mjesta. Gumbi ostaju gdje jesu, a zamućeni rub mora pokriti i taj dio (`out`).
+ */
+export const ROOM = 2;
+
+/**
  * Zamućeni rub (lijevi ili desni) preko niza, jačine `level` (0 = nema ga, 1 = pun; undefined = još nije izmjereno).
  * Prva poznata jačina stoji odmah, bez prijelaza (zamućenje je tu prije nego što se niz vidi). Dodire propušta.
  */
-export function EdgeBlur({ side, level, width = 52, instant, elRef }: { side: 'l' | 'r' | 'b'; level: number | undefined; width?: number; /** promjena bez prijelaza */ instant?: boolean; /** element ruba (web), za izravnu promjenu jačine – `paintEdge` */ elRef?: (el: HTMLElement | null) => void }) {
+export function EdgeBlur({ side, level, width = 52, out = 0, outY = out, instant, elRef }: { side: 'l' | 'r' | 'b'; level: number | undefined; width?: number; /** koliko izlazi preko svojeg mjesta sa strane, i gore i dolje */ out?: number; outY?: number; /** promjena bez prijelaza */ instant?: boolean; /** element ruba (web), za izravnu promjenu jačine – `paintEdge` */ elRef?: (el: HTMLElement | null) => void }) {
   if (WEB) ensureCss();
   const known = level !== undefined;
   const [first, setFirst] = useState(true);
@@ -61,13 +67,11 @@ export function EdgeBlur({ side, level, width = 52, instant, elRef }: { side: 'l
     return () => clearTimeout(id);
   }, [known, first]);
   // 'b': donji rub okomitog popisa (ispod ima još sadržaja) – `width` je tada visina
-  const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: 0, bottom: 0, width, [side === 'l' ? 'left' : 'right']: 0 };
+  const box = side === 'b' ? { left: 0, right: 0, bottom: 0, height: width } : { top: -outY, bottom: -outY, width: width + out, [side === 'l' ? 'left' : 'right']: -out };
   return <View ref={elRef as never} pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant || first ? '1' : undefined, off: level ? undefined : '1' } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level || 0 }} />;
 }
 
-// val u obrubu gumba (rub.tsx) viri manje od piksela preko gumba: niz ga ne smije odrezati, a gumbi ostaju gdje jesu
-const ROOM = { marginVertical: -2, marginLeft: -2 };
-const ROOM_IN = { paddingVertical: 2, paddingLeft: 2 };
+const WIDER = { marginVertical: -ROOM, marginHorizontal: -ROOM };
 
 /**
  * Vodoravni ScrollView sa zamućenim rubovima tamo gdje ima još sadržaja.
@@ -80,6 +84,7 @@ export function EdgeScroll({ children, style, edge, home, onScroll, onContentSiz
   const [more, setMore] = useState<{ l?: number; r?: number; instant: boolean }>({ instant: false });
   // (veličine i u stanju: pri vraćanju na početak zamućenje se namjesti već pri crtanju)
   const [size, setSize] = useState({ cw: 0, vw: 0 });
+  const own = StyleSheet.flatten(contentContainerStyle);
   const m = useRef({ x: 0, cw: 0, vw: 0 });
   const [seenHome, setSeenHome] = useState(home);
   if (home !== seenHome) {
@@ -113,23 +118,23 @@ export function EdgeScroll({ children, style, edge, home, onScroll, onContentSiz
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
         {...rest}
-        style={ROOM}
-        contentContainerStyle={[contentContainerStyle, ROOM_IN]}
+        style={WIDER}
+        contentContainerStyle={[own, { paddingVertical: ROOM, paddingLeft: ROOM, paddingRight: ROOM + Number(own?.paddingRight ?? 0) }]}
         onScroll={(e) => {
           m.current.x = e.nativeEvent.contentOffset.x;
           update();
           onScroll?.(e);
         }}
         onContentSizeChange={(w, h) => {
-          m.current.cw = w;
+          m.current.cw = w - 2 * ROOM;
           update();
           onContentSizeChange?.(w, h);
         }}
       >
         {children}
       </ScrollView>
-      <EdgeBlur side="l" level={more.l} width={edge} instant={more.instant} />
-      <EdgeBlur side="r" level={more.r} width={edge} instant={more.instant} />
+      <EdgeBlur side="l" level={more.l} width={edge} out={ROOM} instant={more.instant} />
+      <EdgeBlur side="r" level={more.r} width={edge} out={ROOM} instant={more.instant} />
     </View>
   );
 }

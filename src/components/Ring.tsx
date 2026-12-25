@@ -4,6 +4,7 @@ import { scrollParentOf } from '../logic/glide';
 import { whenIdle } from '../logic/idle';
 import { holdLiquids, LiquidGate, LiquidPause } from './liquid';
 import type { PosChannel } from './parts';
+import { play } from './play';
 import { claimTouch, EDGE, freeTouch, isIOS, ownsGesture, SLOP } from './swipe';
 
 // Stranice koje se listaju prstom lijevo-desno (web): kategorije u krugu (Vidno → Mirisno → Okusno → Zaključno → Vidno …,
@@ -245,7 +246,7 @@ function makeRing(start: number, loop: boolean) {
     const anims: Animation[] = [];
     pages.forEach((page, j) => {
       const c = e.cells[page];
-      if (c?.animate) anims.push(c.animate(path.map((q) => ({ transform: `translate3d(${((lo + j - q) * e.width).toFixed(2)}px,0,0)` })), { duration: T * 1000, easing: 'linear', fill: 'backwards' }));
+      if (c?.animate) anims.push(play(c, path.map((q) => ({ transform: `translate3d(${((lo + j - q) * e.width).toFixed(2)}px,0,0)` })), { duration: T * 1000, easing: 'linear', fill: 'backwards' }));
     });
     // (ispod putanje već stoji konačni raspored, pa na kraju nema nikakvog skoka; `backwards`: ni dok putanja čeka početak)
     put(to);

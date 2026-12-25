@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 24. 12. 2026.
+Zadnje ažuriranje: 25. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -214,6 +214,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 25. 12. | **Loza na Analizi ne prolazi ni iza čega:** ni iza čaša i natpisa „Skeniraj” / „Nova analiza”, ni iza naslova „Nastavi analizu”, ni iza započetih analiza (dotad su kutne grane prolazile iza lokvica, a srednje iza čaša). Dijelovi zaslona to jave oznakom `data-smeta` (vrijednost = dio širine koji je zauzet), `solids` u `LiveBackground.tsx` ih mjeri u rasporedu, a `vineAt` u `bg/etiketa.ts` traži mjesto: loza je manja ili više, a u donjem kutu je nema ako bi bila sasvim sitna. Kad se raspored promijeni, stara izblijedi pa nova naraste (`settle`). **Tekst i kanta u lokvici** stoje prema njezinu obliku (`puddleInset`), pa ne dodiruju obris ni na širokom zaslonu. Provjere `grane.js`, `lokvice.js` |
 | 25. 12. | **Stranica vina: susjedni postoci ispod grozdova više se ne dodiruju** (najuži zaslon i najveća slova; na 320 px događalo se i sa zadanim slovima): razmak se računa po stvarnoj širini broja, najmanje 5 px (`Vine.tsx`, provjera `postoci.js`) |
 | 25. 12. | **Obrub neodabranih elemenata je slaba kružna tekućina** (vlasnik 25. 12.: „da obrub elemenata koji nisu odabrani isto jako jako slabo se ponasa kao tekucina … kao da kroz obrub ide jedan do dva nekakva vala”): kroz crtu svakog neodabranog odgovora, polja i gumba s crtom ukrug putuju jedan do dva vala, svaki element svojim tempom (krug 12–30 s, val najviše 0,85 px). Odabrani ga nemaju. Kako radi: „Val u obrubu” u odjeljku 3; provjera `valovi.js` |
+| 25. 12. | **Smrzavanje nakon sustavskog „natrag” (Chrome, Android):** nakon povratka gestom ili gumbom preglednika cijela aplikacija, i donja traka, ponekad nije primala dodire (u oko 15 % prvih povrataka sa stranice vina). Greška je Chromiumova, postojala je i prije; zaobiđena u `components/play.ts` (odjeljak 3), provjera `smrznuto.js`. Gumb ← u aplikaciji nije bio pogođen, a u pogonu Safarija se nije pojavila |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -273,8 +274,14 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   - Svaki redak ima vlastito vrijeme koje stoji dok se redak ne gleda. (Sa zajedničkim satom su valovi pri povratku na karticu u jednoj
     sličici skočili na novo mjesto – ulovio je `iskakanje.js`.)
   - Crtež ne smije biti širi ni viši od retka (val se crta i izvan njega): inače se niz da odlistati 2 px dalje od zadnjeg elementa.
-  - `EdgeScroll` ima 2 px zraka oko retka da val ne bude odrezan (gumbi su ostali na istom mjestu).
+  - Gdje elementi stoje točno uz rub koji reže (niz ili popis koji se lista), taj je okvir sa svake strane za `ROOM` (2 px, `EdgeScroll`)
+    veći od svojeg mjesta, a gumbi ostaju gdje su bili: `EdgeScroll`, `LessonTabs`, popis sorti u `WineSearch`. **Zamućeni rub mora
+    pokriti i to** (`EdgeBlur out`); prva objava to nije imala pa je lijevo od zamućenja virila oštra traka od 2 px.
   - Bez vala, namjerno: okviri koji nisu za odabir (`lines.box`), popisi vina, crtani gumbi Akademije i Kviza. Uz „manje kretanja” ga nema.
+- **Animacije elemenata (`el.animate`) idu samo kroz `play(el, …)` iz `components/play.ts`.** Chromium inače elementu koji je već bio
+  animiran zna vratiti zapamćeni stil iz vremena kad je zaslon bio ispod otvorene stranice (`inert`): oznake više nema, a dodiri ne
+  prolaze dok se stil ne promijeni. Uvjet je da je u međuvremenu počistio memoriju, pa je kvar nasumičan (zato ga nijedna provjera prije
+  nije uhvatila). Iznimka su ukrasi koji dodir ne primaju (`pjena`, `Puddle`, platno pozadine).
 - **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
   `components/WineSearch.tsx`.
 - **Odlazak s kartice i povratak (`logic/tabAway.ts`):** filteri, predlošci, sortiranje i unosi se NIKAD ne
@@ -478,7 +485,9 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Akademija: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Prst se oponaša u stranici (dodiri kakve šalje mobitel); prave dodire šalje `krug.js`.
 
-**Val u obrubu (nakon izmjene `rub.tsx`, `LiquidGate`, `EdgeScroll`, i kad se doda element s crtom):** `NODE_PATH=$(npm root -g) node scripts/provjere/valovi.js <port> <mapa | -> <1 = analiza | 2 = Traži, Podrum, postavke | 3 = Akademija, kviz, vino> [širina] [slova %] [crni] [puna]` na STRESS gradnji (mogu istodobno, ~50 s): val mora biti točno uz crtu, odabrani ga nemaju, raspored je isti kao bez valova (`window.__bezVala`), a ispiše i gumbe s crtom koji ga nemaju. **Crte se ne smiju ocjenjivati na snimkama s Playwrightovim `deviceScaleFactor`** – tamo se obrubi zaokruže na cijele CSS piksele; pravi omjer daje Chromium pokrenut s `--force-device-scale-factor=3` i `viewport: null`.
+**Val u obrubu (nakon izmjene `rub.tsx`, `LiquidGate`, `EdgeScroll`, i kad se doda element s crtom):** `NODE_PATH=$(npm root -g) node scripts/provjere/valovi.js <port> <mapa | -> <1 = analiza | 2 = Traži, Podrum, postavke | 3 = Akademija, kviz, vino> [širina] [slova %] [crni] [puna]` na STRESS gradnji (mogu istodobno, ~50 s): val mora biti točno uz crtu, odabrani ga nemaju, nigdje nije odrezan, zamućeni rub pokriva cijeli niz, raspored je isti kao bez valova (`window.__bezVala`), a ispiše i gumbe s crtom koji ga nemaju. **Crte se ne smiju ocjenjivati na snimkama s Playwrightovim `deviceScaleFactor`** – tamo se obrubi zaokruže na cijele CSS piksele; pravi omjer daje Chromium pokrenut s `--force-device-scale-factor=3` i `viewport: null`.
+
+**Prima li aplikacija dodire (nakon izmjene prijelaza stranica, `pageAnim.ts`, `Ring`, `StartedDrafts`, i kad se doda `el.animate` ili `inert`):** `NODE_PATH=$(npm root -g) node scripts/provjere/smrznuto.js <port> <1 = stranice iznad kartica | 2 = analiza i Akademija iz nje | 3 = započete analize>` na STRESS gradnji (mogu istodobno, ~40 s) – prije svakog koraka namjerno počisti memoriju i traži elemente koji su ostali neaktivni; dio 1 pazi i da nijedna animacija ne ide mimo `play`.
 
 **Grozdove točke (nakon izmjene u `components/bg/grozd/`):** `NODE_PATH=$(npm root -g) node scripts/provjere/grozd.js 0 15` i `… 15 30` (istodobno) – traži skokove sličicu po sličicu. Namjerno brzo: palac, rock, breakdance i pljesak u jogi.
 

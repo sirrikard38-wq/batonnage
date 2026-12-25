@@ -14,6 +14,7 @@ import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
+import { play } from './play';
 import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
 import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
@@ -239,12 +240,12 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
       const y = el.offsetTop;
       next.set(key, { x, y });
       const was = spots.current.get(key);
-      if (was && (Math.abs(was.x - x) > 1 || Math.abs(was.y - y) > 1) && el.animate) el.animate([{ transform: `translate(${was.x - x}px, ${was.y - y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing: MOVE_EASE });
+      if (was && (Math.abs(was.x - x) > 1 || Math.abs(was.y - y) > 1) && typeof el.animate === 'function') play(el, [{ transform: `translate(${was.x - x}px, ${was.y - y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing: MOVE_EASE });
     });
     spots.current = next;
     const box = wrap.current;
     const h = box && box.isConnected ? box.offsetHeight : 0;
-    if (box && h && tall.current - h > 1 && box.animate) box.animate([{ height: `${tall.current}px` }, { height: `${h}px` }], { duration: MOVE_MS, easing: MOVE_EASE });
+    if (box && h && tall.current - h > 1 && typeof box.animate === 'function') play(box, [{ height: `${tall.current}px` }, { height: `${h}px` }], { duration: MOVE_MS, easing: MOVE_EASE });
     tall.current = h;
   });
 

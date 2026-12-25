@@ -1,6 +1,6 @@
 // Valovi u obrubu neodabranih elemenata (`src/components/rub.tsx`): na svakom zaslonu provjeri da je val točno uz crtu
-// svojeg gumba (ne odvaja se od nje i ne strši), da ga odabrani gumbi nemaju, da crteži nisu veći od zaslona i da se
-// zbog njih ništa ne pomakne. Uz to ispiše gumbe s crtom koji nemaju val – to nije greška samo po sebi, nego popis za oko.
+// svojeg gumba (ne odvaja se od nje i ne strši), da ga odabrani gumbi nemaju, da nigdje nije odrezan, da zamućeni rub niza
+// pokriva cijeli niz, da crteži nisu veći od zaslona i da se zbog njih ništa ne pomakne. Uz to ispiše gumbe s crtom koji nemaju val – to nije greška samo po sebi, nego popis za oko.
 // Snima se s pravim omjerom piksela (3): Playwrightov `deviceScaleFactor` crte zaokružuje drukčije nego mobitel.
 // Izlaz s kodom 1 ako nešto ne valja.
 // Pokretanje (STRESS gradnja poslužena na /batonnage/):
@@ -23,7 +23,7 @@ const IN_PAGE = () => {
   const name = (e) => (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 26);
   const chosen = (e) => ['aria-pressed', 'aria-selected', 'aria-checked'].some((a) => e.getAttribute(a) === 'true');
   window.__valovi = () => {
-    const out = { crteza: 0, valova: 0, najveci: 0, ukupno: 0, odstupa: [], naOdabranom: [], bez: [] };
+    const out = { crteza: 0, valova: 0, najveci: 0, ukupno: 0, odstupa: [], naOdabranom: [], odrezano: [], bez: [] };
     const marked = new Set();
     for (const svg of document.querySelectorAll('svg[data-rub]')) {
       if (svg.closest('[inert]')) continue;
@@ -36,6 +36,19 @@ const IN_PAGE = () => {
         const b = el.getBoundingClientRect(); const cs = getComputedStyle(el);
         return { el, x: b.x, y: b.y, w: b.width, h: b.height, r: parseFloat(cs.borderTopLeftRadius) || 0, bw: parseFloat(cs.borderTopWidth) || 0 };
       }).filter((b) => b.bw > 0);
+      // nitko ne smije stajati točno uz rub koji reže (niz ili popis koji se lista, okvir): tamo bi val bio odrezan
+      for (let a = svg.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+        const o = a.getBoundingClientRect();
+        const x = o.left + a.clientLeft - a.scrollLeft;
+        const y = o.top + a.clientTop - a.scrollTop;
+        for (const b of near) {
+          const room = [b.x - x, x + a.scrollWidth - b.x - b.w, b.y - y, y + a.scrollHeight - b.y - b.h];
+          const k = room.findIndex((q) => q > -0.5 && q < 0.9);
+          if (k >= 0) out.odrezano.push(`${name(b.el)} ${['lijevo', 'desno', 'gore', 'dolje'][k]}`);
+        }
+      }
       for (const path of svg.children) {
         for (const d of (path.getAttribute('d') || '').split(/(?=M)/)) {
           if (!d) continue;
@@ -52,6 +65,15 @@ const IN_PAGE = () => {
         }
       }
     }
+    // zamućeni rub niza mora pokriti sve što se u nizu vidi (25. 12. je uz njega virila oštra traka od 2 px)
+    for (const l of document.querySelectorAll('[data-edgeblur=l]')) {
+      const row = [...l.parentElement.children].find((c) => /auto|scroll/.test(getComputedStyle(c).overflowX));
+      const r = l.parentElement.querySelector('[data-edgeblur=r]');
+      if (!row || !r || l.closest('[inert]')) continue;
+      const a = row.getBoundingClientRect();
+      if (a.width && (l.getBoundingClientRect().left > a.left + 0.1 || r.getBoundingClientRect().right < a.right - 0.1)) out.odrezano.push(`oštra traka uz zamućenje: ${name(row)}`);
+    }
+    out.odrezano = [...new Set(out.odrezano)];
     marked.forEach((e) => { if (chosen(e)) out.naOdabranom.push(name(e)); });
     for (const e of document.querySelectorAll('[role=button],[role=tab],[role=radio],[role=switch],[role=checkbox],[role=link],input,textarea,button')) {
       const cs = getComputedStyle(e);
@@ -123,10 +145,11 @@ const IN_PAGE = () => {
       if (bez) return;
       const v = await p.evaluate(() => window.__valovi());
       if (DIR !== '-') await p.screenshot({ path: `${DIR}/${ime}.png`, scale: 'device' });
-      const wrong = v.odstupa.length || v.naOdabranom.length || v.najveci > 1100 || v.ukupno > 4;
+      const wrong = v.odstupa.length || v.naOdabranom.length || v.odrezano.length || v.najveci > 1100 || v.ukupno > 4;
       if (wrong) bad++;
       console.log(`${wrong ? '✗' : '✓'} ${ime.padEnd(22)} crteža ${String(v.crteza).padStart(2)}, valova ${String(v.valova).padStart(3)}, najviši ${String(v.najveci).padStart(4)} px, zajedno ${v.ukupno} zaslona${v.bez.length ? ` | bez vala: ${v.bez.join(' · ')}` : ''}`);
       if (v.odstupa.length) console.log(`   odstupa: ${v.odstupa.slice(0, 6).join(', ')}`);
+      if (v.odrezano.length) console.log(`   odrezano: ${v.odrezano.slice(0, 8).join(', ')}`);
       if (v.naOdabranom.length) console.log(`   val na odabranom: ${v.naOdabranom.join(', ')}`);
     };
     if (PART === '1') {
@@ -170,13 +193,15 @@ const IN_PAGE = () => {
     // stranica na dnu pomaknuta je i za razliku listanja)
     const letter = slova[ime][0] - slova.bez[ime][0];
     const rolled = slova[ime][1] - slova.bez[ime][1];
+    // (dolistana stranica stoji na cijelom pikselu zaslona, pa se uz drukčije slovo mjesta razlikuju i za to zaokruženje)
+    const near = Math.abs(letter) > 0.01 && slova[ime][1] ? 0.5 : 0.06;
     const moved = [...is].filter(([k, v]) => {
       const w = was.get(k);
       if (!w) return Math.abs(letter) < 0.06;
       if (k.startsWith('listanje')) return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter].some((d) => Math.abs(v[1] - w[1] - d) <= 1.01);
-      return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter, -rolled, letter - rolled].some((d) => Math.abs(v[1] - w[1] - d) <= 0.06);
+      return [0, 2, 3].some((q) => Math.abs(v[q] - w[q]) > 0.06) || ![0, letter, -rolled, letter - rolled].some((d) => Math.abs(v[1] - w[1] - d) <= near);
     });
-    if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).map(([k, v]) => `${k}: ${v.join(' · ')} umjesto ${(was.get(k) || ['nema']).join(' · ')}`).join('; ')}`); }
+    if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).map(([k, v]) => `${k}: ${v.join(' · ')} umjesto ${(was.get(k) || ['nema']).join(' · ')}`).join('; ')} (slovo ${letter.toFixed(2)}, listanje ${slova[ime][1].toFixed(2)} prema ${slova.bez[ime][1].toFixed(2)})`); }
   }
   console.log(bad ? `NE VALJA (${bad})` : 'U REDU');
   await b.close();

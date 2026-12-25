@@ -7,7 +7,7 @@ import { useK } from '../textScale';
 import type { PosChannel } from './parts';
 import { onFrames, SLOW } from './frameClock';
 import { blob, LiquidPause, useLiquidClock } from './liquid';
-import { EdgeBlur, edgeLevel, paintEdge } from './EdgeScroll';
+import { EdgeBlur, edgeLevel, paintEdge, ROOM } from './EdgeScroll';
 import { Rub } from './rub';
 import { useFills, useFontsTick, useLines, usePal } from './ui';
 
@@ -17,6 +17,9 @@ const GAP = 6;
 // prostor iznad i ispod naziva da kapljice imaju kamo iskočiti
 const PT = 12;
 const PB = 10;
+// (niz je sa strane malo širi od svojeg mjesta, da val u obrubu prvog i zadnjeg naziva ne bude odrezan)
+const WIDER = { marginHorizontal: -ROOM };
+const ROOM_IN = { paddingHorizontal: ROOM };
 const TOTAL = PT + H + PB;
 const DROP_LIFE = 0.7;
 const FS = 12.5;
@@ -506,6 +509,8 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         horizontal
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
+        style={WIDER}
+        contentContainerStyle={ROOM_IN}
         onTouchStart={grab}
         onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
           const x = e.nativeEvent.contentOffset.x;
@@ -520,7 +525,7 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
           if (calm.current) clearTimeout(calm.current);
           calm.current = setTimeout(() => setSx(x), 220);
         }}
-        onContentSizeChange={(cwNew) => setCw(Math.round(cwNew))}
+        onContentSizeChange={(cwNew) => setCw(Math.round(cwNew - 2 * ROOM))}
       >
         <View ref={inner} style={[{ paddingTop: PT, paddingBottom: PB }, WEB ? ({ willChange: 'transform' } as object) : null]}>
           <View style={{ flexDirection: 'row', gap: GAP }}>
@@ -532,8 +537,8 @@ export function LessonTabs({ labels, index, pos, onPick }: { labels: string[]; i
         </View>
       </ScrollView>
       {/* na rubu iza kojeg ima još naziva: zamućenje (isto kao u ostalim nizovima koji se listaju) */}
-      <EdgeBlur side="l" level={vw && cw ? edgeLevel(sx) : undefined} elRef={edgeL} />
-      <EdgeBlur side="r" level={vw && cw ? edgeLevel(cw - vw - sx) : undefined} elRef={edgeR} />
+      <EdgeBlur side="l" level={vw && cw ? edgeLevel(sx) : undefined} out={ROOM} outY={0} elRef={edgeL} />
+      <EdgeBlur side="r" level={vw && cw ? edgeLevel(cw - vw - sx) : undefined} out={ROOM} outY={0} elRef={edgeR} />
     </View>
   );
 }

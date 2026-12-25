@@ -13,7 +13,9 @@ import { GRAPES } from '../logic/labelRead';
 import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';
+import { ROOM } from './EdgeScroll';
 import { HItem, HWheel } from './HWheel';
+import { play } from './play';
 import { boxed, Chip, FieldChip, Hint, Label, NARROW, PickChip, textWidth, useFontsTick, useLines, usePal, useFills, usePlain, valueRoom } from './ui';
 
 // Tražilica vina: osam polja.
@@ -205,7 +207,7 @@ function Panel({ children, reveal }: { children: React.ReactNode; reveal?: boole
         const node = el as unknown as HTMLElement | null;
         if (!WEB || !node || !node.animate || node.dataset.shown) return;
         node.dataset.shown = '1';
-        node.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
+        play(node, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
         // popis ili kotačić ne smije ostati ispod ruba zaslona: stranica se do njega mekano i polako pomakne
         if (reveal) requestAnimationFrame(() => glideIntoView(node));
       }}
@@ -438,7 +440,7 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
     return (
       <Panel reveal>
         {options.length > 12 ? (
-          <ScrollView style={{ maxHeight: 196 }} nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 2 }}>
+          <ScrollView style={{ maxHeight: 196, marginHorizontal: -ROOM }} nestedScrollEnabled keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: ROOM }}>
             {chips}
           </ScrollView>
         ) : (

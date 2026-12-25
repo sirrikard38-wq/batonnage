@@ -3,6 +3,7 @@
 // ne pokreću gestu. Rub zaslona prepušta se pregledniku (na iPhoneu je to „natrag”).
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { play } from './play';
 
 export type Swipe = { dx: number; dy: number; x0: number; width: number };
 
@@ -140,7 +141,7 @@ export function edgeBounce(dir: 1 | -1) {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return;
   const el = document.getElementById('root');
   if (!el || !el.animate) return;
-  el.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${dir * 38}px)`, offset: 0.4 }, { transform: 'translateX(0)' }], { duration: 460, easing: 'cubic-bezier(.25,.8,.35,1)' });
+  play(el, [{ transform: 'translateX(0)' }, { transform: `translateX(${dir * 38}px)`, offset: 0.4 }, { transform: 'translateX(0)' }], { duration: 460, easing: 'cubic-bezier(.25,.8,.35,1)' });
 }
 
 /** Je li iznad kartica otvoren ekran (stranica vina, uređivanje analize, Škola) – tada kartice ne listaju. */
