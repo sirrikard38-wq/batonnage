@@ -66,7 +66,7 @@ export const find = (at: string): HTMLElement | null => marked(at)[0] || null;
 /** Tekstovi i gumbi na zaslonu u pojasu od `y0` do `y1` (da rečenica koja stane preko njih nijedan ne prereže). */
 export function linesNear(y0: number, y1: number): { b: Box; button: boolean }[] {
   const out: { b: Box; button: boolean }[] = [];
-  document.querySelectorAll<HTMLElement>('[dir="auto"], [role="button"], [role="header"]').forEach((el) => {
+  document.querySelectorAll<HTMLElement>('[dir="auto"], [role="button"], [role="heading"], h1, h2, h3').forEach((el) => {
     const b = boxOf(el);
     if (b.w < 2 || b.h < 2 || b.y > y1 || b.y + b.h < y0 || b.x + b.w < 0 || b.x > window.innerWidth) return;
     const button = el.getAttribute('role') === 'button';

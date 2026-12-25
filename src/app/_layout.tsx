@@ -14,6 +14,7 @@ import { Savjeti } from '../components/Savjeti';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
 import { useThemeFade } from '../components/themeFade';
+import { Vodic } from '../components/Vodic';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
 import { appBack } from '../logic/nav';
@@ -355,6 +356,7 @@ export default function RootLayout() {
         ) : (
           <>
             <Savjeti />
+            <Vodic />
             <TiltNotice />
             <ScanPopup />
           </>

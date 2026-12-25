@@ -79,6 +79,8 @@ export function ensureLightCss() {
     '[data-svjetlo="kap"]{animation:bt-sv-klizi 2.4s cubic-bezier(.45,.05,.35,1) infinite}' +
     '[data-svjetlo="mob"]{animation:bt-sv-nagib 2.8s ease-in-out infinite;transform-origin:50% 55%}' +
     '[data-svjetlo="vino"]{animation:bt-sv-ravno 2.8s ease-in-out infinite;transform-origin:20px 17px}' +
+    // dok traje vodič, prst ne pomiče stranicu ispod njega
+    'html[data-vodic] *{touch-action:none!important}' +
     '@media (prefers-reduced-motion:reduce){[data-svjetlo]{animation:none!important}[data-svjetlo="kap"]{opacity:0}}';
   document.head.appendChild(st);
 }
@@ -93,6 +95,8 @@ const STROKES = [
 const FULL = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' } as const;
 
 export type GlowHandle = { place: (b: Box | null) => void };
+/** Crtež preko cijelog sloja koji ne prima dodir. */
+export const COVER = FULL;
 
 /** Sjaj oko dijela zaslona; mjesto dobiva izravno (`place`), pa prati i element koji pluta. */
 export const Glow = forwardRef<GlowHandle, { colour: string; shape: number; swipe?: boolean }>(function Glow({ colour, shape, swipe }, ref) {
@@ -219,8 +223,9 @@ function leastCut(x: number, from: number, to: number, w: number, h: number): nu
 /** Rečenica u bočici savjeta: u jednom retku ako stane, inače u redove podjednake duljine (bez zadnje riječi same u retku). */
 export function Sentence({ text, room, center }: { text: string; room: number; center?: boolean }) {
   const fonts = useFontsTick();
-  const k = useK();
-  const width = (s: string) => Math.ceil(textWidth(s, 14, 600, fonts) * k) + 2;
+  // (širina se mjeri slovima u odabranoj veličini; kad se ona promijeni, i redovi se slože iznova)
+  useK();
+  const width = (s: string) => Math.ceil(textWidth(s, 14, 600, fonts)) + 2;
   const words = text.split(' ');
   const lines = (max: number) => {
     let n = 1;
@@ -247,10 +252,18 @@ export function Sentence({ text, room, center }: { text: string; room: number; c
     }
     w = Math.ceil(hi) + 1;
   }
-  return <T size={14} w={600} center={center} style={{ width: Math.min(w, room), flexShrink: 0 }}>{text}</T>;
+  return <T size={14} w={600} center={center} style={{ width: Math.min(w, room), flexShrink: 0, alignSelf: center ? 'center' : undefined }}>{text}</T>;
 }
-/** Koliko visine uz osvijetljeni dio treba rečenici visine h. */
-export const roomFor = (h: number) => h + GAP + HALO + WAVE + 8;
+/** Koliko mjesta ispod osvijetljenog dijela treba rečenici visine h. */
+export const roomFor = (h: number) => h + GAP + 8;
+/** Osvijetljeni dio skraćen tako da rečenica visine h stane ispod ili iznad njega. */
+export function fitBox(b: Box, h: number, f: Frame): Box {
+  if (besideOf(b, 10, h, f, false)) return b;
+  const room = f.bottom - roomFor(h) - b.y;
+  if (room >= 48) return { ...b, h: room };
+  const y = f.top + roomFor(h);
+  return { ...b, y, h: Math.max(8, b.y + b.h - y) };
+}
 
 /** Osvijetljeni dio bez onoga što bi izašlo iz stupca aplikacije ili ispod trake (sjaj nikad nije odrezan). */
 export function clampBox(b: Box, f: Frame, at: string): Box {
@@ -279,12 +292,13 @@ export const HIDE_MS = 300;
  * Rečenica na nepravilnoj neprozirnoj podlozi. Prvo se nevidljiva izmjeri (`onSize`), a kad dobije mjesto (`pos`), polako
  * se pojavi (`on`).
  */
-export function Bubble({ colour, shape, pos, on, glide, onSize, maxWidth, children }: { colour: string; shape: number; pos: { x: number; y: number } | null; on: boolean; glide?: boolean; onSize: (w: number, h: number) => void; maxWidth: number; children: React.ReactNode }) {
+export function Bubble({ colour, shape, pos, on, glide, touch, onSize, maxWidth, children }: { colour: string; shape: number; pos: { x: number; y: number } | null; on: boolean; glide?: boolean; /** prima dodir (ima gumbe) */ touch?: boolean; onSize: (w: number, h: number) => void; maxWidth: number; children: React.ReactNode }) {
   const fills = useFills();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   return (
     <View
-      {...({ dataSet: { solid: '1' } } as object)}
+      {...({ dataSet: touch ? { solid: '1', noswipe: '1' } : { solid: '1' } } as object)}
+      pointerEvents={touch && on ? 'auto' : 'none'}
       onLayout={(e) => {
         const w = Math.ceil(e.nativeEvent.layout.width);
         const h = Math.ceil(e.nativeEvent.layout.height);

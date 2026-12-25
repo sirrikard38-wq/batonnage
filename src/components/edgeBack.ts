@@ -17,7 +17,7 @@
 import { Platform } from 'react-native';
 import { navGuardOn } from '../logic/navGuard';
 import { setPeek } from './bgState';
-import { EDGE, edgeSwipe, horizontalScroller, isIOS, ownRightEdge, SLOP, touchClaimed } from './swipe';
+import { EDGE, edgeSwipe, horizontalScroller, isGuided, isIOS, ownRightEdge, SLOP, touchClaimed } from './swipe';
 
 export type BackLayer = {
   /** element koji klizi za prstom (cijeli gornji zaslon) */
@@ -190,7 +190,8 @@ export function installEdgeBack() {
       if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
       // (krug kategorija sam vodi svoje vodoravno povlačenje i s desnog ruba; ovdje mu ostaje samo listanje gore-dolje)
       const ring = touchClaimed(s.start);
-      if (ring && Math.abs(dx) > Math.abs(dy)) s.lock = 'x';
+      // (dok traje vodič kroz aplikaciju, s ruba se ne ide natrag i ne skrola)
+      if (isGuided() || (ring && Math.abs(dx) > Math.abs(dy))) s.lock = 'x';
       else if (Math.abs(dx) > 1.2 * Math.abs(dy)) {
         // vodoravno: gornji sloj (stranica, otvorena analiza) klizi za prstom; na karticama to radi traka kartica
         const l = !s.right && dx > 0 && !busy && !document.querySelector('[aria-modal="true"]') ? topLayer() : null;

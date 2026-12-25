@@ -26,7 +26,11 @@ export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { m
   // ispod donjeg ruba: podigni ga (ali mu vrh ne smije otići iznad gornjeg ruba); iznad gornjeg: spusti
   if (r.bottom > bottom) d = Math.min(r.bottom - bottom, r.top - top);
   else if (r.top < top) d = r.top - top;
-  d *= share;
+  glideBy(sc, d * share);
+}
+
+/** Odlistaj `sc` mekano za `d` px (prst ili kotačić miša ga zaustavi). */
+export function glideBy(sc: HTMLElement, d: number) {
   if (Math.abs(d) < 2) return;
   const y0 = sc.scrollTop;
   const t0 = performance.now();
