@@ -117,6 +117,7 @@ export const TOUR: Step[] = [
   { part: 'podrum', place: 'podrum', at: 'postavke', act: 'dodir', text: l('Dodirni vadičep i otvaraju se postavke.', 'Tap the corkscrew to open the settings.') },
   { part: 'podrum', place: 'podrum', at: 'p-boja', act: 'slobodno', text: l('Odaberi boju aplikacije, a ispod nje i nijansu.', 'Pick the colour of the app, and its shade below.') },
   { part: 'podrum', place: 'podrum', at: 'p-savjeti', act: 'gledaj', text: l('Savjete ovdje ugasiš ili opet upališ.', 'Turn the tips off or back on here.') },
+  { part: 'podrum', place: 'podrum', at: 'p-kopija', act: 'gledaj', text: l('Cijeli podrum ovdje spremiš u jednu datoteku i vratiš iz nje.', 'Save your whole cellar to one file here, and restore it from there.') },
   { part: 'podrum', place: 'podrum', at: 'cep', act: 'dodir', text: l('Dodirni čep i postavke se zatvaraju.', 'Tap the cork to close the settings.') },
   { part: 'podrum', place: 'podrum', at: 'kviz', act: 'gledaj', text: l('Svaki dan čeka te pet novih pitanja.', 'Five new questions wait for you every day.') },
   { part: 'podrum', place: 'podrum', at: 'analize', act: 'gledaj', text: l('Ovdje su tvoje analize. Možeš ih poredati i filtrirati.', 'Your analyses are here. You can sort and filter them.') },

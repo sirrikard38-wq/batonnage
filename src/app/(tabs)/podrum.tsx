@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import React, { memo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
+import { BackupRow } from '../../components/BackupRow';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -223,6 +224,8 @@ function CellarTab() {
             label={t('currency')}
           />
         </View>
+        {/* sigurnosna kopija: cijeli podrum u jednoj datoteci */}
+        <BackupRow />
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
         <FitLine text={t('offCredit')} size={12} color={C.muted} />
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />

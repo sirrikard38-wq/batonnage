@@ -11,7 +11,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const ok = (x, t) => { if (!x) bad++; console.log(x ? 'u redu ' : 'GREŠKA ', t); };
 fs.mkdirSync(OUT, { recursive: true });
-const ALL = ['kartica-index', 'nova-casa', 'podaci', 'razine', 'vrh', 'odgovori', 'naziv', 'grozd', 'spremi', 'natrag', 'zapoceto', 'kartica-trazi', 'polja', 'predlosci', 'kriterij', 'vino', 'vrh', 'natrag', 'kartica-podrum', 'postavke', 'p-boja', 'p-savjeti', 'cep', 'kviz', 'analize', 'akademija', 'lekcije'];
+const ALL = ['kartica-index', 'nova-casa', 'podaci', 'razine', 'vrh', 'odgovori', 'naziv', 'grozd', 'spremi', 'natrag', 'zapoceto', 'kartica-trazi', 'polja', 'predlosci', 'kriterij', 'vino', 'vrh', 'natrag', 'kartica-podrum', 'postavke', 'p-boja', 'p-savjeti', 'p-kopija', 'cep', 'kviz', 'analize', 'akademija', 'lekcije'];
 const TAP = ['kartica-index', 'nova-casa', 'odgovori', 'naziv', 'natrag', 'kartica-trazi', 'predlosci', 'vino', 'kartica-podrum', 'postavke', 'cep', 'akademija'];
 
 /** U stranici: svaku sličicu zapiše prozirnosti i otvor. */
