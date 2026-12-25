@@ -7,6 +7,7 @@ import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
 import { GuidePage } from '../components/VodicLekcija';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
+import { Rub } from '../components/rub';
 import { Chip, H, Label, Row, T, useFills, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { mark } from '../data/savjeti';
@@ -136,6 +137,7 @@ export default function Skola() {
       <Row gap={10} style={{ paddingHorizontal: 20 }}>
         <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
+          <Rub line={lines.chip} />
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Label>{t('schoolTitle').toUpperCase()}</Label>

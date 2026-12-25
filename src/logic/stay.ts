@@ -30,7 +30,8 @@ export function useStay(box: React.RefObject<unknown>, on: boolean) {
     };
     const release = () => {
       if (!floor || performance.now() - at < SETTLE) return;
-      const last = inner.lastElementChild as HTMLElement | null;
+      // (crtež s valovima u obrubu, `rub.tsx`, nije dio sadržaja)
+      const last = [...inner.children].reverse().find((c) => c instanceof HTMLElement) as HTMLElement | undefined;
       const own = last ? last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(inner).paddingBottom || '0') : 0;
       if (own >= floor) return set(0);
       const h = Math.ceil(sc.scrollTop + sc.clientHeight);

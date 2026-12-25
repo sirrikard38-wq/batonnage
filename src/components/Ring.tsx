@@ -2,7 +2,7 @@ import React, { startTransition, useContext, useEffect, useLayoutEffect, useRef,
 import { View, ViewInstance } from 'react-native';
 import { scrollParentOf } from '../logic/glide';
 import { whenIdle } from '../logic/idle';
-import { holdLiquids, LiquidPause } from './liquid';
+import { holdLiquids, LiquidGate, LiquidPause } from './liquid';
 import type { PosChannel } from './parts';
 import { claimTouch, EDGE, freeTouch, isIOS, ownsGesture, SLOP } from './swipe';
 
@@ -541,7 +541,7 @@ export function Ring({ width, index, onIndex, pages, pos, loop = true, eager = t
           style={[{ position: 'absolute', left: 0, top: 0, width }, { willChange: 'transform' } as object]}
         >
           {/* tekuće animacije žive samo na stranici koja se gleda */}
-          {i === index || mounted.includes(i) ? <LiquidPause.Provider value={paused || i !== index}>{page}</LiquidPause.Provider> : null}
+          {i === index || mounted.includes(i) ? <LiquidGate paused={paused || i !== index}>{page}</LiquidGate> : null}
         </View>
       ))}
     </View>

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
+import { Rub } from '../../components/rub';
 import { Btn, T, useFills, useLines } from '../../components/ui';
 import { BatonScroll } from '../../components/BatonScroll';
 import { PageBackground } from '../../components/LiveBackground';
@@ -48,6 +49,7 @@ export default function EditReview() {
     <BatonScroll key={id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
       <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
         <T size={18}>←</T>
+        <Rub line={lines.chip} />
       </Pressable>
       <ReviewEditor
         wine={wine}

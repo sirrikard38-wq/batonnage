@@ -8,7 +8,7 @@ import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { usePhoto } from '../store/photos';
 import { MiniGlass } from './Glass';
-import { holdLiquids, LiquidPause } from './liquid';
+import { holdLiquids, LiquidGate, LiquidPause } from './liquid';
 import { Ring, RingProps } from './Ring';
 import { LiquidView, useLit, usePal } from './ui';
 import { useK } from '../textScale';
@@ -527,7 +527,7 @@ function ScrollPager({ width, index, onIndex, pages, pos, loop = true, eager = t
           }
         >
           {/* tekuće animacije žive samo na stranici koja se gleda */}
-          {isOn(k) ? <LiquidPause.Provider value={paused || k !== index + off}>{pages[pi]}</LiquidPause.Provider> : null}
+          {isOn(k) ? <LiquidGate paused={paused || k !== index + off}>{pages[pi]}</LiquidGate> : null}
         </View>
       ))}
     </ScrollView>

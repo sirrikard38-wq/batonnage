@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import React, { useContext, useSyncExternalStore } from 'react';
 import { bgState, getPeek, subPeek } from './bgState';
-import { LiquidPause } from './liquid';
+import { LiquidGate, LiquidPause } from './liquid';
 
 /**
  * Tekuće animacije u kartici koja nije odabrana (ili u skrivenom dijelu, `hidden`) miruju.
@@ -15,5 +15,5 @@ export function FocusPause({ hidden = false, tab, children }: { hidden?: boolean
   const outer = useContext(LiquidPause);
   const peek = useSyncExternalStore(subPeek, getPeek, () => false);
   const peeked = peek && tab !== undefined && bgState.tab === tab;
-  return <LiquidPause.Provider value={outer || ((hidden || !focused) && !peeked)}>{children}</LiquidPause.Provider>;
+  return <LiquidGate paused={outer || ((hidden || !focused) && !peeked)}>{children}</LiquidGate>;
 }

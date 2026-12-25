@@ -1,0 +1,164 @@
+// Valovi u obrubu neodabranih elemenata (`src/components/rub.tsx`): na svakom zaslonu provjeri da je val točno uz crtu
+// svojeg gumba (ne odvaja se od nje i ne strši), da ga odabrani gumbi nemaju, da crteži nisu veći od zaslona i da se
+// zbog njih ništa ne pomakne. Uz to ispiše gumbe s crtom koji nemaju val – to nije greška samo po sebi, nego popis za oko.
+// Snima se s pravim omjerom piksela (3): Playwrightov `deviceScaleFactor` crte zaokružuje drukčije nego mobitel.
+// Izlaz s kodom 1 ako nešto ne valja.
+// Pokretanje (STRESS gradnja poslužena na /batonnage/):
+//   NODE_PATH=$(npm root -g) node scripts/provjere/valovi.js <port> <mapa za slike | -> <1 = analiza | 2 = Traži, Podrum, postavke | 3 = Akademija, kviz, vino> [širina] [slova %] [crni] [puna]
+const { chromium } = require('playwright');
+const fs = require('fs');
+const [, , PORT = '8783', DIR = '-', PART = '1', WIDTH = '390', LETTERS = '10'] = process.argv;
+const BASE = `http://localhost:${PORT}/batonnage`;
+const has = (x) => process.argv.includes(x);
+
+const IN_PAGE = () => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden'; };
+  // udaljenost točke od vanjskog ruba zaobljenog pravokutnika (− unutra, + vani)
+  const dist = (x, y, b) => {
+    const r = Math.min(b.r, b.w / 2, b.h / 2);
+    const qx = Math.abs(x - b.x - b.w / 2) - b.w / 2 + r;
+    const qy = Math.abs(y - b.y - b.h / 2) - b.h / 2 + r;
+    return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
+  };
+  const name = (e) => (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 26);
+  const chosen = (e) => ['aria-pressed', 'aria-selected', 'aria-checked'].some((a) => e.getAttribute(a) === 'true');
+  window.__valovi = () => {
+    const out = { crteza: 0, valova: 0, najveci: 0, ukupno: 0, odstupa: [], naOdabranom: [], bez: [] };
+    const marked = new Set();
+    for (const svg of document.querySelectorAll('svg[data-rub]')) {
+      if (svg.closest('[inert]')) continue;
+      const at = svg.getBoundingClientRect();
+      if (!at.width) continue;
+      out.crteza++;
+      out.najveci = Math.max(out.najveci, Math.round(at.height));
+      out.ukupno += (at.width * at.height) / (innerWidth * innerHeight);
+      const near = [...svg.parentElement.children].filter((c) => c !== svg && c instanceof HTMLElement).map((el) => {
+        const b = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        return { el, x: b.x, y: b.y, w: b.width, h: b.height, r: parseFloat(cs.borderTopLeftRadius) || 0, bw: parseFloat(cs.borderTopWidth) || 0 };
+      }).filter((b) => b.bw > 0);
+      for (const path of svg.children) {
+        for (const d of (path.getAttribute('d') || '').split(/(?=M)/)) {
+          if (!d) continue;
+          out.valova++;
+          const v = (d.match(/-?[\d.]+/g) || []).map(Number);
+          for (let k = 0; k + 1 < v.length; k += 2) {
+            let best = null;
+            for (const b of near) { const q = dist(at.x + v[k], at.y + v[k + 1], b); if (!best || Math.abs(q) < Math.abs(best.q)) best = { q, b }; }
+            if (!best) { out.odstupa.push('val bez gumba'); break; }
+            marked.add(best.b.el);
+            // val ide od crte prema van: najviše 0,85 px, uz zaokruženje na piksel zaslona s obje strane
+            if (best.q < -0.75 || best.q > 1.35) { out.odstupa.push(`${name(best.b.el)}: ${best.q.toFixed(2)} px`); break; }
+          }
+        }
+      }
+    }
+    marked.forEach((e) => { if (chosen(e)) out.naOdabranom.push(name(e)); });
+    for (const e of document.querySelectorAll('[role=button],[role=tab],[role=radio],[role=switch],[role=checkbox],[role=link],input,textarea,button')) {
+      const cs = getComputedStyle(e);
+      if (!vis(e) || marked.has(e) || chosen(e) || !(parseFloat(cs.borderTopWidth) >= 1) || cs.borderTopStyle === 'none' || /, 0\)$|transparent/.test(cs.borderTopColor)) continue;
+      out.bez.push(name(e));
+    }
+    out.ukupno = +out.ukupno.toFixed(2);
+    out.bez = [...new Set(out.bez)];
+    return out;
+  };
+  // raspored: gdje je svaki gumb (za usporedbu bez valova)
+  window.__raspored = () => [...document.querySelectorAll('[role=button],[role=tab],input,textarea')].filter(vis).map((e) => { const r = e.getBoundingClientRect(); return `${name(e)}|${r.x.toFixed(2)}|${r.y.toFixed(2)}|${r.width.toFixed(2)}|${r.height.toFixed(2)}`; });
+};
+
+(async () => {
+  const b = await chromium.launch({ args: ['--force-device-scale-factor=3', `--window-size=${WIDTH},844`] });
+  let bad = 0;
+  // raspored po zaslonima, s valovima i bez njih (obje inačice idu istodobno, istim koracima)
+  const plain = {};
+  const now = {};
+  const run = async (bez) => {
+    const c = await b.newContext({ viewport: null, hasTouch: true });
+    const p = await c.newPage();
+    const errs = [];
+    p.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
+    // (izravna adresa stranice na GitHub Pagesu dođe kroz 404.html, pa to nije greška)
+    p.on('console', (m) => m.type() === 'error' && !/status of 404/.test(m.text()) && errs.push(m.text().slice(0, 160)));
+    p.on('response', (r) => r.status() >= 400 && r.request().resourceType() !== 'document' && errs.push(`${r.status()} ${r.url().slice(-60)}`));
+    await p.addInitScript((q) => {
+      const ok = () => Promise.resolve('granted');
+      window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok;
+      window.__savjeti = { only: 'nema' }; window.__bezVala = q;
+    }, bez);
+    await p.addInitScript(IN_PAGE);
+    const wait = (t) => p.waitForTimeout(t);
+    const go = async (path) => {
+      await p.goto(BASE + path); await wait(6200);
+      await p.evaluate(([k, crni, puna]) => window.__bat.useApp.setState({ hints: false, podrumShape: 'label', textScale: k, outline: crni ? 'black' : 'white', traziPlain: !puna }), [+LETTERS, has('crni'), has('puna')]);
+      await wait(500);
+    };
+    const tap = async (re, last) => {
+      const l = p.getByRole('button', { name: re }).or(p.getByRole('tab', { name: re }));
+      const n = await l.count();
+      for (let k = 0; k < n; k++) {
+        const e = l.nth(last ? n - 1 - k : k); const r = await e.boundingBox().catch(() => null);
+        if (!r || r.x < -5 || r.x > +WIDTH - 5 || (await e.evaluate((x) => !!x.closest('[inert]') || getComputedStyle(x).visibility === 'hidden'))) continue;
+        await e.evaluate((x) => x.click()); return true;
+      }
+      if (!bez) { console.log(`  (nema gumba ${re})`); bad++; }
+      return false;
+    };
+    const scroll = (y) => p.evaluate((y) => { const s = [...document.querySelectorAll('div')].filter((d) => /auto|scroll/.test(getComputedStyle(d).overflowY) && d.scrollHeight > d.clientHeight + 4 && d.clientHeight > 300 && !d.closest('[inert]') && d.getBoundingClientRect().left > -5 && d.getBoundingClientRect().left < 20 && d.offsetParent).pop(); if (s) s.scrollTop = y; }, y);
+    const look = async (ime, ms = 3200) => {
+      await wait(ms);
+      (bez ? plain : now)[ime] = await p.evaluate(() => window.__raspored());
+      if (bez) return;
+      const v = await p.evaluate(() => window.__valovi());
+      if (DIR !== '-') await p.screenshot({ path: `${DIR}/${ime}.png`, scale: 'device' });
+      const wrong = v.odstupa.length || v.naOdabranom.length || v.najveci > 1100 || v.ukupno > 4;
+      if (wrong) bad++;
+      console.log(`${wrong ? '✗' : '✓'} ${ime.padEnd(22)} crteža ${String(v.crteza).padStart(2)}, valova ${String(v.valova).padStart(3)}, najviši ${String(v.najveci).padStart(4)} px, zajedno ${v.ukupno} zaslona${v.bez.length ? ` | bez vala: ${v.bez.join(' · ')}` : ''}`);
+      if (v.odstupa.length) console.log(`   odstupa: ${v.odstupa.slice(0, 6).join(', ')}`);
+      if (v.naOdabranom.length) console.log(`   val na odabranom: ${v.naOdabranom.join(', ')}`);
+    };
+    if (PART === '1') {
+      await go('/');
+      await look('analiza');
+      await tap(/^Nova analiza$/); await wait(1500);
+      for (const [level, ime] of [[/Početnik/, 'pocetnik'], [/Amater/, 'amater'], [/Profesionalac/, 'profesionalac']]) {
+        await tap(level); await wait(900);
+        await scroll(0); await look(`nova-${ime}-vrh`);
+        await scroll(560); await look(`nova-${ime}-dolje`);
+      }
+    } else if (PART === '2') {
+      await go('/trazi');
+      await look('trazi');
+      for (const [re, ime] of [[/^Sorta/, 'sorta'], [/^Cijena/, 'cijena']]) { await tap(re); await look(`trazi-${ime}`); await tap(re); await wait(500); }
+      // (oblik gumba u Podrumu inače je svaki put drugi)
+      await go('/podrum');
+      await look('podrum');
+      await tap(/^Postavke$/); await wait(2600);
+      await look('postavke-1'); await scroll(620); await look('postavke-2'); await scroll(1300); await look('postavke-3'); await scroll(4000); await look('postavke-4');
+    } else {
+      await go('/skola');
+      await look('akademija'); await scroll(700); await look('akademija-dolje');
+      await go('/kviz');
+      await look('kviz');
+      const id = await p.evaluate(() => window.__bat.DEMO_WINES[0].id);
+      await go('/vino/' + id);
+      await look('vino'); await scroll(500); await look('vino-dolje');
+    }
+    if (errs.length) { bad++; console.log(`✗ greške (${bez ? 'bez' : 's'} valovima): ${errs.slice(0, 3).join(' | ')}`); }
+    await c.close();
+  };
+  if (DIR !== '-') fs.mkdirSync(DIR, { recursive: true });
+  await Promise.all([run(true), run(false)]);
+  for (const ime of Object.keys(now)) {
+    const was = new Map(plain[ime].map((x) => [x.split('|')[0], x]));
+    const dy = (x) => +x.split('|')[2] - +(was.get(x.split('|')[0]) || x).split('|')[2];
+    // (ukrasno slovo naslova kategorije svaki je put drugo i do 3 px više ili niže – tada se sve ispod pomakne jednako)
+    const first = now[ime].map(dy).find((v) => Math.abs(v) > 0.05) || 0;
+    const letter = Math.abs(first) < 3.5 ? first : 0;
+    const same = (x) => { const w = was.get(x.split('|')[0]); if (!w) return false; const [a, c] = [x, w].map((q) => q.split('|')); return [1, 3, 4].every((i) => a[i] === c[i]) && [0, letter].some((v) => Math.abs(dy(x) - v) < 0.05); };
+    const moved = now[ime].filter((x) => !same(x) && (was.has(x.split('|')[0]) || letter === 0));
+    if (moved.length) { bad++; console.log(`✗ ${ime}: zbog valova pomaknuto ${moved.length} – ${moved.slice(0, 3).join('  ')}`); console.log(`   bez valova: ${plain[ime].filter((x) => moved.some((m) => m.split('|')[0] === x.split('|')[0])).slice(0, 3).join('  ')}`); }
+  }
+  console.log(bad ? `NE VALJA (${bad})` : 'U REDU');
+  await b.close();
+  process.exit(bad ? 1 : 0);
+})();

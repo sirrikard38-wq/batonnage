@@ -12,6 +12,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
+import { Rub } from '../../components/rub';
 import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useFills, useGold, useLines, usePal } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
 import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
@@ -313,6 +314,7 @@ function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; lab
       })}
     >
       <ShapeThumb shape={id} width={66} color={on ? pal.ink : C.text2} />
+      <Rub line={lines.chip} on={!on} />
     </Pressable>
   );
 }

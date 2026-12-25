@@ -5,6 +5,7 @@ import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import type { Lang } from '../data/form';
 import { body, C } from '../theme';
 import { blob, useLiquidClock } from './liquid';
+import { Rub } from './rub';
 import { LiquidView, Row, T, useFills, useLines, usePal } from './ui';
 
 const tx = (lang: Lang, hr: string, en: string) => (lang === 'hr' ? hr : en);
@@ -41,12 +42,14 @@ export function Vaga({ lang }: { lang: Lang }) {
       <T size={13} style={{ flex: 1 }}>{label}</T>
       <Pressable onPress={() => set(i, -1)} accessibilityRole="button" accessibilityLabel={`${label} −`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>−</T>
+        <Rub line={lines.chip} />
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {[0, 1, 2].map((k) => <LiquidView key={k} fill={k < v[i] ? pal.sel : null} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k < v[i] ? 'transparent' : C.line2 }} />)}
       </View>
       <Pressable onPress={() => set(i, 1)} accessibilityRole="button" accessibilityLabel={`${label} +`} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
         <T size={16}>+</T>
+        <Rub line={lines.chip} />
       </Pressable>
     </Row>
   );

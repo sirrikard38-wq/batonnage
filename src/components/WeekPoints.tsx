@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
 import { C, MAX_W, readable } from '../theme';
+import { Rub } from './rub';
 import { H, Hint, T, useFills, useGold } from './ui';
 import { useK } from '../textScale';
 
@@ -45,6 +46,7 @@ export function WeekPoints() {
           <Path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill={gold} />
         </Svg>
         <T size={13} w={700} color={fills.full ? readable(gold, fills.chip) : C.gold}>{pts}</T>
+        <Rub line={gold} on={!open} />
       </Pressable>
       {open ? (
         // (oblačić ima punu podlogu: slova u njemu ne dobivaju tamni obrub žive pozadine – bio bi mutna mrlja)

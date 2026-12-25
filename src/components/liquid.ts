@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, createElement, ReactNode, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { onFrames, SLOW } from './frameClock';
 
 /** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. */
@@ -73,6 +73,29 @@ export function holdLiquids(ms: number) {
 
 /** Skriveni dio aplikacije (npr. popis vina ispod otvorene analize): tekućine u njemu miruju. */
 export const LiquidPause = createContext(false);
+/**
+ * Isto, ali kao stalan predmet u kojem se mijenja samo `current`: tko ga čita ne slaže se iznova kad se dio sakrije ili
+ * pokaže (obrubi stotina odgovora, `rub.tsx`).
+ */
+export const LiquidScope = createContext<{ readonly current: boolean }>({ current: false });
+const makeScope = (paused: boolean) => {
+  let now = paused;
+  return {
+    get current() {
+      return now;
+    },
+    set: (v: boolean) => {
+      now = v;
+    },
+  };
+};
+
+/** Dio aplikacije u kojem tekućine miruju dok je `paused`. */
+export function LiquidGate({ paused, children }: { paused: boolean; children?: ReactNode }) {
+  const [scope] = useState(() => makeScope(paused));
+  useLayoutEffect(() => scope.set(paused), [scope, paused]);
+  return createElement(LiquidScope.Provider, { value: scope }, createElement(LiquidPause.Provider, { value: paused }, children));
+}
 
 /** Zovi `fn(vrijeme)` u ritmu tekućina (~15 puta u sekundi), bez slaganja Reacta; vraća odjavu. */
 export function onLiquid(fn: (t: number) => void): () => void {

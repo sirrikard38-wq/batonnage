@@ -8,6 +8,7 @@ import type { PosChannel } from './parts';
 import { onFrames, SLOW } from './frameClock';
 import { blob, LiquidPause, useLiquidClock } from './liquid';
 import { EdgeBlur, edgeLevel, paintEdge } from './EdgeScroll';
+import { Rub } from './rub';
 import { useFills, useFontsTick, useLines, usePal } from './ui';
 
 const WEB = Platform.OS === 'web';
@@ -297,6 +298,7 @@ const TabName = React.memo(function TabName({ i, label, on, line, fill, color, o
     >
       {/* redak je visok kao gumb: crta pisma tada pada na cijeli piksel, pa se slova na kapljici poklapaju u svakom pregledniku */}
       <Text style={[body(600), { fontSize: FS, lineHeight: (H - 2) / k, color }]}>{label}</Text>
+      <Rub line={line} on={!on} />
     </Pressable>
   );
 });

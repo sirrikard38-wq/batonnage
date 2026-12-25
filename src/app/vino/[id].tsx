@@ -19,6 +19,7 @@ import { VINE_PAD } from '../../components/Vine';
 import { nextStage, PourStage } from '../../components/Spill';
 import { useColourFade } from '../../components/useColourFade';
 import { useSwipeBack } from '../../components/useSwipeBack';
+import { Rub } from '../../components/rub';
 import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useFills, useLevelFit, useLines } from '../../components/ui';
 import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
@@ -143,6 +144,7 @@ export default function WinePage() {
         <Row gap={10}>
           <Pressable {...mark('natrag')} onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
             <T size={18}>←</T>
+            <Rub line={lines.chip} />
           </Pressable>
           {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
         </Row>

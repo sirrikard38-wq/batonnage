@@ -31,6 +31,7 @@ import { AndersenInitial, pickAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
+import { Rub } from './rub';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
@@ -727,6 +728,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               onContentSizeChange={(e) => setNotesH(Math.ceil(e.nativeEvent.contentSize.height) + 2)}
               style={[body(400), { width: '100%', minHeight: 96, height: Math.max(96, notesH), borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: headFills.button(plain ? NOTES_FILL : C.panel), textAlignVertical: 'top' }]}
             />
+            <Rub line={lines.chip} before />
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
@@ -748,6 +750,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           {backButton && onExit ? (
             <Pressable {...(mode === 'new' ? mark('natrag') : null)} onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: lines.chip, backgroundColor: headFills.button('rgba(16,8,14,0.6)'), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
               <Text style={[body(700), { fontSize: 18, color: pHead.text, marginTop: -2 }]}>←</Text>
+              <Rub line={lines.chip} />
             </Pressable>
           ) : null}
           <View {...mark('spremi')}>
@@ -779,12 +782,14 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <Text style={[body(700), { fontSize: 9, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
                 </>
               )}
+              <Rub line={lines.chip} on={!draft.photo && !wine.img} />
             </Pressable>
             {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i „Ukloni sliku” */}
             {hasPhoto ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, backgroundColor: headFills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <ScanIcon size={18} color={pHead.text} />
+                  <Rub line={pHead.sel} />
                 </Pressable>
                 {draft.photo ? (
                   <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ flexShrink: 1, minHeight: 30, justifyContent: 'center' }}>

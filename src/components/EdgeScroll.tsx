@@ -65,12 +65,16 @@ export function EdgeBlur({ side, level, width = 52, instant, elRef }: { side: 'l
   return <View ref={elRef as never} pointerEvents="none" {...({ dataSet: { edgeblur: side, instant: instant || first ? '1' : undefined, off: level ? undefined : '1' } } as object)} style={{ position: 'absolute', ...box, zIndex: 3, opacity: level || 0 }} />;
 }
 
+// val u obrubu gumba (rub.tsx) viri manje od piksela preko gumba: niz ga ne smije odrezati, a gumbi ostaju gdje jesu
+const ROOM = { marginVertical: -2, marginLeft: -2 };
+const ROOM_IN = { paddingVertical: 2, paddingLeft: 2 };
+
 /**
  * Vodoravni ScrollView sa zamućenim rubovima tamo gdje ima još sadržaja.
  * `home`: kad se promijeni, niz je odmah (bez animacije, i zamućenje bez prijelaza) na početku – npr. dok se
  * kartica ne vidi, da pri povratku sve već stoji na mjestu.
  */
-export function EdgeScroll({ children, style, edge, home, onScroll, onContentSizeChange, ...rest }: Omit<ScrollViewProps, 'horizontal' | 'style'> & { style?: StyleProp<ViewStyle>; /** širina zamućenog ruba */ edge?: number; home?: number }) {
+export function EdgeScroll({ children, style, edge, home, onScroll, onContentSizeChange, contentContainerStyle, ...rest }: Omit<ScrollViewProps, 'horizontal' | 'style'> & { style?: StyleProp<ViewStyle>; /** širina zamućenog ruba */ edge?: number; home?: number }) {
   const ref = useRef<ScrollViewInstance>(null);
   // (undefined = širine još nisu poznate)
   const [more, setMore] = useState<{ l?: number; r?: number; instant: boolean }>({ instant: false });
@@ -109,6 +113,8 @@ export function EdgeScroll({ children, style, edge, home, onScroll, onContentSiz
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
         {...rest}
+        style={ROOM}
+        contentContainerStyle={[contentContainerStyle, ROOM_IN]}
         onScroll={(e) => {
           m.current.x = e.nativeEvent.contentOffset.x;
           update();

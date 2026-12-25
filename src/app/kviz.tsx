@@ -6,6 +6,7 @@ import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
 import { pageBack } from '../logic/nav';
 import { useSwipeBack } from '../components/useSwipeBack';
+import { Rub } from '../components/rub';
 import { Btn, H, Label, Row, T, Tone, useFills, useLines } from '../components/ui';
 import { tr } from '../data/form';
 import { useT } from '../i18n';
@@ -52,6 +53,7 @@ export default function Kviz() {
       <Row gap={10}>
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
           <T size={18}>←</T>
+          <Rub line={lines.chip} />
         </Pressable>
         <Label>{t('quizTitle').toUpperCase()}</Label>
       </Row>
@@ -92,6 +94,7 @@ export default function Kviz() {
                   style={({ pressed }) => ({ minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, borderColor: border, backgroundColor: pressed ? fills.solid(C.panel2) : bg, justifyContent: 'center', opacity: answered && !isRight && !isChosen ? 0.55 : 1 })}
                 >
                   <Text style={[body(answered && isRight ? 700 : 600), { fontSize: 16, color: answered && isRight ? qColour(i) : C.text }]}>{answered && isRight ? '✓  ' : answered && isChosen ? '✗  ' : ''}{tr(o, lang)}</Text>
+                  <Rub line={qc + '70'} on={!answered} />
                 </Pressable>
               );
             })}
@@ -117,6 +120,7 @@ export default function Kviz() {
               <Pressable key={k} onPress={() => setI(k)} accessibilityRole="button" style={{ padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: qColour(k), backgroundColor: fills.button(C.panel), gap: 4 }}>
                 <T size={14} w={600}>{answers[k] === x.answer ? '✓  ' : '✗  '}{tr(x.q, lang)}</T>
                 <T size={13} color={qColour(k)}>{tr(x.options[x.answer], lang)}</T>
+                <Rub line={qColour(k)} />
               </Pressable>
             ))}
           </View>

@@ -5,6 +5,7 @@ import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, paletteFor, readable } from '../theme';
 import { blob, useLiquidClock } from './liquid';
 import { Foam } from './pjena';
+import { useRub } from './rub';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
 import { useApp } from '../store';
@@ -591,6 +592,8 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
     // mjerenje rasporeda prije iscrtavanja (ispuna mora odmah biti točne veličine)
     if (WEB && needs) measure();
   }, [needs, label, small, fonts, fs, fit?.pad, measure]);
+  // dok nije odabran, kroz obrub mu polako putuju jedan do dva vala
+  useRub(own, offLine, 1 - k);
   if (WEB) ensureChipCss();
   return (
     <Pressable
@@ -783,8 +786,12 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   const labelShift = compact && sz ? narrowShift(textWidth(label, 14, 500, fonts), sz.w - 2, NARROW.label) : 0;
   // vrijednost u dva retka zauzme i mjesto natpisa iznad nje (natpis se ne vidi, vrijednost je dovoljno jasna)
   const capOff = lit && !!tall && !!sz && tall(sz.w - 2);
+  // (kao neodabrani odgovor: val u obrubu dok je polje prazno i zatvoreno)
+  const own = useRef<React.ComponentRef<typeof View> | null>(null);
+  useRub(own, offLine, active ? 0 : 1 - k);
   return (
     <View
+      ref={own}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         setSz((q) => (q && q.w === w && q.h === h ? q : { w, h }));
@@ -979,8 +986,13 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
   const drops = useDrip(fire, sz ? sz.w : 0, sz ? sz.h : 0, drip >= 1 ? 'splash' : 'drip');
   const bubbles = useBubbles(bfire, sz ? sz.w : 0, sz ? sz.h : 0);
   const liquid = primary && !!sz;
+  // gumb samo s crtom: val u obrubu kao na neodabranom odgovoru
+  const own = useRef<React.ComponentRef<typeof View> | null>(null);
+  const line = kind === 'danger' ? C.danger : lines.chip;
+  useRub(own, line, primary || disabled ? 0 : 1);
   return (
     <Pressable
+      ref={own}
       onPress={() => {
         // kad kapljice iskoče, radnja (npr. prijelaz na drugi ekran ili prozor) krene malo kasnije da se kapljice vide
         const fx: Fx = primary && !disabled ? (policy ? roll(policy) : Math.random() < drip ? 'drip' : null) : null;
@@ -1002,7 +1014,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => [{
         minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: kind === 'danger' ? C.danger : lines.chip,
+        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: line,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}

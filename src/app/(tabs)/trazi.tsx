@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
+import { Rub } from '../../components/rub';
 import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { WineLayer, WineLayers } from '../../components/WineLayer';
@@ -241,6 +242,7 @@ function SearchTab() {
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
         <Pressable {...mark('sken')} onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
+          <Rub line={pal.sel} />
         </Pressable>
       </View>
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
@@ -303,6 +305,7 @@ function SearchTab() {
                 style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}
               >
                 <T size={16}>×</T>
+                <Rub line={lines.chip} />
               </Pressable>
             </Row>
             {c.multi ? (
