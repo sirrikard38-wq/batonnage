@@ -199,6 +199,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | `55034c7` | **Boja teme u dvije razine** (vlasnik: „teme i vrste podtema isto kao u novoj analizi”): ispod vrste (Bijelo, Rosé, Crno, Desertno) pojave se njezine nijanse, iste kao „Boja” u novoj analizi (`ACCENT_HUES` u `theme.ts`, `accentHue` u spremištu, `AccentHues.tsx`); ponovni dodir na nijansu vraća osnovnu boju. **Puna tema je puna svugdje:** odabrano u boji teme, neodabrano u tamnoj nijansi iste boje, a na stranici vina i u analizi u boji tog vina (`useFills` u `ui.tsx`); promjena se pretopi (`themeFade.ts`). Provjere `puna-tema.js`, `nijanse.js` |
 | `55034c7` | **Povratak iz nove analize bez skoka pozadine:** pozadina vina je sloj iznad pozadine popisa i blijedi, i pod prstom s ruba (`WineBackdrop`). **Loza na Analizi:** 1–2 grane kreću s najviše 40 % konačne veličine, ostale od gole crte; bez započetih analiza dodatne grane popune dno (`Room` u `bg/etiketa.ts`). Provjera `povratak.js` |
 | `d3ec8d4` … `a5dbddd` | **„Nastavi analizu” su lokvice vina** (`Puddle.tsx`, `StartedDrafts.tsx`): 12 nepravilnih oblika uvijek iste veličine, i jedina je tolika, u sredini; lagano plutaju, obris se jako sporo giba (`slowWater.ts`). Briše **kanta**; uz „Vrati” teku sekunde, svaki put nasumično 8,5–10 s. Naziv se nikad ne reže. Kad nestane zadnja, čaše i natpisi glatko dođu na novo mjesto i u novu veličinu (`holdGlide` u `pageAnim.ts`, oznake `data-glide`; `GlassCard` zadrži isti prizor). Provjere `gasenje.js`, `obrisano.js` |
+| `abbf148` | **Sigurnosna kopija** (Postavke, iznad „Obriši sve moje podatke”; vlasnik je 24. 12. odobrio prije računa): **Spremi** složi cijeli podrum u jednu datoteku (`batonnage-kopija-GGGG-MM-DD.json`: vina, analize, započete analize, fotografije, predlošci, kviz, postavke), a **Vrati** iz nje doda ono čega na mobitelu nema. Ništa se ne briše; kad isto postoji na oba mjesta, ostaje novije. Provjera `kopija.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -328,6 +329,22 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   pokretanju čisti neispravne spremljene zapise (npr. `null` u započetim analizama ruši aplikaciju pri svakom
   otvaranju). Svako novo polje u spremljenom stanju dodati i u `cleanSaved`.
 
+### Sigurnosna kopija (`store/backup.ts`, `components/BackupRow.tsx`)
+
+- Datoteka je JSON: `{ app, version, at, state, photos }`. `state` je ono što spremište inače pamti (`partialize`), bez onoga
+  što vrijedi samo na tom mobitelu (`HERE_ONLY`: skenirana etiketa koja čeka i dopuštenje za pokret); `photos` su slike iz
+  IndexedDB-a kao data URI. Novo polje u `partialize` samo uđe u kopiju; ako vrijedi samo ovdje, dodati ga u `HERE_ONLY`.
+- Čitanje: samo datoteka s `app: 'batonnage'`; starija prođe kroz `migrate`, sve prođe kroz `cleanSaved`, fotografije samo
+  `data:image/…`. Postavke samo poznatih polja.
+- Spajanje (`join`): vino je isto po oznaci, a ručno upisano i po istim podacima (analize prijeđu na postojeće); analiza,
+  započeta analiza i kviz – ostaje novije; započeta koja je nakon kopije dovršena ne vraća se; predložak istog imena dobije
+  sljedeći slobodni broj. **Postavke se vrate samo na mobitel na kojem još nema ničega** (npr. novi).
+- Na mobitelu Spremi otvori izbornik (`navigator.share` s datotekom → „Spremi u Datoteke”); gdje to ne ide (računalo, Chrome
+  na Androidu za JSON), datoteka se preuzme. Ako se kopija slagala predugo pa mobitel traži novi dodir, poruka to kaže i
+  drugi dodir odmah otvori izbornik.
+- Poruke idu kroz `Swap.tsx` (sadržaj koji se mijenja na svojem mjestu: ugasi se, visina klizne, upali se); isti dio koriste i
+  nijanse boje teme.
+
 ## 4. Što nije provjereno
 
 - Sve je provjereno u Chromiumu s emulacijom iPhonea, a od 19. 12. i u WebKitu (WebKitGTK 2.52, isti pogon kao
@@ -338,6 +355,8 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   na zaslonu kaže točan tekst greške.
 - Rušenje nakon iPhoneova pitanja za pokret nije se uspjelo ponoviti; uklonjeni su vjerojatni uzroci (vlastiti
   upit preko drugih stranica, dva zahtjeva odjednom, tiho osvježavanje dok je pitanje na ekranu).
+- Sigurnosna kopija: cijeli krug (spremi, obriši, vrati) prošao je u Chromiumu i WebKitu, ali izbornik „Spremi u Datoteke” i
+  izbor datoteke na pravom iPhoneu još nitko nije isprobao.
 - Činjenice u bazi kviza pisane su iz znanja i provjerene samo strojno (dvostruka pitanja, ispravni odgovori),
   ne svaka prema vanjskom izvoru. Ako se javi krivo pitanje, ispraviti red u `kvizBaza.ts`.
 
@@ -393,6 +412,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se pozadinska čaša pojavljuje; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
 - **Tema (nakon izmjene boja, `useFills`, novih gumba ili okvira):** `node scripts/provjere/puna-tema.js <port> <mapa> [vrsta] [nijansa]` (svaki element pun i čitljiv na svim zaslonima, ~65 s) i `nijanse.js <port> [mapa]` (izbor u dvije razine bez skoka, ~50 s).
+- **Sigurnosna kopija (nakon izmjene `store/backup.ts`, `BackupRow.tsx`, `Swap.tsx`, `store/clean.ts` ili polja u `partialize`):** `node scripts/provjere/kopija.js <port> <mapa> <1|2|3>` (1 = na prazan mobitel, 2 = na mobitel u uporabi i loše datoteke, 3 = izbornik mobitela i raspored; ~30 s svaki).
 - **Povratak iz otvorene analize (nakon izmjene `LiveBackground`, `edgeBack.ts`, `(tabs)/index.tsx`):** `node scripts/provjere/povratak.js <port> [mapa]` – pozadina mora prijeći glatko, bez jednog velikog koraka.
 - **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]` i `obrisano.js <port>` – trajanje, odbrojavanje, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
