@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
 import type { Lang, Level, WineType } from '../data/form';
+import type { Place } from '../data/savjeti';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
@@ -310,6 +311,15 @@ type AppState = {
   /** Veličina slova: povećanje u % (0, 5, 10, 15, 20; zadano 10). Sprema se i NE poništava pri novom pokretanju. */
   textScale: TextScale;
   setTextScale: (p: TextScale) => void;
+  /** Savjeti: pri prvom dolasku na zaslon i nakon 20–40 s bez dodira nešto zasvijetli uz kratku rečenicu (zadano upaljeno). */
+  hints: boolean;
+  setHints: (on: boolean) => void;
+  /** Zasloni na kojima je prvi savjet već viđen. */
+  hintsSeen: Place[];
+  seeHint: (p: Place) => void;
+  /** Vinska akademija se samo prvi put otvori na „Vodiču”, poslije na prvoj lekciji. */
+  guideSeen: boolean;
+  seeGuide: () => void;
   /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
   podrumView: PodrumView;
   setPodrumView: (patch: Partial<PodrumView>) => void;
@@ -656,6 +666,17 @@ export const useApp = create<AppState>()(
       setSparkling: (sparkling) => set({ sparkling }),
       textScale: DEFAULT_TEXT_SCALE,
       setTextScale: (p) => set({ textScale: cleanTextScale(p) }),
+      hints: true,
+      // (ponovno upaljeni kreću ispočetka; na Podrumu, gdje je prekidač, prvi savjet se ne ponavlja)
+      setHints: (hints) => set(hints === get().hints ? {} : hints ? { hints, hintsSeen: ['podrum'] } : { hints }),
+      hintsSeen: [],
+      seeHint: (p) => {
+        if (!get().hintsSeen.includes(p)) set({ hintsSeen: [...get().hintsSeen, p] });
+      },
+      guideSeen: false,
+      seeGuide: () => {
+        if (!get().guideSeen) set({ guideSeen: true });
+      },
       podrumView: initialPodrumView,
       setPodrumView: (patch) => set({ podrumView: { ...get().podrumView, ...patch } }),
       podrumShape: 'blind',
@@ -707,7 +728,7 @@ export const useApp = create<AppState>()(
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
       // (tražilica i sortiranje/filtri Podruma se NE spremaju: dok je aplikacija otvorena ostaju, a pri novom
       // pokretanju kreću od početka – vlasnik, 21. 12.; vrijeme učenja se sprema)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, accentHue: s.accentHue, sparkling: s.sparkling, textScale: s.textScale, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, accentHue: s.accentHue, sparkling: s.sparkling, textScale: s.textScale, hints: s.hints, hintsSeen: s.hintsSeen, guideSeen: s.guideSeen, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
     }
   )
 );

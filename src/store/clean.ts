@@ -128,9 +128,12 @@ export function cleanSaved(p: unknown): Obj {
   };
   if ('myWines' in p) put('myWines', list(p.myWines, wine));
   if ('myReviews' in p) put('myReviews', list(p.myReviews, review));
-  if ('drafts' in p) put('drafts', list(p.drafts, draft));
+  // (probna analiza iz vodiča prekinutog zatvaranjem aplikacije ne ostaje; skenirana etiketa koju je preuzela opet čeka)
+  const saved = [p.draft, ...(Array.isArray(p.drafts) ? p.drafts : [])];
+  const trial = saved.find((d) => isObj(d) && d.trial === true) as Obj | undefined;
+  if ('drafts' in p) put('drafts', list(p.drafts, draft)?.filter((d) => !d.trial));
   if ('myTemplates' in p) put('myTemplates', list(p.myTemplates, template));
-  if ('draft' in p) put('draft', draft(p.draft) ?? undefined);
+  if ('draft' in p) put('draft', trial && trial === p.draft ? undefined : draft(p.draft) ?? undefined);
   if ('quiz' in p) put('quiz', quiz(p.quiz));
   if ('search' in p) put('search', search(p.search));
   if ('studySeconds' in p) put('studySeconds', Math.max(0, num(p.studySeconds)));
@@ -139,10 +142,14 @@ export function cleanSaved(p: unknown): Obj {
   if ('accent' in p && !ACCENT_IDS.includes(p.accent as AccentId)) delete out.accent;
   if ('accentHue' in p && !(typeof p.accentHue === 'string' && ACCENT_HUES[(out.accent as AccentId) || 'bijelo']?.[p.accentHue])) delete out.accentHue;
   if ('sparkling' in p) out.sparkling = p.sparkling === true;
+  if ('hints' in p) out.hints = p.hints !== false;
+  if ('hintsSeen' in p) out.hintsSeen = Array.isArray(p.hintsSeen) ? p.hintsSeen.filter((x) => typeof x === 'string') : [];
+  if ('guideSeen' in p) out.guideSeen = p.guideSeen === true;
   if ('lang' in p && p.lang !== 'hr' && p.lang !== 'en') delete out.lang;
   // oblik Akademije i kviza: samo poznati par ili „Nasumično” (inače zadano); nasumični par se ne sprema
   if ('podrumShape' in p && p.podrumShape !== 'blind' && !isShapeId(p.podrumShape)) delete out.podrumShape;
   delete out.blindShape;
   for (const k of ['scanPhoto', 'scanFor']) if (k in p && p[k] !== null && typeof p[k] !== 'string') out[k] = null;
+  if (typeof trial?.photo === 'string' && !out.scanPhoto) out.scanPhoto = trial.photo;
   return out;
 }

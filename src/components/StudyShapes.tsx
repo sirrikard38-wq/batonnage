@@ -5,6 +5,7 @@ import React, { useContext, useEffect, useState, useSyncExternalStore } from 're
 import { Platform, Pressable, TextStyle, useWindowDimensions, View } from 'react-native';
 import { Text } from './Txt';
 import Svg, { G, Path } from 'react-native-svg';
+import { mark } from '../data/savjeti';
 import { openPage } from '../logic/nav';
 import { useK } from '../textScale';
 import type { ShapeId } from '../logic/podrumShape';
@@ -235,8 +236,8 @@ export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, 
   const { k } = useShapeK();
   return (
     <View style={{ alignSelf: 'center', height: PAIR_H * k + GAP, justifyContent: 'center', alignItems: 'center', gap: GAP }}>
-      <ShapeButton sh={p.a} title={schoolTitle} line={studyLine} onPress={() => openPage('/skola')} />
-      <ShapeButton sh={p.q} title={quizTitle} line={quizLine} lineMuted={!quizWaiting} waiting={quizWaiting} onPress={() => openPage('/kviz')} />
+      <ShapeButton at="akademija" sh={p.a} title={schoolTitle} line={studyLine} onPress={() => openPage('/skola')} />
+      <ShapeButton at="kviz" sh={p.q} title={quizTitle} line={quizLine} lineMuted={!quizWaiting} waiting={quizWaiting} onPress={() => openPage('/kviz')} />
     </View>
   );
 }
@@ -245,7 +246,7 @@ export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, 
 const GLOW = [{ sw: 9, op: 0.18 }, { sw: 6, op: 0.3 }, { sw: 3.5, op: 0.5 }];
 const PAD = 6;
 
-function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: { sh: Shape; title: string; line: string; lineMuted?: boolean; waiting?: boolean; onPress: () => void }) {
+function ShapeButton({ at, sh, title, line, lineMuted, waiting = false, onPress }: { at: string; sh: Shape; title: string; line: string; lineMuted?: boolean; waiting?: boolean; onPress: () => void }) {
   const gold = useGold();
   const pal = usePal();
   const plain = usePlain();
@@ -283,7 +284,7 @@ function ShapeButton({ sh, title, line, lineMuted, waiting = false, onPress }: {
       onPressOut={() => setPressed(false)}
       accessibilityRole="button"
       accessibilityLabel={title}
-      {...boxed(plain)}
+      {...mark(at, boxed(plain))}
       style={{ width: sh.w * k, height: sh.h * k, transform: [{ scale: down ? 0.965 : 1 }], ...TRANSITION }}
     >
       {glow > 0 ? (

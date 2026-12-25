@@ -22,6 +22,7 @@ import { useSwipeBack } from '../../components/useSwipeBack';
 import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useFills, useLevelFit, useLines } from '../../components/ui';
 import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
+import { mark } from '../../data/savjeti';
 import { useT, reviewsLabel } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
 import { allWines, reviewsByWine, useApp, ratingsByWine } from '../../store';
@@ -140,7 +141,7 @@ export default function WinePage() {
     <BatonScroll key={id} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 28 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
         <Row gap={10}>
-          <Pressable onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable {...mark('natrag')} onPress={() => pageBack()} accessibilityRole="button" accessibilityLabel={t('back')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
             <T size={18}>←</T>
           </Pressable>
           {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
@@ -218,7 +219,9 @@ export default function WinePage() {
             <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
           </View>
         ) : null}
-        <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
+        <View {...mark('nova-ovog')}>
+          <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
+        </View>
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.solid() }}>

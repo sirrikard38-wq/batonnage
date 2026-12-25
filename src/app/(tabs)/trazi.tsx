@@ -19,6 +19,7 @@ import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFie
 import { useTabHides } from '../../logic/tabAway';
 import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
 import { defaultGlass, wineColour } from '../../data/glasses';
+import { mark } from '../../data/savjeti';
 import { resultsLabel, useT, reviewsLabel } from '../../i18n';
 import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
@@ -44,7 +45,7 @@ const ResultRow = memo(function ResultRow({ w, byWine, rating, active, onPhoto }
   const own = usePhoto(ownId);
   const shot: Shot | null = w.thumb ? { uri: fullImage(w.img) || w.thumb, fallback: w.img || w.thumb } : own ? { uri: own, own: true } : null;
   return (
-    <TapRow onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button">
+    <TapRow {...mark('vino')} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button">
       <WineLayer
         id={w.id}
         colour={wineColour(w.type)}
@@ -238,7 +239,7 @@ function SearchTab() {
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <H size={34} style={{ flex: 1 }}>{t('searchTitle')}</H>
-        <Pressable onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        <Pressable {...mark('sken')} onPress={scan} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: pal.sel, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <ScanIcon size={24} color={pal.text} />
         </Pressable>
       </View>
@@ -255,7 +256,7 @@ function SearchTab() {
       ) : null}
       <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} closeKey={hides} />
 
-      <View style={{ gap: 8 }}>
+      <View {...mark('predlosci')} style={{ gap: 8 }}>
         <Label color={C.muted}>{t('templates').toUpperCase()}</Label>
         {/* predlošci u dva reda koji se pomiču zajedno; na kraju jedan „Spremi kao predložak” */}
         {/* na rubu iza kojeg ima još predložaka zamućenje naznači da se red može listati dalje */}
@@ -321,7 +322,7 @@ function SearchTab() {
         );
       })}
 
-      <View ref={pickRef}>
+      <View ref={pickRef} {...mark('kriterij')} style={{ alignSelf: 'flex-start' }}>
         <Chip small dashed label={picker ? t('closeList') : t('addCriterion')} onPress={() => setPicker(!picker)} />
       </View>
       {picker ? (

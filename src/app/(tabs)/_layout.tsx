@@ -10,6 +10,7 @@ import { EDGE, isIOS, stackedScreen, useDrag } from '../../components/swipe';
 import { tabChanged, tabsSettled } from '../../logic/tabAway';
 import { claimNav } from '../../logic/nav';
 import { wineColour } from '../../data/glasses';
+import { mark } from '../../data/savjeti';
 import { Key, useT } from '../../i18n';
 import { useColourFade } from '../../components/useColourFade';
 import { useFills, useGold } from '../../components/ui';
@@ -325,6 +326,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   return (
     <View
       ref={bar}
+      {...mark('kartice')}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(12, insets.bottom), paddingHorizontal: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: barFill }}
     >
@@ -362,6 +364,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
         return (
           <Pressable
             key={r.key}
+            {...mark(`kartica-${r.name}`)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={label}

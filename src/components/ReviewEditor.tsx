@@ -5,6 +5,7 @@ import { useK } from '../textScale';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
+import { mark } from '../data/savjeti';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
 import { userBusy } from '../logic/idle';
@@ -165,7 +166,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
                     </View>
                   ))
                 : null}
-              <Row wrap center gap={6} style={{ rowGap: 8 }}>
+              <Row wrap center gap={6} style={{ rowGap: 8 }} {...(item.key === 'arome' ? null : mark('odgovori'))}>
                 {item.key === 'arome' ? null : opts.map((op) => <Chip key={op.id} small label={op[lang]} on={chosen.includes(op.id)} onPress={() => onToggle(item, op.id)} />)}
                 {customs.map((cv) => <Chip key={cv} small label={cv.slice(2)} on onPress={() => onToggle(item, cv)} />)}
                 {item.custom && !adding ? <Chip small label={t('ownAnswer')} dashed onPress={() => onAdding(item.key)} /> : null}
@@ -745,17 +746,20 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         {/* gumb je iznad ukrasa Andersenova slova: vitice i listovi prolaze iza njega */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 4 }}>
           {backButton && onExit ? (
-            <Pressable onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: lines.chip, backgroundColor: headFills.button('rgba(16,8,14,0.6)'), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Pressable {...(mode === 'new' ? mark('natrag') : null)} onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: lines.chip, backgroundColor: headFills.button('rgba(16,8,14,0.6)'), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
               <Text style={[body(700), { fontSize: 18, color: pHead.text, marginTop: -2 }]}>←</Text>
             </Pressable>
           ) : null}
-          <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+          <View {...mark('spremi')}>
+            <Btn label={t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 18 }} />
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View {...mark('podaci')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {/* stupac slike je uvijek širok kao slika: „Ukloni sliku” se po potrebi prelomi, ne sužava podatke */}
           <View style={{ width: 104, alignItems: 'center', gap: 6 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
             <Pressable
+              {...(draft.photo || wine.img ? null : mark('etiketa'))}
               onPress={() => {
                 if (draft.photo && photoUri) setViewer({ uri: photoUri });
                 else if (wine.img) setViewer({ uri: fullImage(wine.img) || wine.img, fallback: wine.img, caption: t('offCredit') });
@@ -950,7 +954,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       </Tone>
 
       {/* razine sa značkama: na uskom zaslonu svaka dobije koliko joj treba (i manja slova), da se ne preklapaju */}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 14 }}>
+      <View {...mark('razine')} style={{ flexDirection: 'row', marginHorizontal: 12, marginTop: 14 }}>
         {LEVELS.map((lv, i) => {
           const on = draft.level === i + 1;
           return (

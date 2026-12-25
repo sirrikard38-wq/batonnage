@@ -74,6 +74,8 @@ export type Draft = {
   values: Record<string, string[]>;
   notes: string;
   public: boolean;
+  /** Analiza otvorena u vodiču kroz aplikaciju: sama nestane, osim ako je korisnik nastavi (logic/vodic.ts). */
+  trial?: boolean;
 };
 
 export type SearchMode = 'any' | 'all';

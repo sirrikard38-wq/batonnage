@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Platform, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
+import { mark } from '../data/savjeti';
 import { grapeCluster } from '../logic/grapes';
 
 const WEB = Platform.OS === 'web';
@@ -23,7 +24,7 @@ export const ProgressGrapes = React.memo(function ProgressGrapes({ n, done, colo
   return (
     <View pointerEvents="none" aria-hidden style={{ width: 0, height: 0, alignItems: !up ? 'center' : side < 0 ? 'flex-start' : 'flex-end' }}>
       {seen.current.map((m) => (
-        <View key={m} style={[{ position: 'absolute', opacity: m === n ? 1 : 0 }, up ? { bottom: 0 } : { top: 0 }, ease('opacity'), m !== first.current ? ENTER : null]}>
+        <View key={m} {...(m === n ? mark('grozd') : null)} style={[{ position: 'absolute', opacity: m === n ? 1 : 0 }, up ? { bottom: 0 } : { top: 0 }, ease('opacity'), m !== first.current ? ENTER : null]}>
           <Bunch n={m} done={m === n ? done : 0} color={color} seed={seed} side={side} scale={scale} />
         </View>
       ))}

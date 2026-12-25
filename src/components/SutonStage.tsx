@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from './Txt';
+import { mark } from '../data/savjeti';
 import { scrollParentOf } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { SEL, WORD } from '../logic/stage';
@@ -145,7 +146,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
   // sve četiri riječi iste veličine (one koja najteže stane); samo odabrana se poveća i vrati kad se promijeni
   const common = Math.min(...labels.map((l, i) => size(l + (dots && dots[i] ? ' •' : ''))));
   return (
-    <View ref={box} style={{ height: STAGE_H }}>
+    <View ref={box} {...mark('vrh')} style={{ height: STAGE_H }}>
       {labels.map((l, i) => {
         const on = shown === i;
         const text = l + (dots && dots[i] ? ' •' : '');
@@ -156,6 +157,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
             onPress={() => pick(i)}
             accessibilityRole="button"
             accessibilityLabel={l}
+            aria-pressed={active === i}
             accessibilityState={{ selected: active === i }}
             style={{ position: 'absolute', ...SPOT[i], minHeight: 48, paddingHorizontal: inset, paddingVertical: 10, justifyContent: 'center', alignItems: LEFT[i] ? 'flex-start' : 'flex-end' }}
           >

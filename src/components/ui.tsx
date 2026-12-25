@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, PressableProps, StyleProp, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, PressableProps, StyleProp, TextProps, TextStyle, View, ViewProps, ViewStyle } from 'react-native';
 import { Text, TextInput } from './Txt';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, paletteFor, readable } from '../theme';
@@ -1014,8 +1014,8 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
   );
 }
 
-export function Row({ children, style, gap = 8, wrap, center }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; gap?: number; wrap?: boolean; center?: boolean }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap', justifyContent: center ? 'center' : 'flex-start' }, style]}>{children}</View>;
+export function Row({ children, style, gap = 8, wrap, center, ...rest }: ViewProps & { gap?: number; wrap?: boolean; center?: boolean }) {
+  return <View {...rest} style={[{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: wrap ? 'wrap' : 'nowrap', justifyContent: center ? 'center' : 'flex-start' }, style]}>{children}</View>;
 }
 
 export function Divider() {

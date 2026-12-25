@@ -10,6 +10,7 @@ import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
+import { Savjeti } from '../components/Savjeti';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
 import { useThemeFade } from '../components/themeFade';
@@ -353,6 +354,7 @@ export default function RootLayout() {
           />
         ) : (
           <>
+            <Savjeti />
             <TiltNotice />
             <ScanPopup />
           </>

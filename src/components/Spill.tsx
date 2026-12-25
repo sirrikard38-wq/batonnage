@@ -2,6 +2,7 @@ import React, { memo, useId } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './Txt';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import { mark } from '../data/savjeti';
 import { head, mix } from '../theme';
 import { useLiquidClock } from './liquid';
 import { useLit } from './ui';
@@ -40,7 +41,7 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
   const last = label.slice(-1);
   const rest = label.slice(0, -1);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ expanded: stageOpen(stage) }} style={{ justifyContent: 'center', minHeight: 36, maxWidth: '72%' }}>
+    <Pressable {...mark('naziv')} onPress={onPress} accessibilityRole="button" aria-expanded={stageOpen(stage)} accessibilityState={{ expanded: stageOpen(stage) }} style={{ justifyContent: 'center', minHeight: 36, maxWidth: '72%' }}>
       <View>
         <Text style={[head, { fontSize: size, lineHeight: Math.round(size * 1.12), color: ink, textAlign: align }]}>
           {rest}
