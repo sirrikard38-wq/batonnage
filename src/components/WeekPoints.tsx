@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { mark } from '../data/savjeti';
 import { useT } from '../i18n';
 import { weekPoints } from '../logic/quiz';
 import { useApp } from '../store';
@@ -32,6 +33,7 @@ export function WeekPoints() {
   return (
     <View>
       <Pressable
+        {...mark('bodovi')}
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
         accessibilityLabel={`${t('weekPoints')}: ${pts}`}

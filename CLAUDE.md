@@ -52,6 +52,9 @@
   once in Chromium and once with `webkit` (the iPhone's engine; scroll snapping differs and hides bugs in Chromium).
   After changes to `Ring`, `swipe.ts` or `edgeBack.ts` run `scripts/provjere/krug.js` (1–5; also `webkit`): real
   touches in quick succession. Moving pages from a script does not show what a finger landing mid-glide does.
+- Tips and the guide point at real elements (`mark('…')` → `data-savjet`). After moving, renaming or removing a marked
+  element, or changing `Savjeti.tsx`, `Vodic.tsx`, `Svjetlo.tsx`, `gdje.ts` or `data/savjeti.ts`, run
+  `scripts/provjere/savjeti.js` (1–3) and `scripts/provjere/vodic.js` (1–5).
 
 ## Only what was asked (owner, 22 Dec 2026 – second complaint)
 - Never add behaviour, motion or decoration the owner did not ask for. (Glasses that touched, 20 Dec: „pa kad sam to

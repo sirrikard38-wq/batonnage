@@ -30,6 +30,13 @@ export function userBusy(quiet = 250): boolean {
   return (fingers > 0 && since < 3000) || since < quiet;
 }
 
+/** Koliko ms nema ni dodira, ni listanja, ni tipkanja (0 dok je prst na zaslonu). */
+export function quietFor(): number {
+  arm();
+  const since = performance.now() - lastAct;
+  return fingers > 0 && since < 3000 ? 0 : since;
+}
+
 type IdleWindow = { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
 
 /**

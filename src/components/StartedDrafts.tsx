@@ -6,6 +6,7 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
+import { mark } from '../data/savjeti';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
 import { lookFromAnswers } from '../logic/wineLook';
@@ -157,7 +158,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const [gone, setGone] = useState<Gone[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const waiting = useRef(new Map<string, Draft>());
-  // cijeli blok (natpis + lokvice) i zadnje stanje obrisanih – za trenutak kad se zadnja lokvica ugasi
+  // cijeli blok (natpis + lokvice) i zadnje stanje obrisanih
   const wrap = useRef<HTMLElement | null>(null);
   const goneNow = useRef<Gone[]>([]);
   useEffect(() => {
@@ -297,7 +298,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                   <Puddle k={puddleOf(key)} colour={colour} plain={plain} />
                 </View>
                 {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
-                <View pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
+                <View {...(g ? null : mark('zapoceto'))} pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
                   <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: PAD, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                     <H center size={nm.size} numberOfLines={nm.lines.length}>{nm.lines.join('\n')}</H>
                     {/* (naziv u dva retka zauzme i mjesto retka ispod) */}

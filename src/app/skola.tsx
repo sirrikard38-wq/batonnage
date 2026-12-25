@@ -1,13 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollViewInstance, useWindowDimensions, View, ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LessonTabs } from '../components/LessonTabs';
 import { CountriesPage, GrapesPage } from '../components/SkolaWorld';
+import { GuidePage } from '../components/VodicLekcija';
 import { makePosChannel, Pager } from '../components/parts';
 import { Seceri, Razvoj, Vaga } from '../components/SkolaWidgets';
 import { Chip, H, Label, Row, T, useFills, useLines } from '../components/ui';
 import { tr } from '../data/form';
+import { mark } from '../data/savjeti';
 import { Lesson, LESSONS } from '../data/skola';
 import { BatonScroll } from '../components/BatonScroll';
 import { PageBackground } from '../components/LiveBackground';
@@ -46,15 +48,15 @@ const LessonPage = memo(function LessonPage({ lesson, k, onNext, target }: { les
           {s.widget === 'vaga' ? <Vaga lang={lang} /> : s.widget === 'razvoj' ? <Razvoj lang={lang} /> : s.widget === 'seceri' ? <Seceri lang={lang} /> : null}
         </View>
       ))}
-      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => onNext(k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => onNext(k + 1)} />}
+      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => onNext(FIRST + k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => onNext(FIRST + k + 1)} />}
       <View style={{ height: 8 + (target?.room || 0) }} />
     </View>
   );
 });
 
-// uz lekcije o kušanju: vinske države i sorte
-const EXTRA = ['drzave', 'sorte'];
-const IDS = [...LESSONS.map((x) => x.id), ...EXTRA];
+// ispred lekcija je vodič kroz aplikaciju, a iza njih vinske države i sorte
+const FIRST = 1;
+const IDS = ['vodic', ...LESSONS.map((x) => x.id), 'drzave', 'sorte'];
 
 /** Vinska akademija: kratke lekcije s interaktivnim primjerima; lekcije se listaju povlačenjem lijevo-desno. */
 export default function Skola() {
@@ -70,7 +72,9 @@ export default function Skola() {
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const params = useLocalSearchParams<{ t?: string; s?: string }>();
-  const start = Math.max(0, IDS.indexOf(params.t || ''));
+  // (akademija se otvara na prvoj lekciji, a samo prvi put na vodiču)
+  const [start] = useState(() => (params.t && IDS.includes(params.t) ? IDS.indexOf(params.t) : useApp.getState().guideSeen ? FIRST : 0));
+  useEffect(() => useApp.getState().seeGuide(), []);
   const [grapeFocus, setGrapeFocus] = useState<string | null>(null);
   const [idx, setIdx] = useState(start);
   const [pos] = useState(makePosChannel);
@@ -103,7 +107,7 @@ export default function Skola() {
   const onGrape = useCallback(
     (g: string) => {
       setGrapeFocus(g);
-      go(LESSONS.length + 1);
+      go(IDS.indexOf('sorte'));
     },
     [go],
   );
@@ -111,7 +115,8 @@ export default function Skola() {
   // (prijelaz je tada samo klizanje već gotovih stranica).
   const pages = useMemo(
     () => [
-      ...LESSONS.map((lesson, k) => <LessonPage key={lesson.id} lesson={lesson} k={k} onNext={go} target={focus && k === start ? { key: focus, ref: focusRef, room } : undefined} />),
+      <GuidePage key="vodic" next={tr(LESSONS[0].title, lang)} onNext={() => go(FIRST)} />,
+      ...LESSONS.map((lesson, k) => <LessonPage key={lesson.id} lesson={lesson} k={k} onNext={go} target={focus && FIRST + k === start ? { key: focus, ref: focusRef, room } : undefined} />),
       <View key="drzave" style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}>
         <CountriesPage lang={lang} onGrape={onGrape} />
       </View>,
@@ -121,7 +126,7 @@ export default function Skola() {
     ],
     [lang, grapeFocus, go, onGrape, focus, start, room],
   );
-  const labels = useMemo(() => [...LESSONS.map((x) => tr(x.title, lang)), translate(lang, 'countriesTab'), translate(lang, 'grapesTab')], [lang]);
+  const labels = useMemo(() => [translate(lang, 'guide'), ...LESSONS.map((x) => tr(x.title, lang)), translate(lang, 'countriesTab'), translate(lang, 'grapesTab')], [lang]);
 
   return (
     // Vinska akademija: tema Podruma, puno tamnija
@@ -139,7 +144,7 @@ export default function Skola() {
       </Row>
       </View>
       {/* zalijepljena traka s lekcijama: malo prozirna, da se pozadina naslućuje, a sadržaj ispod nje ne smeta */}
-      <View ref={barRef} style={{ paddingHorizontal: 20, backgroundColor: fills.solid('rgba(20,11,20,.9)') }}>
+      <View ref={barRef} {...mark('lekcije')} style={{ paddingHorizontal: 20, backgroundColor: fills.solid('rgba(20,11,20,.9)') }}>
         <LessonTabs labels={labels} index={idx} pos={pos} onPick={go} />
       </View>
       {/* stranice su lagane (tekst): sve se slože ubrzo nakon otvaranja, pa je svaka spremna prije nego što se do nje dođe */}

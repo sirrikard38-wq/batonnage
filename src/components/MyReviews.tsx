@@ -5,6 +5,7 @@ import { AWAY_MS, useTabHides } from '../logic/tabAway';
 import { EdgeScroll } from './EdgeScroll';
 import { Lang, PRICES, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
+import { mark } from '../data/savjeti';
 import { Key, useT } from '../i18n';
 import type { Review, Wine } from '../logic/types';
 import { allWines, useApp } from '../store';
@@ -425,7 +426,7 @@ export function MyReviews() {
       {/* sortiranje, bez natpisa i bez znaka: samo mogućnosti. Svaka se pali i gasi, može ih biti upaljeno
           više – popis se slaže redom paljenja; upaljena nosi strelicu smjera, a kad ih je više i redni broj.
           Upaljena stoje prva slijeva (redom paljenja) – presloženo dok se kartica nije vidjela. */}
-      <View accessibilityLabel={t('sortBy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View {...mark('sort')} accessibilityLabel={t('sortBy')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {/* (pri preslagivanju red se samo odlista na početak – gumbi ostaju isti i već ispunjeni; da se slože iznova,
             ispuna bi se crtala tek pri povratku na karticu, pa bi svi upaljeni gumbi „kliknuli” pred očima) */}
         <EdgeScroll home={front.hide} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>

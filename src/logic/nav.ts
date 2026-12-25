@@ -32,11 +32,12 @@ export function appBack() {
   else edgeBounce(1);
 }
 
-/** Natrag s otvorene stranice (gumb ←, povlačenje prstom): stranica prvo glatko izađe. */
-export function pageBack() {
-  if (!claimNav()) return;
-  if (!stackedScreen()) return appBack();
-  backFrom(appBack);
+/** Natrag s otvorene stranice (gumb ←, povlačenje prstom): stranica prvo glatko izađe. Vraća false ako drugi korak još traje. */
+export function pageBack(): boolean {
+  if (!claimNav()) return false;
+  if (!stackedScreen()) appBack();
+  else backFrom(appBack);
+  return true;
 }
 
 /** Otvori stranicu iznad trenutne: trenutna odmah počne izlaziti, nova uđe zdesna. */

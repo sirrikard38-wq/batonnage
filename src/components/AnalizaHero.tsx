@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
+import { mark } from '../data/savjeti';
 import { body, C, head, HEAD_FAMILY, mix } from '../theme';
 import { glassCardScene } from './bg/trazi';
 import { onFrames } from './frameClock';
@@ -197,12 +198,12 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
     </View>
   );
   return (
-    <View {...({ dataSet: { p: '1' } } as object)} style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
-      <Pressable onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+    <View {...mark('case', { dataSet: { p: '1' } })} style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
+      <Pressable {...mark('sken-casa')} onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
         {word(scanLabel, true)}
         <View style={{ height: glass + gap / 2 }} />
       </Pressable>
-      <Pressable onPress={onNew} accessibilityRole="button" accessibilityLabel={newLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Pressable {...mark('nova-casa')} onPress={onNew} accessibilityRole="button" accessibilityLabel={newLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
         <View style={{ height: glass + gap / 2 }} />
         {word(newLabel, true)}
       </Pressable>

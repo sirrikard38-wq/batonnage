@@ -6,12 +6,22 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 200)); });
   await p.addInitScript(() => { const ok = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = ok; window.DeviceMotionEvent.requestPermission = ok; setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 70, gamma: 0 })), 100); });
-  await p.goto(`http://localhost:${process.argv[2] || 8781}/batonnage/`); await p.waitForTimeout(2200); await p.touchscreen.tap(195, 400); await p.waitForTimeout(1800);
+  await p.goto(`http://localhost:${process.argv[2] || 8781}/batonnage/`); await p.waitForTimeout(6500);
   // četiri započete analize: A (trenutna), B, C, D
   await p.evaluate(() => { const s = window.__bat.useApp.getState(); for (const [id, note] of [['demo-malvazija', 'd'], ['demo-plavac', 'c'], ['demo-posip', 'b'], ['demo-grasevina', 'a']]) { s.startReview(id); window.__bat.useApp.getState().setDraft({ notes: note }); } window.__bat.useApp.setState({ reviewOpen: false }); });
   await p.waitForTimeout(1200);
   // stanje kućica: naziv (ili „Obrisano”), položaj i prozirnost
-  const cells = () => p.evaluate(() => { const btn0 = [...document.querySelectorAll('[role=button]')].find((e) => /^(Nastavi analizu|Vrati analizu): /.test(e.getAttribute('aria-label') || '') && e.getClientRects().length && !e.closest('[inert]')); if (!btn0) return 'nema popisa'; const grid = btn0.parentElement.parentElement.parentElement; return [...grid.children].map((c) => { const q = c.getBoundingClientRect(); const open = c.querySelector('[role=button][aria-label^="Nastavi analizu"]'); const liveOp = Number(getComputedStyle(c.children[0]).opacity); const goneOp = Number(getComputedStyle(c.children[1]).opacity); const name = (open.getAttribute('aria-label') || '').replace('Nastavi analizu: ', ''); return `${name}${goneOp > 0.5 ? ' [Obrisano·Vrati]' : ''}@${Math.round(q.left)},${Math.round(q.top - grid.getBoundingClientRect().top)} š${Math.round(q.width)} živo${liveOp.toFixed(2)}/obr${goneOp.toFixed(2)} kućica${Number(getComputedStyle(c).opacity).toFixed(2)}`; }); });
+  const cells = () => p.evaluate(() => {
+    const btn0 = [...document.querySelectorAll('[role=button]')].find((e) => /^(Nastavi analizu|Vrati analizu): /.test(e.getAttribute('aria-label') || '') && e.getClientRects().length && !e.closest('[inert]'));
+    if (!btn0) return 'nema popisa';
+    let grid = btn0; while (getComputedStyle(grid).flexWrap !== 'wrap') grid = grid.parentElement;
+    const op = (e) => (e ? Number(getComputedStyle(e).opacity) : 0);
+    return [...grid.children].map((c) => {
+      const q = c.getBoundingClientRect(); const open = c.querySelector('[aria-label^="Nastavi analizu"]'); const un = c.querySelector('[aria-label^="Vrati analizu"]');
+      const liveOp = op(open.parentElement), goneOp = un ? op(un.parentElement) : 0;
+      return `${open.getAttribute('aria-label').replace('Nastavi analizu: ', '')}${goneOp > 0.5 ? ' [Obrisano·Vrati]' : ''}@${Math.round(q.left)},${Math.round(q.top - grid.getBoundingClientRect().top)} š${Math.round(q.width)} živo${liveOp.toFixed(2)}/obr${goneOp.toFixed(2)} kućica${op(c).toFixed(2)}`;
+    });
+  });
   const store = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.draft.wineId, ...s.drafts.map((d) => d.wineId)].map((x) => String(x).replace('demo-', '')).join(' > '); });
   // gumb po nazivu; ako nije cijeli u vidljivom dijelu (ispod naslova, iznad donje trake), prvo se pomakne u sredinu
   const btnAt = (src) => p.evaluate((src) => { const r = new RegExp(src); const e = [...document.querySelectorAll('[role=button]')].find((x) => r.test(x.getAttribute('aria-label') || '') && x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !x.closest('[aria-hidden="true"]')); if (!e) return null; const bar = document.querySelector('[role=tab]'); const bottom = bar ? bar.getBoundingClientRect().top - 4 : innerHeight; const q = e.getBoundingClientRect(); const shown = q.top >= 60 && q.bottom <= bottom; return [q.left + q.width / 2, q.top + q.height / 2, shown]; }, src);
@@ -44,14 +54,16 @@ const { chromium, devices } = require('playwright');
   expect('vraćena prva: Graševina opet prva, na istom mjestu', (await store()) === 'grasevina > posip > malvazija' && cell(c3b, 'Graševina')?.gone === false && cell(c3b, 'Graševina')?.at === at0['Graševina']);
   // 4) treća se ne vraća: nakon isteka se glatko ugasi i nestane
   const t0 = Date.now(); const fade = [];
-  while (Date.now() - t0 < 5000) { await p.waitForTimeout(110); const c = await cells(); const x = Array.isArray(c) ? c.find((q) => /Plavac/.test(q)) : null; fade.push(x ? Number(/kućica([\d.]+)/.exec(x)[1]) : -1); }
+  while (Date.now() - t0 < 11000) { await p.waitForTimeout(60); const c = await cells(); const x = Array.isArray(c) ? c.find((q) => /Plavac/.test(q)) : null; fade.push(x ? Number(/kućica([\d.]+)/.exec(x)[1]) : -1); }
   const seq = fade.filter((v, i) => i === 0 || v !== fade[i - 1]);
   console.log('4) prozirnost kućice „Plavac” do nestanka (−1 = maknuta):', seq.join(' → '));
   console.log('   na kraju:', await store()); const c4 = await show();
   // glatko: kućica prođe kroz nekoliko razina prozirnosti prije nego što nestane
   const steps = seq.filter((v) => v > 0 && v < 1).length;
   expect(`„Plavac” se glatko ugasi (međurazina: ${steps}) i nestane`, steps >= 3 && seq[seq.length - 1] === -1);
-  expect('na kraju: tri analize, Malvazija na mjestu Plavca', (await store()) === 'grasevina > posip > malvazija' && c4.length === 3 && cell(c4, 'Malvazija')?.at === at0['Plavac mali']);
+  // (sama u svojem redu stoji u sredini)
+  const mv = c4.find((x) => x.startsWith('Malvazija')) || ''; const mid = Number(/@(-?\d+),/.exec(mv)?.[1]) + Number(/ š(\d+)/.exec(mv)?.[1]) / 2;
+  expect(`na kraju: tri analize, Malvazija u drugom redu u sredini (${mid} od 390)`, (await store()) === 'grasevina > posip > malvazija' && c4.length === 3 && Math.abs(mid - 195) <= 1.5 && cell(c4, 'Malvazija')?.at.split(',')[1] === at0['Plavac mali'].split(',')[1]);
   console.log('neuspjelo:', fail.length ? fail : 'ništa'); console.log('errors', errs); await b.close();
   if (fail.length || errs.length) process.exitCode = 1;
 })();

@@ -2,6 +2,7 @@ import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMe
 import { Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View, ViewInstance } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { WINE_TYPES } from '../data/form';
+import { mark } from '../data/savjeti';
 import { Key, translate, useT } from '../i18n';
 import { convert, currency } from '../logic/money';
 import type { Review, Wine } from '../logic/types';
@@ -448,7 +449,7 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
   };
 
   return (
-    <View ref={root} style={{ gap: 6 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View ref={root} {...mark('polja')} style={{ gap: 6 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <SearchIcon size={28} color={pal.selText} />

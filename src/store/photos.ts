@@ -326,6 +326,16 @@ export async function scanLabel(source: 'camera' | 'library', here: () => boolea
   }
 }
 
+/** Spremljena slika (data URI) za sigurnosnu kopiju; null ako je nema. */
+export const photoData = async (id: string): Promise<string | null> => cache.get(id) || get(id);
+/** Slika iz sigurnosne kopije; false ako je uređaj ne može trajno spremiti. */
+export async function keepPhoto(id: string, data: string): Promise<boolean> {
+  if (!(await put(id, data))) return false;
+  cache.set(id, data);
+  notify();
+  return true;
+}
+
 /** Briše sliku (npr. kad se recenzija obriše ili slika zamijeni). */
 export async function deletePhoto(id?: string | null): Promise<void> {
   if (!id) return;

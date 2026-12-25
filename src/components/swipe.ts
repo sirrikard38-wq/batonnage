@@ -34,6 +34,14 @@ export function horizontalScroller(target: EventTarget | null): HTMLElement | nu
   return null;
 }
 
+// Vodič kroz aplikaciju (Vodic.tsx) ide korak po korak: dok traje, prst ne lista kartice ni stranice i ne vraća natrag, nego
+// samo kategorije na vrhu analize (kad ih korak pokazuje)
+let guided = false;
+export const setGuided = (on: boolean) => {
+  guided = on;
+};
+export const isGuided = () => guided;
+
 /**
  * Dodir je počeo u polju u koje se upravo piše, u prozoru preko zaslona ili na nečemu označenom da se preko njega
  * ne lista. Polje za upis pripada gesti samo dok ima fokus (pomicanje pokazivača, označavanje teksta); inače se
@@ -41,6 +49,7 @@ export function horizontalScroller(target: EventTarget | null): HTMLElement | nu
  */
 function blocksSwipe(el: HTMLElement | null): boolean {
   if (!el || !el.closest) return false;
+  if (guided && !el.closest('[data-savjet="vrh"]')) return true;
   if (el.closest('[aria-modal="true"], [role="dialog"], [data-noswipe]')) return true;
   const field = el.closest('input, textarea');
   return !!field && typeof document !== 'undefined' && document.activeElement === field;

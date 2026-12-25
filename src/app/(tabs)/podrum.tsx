@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { FocusPause } from '../../components/FocusPause';
 import React, { memo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, ScrollViewInstance, useWindowDimensions, View } from 'react-native';
+import { BackupRow } from '../../components/BackupRow';
 import { BatonScroll } from '../../components/BatonScroll';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -19,6 +20,7 @@ import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
 import { studyText } from '../../logic/study';
 import { WINE_TYPES } from '../../data/form';
+import { mark } from '../../data/savjeti';
 import { useT, reviewsLabel } from '../../i18n';
 import { useApp } from '../../store';
 import { alfa, sjaj } from '../../studio';
@@ -77,6 +79,8 @@ function CellarTab() {
     setTiltPref(false);
     setMotionNote(true);
   };
+  const hints = useApp((s) => s.hints);
+  const setHints = useApp((s) => s.setHints);
   const setOutline = useApp((s) => s.setOutline);
   const quiz = useApp((s) => s.quiz);
   // oblik Akademije i kviza: odabrani par ili (Nasumično) nasumični par ovog ulaska u aplikaciju
@@ -125,7 +129,7 @@ function CellarTab() {
         <WeekPoints />
       </Row>
       {/* postavke: vadičep i riječ „Postavke” ispod njega – dodir na bilo koje rasklopi redove s odgovorima */}
-      <Pressable onPress={() => { if (settingsOpen) setConfirm(false); setSettingsOpen(!settingsOpen); }} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} aria-expanded={settingsOpen} {...({ dataSet: settingsOpen ? { mir: '1' } : {} } as object)} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, marginBottom: 'calc(16px - 16px * var(--st-raz,1))' as unknown as number, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
+      <Pressable {...mark('postavke', { dataSet: settingsOpen ? { mir: '1' } : {} })} onPress={() => { if (settingsOpen) setConfirm(false); setSettingsOpen(!settingsOpen); }} accessibilityRole="button" accessibilityLabel={t('settings')} accessibilityState={{ expanded: settingsOpen }} aria-expanded={settingsOpen} style={({ pressed }) => ({ alignSelf: 'center', marginTop: 12, marginBottom: 'calc(16px - 16px * var(--st-raz,1))' as unknown as number, minWidth: 64, alignItems: 'center', opacity: pressed ? 0.75 : 1 })}>
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
           <Corkscrew size={44} color={gold} open={settingsOpen} />
         </View>
@@ -160,7 +164,7 @@ function CellarTab() {
         </View>
         {/* boja teme: naglasna boja cijele aplikacije (ispune odabranog, tekućine, ikone, obrubi u boji) – po vrstama
             vina. Ispod vrsta su nijanse odabrane vrste, a ispod njih, u svojem retku: Pjenušavo – dodatak bilo kojoj boji, dodir ga upali ili ugasi */}
-        <View style={{ alignItems: 'center', gap: 8 }}>
+        <View {...mark('p-boja')} style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('accent')}</H>
           <Row gap={accentFit.gap} wrap center>
             {ACCENT_IDS.map((id) => {
@@ -204,6 +208,14 @@ function CellarTab() {
             <Chip small label={t('no')} accessibilityLabel={`${t('motion')}: ${t('no')}`} on={!motionOn} onPress={motionNo} />
           </Row>
         </View>
+        {/* savjeti: pri prvom dolasku na zaslon i nakon 20–40 s bez dodira nešto zasvijetli uz kratku rečenicu */}
+        <View {...mark('p-savjeti')} style={{ alignSelf: 'center', alignItems: 'center', gap: 8 }}>
+          <H size={20}>{t('hints')}</H>
+          <Row gap={8} wrap center>
+            <Chip small label={t('yes')} accessibilityLabel={`${t('hints')}: ${t('yes')}`} on={hints} onPress={() => setHints(true)} />
+            <Chip small label={t('no')} accessibilityLabel={`${t('hints')}: ${t('no')}`} on={!hints} onPress={() => setHints(false)} />
+          </Row>
+        </View>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <H size={20}>{t('currency')}</H>
           <HWheel
@@ -216,13 +228,15 @@ function CellarTab() {
             label={t('currency')}
           />
         </View>
+        {/* sigurnosna kopija: cijeli podrum u jednoj datoteci */}
+        <BackupRow />
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
         <FitLine text={t('offCredit')} size={12} color={C.muted} />
         <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
       </PourOut>
       {/* čep stoji odmah ispod vadičepa; kad se postavke otvore, vadičep i čep se razmaknu i postavke se rašire
           među njima. Čep je uvijek tu: dodir ga otvara, odnosno zatvara (i vraća stranicu na vrh). */}
-      <Pressable onPress={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} accessibilityRole="button" accessibilityLabel={settingsOpen ? t('settingsClose') : t('settings')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 96, justifyContent: 'center', marginTop: settingsOpen ? 0 : -18, opacity: pressed ? 0.7 : 1 })}>
+      <Pressable {...mark('cep')} onPress={() => (settingsOpen ? closeSettings() : setSettingsOpen(true))} accessibilityRole="button" accessibilityLabel={settingsOpen ? t('settingsClose') : t('settings')} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 96, justifyContent: 'center', marginTop: settingsOpen ? 0 : -18, opacity: pressed ? 0.7 : 1 })}>
         <Svg width={30} height={34} viewBox="0 0 30 34">
           <Path d="M7 3h16l2 26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill={fills.button(alfa(gold, 0.13))} stroke={gold} strokeWidth={1.6} strokeLinejoin="round" />
           <Path d="M9.5 9h4M17 12h4M9 17h5M17.5 21h3.5M10 25h4" stroke={gold} strokeWidth={1.2} strokeLinecap="round" opacity={0.7} />
@@ -239,7 +253,7 @@ function CellarTab() {
         quizLine={quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}
         quizWaiting={quizLeft}
       />
-      <Row gap={10} style={{ justifyContent: 'space-between' }}>
+      <Row gap={10} {...mark('analize')} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>
       </Row>
