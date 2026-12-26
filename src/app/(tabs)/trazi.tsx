@@ -137,6 +137,7 @@ function SearchTab() {
   const scroller = useRef<ScrollViewInstance>(null);
   const etiketaRef = useRef<ViewInstance>(null);
   const kriteriji = useRef(new Map<string, ViewInstance | null>());
+  const mojiRef = useRef(new Map<string, ViewInstance>());
   const scrollY = useRef(0);
   const pickRef = useRef<ViewInstance>(null);
   const anchorTop = useRef<number | null>(null);
@@ -255,7 +256,7 @@ function SearchTab() {
         <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
-          <Pressable onPress={(e) => obrisi(e.currentTarget, () => { setScanPhoto(null); setScanMsg(null); }, { blok: etiketaRef.current, gap: 16 })} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 44, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
+          <Pressable onPress={(e) => obrisi(e.currentTarget, () => { setScanPhoto(null); setScanMsg(null); }, { blok: [{ el: etiketaRef.current, gap: 16 }] })} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 44, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
             <Brisi />
           </Pressable>
         </View>
@@ -281,7 +282,7 @@ function SearchTab() {
         </EdgeScroll>
         {/* uključeni vlastiti predlošci mogu se obrisati */}
         {myTemplates.filter((tp) => onTpls.includes(tp.id)).map((tp) => (
-          <Pressable key={tp.id} onPress={(e) => obrisi(e.currentTarget, () => deleteTemplate(tp.id), { blok: e.currentTarget, gap: 8 })} accessibilityRole="button" {...({ dataSet: { mjesto: 'predlozak' } } as object)} accessibilityLabel={'× ' + tplName(tp)} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.55 : 1 })}>
+          <Pressable key={tp.id} ref={(el) => void (el ? mojiRef.current.set(tp.id, el) : mojiRef.current.delete(tp.id))} onPress={(e) => obrisi(e.currentTarget, () => deleteTemplate(tp.id), { blok: [{ el: e.currentTarget, gap: 8 }] })} accessibilityRole="button" {...({ dataSet: { mjesto: 'predlozak' } } as object)} accessibilityLabel={'× ' + tplName(tp)} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.55 : 1 })}>
             <Brisi size={20} />
             <T size={12} color={C.danger} w={600}>{tplName(tp)}</T>
           </Pressable>
@@ -307,7 +308,7 @@ function SearchTab() {
                   const vals = { ...sad.vals };
                   delete vals[k];
                   setSearch({ active: sad.active.filter((x) => x !== k), vals, tpl: null, tpls: [] });
-                }, { blok: kriteriji.current.get(k), gap: 16 })}
+                }, { blok: [{ el: kriteriji.current.get(k), gap: 16 }, ...[...mojiRef.current.values()].map((el) => ({ el, gap: 8 }))] })}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
                 style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}

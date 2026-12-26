@@ -22,7 +22,10 @@ export default function EditReview() {
   const fills = useFills();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const review = useApp((s) => s.myReviews.find((r) => r.id === id));
+  const found = useApp((s) => s.myReviews.find((r) => r.id === id));
+  // obrisana analiza ostaje na zaslonu dok se stranica ne zatvori (inače dok odlazi piše „Vino nije pronađeno”)
+  const [opened] = useState(found);
+  const review = found || (opened?.id === id ? opened : undefined);
   const myWines = useApp((s) => s.myWines);
   const catalog = useApp((s) => s.catalog);
   const saveReview = useApp((s) => s.saveReview);
@@ -69,8 +72,7 @@ export default function EditReview() {
           return r.missing;
         }}
         onDelete={() => {
-          deleteReview(review.id);
-          back();
+          if (back()) deleteReview(review.id);
         }}
       />
     </BatonScroll>

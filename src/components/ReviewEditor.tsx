@@ -784,13 +784,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: draft.photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : headFills.button(), ...({ transition: 'border-color .34s' } as object) })}
             >
               {draft.photo ? (
-                <View ref={slikaRef}>
+                <View key="slika" ref={slikaRef}>
                   <PhotoThumb id={draft.photo} width={102} height={138} radius={13} />
                 </View>
               ) : wine.img ? (
                 <Image source={{ uri: wine.img }} style={{ width: 102, height: 138 }} resizeMode="contain" accessibilityLabel={wine.name} />
               ) : (
-                <View ref={naMjestoSlike} style={{ alignItems: 'center', gap: 4 }}>
+                <View key="mjesto" ref={naMjestoSlike} style={{ alignItems: 'center', gap: 4 }}>
                   <ScanIcon size={30} color={pHead.text} />
                   <Text style={[body(700), { fontSize: 9, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
                 </View>
@@ -805,7 +805,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <Rub line={pHead.sel} />
                 </Pressable>
                 {draft.photo ? (
-                  <Pressable onPress={(e) => obrisi(e.currentTarget, removePhoto, wine.img ? { blok: e.currentTarget, samo: true, uz: slikaRef.current } : { blok: redRef.current, gap: 6, uz: slikaRef.current })} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
+                  <Pressable onPress={(e) => obrisi(e.currentTarget, removePhoto, wine.img ? { blok: [{ el: e.currentTarget }], samo: true, uz: slikaRef.current } : { blok: [{ el: redRef.current, gap: 6 }], uz: slikaRef.current })} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
                     <Brisi />
                   </Pressable>
                 ) : null}

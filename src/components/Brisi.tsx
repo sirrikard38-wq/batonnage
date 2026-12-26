@@ -33,14 +33,17 @@ export function Brisi({ size = 25, boja }: { size?: number; boja?: string }) {
     E('svg', { 'data-brisi': koji, viewBox: '0 0 24 24', width: size, height: size, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: k === koji ? 1 : 0, transition: 'opacity .32s ease' } }, ...djeca);
   const crta = { stroke: boja || CRVENA, strokeWidth: 2.5 };
   const KRIZ = 'M14.3 13.5l5.6 5.6M19.9 13.5l-5.6 5.6';
+  // razmak oko križića (obris križića debljine 5,6). Izrez od jedne putanje, ne maska: masku Safari zna zapamtiti
+  // dok se vidi samo dio ikone, pa poslije boca ostane odrezana
+  const OKO_KRIZA = 'M-4-4h32v32H-4zM21.06 16.3L21.88 17.12A2.8 2.8 0 0 1 17.92 21.08L17.1 20.26L16.28 21.08A2.8 2.8 0 0 1 12.32 17.12L13.14 16.3L12.32 15.48A2.8 2.8 0 0 1 16.28 11.52L17.1 12.34L17.92 11.52A2.8 2.8 0 0 1 21.88 15.48z';
   return E(
     'span',
     { style: { display: 'block', position: 'relative', flex: 'none', width: size, height: size } },
     slika(10, E('path', { ...crta, d: 'M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1' }), E('path', { ...crta, d: 'M19 4.7C13.9 9 9 13.9 5.3 19.4' })),
     slika(
       20,
-      E('mask', { id }, E('path', { d: 'M-4-4h32v32H-4z', fill: '#fff' }), E('path', { d: KRIZ, stroke: '#000', strokeWidth: 5.6 })),
-      E('g', { mask: `url(#${id})` }, E('g', { 'data-dio': 'boca', stroke: boja || C.text, strokeWidth: 1.6, style: { transformBox: 'fill-box', transformOrigin: 'center' } }, E('path', { d: 'M8.6 2.8h2.8v5.1c0 1.7 2.6 2.1 2.6 4.6v7.2a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 6 19.7v-7.2c0-2.5 2.6-2.9 2.6-4.6z' }), E('path', { d: 'M8.6 5.4h2.8M6.2 13.4h7.4v4.2H6.2z' }))),
+      E('clipPath', { id }, E('path', { clipRule: 'evenodd', d: OKO_KRIZA })),
+      E('g', { clipPath: `url(#${id})` }, E('g', { 'data-dio': 'boca', stroke: boja || C.text, strokeWidth: 1.6, style: { transformBox: 'fill-box', transformOrigin: 'center' } }, E('path', { d: 'M8.6 2.8h2.8v5.1c0 1.7 2.6 2.1 2.6 4.6v7.2a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 6 19.7v-7.2c0-2.5 2.6-2.9 2.6-4.6z' }), E('path', { d: 'M8.6 5.4h2.8M6.2 13.4h7.4v4.2H6.2z' }))),
       E('path', { ...crta, 'data-dio': 'kriz', d: KRIZ, style: { transformBox: 'fill-box', transformOrigin: 'center' } })
     )
   );
@@ -103,30 +106,35 @@ export function vratiIkonu(gdje: unknown, meko = false) {
 }
 
 const rade = new WeakSet<HTMLElement>();
+type Blok = { el: unknown; gap?: number };
 /**
- * Dodir na ikonu: odradi svoj pokret, zatim se `blok` glatko ugasi i skupi zajedno s razmakom `gap` do susjeda (`samo`:
- * ugasi se bez skupljanja), a s njim i `uz`; pa `onda` stvarno obriše.
+ * Dodir na ikonu: odradi svoj pokret, zatim se svaki `blok` glatko ugasi i skupi zajedno sa svojim razmakom `gap` do
+ * susjeda (`samo`: ugasi se bez skupljanja), a `uz` se samo ugasi; pa `onda` stvarno obriše.
  */
-export function obrisi(gumb: unknown, onda: () => void, { blok, gap = 0, samo, uz }: { blok?: unknown; gap?: number; samo?: boolean; uz?: unknown } = {}) {
+export function obrisi(gumb: unknown, onda: () => void, { blok = [], samo, uz }: { blok?: Blok[]; samo?: boolean; uz?: unknown } = {}) {
   const b = elt(gumb);
   if (b && rade.has(b)) return;
   const ms = izvedi(b);
   if (!b || !ms) return onda();
   rade.add(b);
-  const kraj = () => {
-    rade.delete(b);
-    onda();
-  };
   setTimeout(() => {
-    const x = elt(blok);
-    if (!x?.isConnected) return kraj();
-    const h = x.offsetHeight;
     const y = elt(uz);
-    if (y) play(y, [{ opacity: 1 }, { opacity: 0 }], { duration: samo ? 200 : 320, easing: 'ease-out', fill: 'forwards' });
-    x.style.pointerEvents = 'none';
-    if (!samo) x.style.overflow = 'hidden';
-    const kadrovi: Keyframe[] = samo ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, height: `${h}px`, marginBottom: '0px', easing: 'ease-out' }, { opacity: 0, height: `${h}px`, marginBottom: '0px', offset: 0.38, easing: 'cubic-bezier(.3,.7,.25,1)' }, { opacity: 0, height: '0px', marginBottom: `${-gap}px` }];
-    play(x, kadrovi, { duration: samo ? 200 : 520, fill: 'forwards' }).onfinish = kraj;
+    if (y?.isConnected) play(y, [{ opacity: 1 }, { opacity: 0 }], { duration: samo ? 200 : 320, easing: 'ease-out', fill: 'forwards' });
+    const gase = blok.flatMap(({ el, gap = 0 }) => {
+      const x = elt(el);
+      if (!x?.isConnected) return [];
+      const h = x.offsetHeight;
+      x.style.pointerEvents = 'none';
+      if (samo) return [play(x, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' })];
+      x.style.overflow = 'hidden';
+      x.style.minHeight = '0px';
+      const puno = { height: `${h}px`, marginBottom: '0px' };
+      return [play(x, [{ ...puno, opacity: 1, easing: 'ease-out' }, { ...puno, opacity: 0, offset: 0.38, easing: 'cubic-bezier(.3,.7,.25,1)' }, { height: '0px', marginBottom: `${-gap}px`, opacity: 0 }], { duration: 520, fill: 'forwards' })];
+    });
+    void Promise.allSettled(gase.map((a) => a.finished)).then(() => {
+      rade.delete(b);
+      onda();
+    });
   }, ms - 60);
 }
 

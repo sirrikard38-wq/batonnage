@@ -452,7 +452,7 @@ export function MyReviews() {
       {FILTERS.some(([k]) => options[k].length > 1) || nSel ? (
       <Row gap={6} wrap>
         <Chip small action expanded={open} dashed={!nSel} on={nSel > 0} label={t('filters') + (nSel ? ` · ${nSel}` : '') + (open ? ' ▴' : ' ▾')} onPress={() => setOpen(!open)} />
-        {nSel ? <Chip small action brise label={t('clearFilters')} onPress={(gumb) => obrisi(gumb, () => setView({ sel: {} }), { blok: gumb, samo: true })} /> : null}
+        {nSel ? <Chip small action brise label={t('clearFilters')} onPress={(gumb) => obrisi(gumb, () => setView({ sel: {} }), { blok: [{ el: gumb }], samo: true })} /> : null}
       </Row>
       ) : null}
       {open ? (
