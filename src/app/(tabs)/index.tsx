@@ -391,7 +391,7 @@ function ReviewTab() {
                 </View>
               </View>
             </View>
-            {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, kanta uz naziv briše
+            {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, križić uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
             <View style={{ marginTop: draftsGap - MSG_H }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
               <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} onShown={onDraftsShown} />

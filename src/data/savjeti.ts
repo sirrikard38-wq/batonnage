@@ -103,7 +103,7 @@ export const TOUR: Step[] = [
   { part: 'analiza', place: 'nova', at: 'grozd', act: 'gledaj', text: l('Svaka ispunjena bobica jedno je odgovoreno pitanje.', 'Every filled grape is one answered question.') },
   { part: 'analiza', place: 'nova', at: 'spremi', act: 'gledaj', text: l('Kad završiš, ovdje spremaš analizu i daješ ocjenu.', 'When you are done, save the analysis here and give a rating.') },
   { part: 'analiza', place: 'nova', at: 'natrag', act: 'dodir', text: l('Stani kad god želiš, odgovori ostaju zapamćeni. Dodirni strelicu.', 'Stop whenever you like, your answers are kept. Tap the arrow.') },
-  { part: 'analiza', place: 'analiza', at: 'zapoceto', act: 'gledaj', text: l('Započeta analiza čeka te ovdje, a kanta je briše.', 'An analysis you started waits here; the bin deletes it.') },
+  { part: 'analiza', place: 'analiza', at: 'zapoceto', act: 'gledaj', text: l('Započeta analiza čeka te ovdje, a križić je briše.', 'An analysis you started waits here; the cross deletes it.') },
 
   { part: 'trazi', tab: 'trazi', at: 'kartica-trazi', act: 'dodir', text: l('Dodirni Traži.', 'Tap Search.') },
   { part: 'trazi', place: 'trazi', at: 'polja', act: 'gledaj', text: l('Upiši što znaš o vinu: naziv, vinariju, sortu ili berbu.', 'Type what you know about the wine: name, winery, grape or vintage.') },

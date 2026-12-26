@@ -1,11 +1,11 @@
 // Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod svaka analiza kao mala lokvica svog vina –
 // nepravilna, uvijek iste veličine (koliko god ih je; jedina stoji u sredini) i lagano pluta (vlasnik, 24. 12.).
-// Dodir na naziv nastavlja tu analizu; kanta je briše. Na istom mjestu tada stoji „Obrisano”, a ispod „Vrati” sa
+// Dodir na naziv nastavlja tu analizu; križić je briše. Na istom mjestu tada stoji „Obrisano”, a ispod „Vrati” sa
 // sekundama do nestanka (svaki put nasumično 8,5–10 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica polako
 // ugasi, a ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { mark } from '../data/savjeti';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
@@ -19,28 +19,49 @@ import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
 import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
 
-/** Kanta s malo podignutim poklopcem: „obriši”. */
-export function Bin({ size = 25, ink }: { size?: number; ink: string }) {
-  const p = { fill: 'none', stroke: ink, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+/** Križić povučen perom u dva poteza: „obriši” (vlasnik, 26. 12.). */
+export function PenCross({ size = 25 }: { size?: number }) {
+  const p = { fill: 'none', stroke: '#E5565C', strokeWidth: 2.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <G transform="rotate(-13 6 6.8) translate(0 -1)">
-        <Path d="M4.8 6.8H19.2M9.4 6.6V5.4a1.2 1.2 0 0 1 1.2-1.2h2.8a1.2 1.2 0 0 1 1.2 1.2V6.6" {...p} />
-      </G>
-      <Path d="M6.4 9L7.3 19a1.7 1.7 0 0 0 1.7 1.5h6a1.7 1.7 0 0 0 1.7-1.5L17.6 9M10.2 11.8l.35 5.6M13.8 11.8l-.35 5.6" {...p} />
+      <Path d="M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1" {...p} />
+      <Path d="M19 4.7C13.9 9 9 13.9 5.3 19.4" {...p} />
     </Svg>
   );
 }
 
+// kad se dodirne, potezi križića nestanu pa se ponovno povuku, jedan za drugim; tek onda se analiza zamijeni s „Obrisano”
+// (za svaki potez: nestaje od–do, crta se od–do, u ms)
+const DRAW_MS = 760;
+const STROKES = [
+  [0, 190, 250, 490],
+  [60, 250, 470, 710],
+];
+/** Povuci križić u tom gumbu iznova; vrati koliko traje (0 = bez pokreta). */
+function redraw(button: unknown): number {
+  const el = button as HTMLElement | null;
+  if (Platform.OS !== 'web' || !el?.querySelectorAll || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+  el.querySelectorAll('path').forEach((path, i) => {
+    const len = path.getTotalLength();
+    const line = { strokeDasharray: `${len} ${2 * len}`, strokeDashoffset: 0 };
+    const none = { ...line, strokeDashoffset: 1.04 * len };
+    const [gone, empty, start, end] = STROKES[i].map((ms) => ms / DRAW_MS);
+    const easing = 'ease-in-out';
+    play(path as unknown as HTMLElement, [line, { ...line, offset: gone, easing }, { ...none, offset: empty }, { ...none, offset: start, easing }, { ...line, offset: end }, line], { duration: DRAW_MS });
+  });
+  return DRAW_MS;
+}
+
 // dvije u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
-/** Najmanji razmak teksta (lijevo) i kante (desno) do obrisa lokvice; mjesto za kantu. */
+/** Najmanji razmak teksta (lijevo) i križića (desno) do obrisa lokvice; mjesto za križić. */
 const PAD = 5;
-const BIN = 42;
+const CROSS = 42;
 
 // „Obrisano · Vrati” stoji na mjestu obrisane analize nasumično 8,5–10 s (računajući i gašenje na kraju); tek kad se
 // lokvica ugasi, ostale i sadržaj ispod glatko dođu na svoje mjesto
 const undoMs = () => 8500 + Math.random() * 1500;
+const after = (ms: number) => performance.now() + ms;
 const FADE_MS = 840;
 const MOVE_MS = 380;
 const MOVE_EASE = 'cubic-bezier(.3,.7,.25,1)';
@@ -75,24 +96,24 @@ function fitName(name: string, room: number, fonts: number): { size: number; lin
 /** Loza u pozadini ne prolazi iza ovoga (vidi `solids` u LiveBackground.tsx); `own` su vlastite oznake dijela. */
 const holds = (own?: object) => ({ dataSet: { ...(own as { dataSet?: object } | undefined)?.dataSet, smeta: '1' } }) as object;
 
-/** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti); `ms` = koliko ukupno stoji. */
-type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; ms: number; leaving: boolean };
+/** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti): nakon `wait` ms (križić) stoji još `ms`. */
+type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; wait: number; ready: number; ms: number; leaving: boolean };
 
 /** Sekunde do nestanka: nova znamenka meko zamijeni prethodnu, a mjesto je široko za najširu pa se „Vrati” ne pomiče. */
-function Countdown({ ms }: { ms: number }) {
+function Countdown({ ms, wait }: { ms: number; wait: number }) {
   const from = Math.ceil(ms / 1000);
   const [n, setN] = useState(from);
   useEffect(() => {
-    const end = performance.now() + ms;
+    const end = performance.now() + wait + ms;
     let id: ReturnType<typeof setTimeout>;
     const next = () => {
-      const left = Math.max(1, Math.ceil((end - performance.now()) / 1000));
+      const left = Math.min(from, Math.max(1, Math.ceil((end - performance.now()) / 1000)));
       setN(left);
       if (left > 1) id = setTimeout(next, Math.max(30, end - performance.now() - (left - 1) * 1000 + 10));
     };
     next();
     return () => clearTimeout(id);
-  }, [ms]);
+  }, [ms, wait, from]);
   // mijenja se samo broj: stari izblijedi, pa se na istom mjestu pojavi novi („s” stoji)
   const fonts = useFontsTick();
   const k = useK();
@@ -198,23 +219,26 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     return out;
   }, [live, gone]);
 
-  const remove = (d: Draft, at: number, name: string, sub: string, colour: string) => {
+  const remove = (d: Draft, at: number, name: string, sub: string, colour: string, button: unknown) => {
     const out = deleteDraft(draftKey(d));
     if (!out) return;
+    const wait = redraw(button);
     const key = draftKey(d);
     const ms = undoMs();
     waiting.current.set(key, out);
-    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, colour, at, ms, leaving: false }]);
+    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, colour, at, wait, ready: after(wait), ms, leaving: false }]);
     // kad odbrojavanje istječe: lokvica se ugasi (glatko), pa nestane
     timers.current.set(
       key,
       setTimeout(() => {
         setGone((g) => g.map((x) => (x.key === key ? { ...x, leaving: true } : x)));
         timers.current.set(key, setTimeout(() => finish(key), FADE_MS + 30));
-      }, ms - FADE_MS),
+      }, wait + ms - FADE_MS),
     );
   };
   const undo = (g: Gone) => {
+    // (dok se križić povlači, „Vrati” se još ne vidi: brzi drugi dodir ne smije vratiti obrisano)
+    if (after(0) < g.ready) return;
     const id = timers.current.get(g.key);
     if (id) clearTimeout(id);
     timers.current.delete(g.key);
@@ -261,6 +285,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   // „Nastavi analizu” postoji samo dok ima barem jedna analiza za nastaviti: kad se obriše i zadnja, natpis se
   // odmah ugasi (ostaje samo „Obrisano · Vrati”), a „Vrati” ga opet upali
   const noneLive = live.length === 0;
+  const crossed = Math.max(0, ...gone.map((g) => g.wait));
   // sve su jednako visoke: naziv, redak ispod njega i malo zraka
   const cellH = Math.round(22 + 39 * kk);
   return (
@@ -270,18 +295,18 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
       }}
       style={{ gap: 8 }}
     >
-      <View {...holds()} aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1, alignSelf: 'center' }, SOFT]}>
+      <View {...holds()} aria-hidden={noneLive} style={[{ opacity: noneLive ? 0 : 1, alignSelf: 'center' }, noneLive ? eased(380, crossed) : SOFT]}>
         <DraftsHeading text={t('continueReview')} replay={replay} hold={hold} blankOn={blankOn} />
       </View>
       <View ref={grid} onLayout={(e) => { const { y, height } = e.nativeEvent.layout; onFirstRow?.(height > 0 ? Math.round(y + Math.min(height, cellH)) : 0); }} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         {view.map(({ d, key, gone: g }, i) => {
           const w = g ? null : draftWine(d, myWines, catalog);
           const name = g ? g.name : w?.name || t('newWine');
-          // tekst počinje ondje gdje ga oblik te lokvice propušta (dva retka sežu 15 px od sredine) i ide do kante
+          // tekst počinje ondje gdje ga oblik te lokvice propušta (dva retka sežu 15 px od sredine) i ide do križića
           const shape = puddleOf(key);
           const left = Math.ceil(cellW * puddleInset(shape, (15 * kk + 0.5) / cellH)) + PAD;
-          const nameW = cellW - left - BIN - 1;
-          // (kanta seže 10 px od sredine, a slika joj je s desne strane 4 px šira od crteža)
+          const nameW = cellW - left - CROSS - 1;
+          // (križić seže 10 px od sredine, a slika mu je s desne strane 4 px šira od crteža)
           const right = Math.ceil(cellW * puddleInset(shape, 10 / cellH, 'right')) + PAD - 3;
           // (sorta i vinarija; kad oboje ne stane ni sitnije, samo sorta – ništa se ne reže)
           const subSize = (s: string) => lineFitSize(s, 11.5, nameW, fonts, { min: 7.5 });
@@ -303,28 +328,28 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
               style={[HALF, { opacity: g?.leaving ? 0 : 1 }, g?.leaving ? DIM : SOFT]}
             >
               <Floating>
-                <View style={[StyleSheet.absoluteFill, { opacity: g ? 0.5 : 1 }, SOFT]}>
+                <View style={[StyleSheet.absoluteFill, { opacity: g ? 0.5 : 1 }, g ? eased(380, g.wait) : SOFT]}>
                   <Puddle k={shape} colour={colour} plain={plain} />
                 </View>
-                {/* analiza: naziv (nastavi) i kanta (obriši); kad je obrisana, glatko se ugasi */}
-                <View {...(g ? null : mark('zapoceto'))} pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? LEAVE : ENTER]}>
+                {/* analiza: naziv (nastavi) i križić (obriši); kad je obrisana, križić se povuče iznova i sve se glatko ugasi */}
+                <View {...(g ? null : mark('zapoceto'))} pointerEvents={g ? 'none' : 'auto'} aria-hidden={!!g} style={[{ height: cellH, flexDirection: 'row', alignItems: 'center', opacity: g ? 0 : 1 }, g ? eased(170, g.wait) : ENTER]}>
                   <TapRow onPress={() => onOpen(key)} accessibilityRole="button" accessibilityLabel={t('continueDraft', { name })} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: cellH, paddingLeft: left, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                     <H center size={nm.size} numberOfLines={nm.lines.length}>{nm.lines.join('\n')}</H>
                     {/* (naziv u dva retka zauzme i mjesto retka ispod) */}
                     {sub && nm.lines.length === 1 ? <T center size={subSize(sub)} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
                   </TapRow>
-                  <Pressable onPress={() => remove(d, i, name, sub, colour)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: BIN, height: cellH, alignItems: 'flex-end', justifyContent: 'center', paddingRight: right, opacity: pressed ? 0.55 : 1 })}>
-                    <Bin ink={C.text2} />
+                  <Pressable onPress={(e) => remove(d, i, name, sub, colour, e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: CROSS, height: cellH, alignItems: 'flex-end', justifyContent: 'center', paddingRight: right, opacity: pressed ? 0.55 : 1 })}>
+                    <PenCross />
                   </Pressable>
                 </View>
                 {/* na istom mjestu: „Obrisano”, ispod „Vrati” i sekunde do nestanka (radi i dok se lokvica gasi) */}
-                <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { opacity: g ? 1 : 0 }, g ? ENTER : LEAVE]}>
+                <View pointerEvents={g ? 'auto' : 'none'} aria-hidden={!g} style={[StyleSheet.absoluteFill, { opacity: g ? 1 : 0 }, g ? eased(260, g.wait + 150) : LEAVE]}>
                   {g ? (
                     <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                       <T size={11.5} color={C.muted} numberOfLines={1}>{t('draftDeleted')}</T>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <T size={14} w={700} color={C.gold}>{t('undo')}</T>
-                        <Countdown ms={g.ms} />
+                        <Countdown ms={g.ms} wait={g.wait} />
                       </View>
                     </Pressable>
                   ) : null}

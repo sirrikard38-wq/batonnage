@@ -36,8 +36,8 @@ const { chromium, devices } = require('playwright');
   expect('četiri započete analize, redom', (await store()) === 'grasevina > posip > plavac > malvazija' && c0.length === 4);
   // 1) obriši drugu (Pošip): na istom mjestu „Obrisano · Vrati”
   await tapBtn(/^Obriši započetu analizu: Pošip$/);
-  await p.waitForTimeout(120); console.log('1) 120 ms nakon dodira na čašu (prijelaz u tijeku):'); await show(2);
-  await p.waitForTimeout(600); console.log('   nakon prijelaza:', await store()); const c1 = await show();
+  await p.waitForTimeout(120); console.log('1) 120 ms nakon dodira (križić se povlači):'); await show(2);
+  await p.waitForTimeout(1300); console.log('   nakon prijelaza:', await store()); const c1 = await show();
   expect('obrisani Pošip: „Obrisano · Vrati” na istom mjestu', (await store()) === 'grasevina > plavac > malvazija' && cell(c1, 'Pošip')?.gone && cell(c1, 'Pošip')?.at === at0['Pošip']);
   await p.screenshot({ path: 'obrisano-1.png', clip: { x: 0, y: 150, width: 390, height: 190 } });
   // 2) Vrati: natrag na isto mjesto
@@ -45,7 +45,7 @@ const { chromium, devices } = require('playwright');
   console.log('2) nakon „Vrati”:', await store()); const c2 = await show();
   expect('„Vrati”: Pošip opet na istom mjestu', (await store()) === 'grasevina > posip > plavac > malvazija' && cell(c2, 'Pošip')?.gone === false && cell(c2, 'Pošip')?.at === at0['Pošip']);
   // 3) obriši prvu (trenutnu) i treću, vrati prvu
-  await tapBtn(/^Obriši započetu analizu: Graševina$/); await p.waitForTimeout(300); await tapBtn(/^Obriši započetu analizu: Plavac/); await p.waitForTimeout(700);
+  await tapBtn(/^Obriši započetu analizu: Graševina$/); await p.waitForTimeout(300); await tapBtn(/^Obriši započetu analizu: Plavac/); await p.waitForTimeout(1400);
   console.log('3) obrisane prva i treća:', await store()); const c3 = await show();
   expect('obrisane prva i treća: obje „Obrisano · Vrati” na svojim mjestima', (await store()) === 'null > posip > malvazija' && cell(c3, 'Graševina')?.gone && cell(c3, 'Graševina')?.at === at0['Graševina'] && cell(c3, 'Plavac mali')?.gone && cell(c3, 'Plavac mali')?.at === at0['Plavac mali']);
   await p.screenshot({ path: 'obrisano-2.png', clip: { x: 0, y: 150, width: 390, height: 190 } });

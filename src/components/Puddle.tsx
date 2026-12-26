@@ -49,7 +49,7 @@ const START = Array.from({ length: SHAPES }, (_, k) => outline(k, 0));
 
 /**
  * Koliko je lijevi (ili desni) rub lokvice `k` najviše uvučen (dio širine) na visini do `reach` od sredine (dio visine), u
- * bilo kojem trenutku gibanja (najmanja lokvica iz `outline`) – da tekst i kanta nikad ne dotaknu obris.
+ * bilo kojem trenutku gibanja (najmanja lokvica iz `outline`) – da tekst i križić nikad ne dotaknu obris.
  */
 export function puddleInset(k: number, reach: number, side: 'left' | 'right' = 'left'): number {
   const p = side === 'left' ? leftRound(k) : rightRound(k);

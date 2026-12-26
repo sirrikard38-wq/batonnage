@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 25. 12. 2026.
+Zadnje ažuriranje: 26. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -101,9 +101,9 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
-- **Ikona za brisanje započete analize** (25. 12.: „ne svida mi se ikona smeca”): 20 primjera, od toga 10 vinskih, u artefaktu „Ikona za
-  brisanje – 20 primjera” (https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu, srca u `srca/brisanje`). U aplikaciji je zasad kanta (`Bin`
-  u `StartedDrafts.tsx`); kad vlasnik odabere, zamijeniti nju i pokrenuti `gasenje.js`, `obrisano.js`, `lokvice.js`.
+- **Ikona 20 (boca s križićem):** uz započete analize je u aplikaciji broj 10 („Križić perom”, 26. 12.), a vlasniku se sviđa i broj 20 i
+  želi vidjeti cijelu aplikaciju s 10 svuda i s 20 svuda. Primjer se slaže na grani `primjer-ikone` (**nikad u `main`**); u aplikaciju
+  „svuda” tek kad odabere. Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu.
 - **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
   Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
@@ -215,6 +215,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 25. 12. | **Stranica vina: susjedni postoci ispod grozdova više se ne dodiruju** (najuži zaslon i najveća slova; na 320 px događalo se i sa zadanim slovima): razmak se računa po stvarnoj širini broja, najmanje 5 px (`Vine.tsx`, provjera `postoci.js`) |
 | 25. 12. | **Obrub neodabranih elemenata je slaba kružna tekućina** (vlasnik 25. 12.: „da obrub elemenata koji nisu odabrani isto jako jako slabo se ponasa kao tekucina … kao da kroz obrub ide jedan do dva nekakva vala”): kroz crtu svakog neodabranog odgovora, polja i gumba s crtom ukrug putuju jedan do dva vala, svaki element svojim tempom (krug 12–30 s, val najviše 0,85 px). Odabrani ga nemaju. Kako radi: „Val u obrubu” u odjeljku 3; provjera `valovi.js` |
 | 25. 12. | **Smrzavanje nakon sustavskog „natrag” (Chrome, Android):** nakon povratka gestom ili gumbom preglednika cijela aplikacija, i donja traka, ponekad nije primala dodire (u oko 15 % prvih povrataka sa stranice vina). Greška je Chromiumova, postojala je i prije; zaobiđena u `components/play.ts` (odjeljak 3), provjera `smrznuto.js`. Gumb ← u aplikaciji nije bio pogođen, a u pogonu Safarija se nije pojavila |
+| 26. 12. | **Započetu analizu briše križić povučen perom** (vlasnik: „broj 10 u apliakciju”; dotad kanta): crven, u dva poteza (`PenCross` u `StartedDrafts.tsx`). Kao u primjeru koji je odabran: kad se dodirne, potezi nestanu i ponovno se povuku (0,76 s), pa se tek onda pojavi „Obrisano · Vrati”, a 8,5–10 s se broji otad. Analiza je obrisana već u trenutku dodira; „Vrati” se prima tek kad se vidi, pa je brzi drugi dodir ne vraća. Pri „manje pokreta” zamjena je odmah. |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -473,9 +474,9 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Loza na Analizi (nakon izmjene `bg/etiketa.ts`):** `node --no-warnings scripts/provjere/grane.js [koliko]` – bez preglednika, ~10 s: tisuće nasumičnih rasporeda na osam zaslona, najmanji razmak među granama, do čaša, naslova i analiza, i koliko ih je na dnu. Mjesta dijelova zaslona u njoj su izmjerena; kad se raspored Analize promijeni, izmjeriti ih iznova.
 - **Postoci na lozi (nakon izmjene `Vine.tsx`):** `postoci.js <port> [koliko raspodjela = 4] [širina]` – nasumične analize, dodiruju li se brojevi ili diraju
   susjedni grozd (~60 s; samo jedna širina ~20 s).
-- **Lokvice (nakon izmjene `Puddle.tsx` ili `StartedDrafts.tsx`):** `lokvice.js <port> [širina] [slova %]` – dira li tekst ili kanta obris (~20 s; provjeriti 320, 390 i 430 s 0, 10 i 35 %).
+- **Lokvice (nakon izmjene `Puddle.tsx` ili `StartedDrafts.tsx`):** `lokvice.js <port> [širina] [slova %]` – dira li tekst ili križić obris (~20 s; provjeriti 320, 390 i 430 s 0, 10 i 35 %).
 - **Povratak iz otvorene analize (nakon izmjene `LiveBackground`, `edgeBack.ts`, `(tabs)/index.tsx`):** `node scripts/provjere/povratak.js <port> [mapa]` – pozadina mora prijeći glatko, bez jednog velikog koraka.
-- **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]` i `obrisano.js <port>` – trajanje, odbrojavanje, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
+- **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]`, `obrisano.js <port>` i `nacrti.js <port>` – potezi križića, trajanje, odbrojavanje, dvostruki dodir, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
 - **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
