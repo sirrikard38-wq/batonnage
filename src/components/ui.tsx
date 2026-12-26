@@ -1013,7 +1013,8 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       accessibilityLabel={label}
       {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => [{
-        minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+        // (gore i dolje: natpis u dva retka, npr. potvrda brisanja s velikim slovima, ne dira rub)
+        minHeight: 48, paddingHorizontal: 20, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
         backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: line,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
@@ -1021,7 +1022,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
     >
       {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
       {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /> : null}
-      <Text style={[body(700), { fontSize: 15, color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
+      <Text style={[body(700), { fontSize: 15, textAlign: 'center', color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
     </Pressable>
   );
 }

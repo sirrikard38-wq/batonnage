@@ -217,6 +217,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 25. 12. | **Smrzavanje nakon sustavskog „natrag” (Chrome, Android):** nakon povratka gestom ili gumbom preglednika cijela aplikacija, i donja traka, ponekad nije primala dodire (u oko 15 % prvih povrataka sa stranice vina). Greška je Chromiumova, postojala je i prije; zaobiđena u `components/play.ts` (odjeljak 3), provjera `smrznuto.js`. Gumb ← u aplikaciji nije bio pogođen, a u pogonu Safarija se nije pojavila |
 | 26. 12. | **Započetu analizu briše križić povučen perom** (vlasnik: „broj 10 u apliakciju”; dotad kanta): crven, u dva poteza (`PenCross` u `StartedDrafts.tsx`). Kao u primjeru koji je odabran: kad se dodirne, potezi nestanu i ponovno se povuku (0,76 s), pa se tek onda pojavi „Obrisano · Vrati”, a 8,5–10 s se broji otad. Analiza je obrisana već u trenutku dodira; „Vrati” se prima tek kad se vidi, pa je brzi drugi dodir ne vraća. Pri „manje pokreta” zamjena je odmah. |
 | 26. 12. | **Nakon „Obriši analizu” stranica se ugasi s onim što je na njoj bilo**; dosad je dok je odlazila pisalo „Vino nije pronađeno. Natrag” (oko 0,1 s). `analiza/[id].tsx` zadrži analizu s kojom je otvorena, a briše je tek kad je povratak krenuo. |
+| 26. 12. | **Dugi natpisi gumba u dva retka ne diraju rub** (npr. „Sigurno? Dodirni ponovno za brisanje.” na 320 px sa slovima +35 %): `Btn` ima 5 px gore i dolje i tekst u sredini; gumbi u jednom retku su visoki kao i prije. |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
