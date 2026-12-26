@@ -28,6 +28,7 @@ import { useTabResets } from '../../logic/tabAway';
 import { askTilt, explainTilt } from '../../logic/tilt';
 import { MotionDemo } from '../../components/MotionDemo';
 import { ACCENT_IDS, ACCENTS, C, MAX_W } from '../../theme';
+import { obrisi, vratiIkonu } from '../../components/Brisi';
 
 // u kotačiću valuta euro je u sredini, ostale su lijevo i desno od njega
 const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
@@ -229,7 +230,7 @@ function CellarTab() {
         <BackupRow />
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
         <FitLine text={t('offCredit')} size={12} color={C.muted} />
-        <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" style={{ alignSelf: 'center' }} onPress={() => { if (confirm) { resetAll(); setConfirm(false); } else setConfirm(true); }} />
+        <Btn label={confirm ? t('resetConfirm') : t('resetAll')} kind="danger" brise style={{ alignSelf: 'center' }} onPress={(gumb) => { if (confirm) obrisi(gumb, () => { resetAll(); setConfirm(false); vratiIkonu(gumb, true); }); else setConfirm(true); }} />
       </PourOut>
       {/* čep stoji odmah ispod vadičepa; kad se postavke otvore, vadičep i čep se razmaknu i postavke se rašire
           među njima. Čep je uvijek tu: dodir ga otvara, odnosno zatvara (i vraća stranicu na vrh). */}

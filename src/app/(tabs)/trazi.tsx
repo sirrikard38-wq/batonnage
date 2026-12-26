@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
+import { Brisi, obrisi } from '../../components/Brisi';
 import { Rub } from '../../components/rub';
 import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
@@ -134,6 +135,8 @@ function SearchTab() {
   const pal = usePal();
   // kad se doda kriterij, popis ostaje pod prstom (stranica se pomakne za visinu novog kriterija iznad)
   const scroller = useRef<ScrollViewInstance>(null);
+  const etiketaRef = useRef<ViewInstance>(null);
+  const kriteriji = useRef(new Map<string, ViewInstance | null>());
   const scrollY = useRef(0);
   const pickRef = useRef<ViewInstance>(null);
   const anchorTop = useRef<number | null>(null);
@@ -248,12 +251,14 @@ function SearchTab() {
       {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
       {/* skenirana etiketa koja još čeka analizu */}
       {scanPhoto ? (
+        <View ref={etiketaRef}>
         <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
           <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
           <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
-          <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <T size={12} w={600} color={C.muted} style={{ textDecorationLine: 'underline' }}>{t('removePhoto')}</T>
+          <Pressable onPress={(e) => obrisi(e.currentTarget, () => { setScanPhoto(null); setScanMsg(null); }, { blok: etiketaRef.current, gap: 16 })} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 44, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
+            <Brisi />
           </Pressable>
+        </View>
         </View>
       ) : null}
       <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} closeKey={hides} />
@@ -276,8 +281,9 @@ function SearchTab() {
         </EdgeScroll>
         {/* uključeni vlastiti predlošci mogu se obrisati */}
         {myTemplates.filter((tp) => onTpls.includes(tp.id)).map((tp) => (
-          <Pressable key={tp.id} onPress={() => deleteTemplate(tp.id)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
-            <T size={12} color={C.danger} w={600}>× {tplName(tp)}</T>
+          <Pressable key={tp.id} onPress={(e) => obrisi(e.currentTarget, () => deleteTemplate(tp.id), { blok: e.currentTarget, gap: 8 })} accessibilityRole="button" {...({ dataSet: { mjesto: 'predlozak' } } as object)} accessibilityLabel={'× ' + tplName(tp)} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.55 : 1 })}>
+            <Brisi size={20} />
+            <T size={12} color={C.danger} w={600}>{tplName(tp)}</T>
           </Pressable>
         ))}
       </View>
@@ -288,23 +294,25 @@ function SearchTab() {
         const chosen = s.vals[k] || [];
         const mode = s.modes[k] || 'any';
         return (
-          <View key={k} style={{ paddingTop: 12, borderTopWidth: 1, borderColor: C.line, gap: 10 }}>
+          <View key={k} ref={(el) => void kriteriji.current.set(k, el)}>
+          <View style={{ paddingTop: 12, borderTopWidth: 1, borderColor: C.line, gap: 10 }}>
             <Row gap={8}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={22}>{c.label[lang]}</H>
                 <T size={11} color={C.muted} w={600} style={{ letterSpacing: 1 }}>{groupName(c.group).toUpperCase()}</T>
               </View>
               <Pressable
-                onPress={() => {
-                  const vals = { ...s.vals };
+                onPress={(e) => obrisi(e.currentTarget, () => {
+                  const sad = useApp.getState().search;
+                  const vals = { ...sad.vals };
                   delete vals[k];
-                  setSearch({ active: s.active.filter((x) => x !== k), vals, tpl: null, tpls: [] });
-                }}
+                  setSearch({ active: sad.active.filter((x) => x !== k), vals, tpl: null, tpls: [] });
+                }, { blok: kriteriji.current.get(k), gap: 16 })}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
                 style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}
               >
-                <T size={16}>×</T>
+                <Brisi size={21} />
                 <Rub line={lines.chip} />
               </Pressable>
             </Row>
@@ -321,6 +329,7 @@ function SearchTab() {
                 return <Chip key={op.id} small label={op[lang]} on={on} onPress={() => setVals(k, on ? chosen.filter((x) => x !== op.id) : [...chosen, op.id])} />;
               })}
             </Row>
+          </View>
           </View>
         );
       })}

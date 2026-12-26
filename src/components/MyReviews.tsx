@@ -12,6 +12,7 @@ import { allWines, useApp } from '../store';
 import { usePhoto } from '../store/photos';
 import { body, C } from '../theme';
 import { LayerDate, WineLayer, WineLayers } from './WineLayer';
+import { obrisi } from './Brisi';
 import { boxed, Chip, Row, T, TapRow, useFills, useGold, usePlain, useLines } from './ui';
 import { openPage } from '../logic/nav';
 
@@ -451,7 +452,7 @@ export function MyReviews() {
       {FILTERS.some(([k]) => options[k].length > 1) || nSel ? (
       <Row gap={6} wrap>
         <Chip small action expanded={open} dashed={!nSel} on={nSel > 0} label={t('filters') + (nSel ? ` · ${nSel}` : '') + (open ? ' ▴' : ' ▾')} onPress={() => setOpen(!open)} />
-        {nSel ? <Chip small action label={t('clearFilters')} onPress={() => setView({ sel: {} })} /> : null}
+        {nSel ? <Chip small action brise label={t('clearFilters')} onPress={(gumb) => obrisi(gumb, () => setView({ sel: {} }), { blok: gumb, samo: true })} /> : null}
       </Row>
       ) : null}
       {open ? (

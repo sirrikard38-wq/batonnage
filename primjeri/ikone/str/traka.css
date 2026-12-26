@@ -1,0 +1,26 @@
+/* ——— aplikacija iznad trake ——— */
+:root{--traka:124px}
+html,body{background:#0D070D}
+#root{flex:none!important;height:calc(100% - var(--traka))!important;overflow:hidden}
+/* prozori aplikacije (pitanje, skeniranje…) stanu iznad trake */
+body>div:not(#root):not(#st){position:fixed;left:0;right:0;top:0;bottom:var(--traka);transform:translateZ(0);pointer-events:none}
+body>div:not(#root):not(#st)>*{pointer-events:auto}
+
+/* ——— traka: gore mjesta, dolje ikona 10 ili 20 ——— */
+#st{--b:#F0C27B;position:fixed;left:50%;bottom:0;z-index:2147483000;width:min(100%,480px);height:124px;transform:translate(-50%,100%);background:#17181c;border-top:1px solid #34363d;color:#eceef2;font:500 14px/1.2 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .5s cubic-bezier(.2,.8,.25,1);box-sizing:border-box}
+#st.tu{transform:translate(-50%,0)}
+#st button{appearance:none;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+#st.tipke button:focus-visible{outline:2px solid #fff;outline-offset:-3px;border-radius:12px}
+.st-imena{position:relative;display:flex;height:44px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding:0 10px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent)}
+.st-imena::-webkit-scrollbar{display:none}
+.st-ime{flex:none;height:44px;padding:0 11px!important;white-space:nowrap;color:#a4a8b3!important;transition:color .2s}
+.st-ime[aria-pressed=true]{color:#fff!important;font-weight:700!important}
+/* (širina podebljanog natpisa je zauzeta unaprijed, da se ostali ne pomaknu) */
+.st-ime::after{content:attr(data-ime);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:700}
+.st-crta{position:absolute;left:0;bottom:5px;height:2px;width:100px;border-radius:2px;background:var(--b);transform-origin:0 50%;transition:transform .28s cubic-bezier(.3,.7,.25,1),opacity .2s}
+/* (najnižih 24 px je prazno: ondje iPhone povlačenje uzima sebi, za prelazak u drugu aplikaciju) */
+.st-izbor{display:flex;gap:10px;padding:2px 20px 0}
+.st-izbor button{flex:1;height:50px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:25px;border:1.5px solid #42454f!important;color:#c9ccd4!important;font-size:19px!important;font-weight:700!important;font-variant-numeric:tabular-nums;transition:border-color .3s,background-color .3s,color .3s}
+.st-izbor button[aria-pressed=true]{border-color:var(--b)!important;background:rgba(240,194,123,.15);color:#fff!important}
+.st-izbor svg{width:29px;height:29px;fill:none;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+@media (prefers-reduced-motion:reduce){#st,#st *{transition:none!important}}

@@ -2,7 +2,7 @@ import { installEdgeBack } from '../components/edgeBack';
 import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
 import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -17,7 +17,7 @@ import { useThemeFade } from '../components/themeFade';
 import { Vodic } from '../components/Vodic';
 import { useT } from '../i18n';
 import { markIntroDone } from '../logic/intro';
-import { appBack } from '../logic/nav';
+import { appBack, openPage } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
@@ -313,6 +313,12 @@ function useMotionAccess(ready: boolean) {
       stop();
     };
   }, [on, ready]);
+}
+
+// SAMO ZA PRIMJER „Ikona za brisanje svuda”: traka ispod aplikacije vodi na mjesta s ikonom
+if (typeof window !== 'undefined') {
+  const w = window as unknown as { __bat?: object };
+  w.__bat = { ...w.__bat, openPage, router };
 }
 
 export default function RootLayout() {

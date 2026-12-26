@@ -133,9 +133,12 @@ type OcrWorker = { terminate: () => Promise<unknown>; recognize: (img: string, o
 /** Dulje od ovoga se ne čeka (npr. spora mreža pri prvom učitavanju): analiza se otvori bez podataka s etikete. */
 const LIMIT = 25000;
 
+// (primjer je jedna datoteka: čitača etikete i modela za provjeru slike u njemu nema)
+const PRIMJER: boolean = true;
+
 /** Pročitaj etiketu (slika kao data URL ili adresa slike). Prazno ako se ništa nije moglo pročitati. */
 export async function readLabel(dataUrl: string): Promise<LabelInfo> {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return {};
+  if (PRIMJER || Platform.OS !== 'web' || typeof document === 'undefined') return {};
   // čitač živi samo dok čita (zauzima stotinjak MB); datoteke nakon prvog puta dolaze iz spremnika preglednika
   let w: OcrWorker | null = null;
   let over = false;

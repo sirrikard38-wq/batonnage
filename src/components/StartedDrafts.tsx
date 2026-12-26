@@ -5,7 +5,6 @@
 // ugasi, a ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { mark } from '../data/savjeti';
 import { useT } from '../i18n';
 import type { Draft } from '../logic/types';
@@ -14,43 +13,11 @@ import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
+import { Brisi, izvedi, vratiIkonu } from './Brisi';
 import { play } from './play';
 import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
 import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
-
-/** Križić povučen perom u dva poteza: „obriši” (vlasnik, 26. 12.). */
-export function PenCross({ size = 25 }: { size?: number }) {
-  const p = { fill: 'none', stroke: '#E5565C', strokeWidth: 2.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <Path d="M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1" {...p} />
-      <Path d="M19 4.7C13.9 9 9 13.9 5.3 19.4" {...p} />
-    </Svg>
-  );
-}
-
-// kad se dodirne, potezi križića nestanu pa se ponovno povuku, jedan za drugim; tek onda se analiza zamijeni s „Obrisano”
-// (za svaki potez: nestaje od–do, crta se od–do, u ms)
-const DRAW_MS = 760;
-const STROKES = [
-  [0, 190, 250, 490],
-  [60, 250, 470, 710],
-];
-/** Povuci križić u tom gumbu iznova; vrati koliko traje (0 = bez pokreta). */
-function redraw(button: unknown): number {
-  const el = button as HTMLElement | null;
-  if (Platform.OS !== 'web' || !el?.querySelectorAll || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
-  el.querySelectorAll('path').forEach((path, i) => {
-    const len = path.getTotalLength();
-    const line = { strokeDasharray: `${len} ${2 * len}`, strokeDashoffset: 0 };
-    const none = { ...line, strokeDashoffset: 1.04 * len };
-    const [gone, empty, start, end] = STROKES[i].map((ms) => ms / DRAW_MS);
-    const easing = 'ease-in-out';
-    play(path as unknown as HTMLElement, [line, { ...line, offset: gone, easing }, { ...none, offset: empty }, { ...none, offset: start, easing }, { ...line, offset: end }, line], { duration: DRAW_MS });
-  });
-  return DRAW_MS;
-}
 
 // dvije u retku (razmak 8): na webu točna polovica, drugdje malo manje od pola
 const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '48%' }) as object;
@@ -222,7 +189,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   const remove = (d: Draft, at: number, name: string, sub: string, colour: string, button: unknown) => {
     const out = deleteDraft(draftKey(d));
     if (!out) return;
-    const wait = redraw(button);
+    const wait = izvedi(button);
     const key = draftKey(d);
     const ms = undoMs();
     waiting.current.set(key, out);
@@ -246,6 +213,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     // na isto mjesto: koliko je živih analiza u popisu ispred nje
     const i = view.findIndex((x) => x.key === g.key);
     restoreDraft(g.d, view.slice(0, Math.max(0, i)).filter((x) => !x.gone).length);
+    vratiIkonu(cells.current.get(g.key));
     setGone((list) => list.filter((x) => x.key !== g.key));
   };
 
@@ -339,7 +307,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                     {sub && nm.lines.length === 1 ? <T center size={subSize(sub)} color={C.muted} numberOfLines={1} style={{ marginTop: 1 }}>{sub}</T> : null}
                   </TapRow>
                   <Pressable onPress={(e) => remove(d, i, name, sub, colour, e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('deleteDraft', { name })} style={({ pressed }) => ({ width: CROSS, height: cellH, alignItems: 'flex-end', justifyContent: 'center', paddingRight: right, opacity: pressed ? 0.55 : 1 })}>
-                    <PenCross />
+                    <Brisi />
                   </Pressable>
                 </View>
                 {/* na istom mjestu: „Obrisano”, ispod „Vrati” i sekunde do nestanka (radi i dok se lokvica gasi) */}

@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
@@ -7,7 +6,7 @@ import type { Place } from '../data/savjeti';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
-import { deleteAllPhotos, deletePhoto } from './photos';
+import { deleteAllPhotos, deletePhoto, keepPhoto } from './photos';
 import { cleanSaved } from './clean';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
@@ -15,6 +14,8 @@ import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
 import type { AccentId } from '../theme';
 import { cleanTextScale, DEFAULT_TEXT_SCALE, TextScale } from '../logic/textScale';
 import { PodrumShape, randomShape, ShapeId } from '../logic/podrumShape';
+// (primjer: ništa se ne sprema)
+const AsyncStorage = { getItem: async (_k: string): Promise<string | null> => null, setItem: async (_k: string, _v: string) => {}, removeItem: async (_k: string) => {}, getAllKeys: async (): Promise<string[]> => [], multiRemove: async (_k: string[]) => {} };
 
 export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
@@ -116,7 +117,10 @@ function splitStorage<S>(): PersistStorage<S> {
  */
 type CatalogRow = [string, string, string, string, string, string, number?, number?];
 const TYPES: Record<string, WineType> = { b: 'bijelo', r: 'rose', c: 'crno', p: 'pjenusavo', d: 'desertno' };
+// (primjer je jedna datoteka: velike baze vina u njemu nema, ostaju ogledna vina)
+const BEZ_BAZE: boolean = true;
 async function fetchCatalog(): Promise<Wine[]> {
+  if (BEZ_BAZE) return [];
   let base = './';
   if (typeof document !== 'undefined') {
     const script = document.querySelector('script[src*="/_expo/"]') as HTMLScriptElement | null;
@@ -811,7 +815,7 @@ export type { Level };
 
 // samo za testiranje opterećenja (zasebna testna verzija s EXPO_PUBLIC_STRESS=1); u pravoj aplikaciji ne postoji
 if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
-  (window as unknown as Record<string, unknown>).__bat = { useApp, DEMO_REVIEWS, DEMO_WINES };
+  (window as unknown as Record<string, unknown>).__bat = { ...((window as unknown as { __bat?: object }).__bat || {}), useApp, DEMO_REVIEWS, DEMO_WINES, keepPhoto };
 }
 
 // valuta prikaza prati spremljeni odabir (i nakon učitavanja iz uređaja)

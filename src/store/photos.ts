@@ -1,6 +1,5 @@
 // Fotografije etiketa: spremaju se odvojeno od recenzija (veće su), a recenzija pamti samo ID slike.
 // Web: IndexedDB (veliki kapacitet), inače AsyncStorage. Ako trajno spremanje ne uspije, slika ostaje u memoriji do zatvaranja.
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
@@ -9,8 +8,11 @@ import { isWineLabel, LabelInfo, readLabel } from '../logic/labelRead';
 import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
 import { uid } from '../logic/types';
 import { closeScan, openScan, scanShown, setPicking, setScanBusy, useScan } from './scan';
+// (primjer: ništa se ne sprema)
+const AsyncStorage = { getItem: async (_k: string): Promise<string | null> => null, setItem: async (_k: string, _v: string) => {}, removeItem: async (_k: string) => {}, getAllKeys: async (): Promise<string[]> => [], multiRemove: async (_k: string[]) => {} };
 
 const PREFIX = 'batonnage-photo:';
+const BEZ_SPREMISTA: boolean = true;
 const MAX_SIDE = 1000;
 /** Za čitanje etikete: oštrija kopija (ne sprema se). */
 const OCR_SIDE = 1600;
@@ -21,7 +23,7 @@ const notify = () => listeners.forEach((f) => f());
 // ---------- trajno spremište ----------
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 function idb(): Promise<IDBDatabase | null> {
-  if (Platform.OS !== 'web') return Promise.resolve(null);
+  if (BEZ_SPREMISTA || Platform.OS !== 'web') return Promise.resolve(null);
   if (!dbPromise) {
     dbPromise = new Promise((resolve) => {
       try {

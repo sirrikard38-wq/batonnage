@@ -1,1 +1,2 @@
-export const startPhotoWorker = (): Worker | null => new Worker(new URL('./photoWorker', window.location.href));
+// (primjer je jedna datoteka: pozadinske niti nema, slika se prihvati bez provjere)
+export const startPhotoWorker = (): Worker | null => null;
