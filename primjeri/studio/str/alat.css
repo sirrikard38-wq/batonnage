@@ -51,7 +51,8 @@ html[data-poz] [data-bg]{opacity:var(--st-po,1);filter:var(--st-pf,none)}
 #st button{appearance:none;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #st button,#st [role=slider]{outline:none}
 #st.tipke button:focus-visible,#st.tipke [role=slider]:focus-visible{outline:2px solid #fff;outline-offset:-3px;border-radius:10px}
-.st-imena{position:relative;display:flex;height:44px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding:0 10px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent);transition:opacity .22s}
+.st-glava{display:flex;height:44px;transition:opacity .22s}
+.st-imena{position:relative;flex:1;display:flex;height:44px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding:0 10px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent)}
 .st-imena::-webkit-scrollbar{display:none}
 .st-ime{flex:none;height:44px;padding:0 11px!important;white-space:nowrap;color:#a4a8b3!important;transition:color .2s}
 .st-ime[aria-selected=true]{color:#fff!important;font-weight:700!important}
@@ -60,6 +61,7 @@ html[data-poz] [data-bg]{opacity:var(--st-po,1);filter:var(--st-pf,none)}
 .st-red{position:relative;height:79px;transition:opacity .22s}
 .st-vrij.ime{width:min(126px,30vw)}
 .st-dio{position:absolute;left:34px;right:52px;top:0;bottom:0;display:flex;align-items:flex-start;gap:12px;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.st-lis{right:4px}
 .st-dio.tu{opacity:1;visibility:visible;transition:opacity .2s .06s,visibility 0s}
 .st-kliz{position:relative;flex:1;height:79px;touch-action:none;cursor:pointer;outline:none}
 .st-staza{position:absolute;left:0;right:0;top:27px;height:6px;margin-top:-3px;border-radius:3px;background:#3a3d46;overflow:hidden}
@@ -70,11 +72,17 @@ html[data-poz] [data-bg]{opacity:var(--st-po,1);filter:var(--st-pf,none)}
 .st-kliz.drzi .st-prst{box-shadow:0 0 0 3px #17181c,0 0 0 6px var(--b),0 2px 8px rgba(0,0,0,.5)}
 /* (širina je zadana, da se staza ne mijenja pod prstom dok se mijenja natpis) */
 .st-vrij{flex:none;line-height:54px;width:68px;transition:width .26s;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-skupi{position:absolute!important;right:4px;top:4px;width:46px;height:46px;display:grid;place-items:center;color:#c9ccd4!important}
-.st-skupi svg{transition:transform .35s cubic-bezier(.3,.7,.25,1)}
+.st-skupi,.st-vrati{width:46px;display:grid;place-items:center;color:#c9ccd4!important}
+.st-skupi{flex:none;height:44px;margin-right:4px!important}
+/* vrati samo ovu stavku na početno; dok je na početnom, prigušen je */
+.st-vrati{position:absolute!important;right:4px;top:4px;height:46px;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.st-vrati.tu{opacity:.34;visibility:visible;transition:opacity .2s,visibility 0s}
+.st-vrati.tu.ima{opacity:1}
+.st-vrati.tu.ima:active{opacity:.6}
+.st-vrati[aria-disabled=true]{cursor:default}
 .st-otvori{position:absolute!important;left:0;right:0;top:0;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;color:#eceef2!important;opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
 #st.malo .st-otvori{opacity:1;visibility:visible;transition:opacity .25s .14s,visibility 0s}
-#st.malo .st-imena,#st.malo .st-red{opacity:0;pointer-events:none}
+#st.malo .st-glava,#st.malo .st-red{opacity:0;pointer-events:none}
 /* spremljeni izgledi */
 .st-izgledi{display:flex;align-items:center;gap:8px;overflow-x:auto;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;height:54px;flex:1;margin-left:-18px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 20px),transparent);padding:0 20px 0 18px}
 .st-izgledi::-webkit-scrollbar{display:none}

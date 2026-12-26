@@ -1,16 +1,17 @@
   // ——— traka ———
-  var traka, imena, crta, kliz, staza, puno, dugi, zad, prst, prstI, vrij, dioK, dioI, izgledi, javi;
+  var traka, glava, imena, crta, kliz, vrati, staza, puno, dugi, zad, prst, prstI, vrij, dioK, dioI, izgledi, javi;
   var odabrano = 'boja';
   var gumbi = {};
   function h(tag, razred, tekst) { var e = document.createElement(tag); if (razred) e.className = razred; if (tekst !== undefined) e.textContent = tekst; return e; }
-  function strelica(gore) {
+  function ikona(d, debljina) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('width', '22'); s.setAttribute('height', '22'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
     var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', gore ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', debljina); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
     s.appendChild(p);
     return s;
   }
+  var strelica = function (gore) { return ikona(gore ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7', '2'); };
   function slozi() {
     traka = document.getElementById('st');
     traka.setAttribute('role', 'region');
@@ -27,6 +28,8 @@
     });
     crta = h('div', 'st-crta');
     imena.appendChild(crta);
+    glava = h('div', 'st-glava');
+    glava.appendChild(imena);
     var red = h('div', 'st-red');
     dioK = h('div', 'st-dio');
     kliz = h('div', 'st-kliz');
@@ -42,7 +45,7 @@
     kliz.appendChild(staza); kliz.appendChild(zad); kliz.appendChild(prst);
     vrij = h('div', 'st-vrij');
     dioK.appendChild(kliz); dioK.appendChild(vrij);
-    dioI = h('div', 'st-dio');
+    dioI = h('div', 'st-dio st-lis');
     izgledi = h('div', 'st-izgledi');
     dioI.appendChild(izgledi);
     red.appendChild(dioK); red.appendChild(dioI);
@@ -51,14 +54,21 @@
     skupi.setAttribute('aria-label', 'Sakrij klizač');
     skupi.appendChild(strelica(false));
     skupi.addEventListener('click', function () { visina(true); });
-    red.appendChild(skupi);
+    glava.appendChild(skupi);
+    // „restart”: vrati samo ovu stavku na početno (ista strelica kao za poništavanje tražilice u aplikaciji)
+    vrati = h('button', 'st-vrati');
+    vrati.type = 'button';
+    vrati.title = 'Vrati na početno';
+    vrati.appendChild(ikona('M4.24 13.22A7.8 7.8 0 1 0 6.49 6.89L4.23 9.15M4.23 4.6V9.15H8.8', '1.8'));
+    vrati.addEventListener('click', vratiStavku);
+    red.appendChild(vrati);
     var otvori = h('button', 'st-otvori', 'Namjesti izgled');
     otvori.type = 'button';
     otvori.appendChild(strelica(true));
     otvori.addEventListener('click', function () { visina(false); });
     javi = h('div', 'st-javi');
     javi.appendChild(h('span'));
-    traka.appendChild(imena); traka.appendChild(red); traka.appendChild(otvori); traka.appendChild(javi);
+    traka.appendChild(glava); traka.appendChild(red); traka.appendChild(otvori); traka.appendChild(javi);
     povlacenje();
     window.addEventListener('resize', function () { crtaIspod(true); nacrtajKlizac(); });
     odaberi(odabrano, true);
@@ -71,6 +81,7 @@
     var klizac = id !== 'izgledi';
     dioK.classList.toggle('tu', klizac);
     dioI.classList.toggle('tu', !klizac);
+    vrati.classList.toggle('tu', klizac);
     var g = gumbi[id];
     var cilj = Math.max(0, g.offsetLeft - (imena.clientWidth - g.offsetWidth) / 2);
     if (odmah || MIRNO) imena.scrollLeft = cilj; else imena.scrollTo({ left: cilj, behavior: 'smooth' });
@@ -81,6 +92,7 @@
       kliz.setAttribute('aria-valuemin', o.min);
       kliz.setAttribute('aria-valuemax', o.max);
       vrij.classList.toggle('ime', !!KORAK[id]);
+      vrati.setAttribute('aria-label', 'Vrati na početno: ' + o.ime);
       zad.style.left = ((o.zad - o.min) / (o.max - o.min)) * 100 + '%';
       prelaz = odmah ? 1 : 0;
       prelazOd = polozaj;
@@ -89,6 +101,17 @@
     nacrtajKlizac();
     if (id === 'fn' || id === 'ft') (id === 'fn' ? FN : FT).forEach(function (f) { if (document.fonts && document.fonts.load) document.fonts.load("400 18px '" + f[0] + "'", 'Ač').catch(function () {}); });
     zapamti();
+  }
+  // je li stavka pomaknuta s početnog (boja uzeta iz postavki aplikacije dođe s decimalama)
+  function pomaknuto(id) { return Math.abs(V[id] - PO[id].zad) > PO[id].kor * 0.6; }
+  function vratiStavku() {
+    if (odabrano === 'izgledi' || !pomaknuto(odabrano)) return;
+    var n = {};
+    n[odabrano] = PO[odabrano].zad;
+    oznaciIzgled(null);
+    if (KORAK[odabrano]) { prelazOd = polozaj; prelaz = 0; pokreniPrelaz(420); } // font se mijenja odjednom, a palac svejedno sklizne
+    postavi(n, true);
+    nacrtajKlizac();
   }
   function crtaIspod(odmah) {
     var g = gumbi[odabrano];
@@ -146,6 +169,8 @@
       kliz.setAttribute('aria-valuetext', t);
       vrij.style.fontFamily = odabrano === 'fn' || odabrano === 'ft' ? "'" + t + "'" : '';
     }
+    var ima = pomaknuto(odabrano);
+    if (vrati.ima !== ima) { vrati.ima = ima; vrati.classList.toggle('ima', ima); vrati.setAttribute('aria-disabled', ima ? 'false' : 'true'); }
     var d = '';
     if (odabrano === 'boja') { var l = []; for (var i = 0; i <= 12; i++) l.push(hsl(i * 30, P.jac, P.svj)); d = 'linear-gradient(90deg,' + l.join(',') + ')'; }
     else if (odabrano === 'jac') d = 'linear-gradient(90deg,' + hsl(P.boja, 0, P.svj) + ',' + hsl(P.boja, 100, P.svj) + ')';
@@ -232,7 +257,7 @@
     traka.classList.add('vodi');
     traka.classList.toggle('malo', malo);
     javi.classList.remove('tu');
-    imena.inert = malo;
+    glava.inert = malo;
     traka.querySelector('.st-red').inert = malo;
     cancelAnimationFrame(vis);
     var od = T.h, doK = malo ? T.mala : T.puna, pros = 0, zadnje = 0;
