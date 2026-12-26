@@ -101,9 +101,13 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
-- **Ikona 20 (boca s križićem):** uz započete analize je u aplikaciji broj 10 („Križić perom”, 26. 12.), a vlasniku se sviđa i broj 20 i
-  želi vidjeti cijelu aplikaciju s 10 svuda i s 20 svuda. Primjer se slaže na grani `primjer-ikone` (**nikad u `main`**); u aplikaciju
-  „svuda” tek kad odabere. Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu.
+- **Ikona 10 ili 20 svuda:** uz započete analize je u aplikaciji broj 10 („Križić perom”, 26. 12.), a vlasniku se sviđa i broj 20 (boca
+  s križićem). Primjer cijele aplikacije s prekidačem 10 / 20: **https://claude.ai/artifact/22zaVd2DSzpiC3bThAPq26** (grana
+  `primjer-ikone`, izvor stranice `primjeri/ikone`, **nikad u `main`**). Ikona je na devet mjesta gdje se nešto briše ili miče: započete
+  analize, polja tražilice, kriterij, vlastiti predložak, slikana etiketa, fotografija u analizi, „Obriši analizu”, „Očisti filtere”,
+  „Obriši sve moje podatke”. Isto ostaju: × koji samo zatvara, × kod krivog odgovora u kvizu i strelica za cijelu tražilicu. U aplikaciju
+  „svuda” tek kad vlasnik odabere; gotov kod je u `Brisi.tsx` na toj grani (boca ima izrez, **ne masku** – masku Safari zna zapamtiti
+  napola nacrtanu). Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu.
 - **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
   Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
