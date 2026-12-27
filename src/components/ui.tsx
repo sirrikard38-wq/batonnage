@@ -4,6 +4,7 @@ import { Text, TextInput } from './Txt';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, paletteFor, readable } from '../theme';
 import { blob, useLiquidClock } from './liquid';
+import { CROSS, PenCross, whole, wipe } from './PenCross';
 import { Foam } from './pjena';
 import { useRub } from './rub';
 import { useColourFade } from './useColourFade';
@@ -334,7 +335,9 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
       box: (bg: string = C.panel) => (full ? pal.box : plain ? 'transparent' : bg),
       solid: (bg: string = C.panel) => (full ? pal.box : bg),
       /** Gumbi i polja koji i u prozirnoj temi imaju svoju podlogu. */
-      button: (bg: string = 'transparent') => (full ? pal.fill : bg)
+      button: (bg: string = 'transparent') => (full ? pal.fill : bg),
+      /** Križić („obriši”) na gumbu. */
+      cross: full ? readable(CROSS, pal.fill, 2.2) : CROSS
     }),
     [pal, plain, full]
   );
@@ -504,12 +507,14 @@ const NOWRAP = (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as unknow
 type ChipProps = {
   label: string;
   on?: boolean;
-  onPress?: () => void;
+  onPress?: (button?: unknown) => void;
   small?: boolean;
   dashed?: boolean;
   accessibilityLabel?: string;
   /** Točka u ovoj boji ispred natpisa (izbor boje teme). */
   dot?: string;
+  /** Križić („obriši”) ispred natpisa; `onPress` dobije gumb, za `erase`. */
+  cross?: boolean;
   /** Gumb je radnja, ne prekidač (npr. „U redu”, „Filteri”): `on` je samo izgled, čitač zaslona ne čuje „pritisnuto”. */
   action?: boolean;
   /** Gumb otvara i zatvara ploču (npr. „Filteri”): javlja je li otvorena. */
@@ -553,7 +558,7 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, action, expanded, wrap, fit }: ChipProps) {
+export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, cross, action, expanded, wrap, fit }: ChipProps) {
   const pal = usePal();
   const fs = fit ? fit.size : small ? 12 : 14;
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
@@ -605,7 +610,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
           if (fx === 'drip') setFire((f) => f + 1);
           else if (fx === 'bubble') setBfire((f) => f + 1);
         }
-        onPress?.();
+        onPress?.(own.current);
       }}
       onLayout={
         WEB
@@ -634,7 +639,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
         backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : fills.chip,
         alignItems: 'center',
         justifyContent: 'center',
-        ...(dot ? { flexDirection: 'row' as const, gap: 6 } : null),
+        ...(dot || cross ? { flexDirection: 'row' as const, gap: 6 } : null),
         opacity: pressed ? 0.75 : 1,
         zIndex: drops.length || bubbles.length ? 2 : 0,
         ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
@@ -644,6 +649,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
+      {cross ? <PenCross size={18} color={fills.cross} /> : null}
       {WEB ? (
         <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
       ) : (
@@ -698,13 +704,15 @@ type ShellProps = {
   children: (c: { color: string; ink: string; k: number; width: number }) => React.ReactNode;
 };
 
-// Usko polje (vrijednost poznate duljine): križić (glif ~8,5 px) stoji u zoni od 22 px uz desni rub, u visini
+// Usko polje (vrijednost poznate duljine): križić (potezi ~12 px) stoji u zoni od 22 px uz desni rub, u visini
 // vrijednosti (ispod natpisa iznad nje), a znak popisa (~5,5 px) 10 px od ruba. Tekst ostaje u sredini; samo kad bi
 // došao do njih, pomakne se ulijevo koliko treba. Mjere su od unutarnjeg ruba (unutar obruba od 1 px).
 const NARROW_X = 22;
+// križić u polju: s većim slovima raste samo mjesto za dodir, a on ostaje jednako daleko od ruba – inače bi došao do teksta
+const FIELD_CROSS = 18;
 const NARROW_MARK = 10;
 /** Rezerva zdesna (px) i razmak slijeva za vrijednost i za natpis praznog polja u uskom polju. */
-export const NARROW = { value: { side: 6, reserve: 18 }, label: { side: 8, reserve: 19 }, caption: { side: 7, spacing: 0.8 } };
+export const NARROW = { value: { side: 6, reserve: 21 }, label: { side: 8, reserve: 19 }, caption: { side: 7, spacing: 0.8 } };
 /** Najmanja slova (px) preduge vrijednosti u uskom polju (inače 16). */
 export const VALUE_MIN = 11;
 // vrijednost u dva retka: najveća slova (dva retka zauzmu cijelu visinu polja, bez natpisa iznad vrijednosti)
@@ -789,6 +797,11 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
   // (kao neodabrani odgovor: val u obrubu dok je polje prazno i zatvoreno)
   const own = useRef<React.ComponentRef<typeof View> | null>(null);
   useRub(own, offLine, active ? 0 : 1 - k);
+  // križić se gasi zajedno s ispunom, a dok se gasi, potezi mu nestanu; u ponovno ispunjenom polju opet je cijel
+  const crossRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  useEffect(() => {
+    if (lit) whole(crossRef.current);
+  }, [lit]);
   return (
     <View
       ref={own}
@@ -825,13 +838,28 @@ function FieldShell({ label, caption, lit, active, onPress, onClear, button, spo
         <Text numberOfLines={1} style={[body(700), { fontSize: 9.5, lineHeight: 12, letterSpacing: compact ? NARROW.caption.spacing : 1, color: k > 0 ? mix(capInk, ink, k) : capInk, opacity: 0.6 + 0.4 * (1 - k) }, NOWRAP]}>{(caption || label).toUpperCase()}</Text>
       </View>
       {children({ color: k >= 1 ? ink : mix(C.text, ink, k), ink, k, width: sz ? sz.w - 2 : 0 })}
-      {lit ? (
-        <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel={'× ' + label} hitSlop={compact ? { right: 6, top: 4, bottom: 4 } : undefined} style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: compact ? 0 : 2, top: compact ? 12 * kk : 0, bottom: 0, width: (compact ? NARROW_X : 32) * kk, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
-          <Text style={[body(600), { fontSize: 17, lineHeight: 20, color: ink, opacity: 0.6 * k }]}>×</Text>
+      {lit || k > 0 ? (
+        <Pressable
+          ref={crossRef}
+          disabled={!lit}
+          aria-hidden={!lit}
+          onPress={(e) => {
+            wipe(e.currentTarget);
+            onClear();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={'× ' + label}
+          hitSlop={compact ? { right: 6, top: 4, bottom: 4 } : undefined}
+          style={({ pressed }) => ({ position: 'absolute', zIndex: 3, right: compact ? 0 : 2, top: compact ? 12 * kk : 0, bottom: 0, width: (compact ? NARROW_X : 32) * kk, paddingRight: ((compact ? NARROW_X : 32) - FIELD_CROSS) / 2, alignItems: 'flex-end', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
+        >
+          <View style={{ opacity: 0.85 * k }}>
+            <PenCross size={FIELD_CROSS} color={ink} />
+          </View>
         </Pressable>
-      ) : mark ? (
+      ) : null}
+      {!lit && mark ? (
         // (usko polje: dok je natpis gore, znak je u visini vrijednosti – ne dira natpis)
-        <View pointerEvents="none" style={{ position: 'absolute', right: compact ? NARROW_MARK : 12, top: compact && up ? 12 * kk : 0, bottom: 0, justifyContent: 'center' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: compact ? NARROW_MARK : 12, top: compact && up ? 12 * kk : 0, bottom: 0, justifyContent: 'center', opacity: 1 - k }}>
           <Text style={[body(600), { fontSize: 11, color: active ? capInk : fills.full ? C.muted : C.dim }]}>{mark}</Text>
         </View>
       ) : null}
@@ -972,7 +1000,7 @@ export const PickChip = React.memo(function PickChip({ label, caption, value, op
   );
 });
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: () => void; kind?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
+export function Btn({ label, onPress, kind = 'primary', cross, style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: (button?: unknown) => void; kind?: 'primary' | 'ghost' | 'danger'; /** Križić („obriši”) ispred natpisa; `onPress` dobije gumb, za `erase`. */ cross?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
   const primary = kind === 'primary';
   const pal = usePal();
   const fills = useFills();
@@ -1002,7 +1030,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
           if (onPress) setTimeout(onPress, 260);
           return;
         }
-        onPress?.();
+        onPress?.(own.current);
       }}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
@@ -1015,6 +1043,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
       style={({ pressed }) => [{
         // (gore i dolje: natpis u dva retka, npr. potvrda brisanja s velikim slovima, ne dira rub)
         minHeight: 48, paddingHorizontal: 20, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+        ...(cross ? { flexDirection: 'row' as const, gap: 10 } : null),
         backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: line,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
@@ -1022,7 +1051,8 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, drip = 
     >
       {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
       {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /> : null}
-      <Text style={[body(700), { fontSize: 15, textAlign: 'center', color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
+      {cross ? <PenCross color={fills.cross} /> : null}
+      <Text style={[body(700), { fontSize: 15, textAlign: cross ? 'left' : 'center', ...(cross ? { flexShrink: 1 } : null), color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
     </Pressable>
   );
 }

@@ -14,6 +14,7 @@ import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { draftInfo, useApp, validateDraft } from '../store';
 import { matchCatalog } from '../logic/catalogMatch';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
+import { erase, fadeIn, PenCross } from './PenCross';
 import { body, C, head, paletteFor } from '../theme';
 import { SutonStage } from './SutonStage';
 import { makeStage, Stage } from '../logic/stage';
@@ -198,6 +199,8 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
 
 // bilješke u prozirnoj temi: okvir napola ispunjen (pozadina se nazire, a tekst se lako čita)
 const NOTES_FILL = 'rgba(28,15,25,0.5)';
+// okvir slike: boja crte i podloge glatko prijeđe kad slika dođe ili ode
+const SWAP = (Platform.OS === 'web' ? { transitionProperty: 'border-color, background-color', transitionDuration: '0.34s' } : null) as object;
 
 export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const kk = useK();
@@ -384,10 +387,24 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setMatched(null);
     setLabelMsg(null);
   };
-  const removePhoto = () => {
+  // iz analize slika ode odmah, a na zaslonu se još glatko ugasi: red ispod nje se skupi (ako nije ostala slika iz baze), a na
+  // njezino mjesto glatko dođe ono što tu stoji bez nje
+  const [fading, setFading] = useState<string | null>(null);
+  const [swapped, setSwapped] = useState(false);
+  const photo = draft.photo || fading;
+  const photoRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const photoRow = useRef<React.ComponentRef<typeof View> | null>(null);
+  const removePhoto = (button: unknown) => {
+    if (!draft.photo) return;
+    setFading(draft.photo);
     dropPhoto(draft.photo);
     onChange({ photo: null });
     setPhotoMsg(null);
+    const done = () => {
+      setFading(null);
+      setSwapped(true);
+    };
+    erase(button, done, wine.img ? { blocks: [{ el: button, gap: 10, across: true }], fades: [photoRef.current] } : { blocks: [{ el: photoRow.current, gap: 6 }], fades: [photoRef.current] });
   };
 
   // zabranjene riječi (prostote, mržnja) u bilješkama ili vlastitim odgovorima: ne sprema se
@@ -536,7 +553,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     }
   ];
   const openW = wheels.find((w) => w.key === openWheel);
-  const hasPhoto = !!draft.photo || !!wine.img;
+  const hasPhoto = !!photo || !!wine.img;
   // podaci o vinu: novo vino ih sve upisuje u analizi; postojećem se mogu upisati samo oni koji mu nedostaju
   const isNew = draft.wineId === NEW_WINE;
   const winfo = draftInfo(draft);
@@ -732,7 +749,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
-            {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" onPress={() => (confirmDel ? onDelete() : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
+            {onDelete ? <Btn label={confirmDel ? t('confirmDelete') : t('delete')} kind="danger" cross onPress={(button) => (confirmDel ? erase(button, onDelete) : setConfirmDel(true))} style={{ alignSelf: 'stretch' }} /> : null}
           </View>
           </Tone>
         ) : null}
@@ -758,42 +775,47 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           </View>
         </View>
         <View {...mark('podaci')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          {/* stupac slike je uvijek širok kao slika: „Ukloni sliku” se po potrebi prelomi, ne sužava podatke */}
+          {/* stupac slike je uvijek širok kao slika (ne sužava podatke) */}
           <View style={{ width: 104, alignItems: 'center', gap: 6 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
             <Pressable
               {...(draft.photo || wine.img ? null : mark('etiketa'))}
               onPress={() => {
+                if (fading) return;
                 if (draft.photo && photoUri) setViewer({ uri: photoUri });
                 else if (wine.img) setViewer({ uri: fullImage(wine.img) || wine.img, fallback: wine.img, caption: t('offCredit') });
                 else shoot('library');
               }}
               accessibilityRole="button"
               accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scanLabel')}
-              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: draft.photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', gap: 4, opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !draft.photo ? '#FFFFFF' : headFills.button() })}
+              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : headFills.button(), ...SWAP })}
             >
-              {draft.photo ? (
-                <PhotoThumb id={draft.photo} width={102} height={138} radius={13} />
+              {photo ? (
+                <View key="slika" ref={photoRef}>
+                  <PhotoThumb id={photo} width={102} height={138} radius={13} />
+                </View>
               ) : wine.img ? (
-                <Image source={{ uri: wine.img }} style={{ width: 102, height: 138 }} resizeMode="contain" accessibilityLabel={wine.name} />
+                <View key="baza" ref={swapped ? fadeIn : null}>
+                  <Image source={{ uri: wine.img }} style={{ width: 102, height: 138 }} resizeMode="contain" accessibilityLabel={wine.name} />
+                </View>
               ) : (
-                <>
+                <View key="skeniraj" ref={swapped ? fadeIn : null} style={{ alignItems: 'center', gap: 4 }}>
                   <ScanIcon size={30} color={pHead.text} />
                   <Text style={[body(700), { fontSize: 9, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
-                </>
+                </View>
               )}
-              <Rub line={lines.chip} on={!draft.photo && !wine.img} />
+              <Rub line={lines.chip} on={!photo && !wine.img} />
             </Pressable>
-            {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i „Ukloni sliku” */}
+            {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i križić koji sliku ukloni */}
             {hasPhoto ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View ref={photoRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, backgroundColor: headFills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <ScanIcon size={18} color={pHead.text} />
                   <Rub line={pHead.sel} />
                 </Pressable>
-                {draft.photo ? (
-                  <Pressable onPress={removePhoto} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={{ flexShrink: 1, minHeight: 30, justifyContent: 'center' }}>
-                    <Text style={[body(600), { fontSize: 11, lineHeight: 14, color: C.muted, textDecorationLine: 'underline' }]}>{t('removePhoto')}</Text>
+                {photo ? (
+                  <Pressable onPress={(e) => removePhoto(e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
+                    <PenCross />
                   </Pressable>
                 ) : null}
               </View>

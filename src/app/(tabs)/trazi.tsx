@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
 import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
+import { erase, PenCross } from '../../components/PenCross';
 import { Rub } from '../../components/rub';
 import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
@@ -31,6 +32,8 @@ import { useK } from '../../textScale';
 
 // okviri na Traži su 10 % prozirni, da se kroz njih nazire pozadina s čašama (slova ostaju puna)
 const PANEL = C.panel + 'E6';
+/** Razmak među dijelovima stranice. */
+const GAP = 16;
 
 type Shot = { uri: string; fallback?: string; own?: boolean };
 
@@ -93,6 +96,22 @@ function SearchTab() {
   // skeniranje etikete u tražilici: prepoznato vino odmah se otvori (etiketa ide u njegovu novu analizu),
   // a nepoznato se traži po nazivu pročitanom s etikete
   const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  // maknuta etiketa: iz aplikacije ode odmah (ne može završiti u novoj analizi), a njezin se redak – i poruka iznad njega –
+  // još glatko ugasi i skupi
+  const [scanLeaving, setScanLeaving] = useState<{ id: string; text: string } | null>(null);
+  const scanned = scanPhoto ? { id: scanPhoto, text: scanFor ? t('scanForWine') : t('scanPending') } : scanLeaving;
+  const labelRow = useRef<ViewInstance>(null);
+  const msgRow = useRef<ViewInstance>(null);
+  const removeLabel = (button: unknown) => {
+    if (!scanPhoto) return;
+    setScanLeaving(scanned);
+    setScanPhoto(null);
+    const done = () => {
+      setScanLeaving(null);
+      setScanMsg((m) => (m === scanMsg ? null : m));
+    };
+    erase(button, done, { blocks: [{ el: msgRow.current, gap: GAP }, { el: labelRow.current, gap: GAP }] });
+  };
   // je li Traži i dalje na vrhu (skeniranje traje nekoliko sekundi; rezultat se ne gura preko druge stranice)
   const path = usePathname();
   const onTopRef = useRef(true);
@@ -190,6 +209,21 @@ function SearchTab() {
     return rows.map((row) => [...row.filter((tp) => first.has(tp.id)), ...row.filter((tp) => !first.has(tp.id))]);
   }, [myTemplates, front.ids]);
   const tplName = (tp: Template) => (tp.builtin ? tp.name.split('|')[lang === 'hr' ? 0 : 1] : t('myTemplate', { n: tp.name.slice(1) }));
+  // vlastiti predložak koji se briše i kriterij koji se miče glatko nestanu, pa ih tražilica tek onda izgubi; s kriterijem se
+  // isključe i predlošci, pa se skupe i njihovi križići ispod reda predložaka
+  const critRows = useRef(new Map<string, ViewInstance>());
+  const mineRows = useRef(new Map<string, ViewInstance>());
+  const mineChips = useRef(new Map<string, ViewInstance>());
+  const removeTpl = (id: string, button: unknown) => erase(button, () => deleteTemplate(id), { blocks: [{ el: button, gap: 8 }, { el: mineChips.current.get(id), gap: 8, across: true }] });
+  const removeCrit = (key: string, button: unknown) => {
+    const done = () => {
+      const now = useApp.getState().search;
+      const vals = { ...now.vals };
+      delete vals[key];
+      setSearch({ active: now.active.filter((x) => x !== key), vals, tpl: null, tpls: [] });
+    };
+    erase(button, done, { blocks: [{ el: critRows.current.get(key), gap: GAP }, ...[...mineRows.current.values()].map((el) => ({ el, gap: 8 }))] });
+  };
   const setVals = (k: string, list: string[]) => setSearch({ vals: { ...s.vals, [k]: list }, tpl: null, tpls: [] });
   // predlošci se uključuju i isključuju (više odjednom); kad su svi isključeni, nema kriterija
   const onTpls = activeTemplates(s);
@@ -235,7 +269,7 @@ function SearchTab() {
       onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }}
       // preglednik ne smije sam „sidriti” sadržaj – to radimo mi, inače bi se pomaknulo dvaput
       style={Platform.OS === 'web' ? ({ overflowAnchor: 'none' } as object) : undefined}
-      contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}
+      contentContainerStyle={{ paddingTop: insets.top + 18, paddingHorizontal: 20, paddingBottom: 32, gap: GAP }}
     >
       {/* naslov, a desno ikona za skeniranje etikete (kao u novoj analizi) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -245,15 +279,17 @@ function SearchTab() {
           <Rub line={pal.sel} />
         </Pressable>
       </View>
-      {scanMsg ? <T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T> : null}
+      {scanMsg ? <View key={scanMsg.text} ref={msgRow}><T size={12} color={scanMsg.bad ? C.danger : pal.selText}>{scanMsg.text}</T></View> : null}
       {/* skenirana etiketa koja još čeka analizu */}
-      {scanPhoto ? (
-        <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
-          <PhotoThumb id={scanPhoto} width={36} height={48} radius={6} />
-          <T size={12} color={C.muted} style={{ flex: 1 }}>{scanFor ? t('scanForWine') : t('scanPending')}</T>
-          <Pressable onPress={() => { setScanPhoto(null); setScanMsg(null); }} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <T size={12} w={600} color={C.muted} style={{ textDecorationLine: 'underline' }}>{t('removePhoto')}</T>
-          </Pressable>
+      {scanned ? (
+        <View key={scanned.id} ref={labelRow}>
+          <View {...boxed(plain)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.box(PANEL) }}>
+            <PhotoThumb id={scanned.id} width={36} height={48} radius={6} />
+            <T size={12} color={C.muted} style={{ flex: 1 }}>{scanned.text}</T>
+            <Pressable onPress={(e) => removeLabel(e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 44, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
+              <PenCross />
+            </Pressable>
+          </View>
         </View>
       ) : null}
       <WineSearch fields={fields} onChange={setFields} onReset={resetSearch} canReset={hasFields(fields) || s.active.length > 0 || onTpls.length > 0} wines={wines} byWine={byWine} closeKey={hides} />
@@ -266,9 +302,10 @@ function SearchTab() {
           <View style={{ gap: 8 }}>
             {tplRows.map((row, ri) => (
               <View key={ri} style={{ flexDirection: 'row', gap: 8 }}>
-                {row.map((tp) => (
-                  <Chip key={tp.id} small label={tplName(tp)} on={onTpls.includes(tp.id)} onPress={() => toggleTpl(tp.id)} />
-                ))}
+                {row.map((tp) => {
+                  const chip = <Chip key={tp.id} small label={tplName(tp)} on={onTpls.includes(tp.id)} onPress={() => toggleTpl(tp.id)} />;
+                  return tp.builtin ? chip : <View key={tp.id} ref={(el) => void (el ? mineChips.current.set(tp.id, el) : mineChips.current.delete(tp.id))}>{chip}</View>;
+                })}
               </View>
             ))}
           </View>
@@ -276,8 +313,16 @@ function SearchTab() {
         </EdgeScroll>
         {/* uključeni vlastiti predlošci mogu se obrisati */}
         {myTemplates.filter((tp) => onTpls.includes(tp.id)).map((tp) => (
-          <Pressable key={tp.id} onPress={() => deleteTemplate(tp.id)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' }}>
-            <T size={12} color={C.danger} w={600}>× {tplName(tp)}</T>
+          <Pressable
+            key={tp.id}
+            ref={(el) => void (el ? mineRows.current.set(tp.id, el) : mineRows.current.delete(tp.id))}
+            onPress={(e) => removeTpl(tp.id, e.currentTarget)}
+            accessibilityRole="button"
+            accessibilityLabel={'× ' + tplName(tp)}
+            style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.55 : 1 })}
+          >
+            <PenCross size={18} />
+            <T size={12} color={C.danger} w={600}>{tplName(tp)}</T>
           </Pressable>
         ))}
       </View>
@@ -288,23 +333,20 @@ function SearchTab() {
         const chosen = s.vals[k] || [];
         const mode = s.modes[k] || 'any';
         return (
-          <View key={k} style={{ paddingTop: 12, borderTopWidth: 1, borderColor: C.line, gap: 10 }}>
+          <View key={k} ref={(el) => void (el ? critRows.current.set(k, el) : critRows.current.delete(k))}>
+          <View style={{ paddingTop: 12, borderTopWidth: 1, borderColor: C.line, gap: 10 }}>
             <Row gap={8}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <H size={22}>{c.label[lang]}</H>
                 <T size={11} color={C.muted} w={600} style={{ letterSpacing: 1 }}>{groupName(c.group).toUpperCase()}</T>
               </View>
               <Pressable
-                onPress={() => {
-                  const vals = { ...s.vals };
-                  delete vals[k];
-                  setSearch({ active: s.active.filter((x) => x !== k), vals, tpl: null, tpls: [] });
-                }}
+                onPress={(e) => removeCrit(k, e.currentTarget)}
                 accessibilityRole="button"
                 accessibilityLabel={'×  ' + c.label[lang]}
                 style={{ width: 36 * kk, height: 36 * kk, borderRadius: 18 * kk, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}
               >
-                <T size={16}>×</T>
+                <PenCross size={18} color={fills.cross} />
                 <Rub line={lines.chip} />
               </Pressable>
             </Row>
@@ -321,6 +363,7 @@ function SearchTab() {
                 return <Chip key={op.id} small label={op[lang]} on={on} onPress={() => setVals(k, on ? chosen.filter((x) => x !== op.id) : [...chosen, op.id])} />;
               })}
             </Row>
+          </View>
           </View>
         );
       })}

@@ -336,12 +336,16 @@ export async function keepPhoto(id: string, data: string): Promise<boolean> {
   return true;
 }
 
+/** Koliko se obrisana slika još vidi ondje gdje se tek gasi (iz spremišta uređaja nestane odmah). */
+const LINGER = 2000;
 /** Briše sliku (npr. kad se recenzija obriše ili slika zamijeni). */
 export async function deletePhoto(id?: string | null): Promise<void> {
   if (!id) return;
-  cache.delete(id);
-  labels.delete(id);
-  notify();
+  setTimeout(() => {
+    cache.delete(id);
+    labels.delete(id);
+    notify();
+  }, LINGER);
   try {
     await withDb('readwrite', (s) => s.delete(id), () => AsyncStorage.removeItem(PREFIX + id));
   } catch {

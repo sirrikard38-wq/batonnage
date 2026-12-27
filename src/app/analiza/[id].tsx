@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
@@ -37,7 +37,19 @@ export default function EditReview() {
   // vrh analize: čaša u pozadini stoji iza njega („Suton”)
   const [stage] = useState(makeStage);
 
-  const back = pageBack;
+  // „Obriši” se dovrši tek kad se križić povuče: ako se dotad već izašlo, analiza se obriše bez još jednog koraka natrag
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+  const back = () => {
+    if (!pageBack()) return false;
+    left.current = true;
+    return true;
+  };
   if (!review || !wine || !draft) {
     return (
       <View style={{ flex: 1, paddingTop: insets.top + 40, alignItems: 'center', gap: 16 }}>
@@ -72,7 +84,7 @@ export default function EditReview() {
           return r.missing;
         }}
         onDelete={() => {
-          if (back()) deleteReview(review.id);
+          if (left.current || back()) deleteReview(review.id);
         }}
       />
     </BatonScroll>

@@ -77,7 +77,8 @@ aplikaciju (napravljeno, `5b5447e`).
 - **Umjesto trake ispunjenosti:** vlasnik je odabrao Grozd (realističniji) – u aplikaciji, `ef07e5c`.
 - **Način ocjenjivanja na kraju analize** (sada `RatingShifter`): artefakti „Ocjena vina – 10 načina” i „Ocjena vina – drugi
   krug” (lajkane Kupaža, Moštomjer, Čep, Pečat od voska + 6 sličnih). Preporuka: Medalja. Treći krug na
-  njegov zahtjev: „Ocjena čepom – 10 verzija” (inačice čepa), čeka izbor. Ocjena ostaje 0–5 na dvije decimale.
+  njegov zahtjev: „Ocjena čepom – 10 verzija” (https://claude.ai/artifact/X46npiUdJPLBjwXjMKxFNL, srca u `srca/popis`). **Srca od 22. 12.:
+  Krilati vadičep, Konobarski vadičep, Pet boca** – čeka se koji od ta tri ide u aplikaciju. Ocjena ostaje 0–5 na dvije decimale.
 
 ### 1.27 Novi izgled cijele aplikacije — primjeri složeni, čekaju vlasnika (24. 12. 2026.)
 Vlasnik: „za temu mi primjere daj prvo, ništa u aplikaciju”. Cilj: bez pravokutnika, krugova, segmenata i „plus” izbornika;
@@ -101,13 +102,6 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
   aplikaciji je zasad strelica. Čeka broj 1–6.
-- **Ikona 10 ili 20 svuda:** uz započete analize je u aplikaciji broj 10 („Križić perom”, 26. 12.), a vlasniku se sviđa i broj 20 (boca
-  s križićem). Primjer cijele aplikacije s prekidačem 10 / 20: **https://claude.ai/artifact/22zaVd2DSzpiC3bThAPq26** (grana
-  `primjer-ikone`, izvor stranice `primjeri/ikone`, **nikad u `main`**). Ikona je na devet mjesta gdje se nešto briše ili miče: započete
-  analize, polja tražilice, kriterij, vlastiti predložak, slikana etiketa, fotografija u analizi, „Obriši analizu”, „Očisti filtere”,
-  „Obriši sve moje podatke”. Isto ostaju: × koji samo zatvara, × kod krivog odgovora u kvizu i strelica za cijelu tražilicu. U aplikaciju
-  „svuda” tek kad vlasnik odabere; gotov kod je u `Brisi.tsx` na toj grani (boca ima izrez, **ne masku** – masku Safari zna zapamtiti
-  napola nacrtanu). Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu.
 - **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
   Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
@@ -223,6 +217,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 26. 12. | **Nakon „Obriši analizu” stranica se ugasi s onim što je na njoj bilo**; dosad je dok je odlazila pisalo „Vino nije pronađeno. Natrag” (oko 0,1 s). `analiza/[id].tsx` zadrži analizu s kojom je otvorena, a briše je tek kad je povratak krenuo. |
 | 26. 12. | **Dugi natpisi gumba u dva retka ne diraju rub** (npr. „Sigurno? Dodirni ponovno za brisanje.” na 320 px sa slovima +35 %): `Btn` ima 5 px gore i dolje i tekst u sredini; gumbi u jednom retku su visoki kao i prije. |
 | 27. 12. | **Križići uz započete analize manji i prigušeni** (vlasnik: „smanji malo i neka budu vise boja pozadine kod analize ne toliko jako crveno”): 21 px umjesto 25, `#954256` umjesto `#E5565C` – nijansa pozadine Analize (izmjerena 342–350°), samo toliko svjetlija da se vidi na lokvicama svih boja vina, u prozirnoj i punoj temi. Pokret i „Obrisano · Vrati” isti |
+| 27. 12. | **Križić (broj 10) svuda gdje se nešto briše ili miče** (vlasnik: „mozes dodat tu ikonu svuda gdje si ju i dodao svida mi se” – shvaćeno kao broj 10, ne 20): započete analize, polja tražilice, kriterij, vlastiti predložak, slikana etiketa, fotografija u analizi (umjesto riječi „Ukloni sliku”), „Obriši analizu”, „Očisti filtere”, „Obriši sve moje podatke”. Isti pokret kao uz započete analize, a ono što se briše zatim se glatko ugasi i skupi (dotad je nestalo odjednom). Isto ostaju: × koji samo zatvara, × kod krivog odgovora u kvizu i strelica za cijelu tražilicu. Primjer s prekidačem 10 / 20: https://claude.ai/artifact/22zaVd2DSzpiC3bThAPq26 (grana `primjer-ikone`, **nikad u `main`**; tamo je i boca, broj 20 – ima izrez, ne masku, jer masku Safari zna zapamtiti napola nacrtanu). Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu |
 | 27. 12. | **Pjenušavo: dvostruko više mjehurića izleti iz elementa i pukne** (vlasnik: „poduplaj broj mjehurica koji izadu iz elementa i puknu”): `ESCAPE_P` 0,1 → 0,2 u `pjena.tsx`. Izmjereno na 9 ispuna u postavkama: prije 76 od 699 mjehurića, sada 148 od 701; ukupan broj je isti |
 
 ## 3. Kako stvari rade (za nastavak rada)
@@ -291,6 +286,11 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   animiran zna vratiti zapamćeni stil iz vremena kad je zaslon bio ispod otvorene stranice (`inert`): oznake više nema, a dodiri ne
   prolaze dok se stil ne promijeni. Uvjet je da je u međuvremenu počistio memoriju, pa je kvar nasumičan (zato ga nijedna provjera prije
   nije uhvatila). Iznimka su ukrasi koji dodir ne primaju (`pjena`, `Puddle`, platno pozadine).
+- **Sve što briše ili miče ima križić iz `components/PenCross.tsx`** (`Chip` i `Btn`: `cross`), a dodir ide kroz `erase(gumb, done, { blocks, fades })`:
+  križić se povuče iznova, `blocks` se ugase i skupe zajedno sa svojim razmakom, pa tek onda `done` promijeni podatke. Što se ne smije izgubiti
+  ni vratiti ako se u toj sekundi ode sa zaslona (fotografija, slikana etiketa) obriše se **odmah**, a na zaslonu ostaje samo ono što se gasi
+  (`fading`, `scanLeaving`; `deletePhoto` zato sličicu iz memorije makne 2 s poslije). „Obriši analizu” briše i ako se usput izašlo (`left` u
+  `analiza/[id].tsx`). Boja: `CROSS`; na ispunama pune teme malo svjetlija (`useFills().cross`), u ispunjenom polju tražilice tamna kao slova.
 - **Tražilica:** `logic/wineFilter.ts` (osam polja), `logic/wineSuggest.ts` (dovršavanje i približni prijedlozi),
   `components/WineSearch.tsx`.
 - **Odlazak s kartice i povratak (`logic/tabAway.ts`):** filteri, predlošci, sortiranje i unosi se NIKAD ne
@@ -486,6 +486,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Povratak iz otvorene analize (nakon izmjene `LiveBackground`, `edgeBack.ts`, `(tabs)/index.tsx`):** `node scripts/provjere/povratak.js <port> [mapa]` – pozadina mora prijeći glatko, bez jednog velikog koraka.
 - **Brisanje spremljene analize (nakon izmjene `analiza/[id].tsx`, `nav.ts`, prijelaza stranica):** `node scripts/provjere/brisanje-analize.js <port>` – dok se stranica zatvara ostaje njezin sadržaj, bez poruke „Vino nije pronađeno”.
 - **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]`, `obrisano.js <port>` i `nacrti.js <port>` – potezi križića, trajanje, odbrojavanje, dvostruki dodir, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
+- **Križić „obriši” (nakon izmjene `PenCross.tsx`, `FieldShell`, `Chip`/`Btn` s `cross`, `deletePhoto`):** `node scripts/provjere/krizic.js <port> <1|2|3> [širina] [slova %] [puna]` – svih devet mjesta pravim dodirom (skok sličicu po sličicu, je li obrisano baš to) i prekidi (3: izlazak ili nova analiza dok se križić povlači); `slike … mapa=<mapa>` samo slika. Svaki dio ~30–50 s, po dva odjednom.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
 - **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).

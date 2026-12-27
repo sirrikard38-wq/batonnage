@@ -75,6 +75,8 @@ const say = (ok, s) => { if (!ok) bad++; console.log(ok ? 'u redu ' : 'GREŠKA '
   await tap('Podrum, filtar berba 2011', '^2011\\.?$', null);
   await tap('Podrum, zatvori filtre', '^Filteri', 60);
   await tap('Podrum, poništi filtre', '^(Poništi|Očisti|Makni)', null);
+  // (filteri se očiste tek kad se križić povuče i gumb ugasi, ~1 s: sljedeći dodir ne smije pasti usred toga)
+  await p.waitForTimeout(1200);
   await tap('Podrum, analiza na dnu u privatne', '^Javno$', 300);
   await p.locator('[aria-label="TRAŽI"]').first().click();
   await p.waitForTimeout(2500);
