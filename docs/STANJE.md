@@ -1,10 +1,24 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 26. 12. 2026.
+Zadnje ažuriranje: 27. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
+
+**Popis poslan vlasniku 27. 12. – odgovara ovim brojevima** (u zagradi preporuka; pojedinosti su u točkama ispod):
+1. Klizač, `1.27`: radi li na iPhoneu, koji izgled sprema, ide li plutanje u aplikaciju, ostaju li poruka i „Kopiraj” (moji dodaci).
+2. Koja od 20 tema, `1.27` (broj 4, Slojevi).
+3. Ocjena vina, `1.26`: Krilati vadičep, Konobarski vadičep ili Pet boca (Krilati vadičep).
+4. Gdje piše „bâtonnage”: „Ime u aplikaciji”, 7 ekrana × 10 mjesta (na svakom ekranu prijedlog 1).
+5. Animirana ikona, `1.3` (miješanje, pri otvaranju = 2 + A).
+6. Bolje skeniranje uz jednokratnih ~30 MB, `1.0` (da).
+7. Račun i podaci na poslužitelju (tek kad aplikaciju koriste i drugi; dotad sigurnosna kopija).
+8. Obavijest o kvizu u podne, `1.2` (pričekati račun, isti poslužitelj može slati i obavijesti).
+9. Potvrda na iPhoneu: listanje lekcija prstom, skeniranje više puta zaredom, Sigurnosna kopija Spremi / Vrati.
+
+Ostaje kako je, osim ako kaže drukčije: 10. strelica za cijelu tražilicu, `1.3`; 11. iPhoneovo pitanje za pokret, `1.1`; 12. stari
+prijedlozi se ne brišu, `1.3`.
 
 ### 1.0 Bolje skeniranje na mobitelu — ČEKA PRISTANAK VLASNIKA (24. 12.)
 - Vlasnik **ne želi ništa plaćati** (umjetna inteligencija na poslužitelju otpada; ne nuditi ponovno).
