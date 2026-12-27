@@ -139,7 +139,7 @@ const head = [
   `<link rel="icon" type="image/png" href="${base}/icons/icon-192.png">`,
   `<script>window.__BT_BUILD__=${JSON.stringify(build)};(${btGuard.toString()})()</script>`,
   '<link rel="preconnect" href="https://fonts.googleapis.com">',
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700&display=swap">'
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap">'
 ].join('\n    ');
 
 html = html

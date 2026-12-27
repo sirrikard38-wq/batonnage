@@ -1,7 +1,7 @@
 // Križić povučen perom u dva poteza: „obriši”, isti svuda gdje se nešto briše ili miče (vlasnik, 26. i 27. 12.). Boja je
 // nijansa pozadine Analize (~346°), samo toliko svjetlija da se vidi („više boja pozadine, ne toliko jako crveno”).
-// Kad se dodirne, potezi nestanu pa se ponovno povuku, jedan za drugim; tek se onda ono što se briše glatko ugasi i skupi,
-// pa ostatak zaslona ne skoči. Bez pokreta („manje pokreta” na uređaju, izvan preglednika) briše se odmah.
+// Na dodir odmah nestane i onda se jednom brzo povuče, potez za potezom (vlasnik, 27. 12.); tek se onda ono što se briše
+// glatko ugasi i skupi, pa ostatak zaslona ne skoči. Bez pokreta („manje pokreta” na uređaju, izvan preglednika) briše se odmah.
 import React from 'react';
 import { Platform, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -26,13 +26,14 @@ export function PenCross({ size = 21, color = CROSS }: { size?: number; color?: 
 
 const WEB = Platform.OS === 'web';
 const EASE = 'ease-in-out';
-// (za svaki potez: nestaje od–do, crta se od–do, u ms)
-const DRAW_MS = 760;
+// (svaki se potez povlači od–do, u ms od dodira)
+const DRAW_MS = 340;
 const STROKES = [
-  [0, 190, 250, 490],
-  [60, 250, 470, 710],
+  [50, 180],
+  [170, 300],
 ];
-const still = () => !WEB || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** Bez pokreta: izvan preglednika, u pregledniku bez `el.animate` i uz „manje pokreta”. */
+export const still = () => !WEB || typeof Element.prototype.animate !== 'function' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const strokesIn = (where: unknown): SVGPathElement[] => {
   const el = where as HTMLElement | null;
   return WEB && el?.querySelectorAll ? [...el.querySelectorAll<SVGPathElement>('[data-krizic] path')] : [];
@@ -46,11 +47,11 @@ const dash = (path: SVGPathElement) => {
 /** Povuci križić u tom gumbu iznova; vrati koliko traje (0 = bez pokreta). */
 export function redraw(button: unknown): number {
   const paths = strokesIn(button);
-  if (!paths.length || typeof paths[0].animate !== 'function' || still()) return 0;
+  if (!paths.length || still()) return 0;
   paths.forEach((path, i) => {
     const { line, none } = dash(path);
-    const [gone, empty, start, end] = STROKES[i].map((ms) => ms / DRAW_MS);
-    play(path as unknown as HTMLElement, [line, { ...line, offset: gone, easing: EASE }, { ...none, offset: empty }, { ...none, offset: start, easing: EASE }, { ...line, offset: end }, line], { duration: DRAW_MS });
+    const [start, end] = STROKES[i].map((ms) => ms / DRAW_MS);
+    play(path as unknown as HTMLElement, [none, { ...none, offset: start, easing: EASE }, { ...line, offset: end }, line], { duration: DRAW_MS });
   });
   return DRAW_MS;
 }
@@ -109,5 +110,5 @@ export function erase(button: unknown, done: () => void, { blocks = [], fades = 
     void Promise.allSettled(going.map((a) => a.finished)).then(end);
     // (i ako preglednik neki pokret nikad ne dovrši)
     setTimeout(end, 1500);
-  }, ms - 60);
+  }, ms - 40);
 }

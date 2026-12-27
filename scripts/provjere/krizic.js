@@ -178,7 +178,7 @@ const ALAT = () => {
       },
     ],
     3: [
-      ...[['strelicom ←', 300, async (p) => tap(p, '[aria-label="Natrag"]')], ['gestom preglednika', 300, async (p) => p.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => {})], ['strelicom u zadnji čas', 600, async (p) => tap(p, '[aria-label="Natrag"]')]].map(([kako, kad, izadi]) => async () => {
+      ...[['strelicom ←', 120, async (p) => tap(p, '[aria-label="Natrag"]')], ['gestom preglednika', 120, async (p) => p.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => {})], ['strelicom u zadnji čas', 260, async (p) => tap(p, '[aria-label="Natrag"]')]].map(([kako, kad, izadi]) => async () => {
         const p = await otvori('podrum');
         await p.evaluate(() => { const { A, analize } = window.__k; A.setState({ myReviews: analize(4) }); }); await wait(900);
         const ime = await p.evaluate(() => { const r = window.__k.st().myReviews[1]; return window.__bat.DEMO_WINES.find((w) => w.id === r.wineId).name; });

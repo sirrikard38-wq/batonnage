@@ -53,7 +53,7 @@ export function tint(pal: Palette, color?: string): string {
   return color;
 }
 
-type TP = TextProps & { size?: number; color?: string; w?: 400 | 500 | 600 | 700; center?: boolean; style?: StyleProp<TextStyle> };
+type TP = TextProps & { size?: number; color?: string; w?: 400 | 500 | 600 | 700 | 800; center?: boolean; style?: StyleProp<TextStyle> };
 
 /** Naslov (DM Serif Display). */
 export function H({ size = 24, color, center, style, ...rest }: TP) {

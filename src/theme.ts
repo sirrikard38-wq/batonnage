@@ -21,12 +21,13 @@ export const C = {
 const WEB_BODY = 'Manrope, system-ui, -apple-system, Segoe UI, sans-serif';
 const WEB_HEAD = "'DM Serif Display', Georgia, serif";
 
-type W = 400 | 500 | 600 | 700;
+type W = 400 | 500 | 600 | 700 | 800;
 const NATIVE_BODY: Record<W, string> = {
   400: 'Manrope_400Regular',
   500: 'Manrope_500Medium',
   600: 'Manrope_600SemiBold',
-  700: 'Manrope_700Bold'
+  700: 'Manrope_700Bold',
+  800: 'Manrope_800ExtraBold'
 };
 
 /** Font za velike naslove (DM Serif Display). */

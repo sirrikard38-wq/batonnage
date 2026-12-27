@@ -1,12 +1,13 @@
-// Dodir na križić: potezi nestanu i ponovno se povuku (0,76 s), a naziv dotad stoji i brzi drugi dodir ne vraća obrisano.
-// Onda „Obrisano · Vrati 9 s”: stoji nasumično 8,5–10 s (s gašenjem), sekunde teku točno, na kraju se polako ugasi (~0,84 s), a
+// Dodir na križić: odmah nestane i jednom se brzo povuče (0,34 s), a naziv dotad stoji i brzi drugi dodir ne vraća obrisano.
+// Onda „Obrisano · Vrati 8,7 s”: stoji nasumično 8,5–10 s (s gašenjem), sat (sekunde i desetinke) teče točno i bez prestanka,
+// znamenke samo klize i nijedna se ne gasi (vlasnik, 27. 12.), na kraju se lokvica polako ugasi (~0,84 s), a
 // ostale lokvice glatko dođu na njezino mjesto; „Vrati” radi i usred gašenja. Kad nestane zadnja, čaše i natpisi glatko
 // dođu na novo mjesto i u novu veličinu (vlasnik, 24. 12.: ništa ne smije skočiti).
 // Pokretanje (STRESS gradnja): NODE_PATH=$(npm root -g) node scripts/provjere/gasenje.js <port> [š v]   (~55 s)
 const { chromium } = require('playwright');
 const [, , PORT = 8781, W = 390, H = 760] = process.argv;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const KRIZIC = 0.76; // s, koliko se križić povlači (DRAW_MS u StartedDrafts.tsx)
+const KRIZIC = 0.34; // s, koliko se križić povlači (DRAW_MS u PenCross.tsx)
 let bad = 0;
 const ok = (x, t) => { if (!x) bad++; console.log(x ? 'u redu ' : 'GREŠKA ', t); };
 const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
@@ -29,12 +30,21 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
         return { z: sad ? +getComputedStyle(sad.parentElement).opacity : null, v: u ? +getComputedStyle(u.parentElement).opacity : 0, p };
       };
       const vidi = (e) => e.getClientRects().length && !e.closest('[inert]');
+      // sat: mjesto obiju vrpci (koja je znamenka u prozoru, s razlomkom dok klizi) i najmanja prozirnost od znamenke do gumba
+      const sat = (u) => {
+        const v = [...u.querySelectorAll('[dir=auto]')].filter((x) => /^\d(\n\d)+$/.test(x.textContent));
+        if (v.length !== 2) return null;
+        const [s, d] = v.map((x) => -new DOMMatrix(getComputedStyle(x.parentElement).transform).m42 / (x.offsetHeight / x.textContent.split('\n').length));
+        let o = 1; for (const x of v) for (let e = x; e !== u; e = e.parentElement) o = Math.min(o, +getComputedStyle(e).opacity);
+        const r = v.map((x) => x.parentElement.parentElement.getBoundingClientRect());
+        return { s, d: d - 1, o, sir: r[1].right - r[0].left, od: r[0].left - u.getBoundingClientRect().left };
+      };
       const kor = () => {
         requestAnimationFrame(kor);
         const g = [...document.querySelectorAll('[role=button]')].filter((e) => /^(Nastavi analizu|Vrati analizu): /.test(e.getAttribute('aria-label') || '') && vidi(e));
         let red = g[0]; while (red && getComputedStyle(red).flexWrap !== 'wrap') red = red.parentElement;
         const lok = {};
-        if (red) for (const c of red.children) { const e = c.querySelector('[aria-label^="Nastavi analizu"],[aria-label^="Vrati analizu"]'); const u = c.querySelector('[aria-label^="Vrati analizu"]'); const r = c.getBoundingClientRect(); const s = u && [...u.querySelectorAll('[dir=auto]')].filter((x) => /^\d+$/.test(x.textContent) && +getComputedStyle(x).opacity > 0.5)[0]; lok[e.getAttribute('aria-label').replace(/^.*?: /, '')] = { o: +getComputedStyle(c).opacity, x: r.left, y: r.top, s: s ? +s.textContent : null, w: r.width, ...kriz(c, u) }; }
+        if (red) for (const c of red.children) { const e = c.querySelector('[aria-label^="Nastavi analizu"],[aria-label^="Vrati analizu"]'); const u = c.querySelector('[aria-label^="Vrati analizu"]'); const r = c.getBoundingClientRect(); lok[e.getAttribute('aria-label').replace(/^.*?: /, '')] = { o: +getComputedStyle(c).opacity, x: r.left, y: r.top, sat: u ? sat(u) : null, w: r.width, ...kriz(c, u) }; }
         const nat = (t) => { const e = [...document.querySelectorAll('[dir=auto]')].filter((x) => x.textContent === t && vidi(x)).pop(); return e ? e.getBoundingClientRect().top : null; };
         const cv = document.querySelector('[data-glide="2"]');
         window.__log.push({ t: performance.now(), lok, sk: nat('Skeniraj'), no: nat('Nova analiza'), h: cv ? cv.getBoundingClientRect().height : null });
@@ -53,20 +63,28 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
     const o = r.filter((q) => q.s >= dim.s && q.lok[ime]).map((q) => [q.s, q.lok[ime].o]); let korak = 0; for (let i = 1; i < o.length; i++) korak = Math.max(korak, Math.abs(o[i][1] - o[i - 1][1]) / Math.max(1, (o[i][0] - o[i - 1][0]) / 0.0167));
     const stoji = kraj.s - KRIZIC;
     ok(stoji > 8.4 && stoji < 10.35, `${ime}: „Vrati” stoji ${f2(stoji)} s (8,5–10)`);
-    // križić: oba poteza nestanu pa se povuku redom; dotad se ništa drugo ne mijenja
+    // križić: oba poteza odmah nestanu pa se redom povuku, samo jednom; dotad se ništa drugo ne mijenja
     const k = r.filter((q) => q.s >= 0 && q.lok[ime] && q.s < KRIZIC + 0.7).map((q) => ({ ...q.lok[ime], s: q.s }));
     const poc = (k.find((q) => q.p.length && q.p[0] < 0.999) || { s: 0 }).s; // (od dodira do prvog pomaka prođe koja sličica)
-    const crta = k.filter((q) => q.s < poc + KRIZIC - 0.03), naj = [0, 1].map((i) => Math.min(...crta.map((q) => q.p[i])));
-    const gotov = [0, 1].map((i) => { const x = crta.findIndex((q) => q.p[i] < 0.05); const y = crta.findIndex((q, j) => j > x && q.p[i] > 0.97); return y < 0 ? null : crta[y].s - poc; });
-    ok(poc && poc < 0.2 && k[0].p.length === 2 && naj.every((x) => x < 0.05) && gotov[0] && gotov[1] > gotov[0], `${ime}: križić nestane pa se povuče, prvi potez gotov nakon ${f2(gotov[0] || 0)} s, drugi nakon ${f2(gotov[1] || 0)} s`);
+    const crta = k.filter((q) => q.s < poc + KRIZIC - 0.03), potezi = k.filter((q) => q.s < poc + KRIZIC + 0.05), naj = [0, 1].map((i) => Math.min(...potezi.map((q) => q.p[i])));
+    const gotov = [0, 1].map((i) => { const x = potezi.findIndex((q) => q.p[i] < 0.05); const y = potezi.findIndex((q, j) => j > x && q.p[i] > 0.97); return y < 0 ? null : potezi[y].s - poc; });
+    ok(poc && poc < 0.2 && k[0].p.length === 2 && naj.every((x) => x < 0.05) && gotov[0] && gotov[1] > gotov[0] && gotov[1] < KRIZIC + 0.03, `${ime}: križić odmah nestane pa se povuče, prvi potez gotov nakon ${f2(gotov[0] || 0)} s, drugi nakon ${f2(gotov[1] || 0)} s`);
+    const iza = potezi.filter((q) => q.s >= poc);
+    ok(iza.length > 4 && iza[0].p.every((x) => x < 0.02) && iza.every((q, i) => !i || q.p.every((x, j) => x >= iza[i - 1].p[j] - 0.001)), `${ime}: oba poteza nestanu u istoj sličici, a poslije samo rastu`);
     ok(crta.every((q) => q.z > 0.99 && q.v < 0.01), `${ime}: dok se križić povlači, naziv stoji, a „Vrati” se ne vidi`);
     const dolazi = k.find((q) => q.v > 0.98), oba = Math.max(...k.map((q) => Math.min(q.z, q.v)));
     ok(dolazi && dolazi.s < poc + KRIZIC + 0.6 && oba < 0.2, `${ime}: „Obrisano · Vrati” gotovo nakon ${f2(dolazi ? dolazi.s : 0)} s, oba teksta odjednom najviše ${f2(oba)}`);
     ok(kraj.s - dim.s > 0.6 && kraj.s - dim.s < 1.1 && korak < 0.06, `${ime}: gasi se ${f2(kraj.s - dim.s)} s, najveći korak prozirnosti ${f2(korak)}`);
-    // sekunde: napisani broj uvijek je onoliko cijelih sekundi koliko još preostaje (zaokruženo naviše)
-    const n = r.filter((q) => q.lok[ime] && q.lok[ime].s !== null && q.s > KRIZIC + 0.5); let krivo = 0; for (const q of n) { const jos = kraj.s - q.s; if (q.lok[ime].s < jos - 0.35 || q.lok[ime].s > jos + 1.35) krivo++; }
-    const niz = n.map((q) => q.lok[ime].s).filter((x, i, a) => !i || x !== a[i - 1]);
-    ok(n.length && !krivo && niz.every((x, i) => !i || x === niz[i - 1] - 1), `${ime}: odbrojava ${niz.join(' ')} s`);
+    // sat: broj u prozoru uvijek je vrijeme koje još preostaje (na desetinku), vrpce idu samo prema nuli i nikad se ne gase
+    const n = r.filter((q) => q.lok[ime] && q.lok[ime].sat && q.s > poc + KRIZIC + 0.05).map((q) => ({ ...q.lok[ime].sat, jos: kraj.s - 0.03 - q.s, t: q.s }));
+    const pise = (q) => Math.round(q.s) + (((Math.round(q.d) % 10) + 10) % 10) / 10;
+    // (usred prijelaza znamenka je između dviju: tada vrijedi i jedna i druga)
+    const krivo = n.filter((q) => q.jos > 0.1 && Math.abs(q.d - Math.round(q.d)) < 0.2 && Math.abs(q.s - Math.round(q.s)) < 0.2 && Math.abs(pise(q) + 0.05 - q.jos) > 0.1);
+    const natrag = n.filter((q, i) => i && (q.s > n[i - 1].s + 0.01 || (q.d > n[i - 1].d + 0.01 && q.d - n[i - 1].d < 9)));
+    const stoji1 = n.filter((q) => Math.abs(q.d - Math.round(q.d)) < 0.12).length / n.length;
+    ok(n.length > 300 && !krivo.length, `${ime}: sat ${pise(n[0] || { s: 0, d: 0 }).toFixed(1)} → ${pise(n.at(-1) || { s: 0, d: 0 }).toFixed(1)} s, krivih sličica ${krivo.length} od ${n.length}${krivo[0] ? ' ' + JSON.stringify(krivo[0]) : ''}`);
+    ok(n.every((q) => q.o > 0.999) && !natrag.length, `${ime}: znamenke se nikad ne gase i ne vraćaju (desetinka miruje u ${Math.round(stoji1 * 100)} % sličica)`);
+    ok(Math.max(...n.map((q) => q.od)) - Math.min(...n.map((q) => q.od)) < 0.6 && Math.max(...n.map((q) => q.sir)) - Math.min(...n.map((q) => q.sir)) < 0.6, `${ime}: sat stoji na mjestu, uvijek jednako širok`);
     return { r, kraj: kraj.s };
   };
   const skok = (r, od, uzmi, sto, max) => { const q = r.filter((x) => x.s >= od && uzmi(x) !== null && uzmi(x) !== undefined).map((x) => [x.s, uzmi(x)]); let m = 0; for (let i = 1; i < q.length; i++) m = Math.max(m, Math.abs(q[i][1] - q[i - 1][1]) / Math.max(1, (q[i][0] - q[i - 1][0]) / 0.0167)); ok(m <= max, `${sto}: ukupno ${Math.round(Math.abs(q.at(-1)[1] - q[0][1]))} px, najveći korak ${f2(m)} px`); };
@@ -76,8 +94,8 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
     // brzi drugi dodir na isto mjesto, dok se križić još povlači
     const ima = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return [s.draft, ...s.drafts].some((d) => d.wineId === 'demo-posip'); });
     await p.evaluate(() => { const r = document.querySelector('[aria-label="Vrati analizu: Pošip"]').getBoundingClientRect(); window.__dvaput = [r.right - 24, r.top + r.height / 2]; });
-    const [dx, dy] = await p.evaluate(() => window.__dvaput); await wait(150); await p.touchscreen.tap(dx, dy); await wait(250);
-    ok(!(await ima()), 'brzi dvostruki dodir na križić: analiza ostaje obrisana');
+    const [dx, dy] = await p.evaluate(() => window.__dvaput); await wait(120); await p.touchscreen.tap(dx, dy); await wait(180); await p.touchscreen.tap(dx, dy); await wait(250);
+    ok(!(await ima()), 'brzi drugi i treći dodir na križić: analiza ostaje obrisana');
     await wait(11600);
     const a = tijek(await log(), t0, 'Pošip');
     if (a) { skok(a.r, a.kraj - 0.1, (x) => x.lok['Malvazija'] && x.lok['Malvazija'].x, 'Malvazija dolazi na mjesto Pošipa (vodoravno)', 26); skok(a.r, a.kraj - 0.1, (x) => x.lok['Malvazija'] && x.lok['Malvazija'].y, 'Malvazija dolazi na mjesto Pošipa (okomito)', 14); }

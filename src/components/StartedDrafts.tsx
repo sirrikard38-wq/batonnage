@@ -13,7 +13,7 @@ import { draftKey, draftStarted, draftWine, useApp } from '../store';
 import { useK } from '../textScale';
 import { C, head, MAX_W } from '../theme';
 import { AndersenInitial, pickAndersen, useAndersenFont } from './Andersen';
-import { PenCross, redraw } from './PenCross';
+import { PenCross, redraw, still } from './PenCross';
 import { play } from './play';
 import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
@@ -66,37 +66,82 @@ const holds = (own?: object) => ({ dataSet: { ...(own as { dataSet?: object } | 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti): nakon `wait` ms (križić) stoji još `ms`. */
 type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; wait: number; ready: number; ms: number; leaving: boolean };
 
-/** Sekunde do nestanka: nova znamenka meko zamijeni prethodnu, a mjesto je široko za najširu pa se „Vrati” ne pomiče. */
-function Countdown({ ms, wait }: { ms: number; wait: number }) {
-  const from = Math.ceil(ms / 1000);
-  const [n, setN] = useState(from);
+// (i najdeblji Manrope uz brojeve jedva se vidi kao deblji, pa mu je i obris malo podebljan; vlasnik, 27. 12.)
+const BOLD = (WEB ? { WebkitTextStroke: '.02em currentColor' } : null) as object as TextStyle;
+
+// Sat uz „Vrati” teče kao na utrkama: sekunde i desetinke, bez prestanka do nule (vlasnik, 27. 12.: brojevi „ne smiju nestati,
+// neka ne blinkaju”). Svaka je znamenka vrpca koja klizi odozgo: nova ulazi dok stara izlazi, pa se broj vidi u svakom
+// trenutku. Mjesta su uvijek jednako široka („Vrati” se ne pomiče), a vrpce pokreće sam preglednik, pa ne zapinju.
+const REEL = 14; // razmak znamenki u vrpci (visoke su ~10, pa među njima gotovo nema praznine)
+const SEEN = 16; // visina prozora (rubovi su mu meki): dok znamenka stoji, susjedne se ne vide
+const CARRY = 0.15; // s prije i poslije prijelaza u kojima klizne znamenka sekundi
+const TICK = 'cubic-bezier(.7,0,.3,1)'; // desetinka kratko stane da se pročita, pa klizne na sljedeću
+const DIGITS = Array.from('0123456789');
+type ClockProps = { /** kad počinje (performance.now) */ start: number; ms: number };
+
+function Clock({ start, ms }: ClockProps) {
+  const k = useK();
+  const fonts = useFontsTick();
+  const secs = useRef<ViewInstance>(null);
+  const tenths = useRef<ViewInstance>(null);
+  const left = ms / 1000;
+  const whole = Math.floor(left);
+  useLayoutEffect(() => {
+    const [a, b] = [secs.current, tenths.current] as unknown as HTMLElement[];
+    const delay = start - performance.now();
+    const at = (el: HTMLElement, rows: number, row: number) => ({ transform: `translateY(${(-row * el.offsetHeight) / rows}px)` });
+    // sekunde stoje, a oko svakog prijelaza skliznu na sljedeću
+    const sec = (d: number) => at(a, whole + 1, d);
+    const when = (s: number) => Math.min(1, Math.max(0, 1 - s / left));
+    const steps: Keyframe[] = [sec(whole)];
+    for (let d = whole; d > 0; d--) steps.push({ ...sec(d), offset: when(d + CARRY), easing: 'ease-in-out' }, { ...sec(d - 1), offset: when(d - CARRY) });
+    steps.push(sec(0));
+    // desetinke obiđu vrpcu (9 0 1 … 9) jednom u sekundi; znamenka stoji usred svoje desetinke
+    const round = Array.from({ length: 11 }, (_, i) => ({ ...at(b, 11, 10 - i), easing: TICK }));
+    const runs = [play(a, steps, { duration: ms, delay, fill: 'both' }), play(b, round, { duration: 1000, iterations: left, iterationStart: (1.95 - (left % 1)) % 1, delay, fill: 'both' })];
+    return () => runs.forEach((x) => x.cancel());
+  }, [start, ms, left, whole, k]);
+  const cell = Math.ceil(Math.max(...DIGITS.map((d) => textWidth(d, 14, 500, fonts))));
+  const edge = `linear-gradient(transparent, #000 ${2.5 * k}px, #000 calc(100% - ${2.5 * k}px), transparent)`;
+  const reel = (digits: string[], ref: React.RefObject<ViewInstance | null>) => (
+    <View style={[{ width: cell, height: SEEN * k, overflow: 'hidden' }, { maskImage: edge } as object]}>
+      <View ref={ref} style={{ position: 'absolute', left: 0, right: 0, top: ((SEEN - REEL) / 2) * k }}>
+        <T center size={14} w={500} color={C.text2} style={{ lineHeight: REEL }}>{digits.join('\n')}</T>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      {reel(DIGITS.slice(0, whole + 1), secs)}
+      <T size={14} w={500} color={C.text2}>,</T>
+      {reel(['9', ...DIGITS], tenths)}
+    </>
+  );
+}
+
+/** Uz „manje pokreta” (i izvan preglednika) mijenjaju se samo cijele sekunde. */
+function Seconds({ start, ms }: ClockProps) {
+  const [n, setN] = useState(Math.ceil(ms / 1000));
   useEffect(() => {
-    const end = performance.now() + wait + ms;
     let id: ReturnType<typeof setTimeout>;
     const next = () => {
-      const left = Math.min(from, Math.max(1, Math.ceil((end - performance.now()) / 1000)));
-      setN(left);
-      if (left > 1) id = setTimeout(next, Math.max(30, end - performance.now() - (left - 1) * 1000 + 10));
+      const left = start + ms - performance.now();
+      const now = Math.max(1, Math.ceil(Math.min(left, ms) / 1000));
+      setN(now);
+      if (now > 1) id = setTimeout(next, Math.max(30, left - (now - 1) * 1000 + 10));
     };
     next();
     return () => clearTimeout(id);
-  }, [ms, wait, from]);
-  // mijenja se samo broj: stari izblijedi, pa se na istom mjestu pojavi novi („s” stoji)
-  const fonts = useFontsTick();
-  const k = useK();
-  const digits = Math.ceil(textWidth(String(from).replace(/\d/g, '0'), 14, 500, fonts)) + 2;
-  const line = { fontVariant: ['tabular-nums'], ...(WEB ? { whiteSpace: 'nowrap' } : null) } as TextStyle;
+  }, [start, ms]);
+  return <T size={14} w={500} color={C.text2}>{String(n)}</T>;
+}
+
+function Countdown(props: ClockProps) {
+  const [calm] = useState(still);
   return (
-    <View aria-hidden style={{ flexDirection: 'row', height: 21 * k }}>
-      <View style={{ width: digits }}>
-        {Array.from({ length: from }, (_, i) => {
-          const on = n === i + 1;
-          return (
-            <T key={i} size={14} w={500} color={C.text2} style={[line, { position: 'absolute', right: 0, top: 0, opacity: on ? 1 : 0 }, on ? eased(170, 90) : eased(110)]}>{String(i + 1)}</T>
-          );
-        })}
-      </View>
-      <T size={14} w={500} color={C.text2} style={[line, { marginLeft: 4 }]}>s</T>
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {calm ? <Seconds {...props} /> : <Clock {...props} />}
+      <T size={14} w={500} color={C.text2} style={{ marginLeft: 4 }}>s</T>
     </View>
   );
 }
@@ -204,8 +249,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     );
   };
   const undo = (g: Gone) => {
-    // (dok se križić povlači, „Vrati” se još ne vidi: brzi drugi dodir ne smije vratiti obrisano)
-    if (after(0) < g.ready) return;
+    // (dok se „Vrati” ne pojavi, brzi drugi dodir na križić ne smije vratiti obrisano)
+    if (after(0) < g.ready + 300) return;
     const id = timers.current.get(g.key);
     if (id) clearTimeout(id);
     timers.current.delete(g.key);
@@ -315,8 +360,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                     <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                       <T size={11.5} color={C.muted} numberOfLines={1}>{t('draftDeleted')}</T>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <T size={14} w={700} color={C.gold}>{t('undo')}</T>
-                        <Countdown ms={g.ms} wait={g.wait} />
+                        <T size={14} w={800} color={C.gold} style={BOLD}>{t('undo')}</T>
+                        <Countdown start={g.ready} ms={g.ms} />
                       </View>
                     </Pressable>
                   ) : null}
