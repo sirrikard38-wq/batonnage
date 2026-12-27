@@ -170,7 +170,7 @@
     for (var j in izbor) izbor[j].setAttribute('aria-pressed', +j === k ? 'true' : 'false');
   }
   var IK = {
-    10: '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="#E5565C" stroke-width="2.5"><path d="M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1"/><path d="M19 4.7C13.9 9 9 13.9 5.3 19.4"/></svg>',
+    10: '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="#954256" stroke-width="2.5"><path d="M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1"/><path d="M19 4.7C13.9 9 9 13.9 5.3 19.4"/></svg>',
     20: '<svg viewBox="0 0 24 24" aria-hidden="true"><clipPath id="st-mb"><path clip-rule="evenodd" d="M-4-4h32v32H-4zM21.06 16.3L21.88 17.12A2.8 2.8 0 0 1 17.92 21.08L17.1 20.26L16.28 21.08A2.8 2.8 0 0 1 12.32 17.12L13.14 16.3L12.32 15.48A2.8 2.8 0 0 1 16.28 11.52L17.1 12.34L17.92 11.52A2.8 2.8 0 0 1 21.88 15.48z"/></clipPath><g clip-path="url(#st-mb)" stroke="currentColor" stroke-width="1.6"><path d="M8.6 2.8h2.8v5.1c0 1.7 2.6 2.1 2.6 4.6v7.2a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 6 19.7v-7.2c0-2.5 2.6-2.9 2.6-4.6z"/><path d="M8.6 5.4h2.8M6.2 13.4h7.4v4.2H6.2z"/></g><path d="M14.3 13.5l5.6 5.6M19.9 13.5l-5.6 5.6" stroke="#E5565C" stroke-width="2.5"/></svg>'
   };
   function slozi() {

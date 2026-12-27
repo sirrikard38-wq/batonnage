@@ -23,15 +23,21 @@ if (typeof window !== 'undefined') {
 }
 
 const CRVENA = '#E5565C';
+/** Broj 10 kao u aplikaciji (27. 12.): malo manji i prigušene vinske boje. */
+const VINSKA = '#954256';
+const MANJE = 21 / 25;
 const E = createElement as unknown as (tag: string, props: object, ...djeca: React.ReactNode[]) => React.ReactElement;
 
 /** Ikona za brisanje. `boja`: jednobojno, za mjesta na obojenoj podlozi na kojoj se crvena ne vidi. */
 export function Brisi({ size = 25, boja }: { size?: number; boja?: string }) {
   const k = useSyncExternalStore(prati, daj, daj);
   const id = 'boca' + useId().replace(/\W/g, '');
+  // (veće ikone se smanje na mjeru iz aplikacije, a sitne uz natpise ostaju)
+  const m10 = size > 21 ? Math.round(size * MANJE) : size;
   const slika = (koji: Koja, ...djeca: React.ReactNode[]) =>
-    E('svg', { 'data-brisi': koji, viewBox: '0 0 24 24', width: size, height: size, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: k === koji ? 1 : 0, transition: 'opacity .32s ease' } }, ...djeca);
+    E('svg', { 'data-brisi': koji, viewBox: '0 0 24 24', width: koji === 10 ? m10 : size, height: koji === 10 ? m10 : size, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { position: 'absolute', left: koji === 10 ? (size - m10) / 2 : 0, top: koji === 10 ? (size - m10) / 2 : 0, overflow: 'visible', opacity: k === koji ? 1 : 0, transition: 'opacity .32s ease' } }, ...djeca);
   const crta = { stroke: boja || CRVENA, strokeWidth: 2.5 };
+  const pero = { stroke: boja || VINSKA, strokeWidth: 2.5 };
   const KRIZ = 'M14.3 13.5l5.6 5.6M19.9 13.5l-5.6 5.6';
   // razmak oko križića (obris križića debljine 5,6). Izrez od jedne putanje, ne maska: masku Safari zna zapamtiti
   // dok se vidi samo dio ikone, pa poslije boca ostane odrezana
@@ -39,7 +45,7 @@ export function Brisi({ size = 25, boja }: { size?: number; boja?: string }) {
   return E(
     'span',
     { style: { display: 'block', position: 'relative', flex: 'none', width: size, height: size } },
-    slika(10, E('path', { ...crta, d: 'M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1' }), E('path', { ...crta, d: 'M19 4.7C13.9 9 9 13.9 5.3 19.4' })),
+    slika(10, E('path', { ...pero, d: 'M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1' }), E('path', { ...pero, d: 'M19 4.7C13.9 9 9 13.9 5.3 19.4' })),
     slika(
       20,
       E('clipPath', { id }, E('path', { clipRule: 'evenodd', d: OKO_KRIZA })),
