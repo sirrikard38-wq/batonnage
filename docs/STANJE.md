@@ -219,9 +219,11 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 25. 12. | **Stranica vina: susjedni postoci ispod grozdova više se ne dodiruju** (najuži zaslon i najveća slova; na 320 px događalo se i sa zadanim slovima): razmak se računa po stvarnoj širini broja, najmanje 5 px (`Vine.tsx`, provjera `postoci.js`) |
 | 25. 12. | **Obrub neodabranih elemenata je slaba kružna tekućina** (vlasnik 25. 12.: „da obrub elemenata koji nisu odabrani isto jako jako slabo se ponasa kao tekucina … kao da kroz obrub ide jedan do dva nekakva vala”): kroz crtu svakog neodabranog odgovora, polja i gumba s crtom ukrug putuju jedan do dva vala, svaki element svojim tempom (krug 12–30 s, val najviše 0,85 px). Odabrani ga nemaju. Kako radi: „Val u obrubu” u odjeljku 3; provjera `valovi.js` |
 | 25. 12. | **Smrzavanje nakon sustavskog „natrag” (Chrome, Android):** nakon povratka gestom ili gumbom preglednika cijela aplikacija, i donja traka, ponekad nije primala dodire (u oko 15 % prvih povrataka sa stranice vina). Greška je Chromiumova, postojala je i prije; zaobiđena u `components/play.ts` (odjeljak 3), provjera `smrznuto.js`. Gumb ← u aplikaciji nije bio pogođen, a u pogonu Safarija se nije pojavila |
-| 26. 12. | **Započetu analizu briše križić povučen perom** (vlasnik: „broj 10 u apliakciju”; dotad kanta): crven, u dva poteza (`PenCross` u `StartedDrafts.tsx`). Kao u primjeru koji je odabran: kad se dodirne, potezi nestanu i ponovno se povuku (0,76 s), pa se tek onda pojavi „Obrisano · Vrati”, a 8,5–10 s se broji otad. Analiza je obrisana već u trenutku dodira; „Vrati” se prima tek kad se vidi, pa je brzi drugi dodir ne vraća. Pri „manje pokreta” zamjena je odmah. |
+| 26. 12. | **Započetu analizu briše križić povučen perom** (vlasnik: „broj 10 u apliakciju”; dotad kanta): u dva poteza (`PenCross` u `StartedDrafts.tsx`). Kao u primjeru koji je odabran: kad se dodirne, potezi nestanu i ponovno se povuku (0,76 s), pa se tek onda pojavi „Obrisano · Vrati”, a 8,5–10 s se broji otad. Analiza je obrisana već u trenutku dodira; „Vrati” se prima tek kad se vidi, pa je brzi drugi dodir ne vraća. Pri „manje pokreta” zamjena je odmah. |
 | 26. 12. | **Nakon „Obriši analizu” stranica se ugasi s onim što je na njoj bilo**; dosad je dok je odlazila pisalo „Vino nije pronađeno. Natrag” (oko 0,1 s). `analiza/[id].tsx` zadrži analizu s kojom je otvorena, a briše je tek kad je povratak krenuo. |
 | 26. 12. | **Dugi natpisi gumba u dva retka ne diraju rub** (npr. „Sigurno? Dodirni ponovno za brisanje.” na 320 px sa slovima +35 %): `Btn` ima 5 px gore i dolje i tekst u sredini; gumbi u jednom retku su visoki kao i prije. |
+| 27. 12. | **Križići uz započete analize manji i prigušeni** (vlasnik: „smanji malo i neka budu vise boja pozadine kod analize ne toliko jako crveno”): 21 px umjesto 25, `#954256` umjesto `#E5565C` – nijansa pozadine Analize (izmjerena 342–350°), samo toliko svjetlija da se vidi na lokvicama svih boja vina, u prozirnoj i punoj temi. Pokret i „Obrisano · Vrati” isti |
+| 27. 12. | **Pjenušavo: dvostruko više mjehurića izleti iz elementa i pukne** (vlasnik: „poduplaj broj mjehurica koji izadu iz elementa i puknu”): `ESCAPE_P` 0,1 → 0,2 u `pjena.tsx`. Izmjereno na 9 ispuna u postavkama: prije 76 od 699 mjehurića, sada 148 od 701; ukupan broj je isti |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -237,8 +239,8 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
   **Pjenušavo** (`sparkling`, prekidač uz bilo koju boju)**:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
   mjehurići (`components/pjena.tsx`, `Foam`): jedan tajmer 250 ms, samo ispune na zaslonu i izvan `LiquidPause`, pomak
-  rade WAAPI animacije; ~1 u 1,5–3 s po ispuni. Svaki ~500. rođeni (razmak ≥300, zatim p = 1/200) izleti iz ispune
-  ~38 px iznad u fiksnom sloju na `document.body` i pukne. Reduced motion: ništa. Nativno: ništa.
+  rade WAAPI animacije; ~1 u 0,9–1,8 s po ispuni. Svaki peti (`ESCAPE_P` = 0,2) izleti iz ispune 18–30 px iznad, u fiksnom
+  sloju na `document.body`, i pukne. Reduced motion: ništa. Nativno: ništa.
   STRESS gradnja izlaže `window.__pjena = { count, escapes, force() }`.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak

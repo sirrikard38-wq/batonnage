@@ -19,9 +19,12 @@ import { Floating, paintPuddle, Puddle, puddleInset, puddleOf } from './Puddle';
 import { useSlowWater } from './slowWater';
 import { boxed, H, lineFitSize, T, TapRow, textWidth, useFontsTick, usePlain } from './ui';
 
-/** Križić povučen perom u dva poteza: „obriši” (vlasnik, 26. 12.). */
-export function PenCross({ size = 25 }: { size?: number }) {
-  const p = { fill: 'none', stroke: '#E5565C', strokeWidth: 2.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+/**
+ * Križić povučen perom u dva poteza: „obriši” (vlasnik, 26. 12.). Od 27. 12. malo manji i prigušen („više boja pozadine kod
+ * analize, ne toliko jako crveno”): nijansa pozadine Analize (~346°), samo toliko svjetlija da se na svim lokvicama vidi.
+ */
+export function PenCross({ size = 21 }: { size?: number }) {
+  const p = { fill: 'none', stroke: '#954256', strokeWidth: 2.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path d="M5.2 5.1c4.3 3.6 9 8.9 13.4 14.1" {...p} />
@@ -306,8 +309,8 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
           const shape = puddleOf(key);
           const left = Math.ceil(cellW * puddleInset(shape, (15 * kk + 0.5) / cellH)) + PAD;
           const nameW = cellW - left - CROSS - 1;
-          // (križić seže 10 px od sredine, a slika mu je s desne strane 4 px šira od crteža)
-          const right = Math.ceil(cellW * puddleInset(shape, 10 / cellH, 'right')) + PAD - 3;
+          // (križić seže 8,5 px od sredine; sredina mu je 13 px od mjesta do kojeg oblik seže u toj visini)
+          const right = Math.ceil(cellW * puddleInset(shape, 8.5 / cellH, 'right')) + PAD - 1;
           // (sorta i vinarija; kad oboje ne stane ni sitnije, samo sorta – ništa se ne reže)
           const subSize = (s: string) => lineFitSize(s, 11.5, nameW, fonts, { min: 7.5 });
           const subs = [[w?.sort, w?.producer].filter(Boolean).join(' · '), w?.sort || '', (w?.sort || '').split(',')[0]].filter(Boolean);
