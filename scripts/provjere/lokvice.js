@@ -27,9 +27,13 @@ const [, , PORT = 8781, W = 390, SL = 10, OUT = ''] = process.argv;
       if (e) {
         const kut = e.firstElementChild, o = e.getBoundingClientRect(), [ox, oy] = getComputedStyle(kut).transformOrigin.split(' ').map(parseFloat), j = o.height / 120;
         const m = kut.getAnimations()[0].effect.getKeyframes().map((q) => new DOMMatrix(q.transform)), mx = Math.max(...m.map((q) => q.a)), my = Math.max(...m.map((q) => q.d));
-        const tocke = [...e.querySelectorAll('path')].filter((q) => /^url/.test(q.getAttribute('fill'))).flatMap((q) => {
-          const g = q.parentNode.transform.baseVal.consolidate(), sv = q.ownerSVGElement, lijevo = (o.width - sv.viewBox.baseVal.width * j) / 2, D = q.getTotalLength();
-          return Array.from({ length: 48 }, (_, i) => { const t = q.getPointAtLength((D * i) / 48); const x = lijevo + ((g ? g.matrix.e + g.matrix.a * t.x : t.x) + 10) * j, y = (t.y + 10) * j; return [o.left + ox + (x - ox) * mx, o.top + oy + (y - oy) * my]; });
+        const tocke = [...e.querySelectorAll('text')].filter((q) => /^url/.test(q.getAttribute('fill'))).flatMap((q) => {
+          // rub crnila znamenke u stvarnom fontu, u mjeri crteža (sredina na x = 40, osnovica y = 99)
+          const st = getComputedStyle(q), f = parseFloat(st.fontSize), pl = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }).getContext('2d', { willReadFrequently: true });
+          pl.font = `${st.fontWeight} ${f}px ${st.fontFamily}`; pl.textAlign = 'center'; pl.fillText(q.textContent, 80, 130);
+          const d = pl.getImageData(0, 0, 160, 160).data, puno = (x, y) => d[(y * 160 + x) * 4 + 3] > 128, rub = [];
+          for (let y = 1; y < 159; y++) for (let x = 1; x < 159; x++) if (puno(x, y) && !(puno(x - 1, y) && puno(x + 1, y) && puno(x, y - 1) && puno(x, y + 1))) rub.push([x + 0.5 - 40, y + 0.5 - 31]);
+          return rub.map(([u, v]) => { const x = (u + 10) * j, y = (v + 10) * j; return [o.left + ox + (x - ox) * mx, o.top + oy + (y - oy) * my]; });
         });
         const obris = 7 * j * mx, crta = Math.min(...tocke.map(([x, y]) => Math.min(...pts.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
         const rijec = (t) => { const x = [...cell.querySelectorAll('[dir=auto]')].find((q) => q.textContent === t); dom.selectNodeContents(x); const q = dom.getBoundingClientRect(); return { l: q.left, r: q.right, dno: (q.top + q.bottom) / 2 + parseFloat(getComputedStyle(x).fontSize) * 0.36 }; };

@@ -1,8 +1,8 @@
 // Započete analize na kartici Analiza: opći naslov „Nastavi analizu”, ispod svaka analiza kao mala lokvica svog vina –
 // nepravilna, uvijek iste veličine (koliko god ih je; jedina stoji u sredini) i lagano pluta (vlasnik, 24. 12.).
 // Dodir na naziv nastavlja tu analizu; križić je briše. Na istom mjestu tada stoji „Obrisano”, a ispod „Vrati” s brojem
-// koji odbrojava do nestanka (svaki put nasumično 8,5–10 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica
-// polako ugasi, a ostalo se glatko posloži (bez skoka).
+// koji odbrojava do nestanka (točno 8 s): „Vrati” je vraća točno tamo gdje je bila; inače se lokvica polako ugasi, a
+// ostalo se glatko posloži (bez skoka).
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextStyle, useWindowDimensions, View, ViewInstance } from 'react-native';
 import { mark } from '../data/savjeti';
@@ -26,9 +26,9 @@ const HALF = (Platform.OS === 'web' ? { width: 'calc(50% - 4px)' } : { width: '4
 const PAD = 5;
 const CROSS = 42;
 
-// „Obrisano · Vrati” stoji na mjestu obrisane analize nasumično 8,5–10 s (računajući i gašenje na kraju); tek kad se
-// lokvica ugasi, ostale i sadržaj ispod glatko dođu na svoje mjesto
-const undoMs = () => 8500 + Math.random() * 1500;
+// „Obrisano · Vrati” stoji na mjestu obrisane analize uvijek točno 8 s (računajući i gašenje na kraju; vlasnik, 28. 12.); tek
+// kad se lokvica ugasi, ostale i sadržaj ispod glatko dođu na svoje mjesto
+const UNDO_MS = 8000;
 const after = (ms: number) => performance.now() + ms;
 const FADE_MS = 840;
 const MOVE_MS = 380;
@@ -65,7 +65,7 @@ function fitName(name: string, room: number, fonts: number): { size: number; lin
 const holds = (own?: object) => ({ dataSet: { ...(own as { dataSet?: object } | undefined)?.dataSet, smeta: '1' } }) as object;
 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti): nakon `wait` ms (križić) stoji još `ms`. */
-type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; wait: number; ready: number; ms: number; leaving: boolean };
+type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; wait: number; ready: number; leaving: boolean };
 
 // (i najdeblji Manrope uz brojeve jedva se vidi kao deblji, pa mu je i obris malo podebljan; vlasnik, 27. 12.)
 const BOLD = (WEB ? { WebkitTextStroke: '.02em currentColor' } : null) as object as TextStyle;
@@ -113,7 +113,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
   // širina lokvice: pola stranice (rubovi 20 + 20, razmak 8)
   const cellW = (Math.min(useWindowDimensions().width, MAX_W) - 48) / 2;
   const fonts = useFontsTick();
-  // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8,5–10 s lokvica se glatko ugasi
+  // Obrisane analize ostaju na svom mjestu kao „Obrisano · Vrati”; nakon 8 s lokvica se glatko ugasi
   // i tek je tada brisanje konačno (makne se i slika etikete).
   const [gone, setGone] = useState<Gone[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -160,16 +160,15 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
     if (!out) return;
     const wait = redraw(button);
     const key = draftKey(d);
-    const ms = undoMs();
     waiting.current.set(key, out);
-    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, colour, at, wait, ready: after(wait), ms, leaving: false }]);
+    setGone((g) => [...g.filter((x) => x.key !== key), { d: out, key, name, sub, colour, at, wait, ready: after(wait), leaving: false }]);
     // kad odbrojavanje istječe: lokvica se ugasi (glatko), pa nestane
     timers.current.set(
       key,
       setTimeout(() => {
         setGone((g) => g.map((x) => (x.key === key ? { ...x, leaving: true } : x)));
         timers.current.set(key, setTimeout(() => finish(key), FADE_MS + 30));
-      }, wait + ms - FADE_MS),
+      }, wait + UNDO_MS - FADE_MS),
     );
   };
   const undo = (g: Gone) => {
@@ -285,7 +284,7 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                       <T size={11.5} color={C.muted} numberOfLines={1}>{t('draftDeleted')}</T>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                         <T size={14} w={800} color={C.gold} style={BOLD}>{t('undo')}</T>
-                        <Countdown start={g.ready} ms={g.ms} />
+                        <Countdown start={g.ready} ms={UNDO_MS} />
                       </View>
                     </Pressable>
                   ) : null}
