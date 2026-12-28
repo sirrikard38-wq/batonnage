@@ -12,7 +12,6 @@ import { userBusy } from '../logic/idle';
 import { useTabResets } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { draftInfo, useApp, validateDraft } from '../store';
-import { matchCatalog } from '../logic/catalogMatch';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
 import { erase, fadeIn, PenCross } from './PenCross';
 import { body, C, head, paletteFor } from '../theme';
@@ -20,7 +19,7 @@ import { SutonStage } from './SutonStage';
 import { makeStage, Stage } from '../logic/stage';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
-import { GRAPES, LabelInfo, REGION_NAMES } from '../logic/labelRead';
+import { GRAPES, LabelInfo, REGION_NAMES } from '../logic/labelText';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
@@ -314,7 +313,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     };
   }, []);
   const shoot = async (source: 'camera' | 'library') => {
-    const res = await scanLabel(source, () => open.current);
+    // (vino se traži samo za novo vino; analiza vina iz baze već zna koje je)
+    const res = await scanLabel(source, () => open.current, () => (draftRef.current.wineId === NEW_WINE ? catalog : []));
     if (!res) return;
     if (!open.current) {
       if (!('error' in res)) void deletePhoto(res.id);
@@ -328,16 +328,17 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     onChange({ photo: res.id });
     setPhotoMsg(res.saved ? null : t('photoNotSaved'));
     setMatched(null);
-    fillFrom(res.info);
+    fillFrom(res.info, res.wine);
   };
   // s etikete se pročitaju berba, alkohol, sorta, naziv, vinarija, podrijetlo i vrsta i upišu tamo gdje još ništa nije upisano;
-  // novo vino se usporedi s bazom vina i, ako se jasno prepozna, analiza se poveže s tim vinom
-  const fillFrom = (info: LabelInfo) => {
+  // ako je skeniranje prepoznalo novo vino, analiza se poveže s tim vinom iz baze
+  const fillFrom = (info: LabelInfo, wineSeen?: Wine) => {
     const d = draftRef.current;
     const nowNew = d.wineId === NEW_WINE;
     const patch: Partial<Draft> = { scanned: true };
-    if (info.year && !d.year) patch.year = info.year;
-    if (info.alcohol && !d.alcohol) patch.alcohol = info.alcohol;
+    // (berba i alkohol s boce vrijede više od onih koje je analiza dobila iz baze; upisano rukom ostaje)
+    if (info.year && (!d.year || d.year === String(wine.year))) patch.year = info.year;
+    if (info.alcohol && (!d.alcohol || d.alcohol === String(wine.alc).replace('.', ','))) patch.alcohol = info.alcohol;
     const cur = draftInfo(d);
     const next: WineInfo = { ...cur };
     const keys: InfoKey[] = nowNew ? ['name', 'producer', 'sort', 'region', 'type'] : ['producer', 'sort', 'region'];
@@ -352,7 +353,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       patch.type = next.type;
       if (!d.glass || d.glass === defaultGlass(d.type).id) patch.glass = defaultGlass(next.type).id;
     }
-    const hit = nowNew && info.text ? matchCatalog(info.text, catalog) : undefined;
+    const hit = nowNew ? wineSeen : undefined;
     onChange(patch);
     // naziv je sada poznat: polje za upis naziva, otvoreno u praznoj analizi, zatvori se
     if (hit || added.includes('name')) setOpenWheel((w) => (w === 'name' ? null : w));

@@ -5,10 +5,11 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import { isWineLabel, LabelInfo, readLabel } from '../logic/labelRead';
+import { readerFile, readLabel } from '../logic/labelRead';
+import { isWineLabel, LabelInfo } from '../logic/labelText';
 import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
-import { uid } from '../logic/types';
-import { closeScan, openScan, scanShown, setPicking, setScanBusy, useScan } from './scan';
+import { uid, Wine } from '../logic/types';
+import { askWine, closeScan, openScan, scanShown, setPicking, setScanBusy, useScan } from './scan';
 
 const PREFIX = 'batonnage-photo:';
 const MAX_SIDE = 1000;
@@ -103,7 +104,8 @@ async function get(id: string): Promise<string | null> {
 
 export type PhotoProblem = 'dark' | 'bright' | 'blurry';
 type PickError = { error: 'permission' | 'failed' | PhotoProblem | ContentProblem };
-export type ScanResult = { id: string; saved: boolean; info: LabelInfo } | PickError | null;
+/** `wine` = vino iz baze: jasno prepoznato ili ono koje je korisnik odabrao među ponuđenima. */
+export type ScanResult = { id: string; saved: boolean; info: LabelInfo; wine?: Wine } | PickError | null;
 
 /**
  * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
@@ -161,7 +163,8 @@ export async function checkPhotoQuality(dataUrl: string): Promise<PhotoProblem |
   }
 }
 
-type Shrunk = { data: string; ocr?: string; pixels?: ImageData };
+/** `read` = oštrija kopija za čitanje etikete, `pixels` = točke spremljene slike za provjeru sadržaja. */
+type Shrunk = { data: string; read?: string | ImageData; pixels?: ImageData };
 
 /**
  * Smanji fotografiju u pregledniku: jednim crtanjem odmah na malo platno. Fotografija iz mobitela ima 12–48 milijuna
@@ -187,9 +190,9 @@ async function shrinkWeb(uri: string): Promise<Shrunk> {
       g.drawImage(from, 0, 0, c.width, c.height);
       return g;
     };
-    draw(big, img, img.naturalWidth, img.naturalHeight, OCR_SIDE);
-    const g = draw(small, big, big.width, big.height, MAX_SIDE);
-    return { data: small.toDataURL('image/jpeg', 0.62), ocr: big.toDataURL('image/jpeg', 0.9), pixels: g.getImageData(0, 0, small.width, small.height) };
+    const b = draw(big, img, img.naturalWidth, img.naturalHeight, OCR_SIDE);
+    const s = draw(small, big, big.width, big.height, MAX_SIDE);
+    return { data: small.toDataURL('image/jpeg', 0.62), read: b.getImageData(0, 0, big.width, big.height), pixels: s.getImageData(0, 0, small.width, small.height) };
   } finally {
     // memorija se vraća odmah, ne tek kad je preglednik počisti
     img.removeAttribute('src');
@@ -208,14 +211,14 @@ async function shrinkNative(a: ImagePicker.ImagePickerAsset): Promise<Shrunk | n
   const data = await make(MAX_SIDE, 0.62);
   if (!data) return null;
   // oštrija kopija samo za čitanje etikete (sitna slova na etiketi trebaju više piksela i manje sažimanja)
-  return { data, ocr: await make(OCR_SIDE, 0.9).catch(() => undefined) };
+  return { data, read: await make(OCR_SIDE, 0.9).catch(() => undefined) };
 }
 
 // što je pročitano s koje fotografije (analiza koja se otvori nakon skeniranja ne čita istu etiketu ponovno)
 const labels = new Map<string, LabelInfo>();
 /** Podaci s etikete na spremljenoj fotografiji: već pročitani ili se pročitaju sada. */
 export async function labelOf(id: string, data: string): Promise<LabelInfo> {
-  return labels.get(id) || readLabel(data);
+  return labels.get(id) || (await readLabel(data)).info;
 }
 
 /** Koliko dugo smije trajati cijela obrada; nakon toga se prozor ugasi i javi greška, da aplikacija nikad ne ostane visjeti. */
@@ -264,8 +267,9 @@ async function pickNative(source: 'camera' | 'library'): Promise<ImagePicker.Ima
  * Slikaj etiketu (kamera) ili je odaberi iz galerije; slika se smanji, provjeri, pročita i spremi. Dok traje obrada,
  * preko zaslona je prozor s animacijom (ScanPopup); ugasi se nakon što pozivatelj otvori ono što slijedi.
  * `here`: je li korisnik i dalje ondje gdje je skeniranje pokrenuo (fotografija zna stići i nakon što ode).
+ * `wines`: vina među kojima se traži ono s etikete; kad nije jasno koje je, prozor ponudi najviše tri.
  */
-export async function scanLabel(source: 'camera' | 'library', here: () => boolean = () => true): Promise<ScanResult> {
+export async function scanLabel(source: 'camera' | 'library', here: () => boolean = () => true, wines: () => Wine[] = () => []): Promise<ScanResult> {
   const now = Date.now();
   if (useScan.getState().on || (now - pickedAt < DOUBLE_TAP && now >= pickedAt)) return null;
   pickedAt = now;
@@ -291,7 +295,10 @@ export async function scanLabel(source: 'camera' | 'library', here: () => boolea
   openScan();
   let over = false;
   let limit: ReturnType<typeof setTimeout> | undefined;
+  let maybe: Wine[] = [];
   const work = async (): Promise<ScanResult> => {
+    // čitač se (prvi put) preuzima dok traje provjera fotografije
+    if (uri) readerFile().catch(() => {});
     const s = uri ? await shrinkWeb(uri) : await shrinkNative(asset as ImagePicker.ImagePickerAsset);
     if (!s) return { error: 'failed' };
     if (!over) useScan.setState({ photo: s.data });
@@ -302,7 +309,7 @@ export async function scanLabel(source: 'camera' | 'library', here: () => boolea
     const content = s.pixels ? await checkPhotoContent(s.pixels) : null;
     if (content === 'nsfw') return { error: content };
     if (!over) useScan.setState({ step: 'read' });
-    const info = await readLabel(s.ocr || s.data);
+    const { info, sure, maybe: like } = await readLabel(s.read || s.data, wines());
     // krupni plan etikete: boca se ne vidi, ali tekst govori da je to vino
     if (content && !isWineLabel(info)) return { error: content };
     if (over) return null;
@@ -311,19 +318,22 @@ export async function scanLabel(source: 'camera' | 'library', here: () => boolea
     labels.set(id, info);
     const saved = await put(id, s.data);
     notify();
-    return { id, saved, info };
+    maybe = like;
+    return { id, saved, info, wine: sure };
   };
+  let res: ScanResult;
   try {
-    return await Promise.race([work(), new Promise<ScanResult>((ok) => (limit = setTimeout(() => ok({ error: 'failed' }), WORK_MAX)))]);
+    res = await Promise.race([work(), new Promise<ScanResult>((ok) => (limit = setTimeout(() => ok({ error: 'failed' }), WORK_MAX)))]);
   } catch {
-    return { error: 'failed' };
-  } finally {
-    over = true;
-    clearTimeout(limit);
-    await scanShown();
-    setScanBusy(false);
-    closeScan();
+    res = { error: 'failed' };
   }
+  over = true;
+  clearTimeout(limit);
+  await scanShown();
+  if (res && 'id' in res && maybe.length && here()) res.wine = (await askWine(maybe)) || undefined;
+  setScanBusy(false);
+  closeScan();
+  return res;
 }
 
 /** Spremljena slika (data URI) za sigurnosnu kopiju; null ako je nema. */

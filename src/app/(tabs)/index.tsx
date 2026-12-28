@@ -11,7 +11,6 @@ import { useIntroDone } from '../../logic/intro';
 import { lookFromAnswers } from '../../logic/wineLook';
 import { makeStage } from '../../logic/stage';
 import { useTabHides, useTabVisits } from '../../logic/tabAway';
-import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { BatonScroll } from '../../components/BatonScroll';
@@ -236,8 +235,8 @@ function ReviewTab() {
   });
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
   const plain = useApp((st) => st.traziPlain);
-  // skeniranje etikete: prepoznato vino iz baze otvara analizu tog vina, nepoznato novu analizu s tom slikom
-  // (i nazivom pročitanim s etikete)
+  // skeniranje etikete: prepoznato (ili među ponuđenima odabrano) vino iz baze otvara analizu tog vina, a nepoznato novu
+  // analizu s tom slikom i nazivom pročitanim s etikete
   // je li kartica Analiza i dalje na vrhu (za kraj skeniranja, koje traje nekoliko sekundi)
   const onTopRef = useRef(onTop);
   useEffect(() => {
@@ -250,22 +249,20 @@ function ReviewTab() {
     // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je u međuvremenu sam otvorio drugu
     // analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
     const here = () => useApp.getState().openSeq === seq && !useApp.getState().reviewOpen && onTopRef.current;
-    const res = await scanLabel('library', here);
+    const st = useApp.getState();
+    const res = await scanLabel('library', here, () => allWines(st.myWines, st.catalog));
     if (!res || 'error' in res) {
       setScanMsg(res && here() ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
       return;
     }
-    const info = res.info;
-    const st = useApp.getState();
-    const hit = info.text ? matchCatalog(info.text, allWines(st.myWines, st.catalog)) : undefined;
     if (!here()) {
       void deletePhoto(res.id);
       return;
     }
     claimNav();
     leaveList();
-    if (hit) startReview(hit.id, res.id);
-    else startNewReview(res.id, info.name || '');
+    if (res.wine) startReview(res.wine.id, res.id);
+    else startNewReview(res.id, res.info.name || '');
   };
   const scanRef = useRef(scanNow);
   useEffect(() => {

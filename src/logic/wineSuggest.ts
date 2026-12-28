@@ -2,7 +2,7 @@
 //  · dovršavanje naziva i vinarije dok se piše (napisano + ponuđeni nastavak),
 //  · približni nazivi kad se pogriješi u pisanju („Jesi li mislio…”),
 //  · popisi mogućnosti za padajuće izbore: sorte i berbe koje se među vinima stvarno pojavljuju.
-import { GRAPES } from './labelRead';
+import { GRAPES } from './labelText';
 import type { Review, Wine } from './types';
 import { norm } from './wineFilter';
 

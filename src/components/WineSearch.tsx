@@ -9,7 +9,7 @@ import type { Review, Wine } from '../logic/types';
 import { FieldKey, hasFields, isWineType, norm, WineFields } from '../logic/wineFilter';
 import { glideIntoView } from '../logic/glide';
 import { whenIdle } from '../logic/idle';
-import { GRAPES } from '../logic/labelRead';
+import { GRAPES } from '../logic/labelText';
 import { NO_SUGGEST, searchIndex, suggest } from '../logic/wineSuggest';
 import { useApp } from '../store';
 import { C, MAX_W } from '../theme';

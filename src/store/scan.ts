@@ -1,14 +1,17 @@
-// Stanje skeniranja etikete: prozor „analiziram fotografiju” (components/ScanPopup) i znak da se aplikacija ne dira
-// dok je otvorena kamera ili se fotografija obrađuje.
+// Stanje skeniranja etikete: prozor „analiziram fotografiju” (components/ScanPopup), pitanje koje je to vino i znak da se
+// aplikacija ne dira dok je otvorena kamera ili se fotografija obrađuje.
 import { create } from 'zustand';
+import type { Wine } from '../logic/types';
 
 type Scan = {
   on: boolean;
   /** Umanjena fotografija koju je korisnik upravo snimio (null dok se smanjuje). */
   photo: string | null;
   step: 'check' | 'read';
+  /** Pitanje „Koje je to vino?”: najviše tri vina (stoji i dok se prozor gasi). */
+  ask: Wine[] | null;
 };
-export const useScan = create<Scan>()(() => ({ on: false, photo: null, step: 'check' }));
+export const useScan = create<Scan>()(() => ({ on: false, photo: null, step: 'check', ask: null }));
 
 /** Prozor stoji najmanje jednu cijelu grozdovu točku (10 s, components/bg/grozd), i kad je čitanje brže. */
 const MIN_SHOWN = 10000;
@@ -30,7 +33,7 @@ let closing: ReturnType<typeof setTimeout> | undefined;
 export function openScan() {
   clearTimeout(closing);
   shownAt = Date.now();
-  useScan.setState({ on: true, photo: null, step: 'check' });
+  useScan.setState({ on: true, photo: null, step: 'check', ask: null });
 }
 /** Pričekaj da se grozdova točka odigra do kraja – ono što slijedi (analiza, poruka) ne smije početi skriveno iza prozora. */
 export const scanShown = () => new Promise<void>((done) => (useScan.getState().on ? setTimeout(done, Math.max(0, MIN_SHOWN - (Date.now() - shownAt))) : done()));
@@ -39,4 +42,17 @@ export function closeScan() {
   if (!useScan.getState().on) return;
   clearTimeout(closing);
   closing = setTimeout(() => useScan.setState({ on: false }), 120);
+}
+
+let answer: ((w: Wine | null) => void) | null = null;
+/** Pitaj u prozoru koje je od ponuđenih vina na etiketi; null = nijedno. */
+export const askWine = (ask: Wine[]) =>
+  new Promise<Wine | null>((done) => {
+    answer = done;
+    useScan.setState({ ask });
+  });
+/** Odgovor (drugi dodir, dok se prozor već gasi, ne znači ništa). */
+export function answerWine(w: Wine | null) {
+  answer?.(w);
+  answer = null;
 }

@@ -25,7 +25,7 @@ const S = {
    
     quizTitle: 'Dnevni kviz', quizOpen: '5 pitanja', quizDoneShort: '{n}/5 · niz {s} d.', quizDoneToday: 'Današnji kviz riješen: {n}/5 · niz {s} d.', countriesTab: 'Države', grapesTab: 'Sorte', quizCorrect: 'Točno!', quizWrong: 'Netočno – točan odgovor: {a}', quizNext: 'Sljedeće pitanje', quizFinish: 'Gotovo', quizResult: 'Danas: {n} od {m} točno', quizStreak: 'Niz: {s} dana zaredom (najbolji {b})', quizComeBack: 'Nova pitanja stižu svaki dan u podne.', quizOf: 'Pitanje {i} od {m}',
     currency: 'Valuta',
-    nameShort: 'Naziv', typeShort: 'Vrsta', labelMatched: 'Prepoznato iz baze: {v}', notThisWine: 'Nije to vino?',
+    nameShort: 'Naziv', typeShort: 'Vrsta', labelMatched: 'Prepoznato iz baze: {v}', notThisWine: 'Nije to vino?', noneOfThese: 'Nijedno od ovih',
     newWine: 'Novo vino', wineName: 'Naziv vina', producer: 'Vinarija', sort: 'Sorta', region: 'Podrijetlo', continue: 'Dalje na analizu', cancel: 'Odustani', back: 'Natrag',
     needField: 'Upiši: {f}',
     findTitle: 'Pronađi vino', findHint: 'Upiši naziv, sortu ili vinariju i otvori vino.', notFound: 'Nema ga u bazi?', reviews: 'analiza', reviewsOne: 'analiza',
@@ -70,7 +70,7 @@ const S = {
    
     quizTitle: 'Daily quiz', quizOpen: '5 questions', quizDoneShort: '{n}/5 · {s}-day streak', quizDoneToday: 'Today’s quiz done: {n}/5 · streak {s} d.', countriesTab: 'Countries', grapesTab: 'Grapes', quizCorrect: 'Correct!', quizWrong: 'Wrong – the right answer: {a}', quizNext: 'Next question', quizFinish: 'Done', quizResult: 'Today: {n} of {m} correct', quizStreak: 'Streak: {s} days in a row (best {b})', quizComeBack: 'New questions arrive every day at noon.', quizOf: 'Question {i} of {m}',
     currency: 'Currency',
-    nameShort: 'Name', typeShort: 'Type', labelMatched: 'Recognised from the database: {v}', notThisWine: 'Not this wine?',
+    nameShort: 'Name', typeShort: 'Type', labelMatched: 'Recognised from the database: {v}', notThisWine: 'Not this wine?', noneOfThese: 'None of these',
     newWine: 'New wine', wineName: 'Wine name', producer: 'Winery', sort: 'Grape', region: 'Origin', continue: 'Continue to analysis', cancel: 'Cancel', back: 'Back',
     needField: 'Enter: {f}',
     findTitle: 'Find a wine', findHint: 'Type a name, grape or winery and open the wine.', notFound: 'Not in the database?', reviews: 'analyses', reviewsOne: 'analysis',

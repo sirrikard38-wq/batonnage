@@ -1,5 +1,5 @@
-// Provjera sadržaja fotografije u pozadinskoj niti (web). Radi na procesoru (WebAssembly), ne na grafičkoj kartici, i
-// živi samo dok provjera traje: kad se ugasi, sva memorija modela se vrati. Prije su sva tri modela stajala učitana na
+// Provjera sadržaja fotografije i čitanje etikete u pozadinskoj niti (web); za svaki posao pokrene se nova nit. Radi na procesoru (WebAssembly), ne na grafičkoj kartici, i
+// živi samo dok posao traje: kad se ugasi, sva memorija modela se vrati. Prije su sva tri modela stajala učitana na
 // glavnoj niti – dodir na „Skeniraj” zaustavio bi aplikaciju na nekoliko sekundi, a iPhone stranicu s toliko memorije ugasi.
 // Modeli se učitavaju jedan po jedan: za jasnu butelju dovoljan je prvi.
 import * as tf from '@tensorflow/tfjs-core';
@@ -8,9 +8,14 @@ import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm';
 import * as coco from '@tensorflow-models/coco-ssd';
 import * as mobilenet from '@tensorflow-models/mobilenet';
 import * as nsfw from 'nsfwjs/core';
+import { matchLabel } from './catalogMatch';
+import type { ReadReply } from './labelRead';
+import { scanRows } from './labelScan';
+import { labelInfo } from './labelText';
 import type { ContentProblem } from './photoContent';
 
-type Ask = { base: string; pixels: ImageData };
+/** `file` = datoteka čitača: tada se s fotografije čita etiketa (`wines` = popis vina, redak „naziv ⇥ vinarija ⇥ berba”), inače se provjerava što je na njoj. */
+type Ask = { base: string; pixels: ImageData; file?: ArrayBuffer; wines?: string };
 type Box = { class: string; score: number; bbox: number[] };
 
 // kategorije prepoznavanja koje znače butelju / čašu vina, i one koje su druge boce
@@ -41,6 +46,16 @@ function onGrey(p: ImageData): ImageData {
   return new ImageData(new Uint8ClampedArray(px.buffer), w, h);
 }
 
+async function read({ base, pixels, file, wines }: Ask): Promise<ReadReply> {
+  setWasmPaths(base + 'wasm/');
+  // (bez WebAssemblyja bi čitanje trajalo minutama)
+  if (!(await tf.setBackend('wasm'))) throw new Error('wasm');
+  await tf.ready();
+  const info = labelInfo(scanRows(file!, pixels));
+  const list = (wines || '').split('\n').map((l) => l.split('\t')).map(([name, producer = '', year]) => ({ name, producer, year }));
+  return { info, ...matchLabel(info, wines ? list : []) };
+}
+
 async function check({ base, pixels }: Ask): Promise<ContentProblem | null> {
   setWasmPaths(base + 'wasm/');
   if (!(await tf.setBackend('wasm').catch(() => false))) await tf.setBackend('cpu');
@@ -66,6 +81,13 @@ async function check({ base, pixels }: Ask): Promise<ContentProblem | null> {
 
 const me = self as unknown as { onmessage: ((e: MessageEvent<Ask>) => void) | null; postMessage: (m: unknown) => void };
 me.onmessage = (e) => {
+  if (e.data.file) {
+    read(e.data).then(
+      (reply) => me.postMessage(reply),
+      (err) => me.postMessage({ error: String(err) })
+    );
+    return;
+  }
   check(e.data).then(
     (problem) => me.postMessage({ problem }),
     (err) => me.postMessage({ problem: null, error: String(err) })

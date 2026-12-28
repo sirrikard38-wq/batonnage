@@ -24,13 +24,15 @@ async function start(b, mode, name) {
   p.on('filechooser', (f) => p.choosers.push(f));
   await p.addInitScript(stub, mode);
   await p.goto(URL0);
-  p.st = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return { path: location.pathname.replace('/batonnage', '') || '/', open: s.reviewOpen, photo: !!s.draft.photo, wine: s.draft.wineId, scan: !!s.scanPhoto, pref: s.tiltPref, asks: window.__asks, popup: !!document.querySelector('[data-scan=card]') }; });
+  p.st = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return { path: location.pathname.replace('/batonnage', '') || '/', open: s.reviewOpen, photo: !!s.draft.photo, wine: s.draft.wineId, scan: !!s.scanPhoto, pref: s.tiltPref, asks: window.__asks, popup: !!document.querySelector('[data-scan=card]'), ask: !!window.__bat.useScan.getState().ask }; });
   p.tab = async (n) => { await p.locator(`[aria-label="${n}"]`).first().tap(); await p.waitForTimeout(900); };
   p.sk = () => p.locator(SKEN).locator('visible=true').last();
   p.till = async (f, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await p.st(); if (f(s)) return Date.now() - t0; await p.waitForTimeout(100); } return -1; };
   p.ok = (what, c, extra = '') => console.log(`${c ? 'ok  ' : 'PAD '} ${name}: ${what} ${extra}`);
   p.scan = async (file) => { const n = p.choosers.length; await p.sk().tap(); await p.waitForTimeout(700); p.ok('izbornik otvoren', p.choosers.length === n + 1, `(${p.choosers.length - n})`); if (file && p.choosers[n]) await p.choosers[n].setFiles(file); };
-  p.done = async () => { const a = await p.till((s) => s.popup, 4000); p.ok('prozor se pojavio', a >= 0); const e = await p.till((s) => !s.popup, 40000); p.ok('prozor se ugasio', e >= 0, `${e} ms`); await p.waitForTimeout(900); };
+  // (kad nije jasno koje je vino, prozor pita: odabere se prvo ponuđeno; samo pitanje provjerava koje-vino.js)
+  p.done = async () => { const a = await p.till((s) => s.popup, 4000); p.ok('prozor se pojavio', a >= 0); let e = await p.till((s) => !s.popup || s.ask, 40000);
+    if ((await p.st()).ask) { await p.waitForTimeout(700); const r = await p.locator('[data-scan=card] [role=button]').first().boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); console.log('     pitanje: odabrano prvo'); e = await p.till((s) => !s.popup, 4000); } p.ok('prozor se ugasio', e >= 0, `${e} ms`); await p.waitForTimeout(900); };
   if (mode !== 'ask') await p.waitForTimeout(6500);
   return p;
 }

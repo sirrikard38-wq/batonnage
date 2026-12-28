@@ -12,7 +12,7 @@ dopuni nakon svake veće cjeline.
 3. Ocjena vina, `1.26`: Krilati vadičep, Konobarski vadičep ili Pet boca (Krilati vadičep).
 4. Gdje piše „bâtonnage”: „Ime u aplikaciji”, 7 ekrana × 10 mjesta (na svakom ekranu prijedlog 1).
 5. Animirana ikona, `1.3` (miješanje, pri otvaranju = 2 + A).
-6. ~~Bolje skeniranje~~ – **prihvaćeno 28. 12.**, uz želju da se preuzimanje smanji, `1.0`.
+6. ~~Bolje skeniranje~~ – **prihvaćeno i napravljeno 28. 12.** (3 MB umjesto 30), `1.0`. Čeka se potvrda da radi na iPhoneu.
 7. Račun i podaci na poslužitelju (tek kad aplikaciju koriste i drugi; dotad sigurnosna kopija).
 8. Obavijest o kvizu u podne, `1.2` (pričekati račun, isti poslužitelj može slati i obavijesti).
 9. Potvrda na iPhoneu: listanje lekcija prstom, skeniranje više puta zaredom, Sigurnosna kopija Spremi / Vrati.
@@ -20,21 +20,18 @@ dopuni nakon svake veće cjeline.
 Ostaje kako je, osim ako kaže drukčije: 10. strelica za cijelu tražilicu, `1.3`; 11. iPhoneovo pitanje za pokret, `1.1`; 12. stari
 prijedlozi se ne brišu, `1.3`.
 
-### 1.0 Bolje skeniranje na mobitelu — ČEKA PRISTANAK VLASNIKA (24. 12.)
-- Vlasnik **ne želi ništa plaćati** (umjetna inteligencija na poslužitelju otpada; ne nuditi ponovno).
-- Izmjereno na 120 nasumičnih fotografija iz baze: sada (Tesseract + `matchCatalog`) točno 3, krivo 1, ništa 116. PP-OCRv6 small
-  + uparivanje koje oprašta pogreške u slovima i spojene riječi: točno vino prvo 65, među prva tri 85, među prvih osam 97.
-  Samo novo uparivanje uz Tesseract: 22 / 38 / 40.
-- Police (3 fotografije): svih 5 boca izbliza pročitano po vinariji i sorti; police s 20-ak i više boca samo djelomično. Mnogih vina s
-  police nema u našoj bazi (Tilia, MontGras, Baby Doll), a sorta sama pogodi krivo vino – tražiti pogodak vinarije.
-- Cijena: ~30 MB jednokratnog preuzimanja (modeli 8 + 18,5, pogon onnxruntime-web 3,8). U Chromiumu ovdje, jedna nit: učitavanje
-  0,8 s, nalaženje teksta 1,7 s, 30 redaka 3,3 s. **Na iPhoneu nije isprobano** (brzina i memorija).
-- Vlasnik (27. 12.): „svaki uredaj mora skinut po 30MB i to znaci sa za onak 1000 korisnika dam potrosio 30GB”. Odgovoreno: svaki uređaj
-  jednom, tek pri prvom skeniranju; besplatno. Izmjereno: današnje skeniranje već preuzme ~15 MB (prepoznavanje boce i provjera slike
-  ~10,6, Tesseract ~4,4); novi čitač zamijenio bi Tesseract, dakle ~41 MB po uređaju. GitHub Pages: meka granica 100 GB mjesečno, to je
-  ~2.400 novih korisnika skeniranja mjesečno (i nije dopušten za aplikacije koje zarađuju); iznad toga Cloudflare R2 (promet besplatan).
-- Ako kaže da: datoteke spremiti zasebno na uređaj (`caches` + `navigator.storage.persist()`), da ih nova verzija aplikacije ne preuzima
-  ponovno. Sada ih čuva samo preglednikova predmemorija.
+### 1.0 Bolje skeniranje na mobitelu — U APLIKACIJI (28. 12.), čeka potvrdu na iPhoneu
+- **Dogovor s vlasnikom (24. i 28. 12.):** prvo čitanje JEDNE etikete, s tri najbolja prijedloga kad aplikacija nije sigurna. **Više vina s
+  jedne fotografije tek kad vlasnik potvrdi da ovo na njegovu iPhoneu radi dobro** (police: 5 boca izbliza pročitano je po vinariji i
+  sorti; s 20-ak i više boca samo djelomično). Vlasnik **ne želi ništa plaćati** (umjetna inteligencija na poslužitelju otpada; ne nuditi).
+- **Preuzimanje:** vlasnik je pristao na 30 MB i pitao „jesi siguran da se i tih 30mb neda malo bolje optimizirati” → čitač je 3,06 MB, uz
+  istu točnost (na 240 fotografija). Cijelo skeniranje po uređaju ~14 MB (provjera slike ~10,6, čitač 3), jednom. GitHub Pages: meka granica
+  100 GB mjesečno, dakle ~7.000 novih korisnika skeniranja mjesečno; nije dopušten za aplikacije koje zarađuju (tada Cloudflare R2).
+- **Točnost** (tri skupa po 120 nasumičnih fotografija iz baze): odmah prepozna 32–39, uz to kod 60-ak ponudi do tri prijedloga i među
+  njima je pravo vino u oko 40; ništa ne nađe kod 16–28. Prije (Tesseract): 3 od 120. Od 30 hrvatskih etiketa sigurno prepozna 11–12, a kod
+  većine ostalih točno upiše naziv, vinariju, sortu i berbu (u bazi je samo 31 hrvatsko vino, pa je upis važniji od pogotka).
+- **Brzina ovdje:** tekst pročitan 4–4,5 s nakon odabira fotografije (Chromium i WebKit). **Na iPhoneu nije izmjereno.**
+- Kako radi: „Čitanje etikete” u odjeljku 3.
 
 ### 1.1 Pokret pozadina: senzor ili bez senzora — DOGOVOR IDUĆI TJEDAN
 - **Problem:** pri svakom svježem otvaranju aplikacije iPhone pokaže svoje pitanje za „pokret i orijentaciju”.
@@ -242,6 +239,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 27. 12. | **Križić na dodir odmah nestane i jednom se brzo povuče** (vlasnik: „di nestane pa nastane, daj napravi da samo jednom to napravi”): 0,34 s umjesto 0,76, na svih devet mjesta (`DRAW_MS`, `STROKES` u `PenCross.tsx`). „Vrati” zato prima dodir tek 0,3 s nakon križića: brzi drugi dodir i dalje ne vraća obrisano |
 | 27. 12. | **„Vrati” podebljano**: Manrope 800 (dodan u učitavanje fontova) i obris slova `.02em`; sama debljina 800 uz brojeve se jedva razlikuje od dotadašnjih 700, a deblji obris zatvorio bi točkicu na „i” |
 | 27. 12. | **Pjenušavo: dvostruko više mjehurića izleti iz elementa i pukne** (vlasnik: „poduplaj broj mjehurica koji izadu iz elementa i puknu”): `ESCAPE_P` 0,1 → 0,2 u `pjena.tsx`. Izmjereno na 9 ispuna u postavkama: prije 76 od 699 mjehurića, sada 148 od 701; ukupan broj je isti |
+| 28. 12. | **Novi čitač etiketa umjesto Tesseracta** (vlasnik: „ajde skeniranje od 30mb moze”, „jesi siguran da se i tih 30mb neda malo bolje optimizirati”): 3,06 MB umjesto 30 uz istu točnost, spremi se jednom na uređaj. Kad aplikacija nije sigurna, u prozoru skeniranja pita „Koje je ovo vino?” s najviše tri prijedloga i „Nijedno od ovih”. Moji dodaci uz to: čitač bolje popuni naziv, vinariju, sortu i berbu, a berba i alkohol s boce imaju prednost pred onima iz baze (upisano rukom ostaje). Pojedinosti u `1.0` i „Čitanje etikete” u odjeljku 3; provjere `skeniraj-sve.js`, `koje-vino.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -401,6 +399,15 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
     za jedan (`FIRST` u `skola.tsx`).
   - Testna gradnja: `window.__savjeti = { idle: [min, max], settle, read, only: '<id>' | 'nema' }`. Starije skripte koje smeta
     savjet na zaslonu neka postave `only: 'nema'`.
+- **Čitanje etikete:** `public/models/citac-1.bin` (3 MB) su dvije mreže PP-OCRv6 small (nađi tekst, pročitaj redak) samo s latiničnim
+  slovima i težinama sa 6 bitova; licenca Apache-2.0 u `citac-LICENSE.txt` do nje. **Nova inačica datoteke dobije novi broj u imenu**
+  (`readerFile()` u `labelRead.ts` stare briše); kako nastaje: `scripts/citac/pretvori.py`, pa `spakiraj.mjs`.
+  - `store/photos.ts` `scanLabel` → `logic/labelRead.ts` `readLabel` (zasebna nit, `photoWorker.ts`; nakon svakog čitanja se ugasi da
+    iPhoneu vrati memoriju; najviše 25 s, a samo čitanje 9 s) → `labelScan.ts` (redci od najvećeg, slika na 960) → `labelRows.ts` (gdje je tekst)
+    → `labelNet.ts` (raspakira i vrti mreže na TensorFlow.js wasm, istom koji već provjerava je li na slici vino).
+  - `labelText.ts` iz redaka složi naziv, vinariju, sortu, kraj, vrstu, berbu i alkohol; `catalogMatch.ts` traži vino u bazi: `sure`
+    (otvori se odmah) samo kad se slažu i vinarija i naziv, inače `maybe` (najviše tri) → pitanje u `ScanPopup.tsx` (`useScan().ask`).
+  - Datoteka je u spremištu `batonnage-citac` (`caches`), pa je nova verzija aplikacije ne preuzima ponovno.
 - **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
   (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
 - **Nova verzija na mobitelu (`src/app/_layout.tsx`):** `version.json` (oznaka gradnje) uspoređuje se s
@@ -512,6 +519,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Križić „obriši” (nakon izmjene `PenCross.tsx`, `FieldShell`, `Chip`/`Btn` s `cross`, `deletePhoto`):** `node scripts/provjere/krizic.js <port> <1|2|3> [širina] [slova %] [puna]` – svih devet mjesta pravim dodirom (skok sličicu po sličicu, je li obrisano baš to) i prekidi (3: izlazak ili nova analiza dok se križić povlači); `slike … mapa=<mapa>` samo slika. Svaki dio ~30–50 s, po dva odjednom.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
 - **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
+- **Pitanje „Koje je ovo vino?” (nakon izmjene `ScanPopup.tsx`, `store/scan.ts`, `catalogMatch.ts`, `labelRead.ts`):** `node scripts/provjere/koje-vino.js <port> <mapa> 1 [š v]` (stane li na zaslon, sve veličine slova, oba jezika), `… 2` (pojavljuje li se i gasi glatko), `… 3 <foto> [analiza analizaNe trazi traziNe uAnalizi odlazak]` (cijeli tijek; fotografija mora biti s etiketom za koju aplikacija nije sigurna)
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).
 - **Savjeti i vodič (nakon izmjene `Savjeti.tsx`, `Vodic.tsx`, `Svjetlo.tsx`, `gdje.ts`, `data/savjeti.ts`, i kad se premjesti ili makne nešto što nosi `mark(…)`):** `node scripts/provjere/savjeti.js <port> <mapa> <1|2|3> [š] [v] [slova] [jezik] [zasloni]` (1 = prvi dolazak na svaki zaslon, 2 = stvarnih 20–40 s i prekidač, 3 = svaki savjet posebno) i `node scripts/provjere/vodic.js <port> <mapa> <1–5> [š] [v] [slova] [jezik]` (1 = cijeli prstom, 2 = samo „Dalje”, 3 = dio po dio uz postojeće analize, 4 = „Završi”, Escape i zabranjeni potezi, 5 = smanjeni pokret); svaki tijek ~60 s. Prolazak u WebKitu: `webkit.py` s koracima kao u `vodic.js`. Obje mjere i dira li svijetli obrub gumb ili slovo koje obgrli (`obrub.js`).

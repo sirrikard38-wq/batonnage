@@ -9,7 +9,6 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
-import { matchCatalog } from '../../logic/catalogMatch';
 import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
 import { erase, PenCross } from '../../components/PenCross';
 import { Rub } from '../../components/rub';
@@ -93,8 +92,8 @@ function SearchTab() {
   const scanPhoto = useApp((x) => x.scanPhoto);
   const scanFor = useApp((x) => x.scanFor);
   const setScanPhoto = useApp((x) => x.setScanPhoto);
-  // skeniranje etikete u tražilici: prepoznato vino odmah se otvori (etiketa ide u njegovu novu analizu),
-  // a nepoznato se traži po nazivu pročitanom s etikete
+  // skeniranje etikete u tražilici: prepoznato (ili među ponuđenima odabrano) vino odmah se otvori (etiketa ide u njegovu
+  // novu analizu), a nepoznato se traži po nazivu pročitanom s etikete
   const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   // maknuta etiketa: iz aplikacije ode odmah (ne može završiti u novoj analizi), a njezin se redak – i poruka iznad njega –
   // još glatko ugasi i skupi
@@ -121,7 +120,8 @@ function SearchTab() {
   const scan = async () => {
     const here = () => onTopRef.current;
     setScanMsg(null);
-    const res = await scanLabel('library', here);
+    const st = useApp.getState();
+    const res = await scanLabel('library', here, () => allWines(st.myWines, st.catalog));
     if (!res || 'error' in res) {
       setScanMsg(res && here() ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
       return;
@@ -130,8 +130,7 @@ function SearchTab() {
       void deletePhoto(res.id);
       return;
     }
-    const info = res.info;
-    const hit = info.text ? matchCatalog(info.text, allWines(useApp.getState().myWines, useApp.getState().catalog)) : undefined;
+    const { info, wine: hit } = res;
     if (hit) {
       setScanPhoto(res.id, hit.id);
       setScanMsg(null);

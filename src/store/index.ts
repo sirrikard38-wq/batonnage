@@ -8,6 +8,7 @@ import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
 import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
+import { useScan } from './scan';
 import { cleanSaved } from './clean';
 import { yesterday } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
@@ -811,7 +812,7 @@ export type { Level };
 
 // samo za testiranje opterećenja (zasebna testna verzija s EXPO_PUBLIC_STRESS=1); u pravoj aplikaciji ne postoji
 if (process.env.EXPO_PUBLIC_STRESS === '1' && typeof window !== 'undefined') {
-  (window as unknown as Record<string, unknown>).__bat = { useApp, DEMO_REVIEWS, DEMO_WINES };
+  (window as unknown as Record<string, unknown>).__bat = { useApp, useScan, DEMO_REVIEWS, DEMO_WINES };
 }
 
 // valuta prikaza prati spremljeni odabir (i nakon učitavanja iz uređaja)
