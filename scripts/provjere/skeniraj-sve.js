@@ -1,7 +1,7 @@
 // Skeniranje sa svih strana (oponašan iPhone): mobitelovo pitanje za pokret na prvi dodir kartice ili praznog mjesta (nikad na Skeniraj), odustajanje bez javljanja, dvostruki dodir,
 // odlazak na drugu karticu, natrag usred obrade, loša datoteka, spremište koje visi, više skeniranja zaredom.
 // Testna gradnja (EXPO_PUBLIC_STRESS=1). Pokretanje: NODE_PATH=$(npm root -g) node skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('playwright'); const fs = require('fs');
 const [, , port = 8781, VINO, NIJE, ...only] = process.argv;
 const URL0 = `http://localhost:${port}/batonnage/`;
 const SKEN = '[role=button][aria-label="Skeniraj"],[role=button][aria-label="Slikaj etiketu"]';
@@ -15,8 +15,22 @@ const stub = (mode) => {
   };
   if (mode === 'none') window.__answer = 'granted';
   window.DeviceOrientationEvent.requestPermission = req; window.DeviceMotionEvent.requestPermission = req;
+  // preglednik javi da je slika učitana, a crtanje ne nacrta ništa (viđeno u WebKitu): prva tri puta, ili nikad
+  if (mode === 'kasno' || mode === 'nikad') { window.__answer = 'granted'; let n = 0; const o = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (im) { if (im instanceof HTMLImageElement && im.naturalWidth > 200 && (mode === 'nikad' || n++ < 3)) return; return o.apply(this, arguments); }; }
   if (mode === 'idb') { window.__answer = 'granted'; const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n) { return n === 'batonnage-photos' ? {} : o.apply(this, arguments); }; }
 };
+// iste fotografije u inačicama koje su se znale krivo odbiti ili ispasti prazne: na bijelom i na prozirnom (snimka s interneta), polegnuta sa zapisom
+// „okreni za 90°” (tako sprema iPhone); i one koje se moraju odbiti: prazna bijela, crna i mutna
+const inacice = (p, file) => p.evaluate(async (b64) => {
+  const foto = new Image(); foto.src = 'data:image/jpeg;base64,' + b64; await foto.decode(); const [w, h] = [900, Math.round((900 * foto.naturalHeight) / foto.naturalWidth)];
+  const im = document.createElement('canvas'); im.width = w; im.height = h; im.getContext('2d').drawImage(foto, 0, 0, w, h);
+  const slika = async (W, H, crtaj, vrsta = 'image/jpeg') => { const c = document.createElement('canvas'); c.width = W; c.height = H; crtaj(c.getContext('2d')); return [...new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, vrsta, 0.92))).arrayBuffer())]; };
+  const puna = (boja, dalje) => (g) => { g.fillStyle = boja; g.fillRect(0, 0, 9999, 9999); dalje?.(g); }; const usred = (g) => g.drawImage(im, w * 2, h * 0.25);
+  const leg = await slika(h, w, (g) => { g.translate(0, w); g.rotate(-Math.PI / 2); g.drawImage(im, 0, 0); });
+  const zapis = [0xff, 0xe1, 0, 34, 69, 120, 105, 102, 0, 0, 77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+  return { 'na bijelom': await slika(w * 5, h * 1.5, puna('#fff', usred)), 'na prozirnom': await slika(w * 5, h * 1.5, usred, 'image/png'), 'polegnuta (iPhone)': [...leg.slice(0, 2), ...zapis, ...leg.slice(2)],
+    bijela: await slika(900, 1200, puna('#fff')), crna: await slika(900, 1200, puna('#050505')), mutna: await slika(w, h, (g) => { g.filter = `blur(${w / 25}px)`; g.drawImage(im, 0, 0); }) };
+}, fs.readFileSync(file).toString('base64'));
 async function start(b, mode, name) {
   const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
   const p = await ctx.newPage(); p.errs = []; p.choosers = [];
@@ -93,6 +107,14 @@ const T = {
     await p.tab('ANALIZA'); await p.tab('TRAŽI'); p.ok('stara greška ne čeka', (await p.getByText('Slika se nije mogla učitati').locator('visible=true').count()) === 0);
     await p.scan(NIJE); await p.done(); const s = await p.st(); p.ok('nije vino: ništa se ne otvara', !s.scan && s.path === '/trazi', JSON.stringify(s)); return p;
   },
+  async ulaz(b) {
+    const p = await start(b, 'none', 'ulaz'); const V = await inacice(p, VINO); const poruka = { bijela: 'presvijetla', crna: 'pretamna', mutna: 'mutna' };
+    for (const [ime, bajtovi] of Object.entries(V)) { await p.scan({ name: 'x', mimeType: 'image/' + (ime === 'na prozirnom' ? 'png' : 'jpeg'), buffer: Buffer.from(bajtovi) }); await p.done(); const s = await p.st(); const q = await p.evaluate(() => JSON.stringify([window.__btQ.src, Math.round(window.__btQ.bright), Math.round(window.__btQ.lap)]));
+      if (poruka[ime]) p.ok(ime + ': odbijena s razlogom', !s.open && await p.getByText('Slika je ' + poruka[ime]).locator('visible=true').first().isVisible().catch(() => false), q); else p.ok(ime + ': prošla, analiza sa slikom', s.open && s.photo, q);
+      await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(900); } return p;
+  },
+  async kasno(b) { const p = await start(b, 'kasno', 'kasno'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('slika nacrtana tek iz četvrte: analiza sa slikom', s.open && s.photo, await p.evaluate(() => JSON.stringify(window.__btQ))); return p; },
+  async nikad(b) { const p = await start(b, 'nikad', 'nikad'); await p.scan(VINO); await p.done(); p.ok('slika se ne da nacrtati: poruka o grešci', !(await p.st()).open && await p.getByText('Slika se nije mogla učitati').locator('visible=true').first().isVisible().catch(() => false)); return p; },
   async spremiste(b) { const p = await start(b, 'idb', 'spremiste'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('analiza i kad spremište visi', s.open && s.photo, JSON.stringify(s)); return p; },
   async uAnalizi(b) {
     const p = await start(b, 'none', 'uAnalizi'); await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1500);

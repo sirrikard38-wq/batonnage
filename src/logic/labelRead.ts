@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import type { LabelInfo } from './labelText';
 import { startPhotoWorker } from './photoWorkerStart';
+import { drawPicture } from './picture';
 import type { Wine } from './types';
 
 function baseUrl(): string {
@@ -51,19 +52,9 @@ async function fetchReader(): Promise<ArrayBuffer> {
 
 /** Spremljena fotografija (data URL) kao točke. */
 async function pixelsOf(uri: string): Promise<ImageData> {
-  const img = new Image();
-  await new Promise((ok, bad) => {
-    img.onload = ok;
-    img.onerror = bad;
-    img.src = uri;
-  });
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
   try {
-    const g = c.getContext('2d', { willReadFrequently: true });
-    if (!g) throw new Error('canvas');
-    g.drawImage(img, 0, 0);
+    const g = await drawPicture(c, uri);
     return g.getImageData(0, 0, c.width, c.height);
   } finally {
     c.width = c.height = 0;

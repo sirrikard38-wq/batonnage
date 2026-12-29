@@ -12,7 +12,8 @@ dopuni nakon svake veće cjeline.
 3. Ocjena vina, `1.26`: Krilati vadičep, Konobarski vadičep ili Pet boca (Krilati vadičep).
 4. Gdje piše „bâtonnage”: „Ime u aplikaciji”, 7 ekrana × 10 mjesta (na svakom ekranu prijedlog 1).
 5. Animirana ikona, `1.3` (miješanje, pri otvaranju = 2 + A).
-6. ~~Bolje skeniranje~~ – **prihvaćeno i napravljeno 28. 12.** (3 MB umjesto 30), `1.0`. Čeka se potvrda da radi na iPhoneu.
+6. ~~Bolje skeniranje~~ – **prihvaćeno i napravljeno 28. 12.** (3 MB umjesto 30), `1.0`. Prvi pokušaj na iPhoneu (29. 12.) odbila je stara
+   provjera boce; popravljeno isti dan, čeka se nova potvrda.
 7. Račun i podaci na poslužitelju (tek kad aplikaciju koriste i drugi; dotad sigurnosna kopija).
 8. Obavijest o kvizu u podne, `1.2` (pričekati račun, isti poslužitelj može slati i obavijesti).
 9. Potvrda na iPhoneu: listanje lekcija prstom, skeniranje više puta zaredom, Sigurnosna kopija Spremi / Vrati.
@@ -20,7 +21,15 @@ dopuni nakon svake veće cjeline.
 Ostaje kako je, osim ako kaže drukčije: 10. strelica za cijelu tražilicu, `1.3`; 11. iPhoneovo pitanje za pokret, `1.1`; 12. stari
 prijedlozi se ne brišu, `1.3`.
 
-### 1.0 Bolje skeniranje na mobitelu — U APLIKACIJI (28. 12.), čeka potvrdu na iPhoneu
+### 1.0 Bolje skeniranje na mobitelu — U APLIKACIJI (28. 12., provjera boce 29. 12.), čeka potvrdu na iPhoneu
+- **Prvi pokušaj vlasnika (29. 12.) nije prošao:** „samo sam fotkao bocu i 3 puta mi je napisao da na fotografiji nema boce”. Mjeren je bio samo
+  novi čitač, a ispred njega je ostala stara provjera sadržaja, nikad isprobana na običnim fotografijama iz ruke: odbijala je **30 od 132** prave
+  boce (pola njih a da bocu nije ni potražila, čim ju je model nazvao npr. „water bottle”). Novo pravilo odbija tek kad se ništa ne nađe ni
+  modelom, ni kao predmet, ni u pročitanom tekstu: **0 od 270** boca iz ruke (138 od njih pravilo nije vidjelo dok se podešavalo) i 0 od 69 uz čaše;
+  od 200 drugih slika odbije 183. Provjera zbog neprimjerenog sadržaja je ista kao prije (vlasnik ju je tražio 12. 12.).
+  - Usput nađeno i popravljeno: (1) WebKit zna javiti da je slika učitana, a crtanje ne nacrta ništa (tada bi pisalo „pretamna”) → `logic/picture.ts`
+    pogleda je li se nacrtalo i crta ponovno; (2) boca na bijeloj pozadini, kakva se skine s interneta, odbijala se kao „presvijetla”.
+  - Ako mu i dalje odbije bocu: zatražiti baš tu fotografiju i pustiti je kroz `boce.js` (odjeljak 5).
 - **Dogovor s vlasnikom (24. i 28. 12.):** prvo čitanje JEDNE etikete, s tri najbolja prijedloga kad aplikacija nije sigurna. **Više vina s
   jedne fotografije tek kad vlasnik potvrdi da ovo na njegovu iPhoneu radi dobro** (police: 5 boca izbliza pročitano je po vinariji i
   sorti; s 20-ak i više boca samo djelomično). Vlasnik **ne želi ništa plaćati** (umjetna inteligencija na poslužitelju otpada; ne nuditi).
@@ -240,6 +249,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 27. 12. | **„Vrati” podebljano**: Manrope 800 (dodan u učitavanje fontova) i obris slova `.02em`; sama debljina 800 uz brojeve se jedva razlikuje od dotadašnjih 700, a deblji obris zatvorio bi točkicu na „i” |
 | 27. 12. | **Pjenušavo: dvostruko više mjehurića izleti iz elementa i pukne** (vlasnik: „poduplaj broj mjehurica koji izadu iz elementa i puknu”): `ESCAPE_P` 0,1 → 0,2 u `pjena.tsx`. Izmjereno na 9 ispuna u postavkama: prije 76 od 699 mjehurića, sada 148 od 701; ukupan broj je isti |
 | 28. 12. | **Novi čitač etiketa umjesto Tesseracta** (vlasnik: „ajde skeniranje od 30mb moze”, „jesi siguran da se i tih 30mb neda malo bolje optimizirati”): 3,06 MB umjesto 30 uz istu točnost, spremi se jednom na uređaj. Kad aplikacija nije sigurna, u prozoru skeniranja pita „Koje je ovo vino?” s najviše tri prijedloga i „Nijedno od ovih”. Moji dodaci uz to: čitač bolje popuni naziv, vinariju, sortu i berbu, a berba i alkohol s boce imaju prednost pred onima iz baze (upisano rukom ostaje). Pojedinosti u `1.0` i „Čitanje etikete” u odjeljku 3; provjere `skeniraj-sve.js`, `koje-vino.js` |
+| 29. 12. | **Skeniranje više ne odbija prave boce** (vlasnik: „3 puta mi je napisao da na fotografiji nema boce”): provjera sadržaja je odbijala 30 od 132 fotografije iz ruke, sada 0 od 270; slika koja se u WebKitu ne nacrta odmah crta se ponovno; boca na bijeloj pozadini više nije „presvijetla”. Pojedinosti u `1.0`, provjera `boce.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -405,6 +415,9 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   - `store/photos.ts` `scanLabel` → `logic/labelRead.ts` `readLabel` (zasebna nit, `photoWorker.ts`; nakon svakog čitanja se ugasi da
     iPhoneu vrati memoriju; najviše 25 s, a samo čitanje 9 s) → `labelScan.ts` (redci od najvećeg, slika na 960) → `labelRows.ts` (gdje je tekst)
     → `labelNet.ts` (raspakira i vrti mreže na TensorFlow.js wasm, istom koji već provjerava je li na slici vino).
+  - Prije čitanja: `photoQuality` (tamna / presvijetla / mutna) i `check()` u `photoWorker.ts` (MobileNet „vino” → NSFW → bilo što nalik boci → boca kao
+    predmet na cijeloj slici i u sredini → nacrtana butelja: ako ni nju ne prepozna, uređaj krivo računa pa se ništa ne odbija). „Nema boce” se
+    javi tek ako ni pročitani tekst nema nijedan znak vina (`isWineLabel`) ni vino iz baze.
   - `labelText.ts` iz redaka složi naziv, vinariju, sortu, kraj, vrstu, berbu i alkohol; `catalogMatch.ts` traži vino u bazi: `sure`
     (otvori se odmah) samo kad se slažu i vinarija i naziv, inače `maybe` (najviše tri) → pitanje u `ScanPopup.tsx` (`useScan().ask`).
   - Datoteka je u spremištu `batonnage-citac` (`caches`), pa je nova verzija aplikacije ne preuzima ponovno.
@@ -518,7 +531,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Započete analize (nakon izmjene `StartedDrafts.tsx`, `Countdown.tsx`, `Puddle.tsx`, `GlassCard`):** `node scripts/provjere/gasenje.js <port> [š v]`, `obrisano.js <port>` i `nacrti.js <port>` – potezi križića, trajanje, odbrojavanje (cijeli brojevi redom do 1, svaki jednako dugo, u svakoj sličici jedan potpuno vidljiv, napuhavanje bez skoka), dvostruki dodir, „Vrati” usred gašenja, jedina u sredini, glatke čaše kad nestane zadnja.
 - **Križić „obriši” (nakon izmjene `PenCross.tsx`, `FieldShell`, `Chip`/`Btn` s `cross`, `deletePhoto`):** `node scripts/provjere/krizic.js <port> <1|2|3> [širina] [slova %] [puna]` – svih devet mjesta pravim dodirom (skok sličicu po sličicu, je li obrisano baš to) i prekidi (3: izlazak ili nova analiza dok se križić povlači); `slike … mapa=<mapa>` samo slika. Svaki dio ~30–50 s, po dva odjednom.
 - **Traka lekcija (obavezno nakon svake izmjene `LessonTabs`, `Pager` ili kanala položaja `PosChannel`):** `node scripts/provjere/traka.js <port> <1|2> [webkit]` (1 = Akademija, 2 = kategorije u analizi; ~45 s svaka, mogu usporedno) prati put kapljice, reda naziva i stranica sličicu po sličicu i pada ako se vrate unatrag, skoče, zamijene usred zaslona ili ne stignu na cilj. **Uvijek i s `webkit`** – to je pogon iPhonea: 22. 12. 2026. je tamo premještena stranica na tren skočila na krivu lekciju, a u Chromiumu je sve bilo u redu. Broj sličica u sekundi takvu grešku ne pokazuje. `slajdanje.js <port> <1–4>` ide po zaslonima, usporedno.
-- **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s). Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
+- **Skeniranje i dozvola za pokret (nakon izmjene `store/photos.ts`, `store/scan.ts`, `logic/tilt.ts`, `_layout.tsx`):** `node scripts/provjere/skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]` – oponašan iPhone: odustajanje, brzi dodiri, odlazak na drugu karticu, natrag usred obrade, loša datoteka, više puta zaredom (imena 2–3 odjednom, ~60 s); `ulaz` = na bijelom, na prozirnom, polegnuta s iPhonea, prazna bijela, crna, mutna; `kasno`, `nikad` = preglednik sliku ne nacrta odmah / uopće. Gumb za skeniranje se **nikad ne zaključava** dok je izbornik otvoren: iPhone odustajanje ne javi uvijek.
+- **Odbija li prave boce (obavezno nakon izmjene `check()` u `photoWorker.ts` ili `isWineLabel`):** `node scripts/provjere/boce.js <port> <mapa> <mapa gradnje> [svaka n-ta = 5] [pomak]` – izgrađena nit na stvarnim fotografijama (`boce.json`: 270 vina iz ruke, 69 uz čaše, 200 drugih; prvi put se preuzmu u `<mapa>`); pada ako odbije ijednu bocu. Svaka peta ~1 min (dvije usporedno ~2 min); vlastitu fotografiju dodati u `<mapa>` pod imenom nekog koda iz popisa.
 - **Pitanje „Koje je ovo vino?” (nakon izmjene `ScanPopup.tsx`, `store/scan.ts`, `catalogMatch.ts`, `labelRead.ts`):** `node scripts/provjere/koje-vino.js <port> <mapa> 1 [š v]` (stane li na zaslon, sve veličine slova, oba jezika), `… 2` (pojavljuje li se i gasi glatko), `… 3 <foto> [analiza analizaNe trazi traziNe uAnalizi odlazak]` (cijeli tijek; fotografija mora biti s etiketom za koju aplikacija nije sigurna)
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).

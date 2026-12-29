@@ -104,9 +104,9 @@ export function parseLabel(text: string, now = new Date().getFullYear()): LabelI
   return out;
 }
 
-/** Govori li pročitani tekst da je ovo etiketa vina: sorta ili postotak alkohola, inače bar dva slabija znaka. */
+/** Govori li išta u pročitanom tekstu da je ovo etiketa vina? (na drugim fotografijama takav znak ima svaka pedeseta) */
 export function isWineLabel(i: LabelInfo): boolean {
-  return !!(i.sort || i.alcohol) || [i.year, i.region, i.type, i.producer].filter(Boolean).length >= 2;
+  return !!(i.sort || i.alcohol || i.region || i.type || i.producer || i.year);
 }
 
 /** U koliko se slova riječi razlikuju (umetnuto, ispušteno ili krivo pročitano)? Više od `most` = 9. */

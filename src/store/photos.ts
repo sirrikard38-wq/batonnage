@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { readerFile, readLabel } from '../logic/labelRead';
 import { isWineLabel, LabelInfo } from '../logic/labelText';
 import { checkPhotoContent, ContentProblem } from '../logic/photoContent';
+import { drawPicture } from '../logic/picture';
 import { uid, Wine } from '../logic/types';
 import { askWine, closeScan, openScan, scanShown, setPicking, setScanBusy, useScan } from './scan';
 
@@ -108,95 +109,66 @@ type PickError = { error: 'permission' | 'failed' | PhotoProblem | ContentProble
 export type ScanResult = { id: string; saved: boolean; info: LabelInfo; wine?: Wine } | PickError | null;
 
 /**
- * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike):
- * pretamna, presvijetla ili mutna slika se ne prihvaća. Na webu; drugdje se ne provjerava.
- * Mjeri se prosječna svjetlina i oštrina (varijanca Laplaceova operatora) na umanjenoj slici, širine 400 px.
+ * Brza provjera kvalitete slike na samom uređaju (besplatno, bez slanja slike): pretamna, presvijetla ili mutna slika se ne
+ * prihvaća. Mjeri se prosječna svjetlina i oštrina (varijanca Laplaceova operatora) na slici umanjenoj na širinu 400 px.
  */
-export async function checkPhotoQuality(dataUrl: string): Promise<PhotoProblem | null> {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, bad) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = bad;
-      i.src = dataUrl;
-    });
-    // mala slika se ne povećava (povećana bi izgledala mutno)
-    const W = Math.max(1, Math.min(400, img.width));
-    const H = Math.max(1, Math.round((img.height / img.width) * W));
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const g = c.getContext('2d');
-    if (!g) return null;
-    g.drawImage(img, 0, 0, W, H);
-    const d = g.getImageData(0, 0, W, H).data;
-    const y = new Float32Array(W * H);
-    let sum = 0;
-    for (let i = 0; i < W * H; i++) {
-      y[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
-      sum += y[i];
-    }
-    const bright = sum / (W * H);
-    if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as Record<string, unknown>).__btQ = { bright };
-    if (bright < 28) return 'dark';
-    if (bright > 225) return 'bright';
-    let m = 0;
-    let m2 = 0;
-    let n = 0;
-    for (let r = 1; r < H - 1; r++) {
-      for (let x = 1; x < W - 1; x++) {
-        const i = r * W + x;
-        const l = 4 * y[i] - y[i - 1] - y[i + 1] - y[i - W] - y[i + W];
-        m += l;
-        m2 += l * l;
-        n++;
-      }
-    }
-    const mean = m / n;
-    if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as Record<string, unknown>).__btQ = { bright, lap: m2 / n - mean * mean, src: img.width + 'x' + img.height };
-    // oštrina se mjeri samo kad slika ima dovoljno detalja (uska sitna slika nema ih dovoljno za pouzdanu ocjenu)
-    if (W >= 200 && m2 / n - mean * mean < 25) return 'blurry';
-    return null;
-  } catch {
-    return null;
+function photoQuality({ width: W, height: H, data: d }: ImageData): PhotoProblem | null {
+  const y = new Float32Array(W * H);
+  let sum = 0;
+  for (let i = 0; i < W * H; i++) {
+    y[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    sum += y[i];
   }
+  const bright = sum / (W * H);
+  let m = 0;
+  let m2 = 0;
+  let n = 0;
+  for (let r = 1; r < H - 1; r++) {
+    for (let x = 1; x < W - 1; x++) {
+      const i = r * W + x;
+      const l = 4 * y[i] - y[i - 1] - y[i + 1] - y[i - W] - y[i + W];
+      m += l;
+      m2 += l * l;
+      n++;
+    }
+  }
+  const sharp = n ? m2 / n - (m / n) ** 2 : 0;
+  if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as Record<string, unknown>).__btQ = { bright, lap: sharp, src: W + 'x' + H };
+  if (bright < 28) return 'dark';
+  // (boca slikana na bijeloj pozadini je svijetla, ali oštra)
+  if (bright > 225 && sharp < 60) return 'bright';
+  // oštrina se mjeri samo kad slika ima dovoljno detalja (uska sitna slika nema ih dovoljno za pouzdanu ocjenu)
+  return W >= 200 && sharp < 20 ? 'blurry' : null;
 }
 
-/** `read` = oštrija kopija za čitanje etikete, `pixels` = točke spremljene slike za provjeru sadržaja. */
-type Shrunk = { data: string; read?: string | ImageData; pixels?: ImageData };
+/** `read` = oštrija kopija za čitanje etikete, `pixels` = točke spremljene slike za provjeru sadržaja, `look` = mala za provjeru kvalitete. */
+type Shrunk = { data: string; read?: string | ImageData; pixels?: ImageData; look?: ImageData };
 
 /**
  * Smanji fotografiju u pregledniku: jednim crtanjem odmah na malo platno. Fotografija iz mobitela ima 12–48 milijuna
  * točaka, pa bi svaka kopija u punoj veličini uzela 50–190 MB – zato se puna veličina nikad ne kopira.
  */
 async function shrinkWeb(uri: string): Promise<Shrunk> {
-  const img = new Image();
-  const big = document.createElement('canvas');
-  const small = document.createElement('canvas');
+  const [big, small, tiny] = ['', '', ''].map(() => document.createElement('canvas'));
+  const all = (g: CanvasRenderingContext2D) => g.getImageData(0, 0, g.canvas.width, g.canvas.height);
+  const draw = (c: HTMLCanvasElement, from: HTMLCanvasElement, k: number, smooth: ImageSmoothingQuality) => {
+    c.width = Math.max(1, Math.round(from.width * k));
+    c.height = Math.max(1, Math.round(from.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) throw new Error('canvas');
+    g.imageSmoothingQuality = smooth;
+    g.drawImage(from, 0, 0, c.width, c.height);
+    return g;
+  };
   try {
-    await new Promise((ok, bad) => {
-      img.onload = ok;
-      img.onerror = bad;
-      img.src = uri;
-    });
-    const draw = (c: HTMLCanvasElement, from: HTMLImageElement | HTMLCanvasElement, fw: number, fh: number, side: number) => {
-      const k = Math.min(1, side / Math.max(fw, fh));
-      c.width = Math.max(1, Math.round(fw * k));
-      c.height = Math.max(1, Math.round(fh * k));
-      const g = c.getContext('2d', { willReadFrequently: true });
-      if (!g) throw new Error('canvas');
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(from, 0, 0, c.width, c.height);
-      return g;
-    };
-    const b = draw(big, img, img.naturalWidth, img.naturalHeight, OCR_SIDE);
-    const s = draw(small, big, big.width, big.height, MAX_SIDE);
-    return { data: small.toDataURL('image/jpeg', 0.62), read: b.getImageData(0, 0, big.width, big.height), pixels: s.getImageData(0, 0, small.width, small.height) };
+    const b = await drawPicture(big, uri, OCR_SIDE);
+    const s = draw(small, big, Math.min(1, MAX_SIDE / Math.max(big.width, big.height)), 'high');
+    // mala slika se ne povećava (povećana bi izgledala mutno); granice u photoQuality vrijede za ovakvo umanjivanje
+    const t = draw(tiny, small, Math.min(1, 400 / small.width), 'low');
+    return { data: small.toDataURL('image/jpeg', 0.62), read: all(b), pixels: all(s), look: all(t) };
   } finally {
     // memorija se vraća odmah, ne tek kad je preglednik počisti
-    img.removeAttribute('src');
-    big.width = big.height = small.width = small.height = 0;
+    for (const c of [big, small, tiny]) c.width = c.height = 0;
     URL.revokeObjectURL(uri);
   }
 }
@@ -303,15 +275,15 @@ export async function scanLabel(source: 'camera' | 'library', here: () => boolea
     if (!s) return { error: 'failed' };
     if (!over) useScan.setState({ photo: s.data });
     // pretamna, presvijetla ili mutna slika se ne sprema – korisnik dobije razlog i slika ponovno
-    const problem = await checkPhotoQuality(s.data);
+    const problem = s.look && photoQuality(s.look);
     if (problem) return { error: problem };
     // na slici mora biti boca vina; neprimjeren sadržaj se odbija
     const content = s.pixels ? await checkPhotoContent(s.pixels) : null;
     if (content === 'nsfw') return { error: content };
     if (!over) useScan.setState({ step: 'read' });
     const { info, sure, maybe: like } = await readLabel(s.read || s.data, wines());
-    // krupni plan etikete: boca se ne vidi, ali tekst govori da je to vino
-    if (content && !isWineLabel(info)) return { error: content };
+    // boca se ne prepozna (krupni plan etikete, neobična boca), ali pročitani tekst govori da je to vino
+    if (content && !sure && !isWineLabel(info)) return { error: content };
     if (over) return null;
     const id = 'ph-' + uid();
     cache.set(id, s.data);
