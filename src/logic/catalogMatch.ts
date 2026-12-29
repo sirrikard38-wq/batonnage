@@ -1,6 +1,6 @@
 // Prepoznavanje vina s etikete: pročitani tekst usporedi se s nazivom i vinarijom svih vina u bazi. Riječ se prizna i kad je
 // pročitana s pogreškom ili spojena s drugom; što je rjeđa u bazi, to više govori (ime vinarije više od „loire”).
-// Vino se odabere samo kad je jasno koje je; inače se ponude najviše tri najvjerojatnija. Pravila su izmjerena na 240 etiketa.
+// Vino se odabere samo kad je jasno koje je; inače se ponude najviše tri najvjerojatnija. Pravila su izmjerena na 240 etiketa, a kad ponuditi prijedloge na 560.
 import { apart, GRAPES, type LabelInfo, norm, REGIONS } from './labelText';
 
 // ništa ne govore o kojem je vinu riječ: opće riječi i propisane fraze koje stoje na svakoj etiketi
@@ -100,12 +100,12 @@ export function matchLabel(info: LabelInfo, catalog: Entry[]): LabelGuess {
       all += q;
       got += q * (seen.get(w) || 0);
     }
-    return { score: got ? (got * got) / all : 0, share: all ? got / all : -1 };
+    return { got, score: got ? (got * got) / all : 0, share: all ? got / all : -1 };
   };
   const list: { i: number; score: number; share: number }[] = [];
   own.forEach((t, i) => {
-    const v = weigh(t);
-    if (v.score) list.push({ i, ...v });
+    const { score, share } = weigh(t);
+    if (score) list.push({ i, score, share });
   });
   // među jednakima ono s istom berbom
   const fits = (i: number) => (info.year && String(catalog[i].year) === info.year ? 1 : 0);
@@ -117,7 +117,7 @@ export function matchLabel(info: LabelInfo, catalog: Entry[]): LabelGuess {
     const key = own[x.i].slice().sort().join(' ');
     if (had.has(key)) continue;
     had.add(key);
-    if (best.push(x) === 14) break;
+    if (best.push(x) === 30) break;
   }
   if (!best.length) return { maybe: [] };
 
@@ -141,6 +141,12 @@ export function matchLabel(info: LabelInfo, catalog: Entry[]): LabelGuess {
     ROSE.test(catalog[first.i].name) <= ROSE.test(info.text)
   )
     return { sure: first.i, maybe: [] };
-  const fair = (x: (typeof best)[number]) => (x.score > 4 && weigh(maker[x.i]).share >= 0.5) || (x.score > 6 && x.share >= 0.6);
+  // ponudi se vino od kojeg se na etiketi vidi vinarija ili bar dvije riječi koje nešto govore, pola svega što o njemu piše, ili
+  // samo cijelo ime vinarije (kad nije neka česta riječ)
+  const fair = ({ i, score, share }: (typeof best)[number]) => {
+    const made = weigh(maker[i]);
+    const told = own[i].filter((w) => !COMMON.has(w) && (seen.get(w) || 0) >= 0.7).length;
+    return (score > 4 && (made.share >= 0.5 || told >= 2)) || (score > 6 && share >= 0.5) || (made.share >= 0.8 && made.got >= 6);
+  };
   return { maybe: best.filter(fair).slice(0, 3).map((x) => x.i) };
 }

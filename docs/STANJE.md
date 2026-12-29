@@ -36,10 +36,17 @@ prijedlozi se ne brišu, `1.3`.
 - **Preuzimanje:** vlasnik je pristao na 30 MB i pitao „jesi siguran da se i tih 30mb neda malo bolje optimizirati” → čitač je 3,06 MB, uz
   istu točnost (na 240 fotografija). Cijelo skeniranje po uređaju ~14 MB (provjera slike ~10,6, čitač 3), jednom. GitHub Pages: meka granica
   100 GB mjesečno, dakle ~7.000 novih korisnika skeniranja mjesečno; nije dopušten za aplikacije koje zarađuju (tada Cloudflare R2).
-- **Točnost** (tri skupa po 120 nasumičnih fotografija iz baze): odmah prepozna 32–39, uz to kod 60-ak ponudi do tri prijedloga i među
-  njima je pravo vino u oko 40; ništa ne nađe kod 16–28. Prije (Tesseract): 3 od 120. Od 30 hrvatskih etiketa sigurno prepozna 11–12, a kod
-  većine ostalih točno upiše naziv, vinariju, sortu i berbu (u bazi je samo 31 hrvatsko vino, pa je upis važniji od pogotka).
+- **Točnost** (tri skupa po 120 nasumičnih fotografija iz baze): odmah prepozna 33–39, uz to kod 65–75 ponudi do tri prijedloga i među
+  njima je pravo vino u 46–56; ništa ne nađe kod 9–22. Kad je na slici cijela boca, pravo vino ponudi na 80 od 132. (29. 12. prijedlozi se
+  nude i kad se vidi samo cijela vinarija ili dvije riječi koje nešto govore: ukupno 372 od 560 fotografija, prije 346; krivo sigurnih 16
+  kao i prije.) Prije (Tesseract): 3 od 120. Od 30 hrvatskih etiketa sigurno prepozna 11–12, a kod većine ostalih točno upiše naziv,
+  vinariju, sortu i berbu.
 - **Brzina ovdje:** tekst pročitan 4–4,5 s nakon odabira fotografije (Chromium i WebKit). **Na iPhoneu nije izmjereno.**
+- **Isprobano, ne pomaže:** oštrija slika (2400 umjesto 1600) i drugo traženje teksta samo oko etikete – pravo vino ponuđeno na 61 i 59
+  umjesto na 62 od 103 fotografije cijelih boca. Preostalo uglavnom zapne jer je vino u bazi upisano šturo ili krivo („Vino / Dingač
+  skaramuča”, „Vin rouge / Plavac”), ne zbog čitanja.
+- **Najveća preostala prepreka: hrvatskih vina u bazi je samo 31** (nekoliko je duplo ili krivo upisano), pa se većina domaćih boca nema
+  gdje naći; tada se upišu podaci s etikete. Vlasnik je upitan (29. 12.) želi li da se dodaju.
 - Kako radi: „Čitanje etikete” u odjeljku 3.
 
 ### 1.1 Pokret pozadina: senzor ili bez senzora — DOGOVOR IDUĆI TJEDAN
