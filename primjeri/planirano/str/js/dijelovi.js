@@ -56,4 +56,4 @@ function raspon(t, y0, y1) { let a = -Infinity, b = Infinity; for (let i = 0; i 
 /** Zaobljen, malo nepravilan četverokut oko (0,0). */
 function plocaOblik(w, h, sj, grub = 2) { const q = sjeme(sj), j = () => (q() - 0.5) * 2 * grub, W = w / 2, H = h / 2; return `M${F(-W + j())} ${F(-H + 4 + j())}Q${F(-W + 1)} ${F(-H)} ${F(-W + 6)} ${F(-H + j())}L${F(j() * 3)} ${F(-H + j())}L${F(W - 6)} ${F(-H + j())}Q${F(W)} ${F(-H)} ${F(W + j())} ${F(-H + 5)}L${F(W + j())} ${F(H - 5)}Q${F(W)} ${F(H)} ${F(W - 6)} ${F(H + j())}L${F(j() * 4)} ${F(H + j())}L${F(-W + 6)} ${F(H + j())}Q${F(-W)} ${F(H)} ${F(-W + j())} ${F(H - 4)}Z`; }
 /** Ne crta ponovno što se nije pomaknulo. */
-const isto = (m, ...v) => { const k = v.map((x) => (typeof x === 'number' ? Math.round(x * 20) : x)).join('|'); if (m.kljuc === k) return true; m.kljuc = k; return false; };
+const isto = (m, ...v) => { const k = v.map((x) => (typeof x === 'number' ? Math.round(x * (Math.abs(x) < 2 ? 500 : 20)) : x)).join('|'); if (m.kljuc === k) return true; m.kljuc = k; return false; };

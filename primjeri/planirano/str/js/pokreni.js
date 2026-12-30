@@ -31,7 +31,10 @@
     addEventListener('resize', () => podCrtu(true));
     if (document.fonts) { Promise.all(['400 20px "DM Serif Display"', '700 20px Caveat', 'italic 600 20px "EB Garamond"', '700 16px Manrope', '500 13px Manrope'].map((f) => document.fonts.load(f, 'čćžšđ Aa'))).finally(() => { SLOVA_VERZIJA++; podCrtu(true); }); }
     requestAnimationFrame(kadar);
-    window.__plan = { stavi: (id, odmah) => stavi(SCENE.findIndex((x) => x.id === id), odmah), A, M, otvori, zatvori, spremi, naPlus, gotovoIme, obrisiKat, makniVino, pocniBirati, uskladi, prikazi };
+    // oznaka mjesta samo za tipkovnicu, nikad na dodir
+addEventListener('keydown', (e) => { if (/^(Tab|Arrow)/.test(e.key)) document.body.classList.add('tipke'); }, true);
+addEventListener('pointerdown', () => document.body.classList.remove('tipke'), true);
+window.__plan = { stavi: (id, odmah) => stavi(SCENE.findIndex((x) => x.id === id), odmah), A, M, otvori, zatvori, spremi, naPlus, gotovoIme, obrisiKat, makniVino, pocniBirati, uskladi, prikazi };
   };
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(pocni); else pocni((window.claude && window.claude.hot && window.claude.hot.data) || null);
 }

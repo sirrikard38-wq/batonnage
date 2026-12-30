@@ -43,7 +43,7 @@
           el('path', { d: `M${F(35 + w() * 3)} -25Q${F(31 + w() * 4)} -12 ${F(36 + w() * 3)} -2Q${F(31 + w() * 4)} 12 ${F(36 + w() * 2)} 25H46Q50 25 50 20V-20Q50 -25 46 -25Z`, fill: b, 'fill-opacity': 0.94 }, g); el('path', { d: 'M-45 -19H34', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 2, 'stroke-linecap': 'round' }, g);
           const i = k.vina.length - 1; stavi(kv, ((i * 37) % 60) - 30, -24 - i * 26, (w() - 0.5) * 0.6, 0, (w() - 0.5) * 2.2); kv.odmah = odmah; kv.nag = (w() - 0.5) * 7;
         },
-        stigao(kv) { stavi(kv, -20, -(k.G.sh + 40), 1.1, -3.2, 1.2); kv.p.odmah(1); },
+        stigao(kv) { if (k.G.o > 0.5) return; stavi(kv, -20, -(k.G.sh + 40), 1.1, -3.2, 1.2); kv.p.odmah(1); }, // u otvorenoj staklenci čep naraste na svom mjestu
         maknuto(kv) { kv.gl.remove(); mir = 0; },
         crtaj(G) {
           const o = G.o, p = G.p, ul = (1 - meko(p, 0, 1)) * 90 * (G.sx + G.sw / 2 < G.W / 2 ? -1 : 1), x = G.x + ul, y = G.y, w = G.w, h = G.h, v = mix(18, 24, o), op = F(meko(p, 0, 0.5) * 100) / 100, d = tegla(x, y, w, h, v, z, 1 - o * 0.6);

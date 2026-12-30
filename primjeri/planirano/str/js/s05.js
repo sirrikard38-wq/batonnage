@@ -50,7 +50,7 @@
           k.vina.forEach((kv, i) => {
             const kx = kv.kx || (kv.kx = new Opruga((i - (n - 1) / 2) * kor, 70)); kx.na((i - (n - 1) / 2) * kor).korak(1 / 60); const ry = G.y + G.prvi + (kv.i.x + 1) * rh - 5, X = mix(x + w / 2 + kx.x, x + 34, o), Y = mix(pod + 1, ry, o), pp = ogr(kv.p.x), s = mix(s0, so, o); kv.xy = [X, Y, s];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) scale(${Math.round(s * (0.6 + 0.4 * pp) * 1000) / 1000})`, opacity: F(pp * 100) / 100 }); set(kv.sja, { opacity: F(kv.z.x * 100) / 100 });
-            const a = x + 13, b = x + w - 13; if (!kv.brise) po += `M${F(a)} ${F(ry)}Q${F(mix(a, b, 0.3))} ${F(ry - 1.6)} ${F(mix(a, b, 0.55))} ${F(ry + 0.6)}T${F(b)} ${F(ry - 0.6)}Q${F(mix(a, b, 0.8))} ${F(ry + 5.6)} ${F(mix(a, b, 0.5))} ${F(ry + 4.4)}T${F(a)} ${F(ry)}Z`;
+            const a = x + 13, b = mix(x + 14, x + w - 13, meko(pp)); if (pp > 0.02) po += `M${F(a)} ${F(ry)}Q${F(mix(a, b, 0.3))} ${F(ry - 1.6)} ${F(mix(a, b, 0.55))} ${F(ry + 0.6)}T${F(b)} ${F(ry - 0.6)}Q${F(mix(a, b, 0.8))} ${F(ry + 5.6)} ${F(mix(a, b, 0.5))} ${F(ry + 4.4)}T${F(a)} ${F(ry)}Z`;
           });
           set(pol, { d: po || 'M0 -99', opacity: F(meko(o, 0.55, 1) * 100) / 100 });
           set(sv, { transform: `translate(${F(x + w * mix(0.82, 0.9, o))} ${F(y + mix(40, 36, o))}) rotate(${F(Math.sin(G.t * 0.9 + k.sj) * 4)})`, opacity: F(meko(p, 0.75, 1) * 100) / 100 });
@@ -60,9 +60,15 @@
         ulaz(G, v, n) {
           const w = G.w - 12, h = G.h - 12, s0 = Math.min(0.56, (h - 48) / 104), kor = Math.min(30 * s0 + 5, (w - 46) / (n + 1)); if (G.o > 0.5) return { x: G.x + 40, y: G.y + G.prvi + (n + 1) * G.rh - 5, s: Math.min(0.62, (G.rh - 13) / 100) };
           const kr = { x: G.x + G.w / 2 + (n / 2) * kor, y: G.y + G.h - 17, s: s0 }, sl = { x: G.sx, y: G.sy, w: G.sw, h: G.sh }; if (!G.p || G.p < 0.9) return kr;
-          const t = [...put(sl, G.W, 26), [kr.x, kr.y - 8]], z = duz(t);
-          // do rupe kroz zrak, onda se kotrlja tunelom i na kraju uspravi
-          return { ...kr, traje: 1.5, put(q, od, r) { const a = [r.left + t[0][0], r.top + t[0][1]]; if (q < 0.34) { const e = meko(q / 0.34); return { x: mix(od.x, a[0], e), y: mix(od.y, a[1], e) - Math.sin(Math.PI * e) * 24, kut: mix(od.kut, 180, e), s: mix(od.s, 0.3, e) }; } const e = ogr((q - 0.34) / 0.66), m = z(e < 0.9 ? e : e), u = meko(e, 0.86, 1); return { x: r.left + m[0], y: r.top + m[1] + 8 * u, kut: mix(180 + m[2] * 2.2, Math.ceil((180 + m[2] * 2.2) / 360) * 360, u), s: mix(0.3, kr.s, u) }; } };
+          // do rupe kroz zrak, kotrlja se tunelom (na zavoju u svoju stranu) i na kraju iskoči i uspravi se
+          const t = put(sl, G.W, 26), z = duz(t), D = z(1)[2], st = kr.x < t[0][0] ? -1 : 1, N = Math.max(1, Math.round((D * 2.2 + (st > 0 ? 270 : -90)) / 360)), f = (360 * N + (st > 0 ? -270 : 90)) / D;
+          const sred = (x, y, k, s) => [x + Math.sin((k * Math.PI) / 180) * 50 * s, y - Math.cos((k * Math.PI) / 180) * 50 * s], iz = (c, k, s) => ({ x: c[0] - Math.sin((k * Math.PI) / 180) * 50 * s, y: c[1] + Math.cos((k * Math.PI) / 180) * 50 * s, kut: k, s });
+          return { ...kr, traje: 1.7, put(q, od, r) {
+            const na = (m) => [r.left + m[0], r.top + m[1]];
+            if (q < 0.3) { const e = meko(q / 0.3), a = sred(od.x, od.y, od.kut, od.s), b = na(t[0]); return iz([mix(a[0], b[0], e), mix(a[1], b[1], e) - Math.sin(Math.PI * e) * 24], mix(od.kut, 180, e), mix(od.s, 0.3, e)); }
+            if (q < 0.76) { const e = (q - 0.3) / 0.46, m = z(mix(e, meko(e), 0.4)); return iz(na(m), 180 + st * m[2] * f, 0.3); }
+            const e = meko((q - 0.76) / 0.24), a = na(z(1)), b = na(sred(kr.x, kr.y, 0, kr.s)); return iz([mix(a[0], b[0], e), mix(a[1], b[1], e) - Math.sin(Math.PI * e) * 20], 180 + st * D * f + st * 90 * e, mix(0.3, kr.s, e));
+          } };
         },
         gdje: (kv) => ({ x: kv.xy[0], y: kv.xy[1], s: kv.xy[2] }),
       };

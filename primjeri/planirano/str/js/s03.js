@@ -58,10 +58,10 @@
           const n = G.n || 1, yb = G.y + G.h, tm = Math.min(0.125, 0.5 / n) * G.h; let ys = yb - 0.02 * G.h * (1 - o), yo = yb - 20 * o; const x0 = G.x - 4, x1 = G.x + G.w + 4;
           let dno = 0;
           for (const kv of [...k.vina]) {
-            const pp = ogr(kv.p.x), a = (1.1 + (kv.tok !== undefined ? 3.4 * Math.sin(Math.PI * ogr(kv.tok)) : 0)) * (1 + o * 0.9);
+            const pp = ogr(kv.p.x) * (kv.tok === undefined ? 1 : meko(kv.tok, 0.2, 0.96)), a = (1.1 + (kv.tok !== undefined ? 3.4 * Math.sin(Math.PI * ogr(kv.tok)) : 0)) * (1 + o * 0.9);
             dno += pp * mix(tm, G.ot.rh || 60, o); const y = mix(ys, yo, o) - dno; kv.y = y; kv.hh = pp * mix(tm, G.ot.rh || 60, o);
             const t = []; for (let i = 0; i <= 6; i++) { const x = mix(x0, x1, i / 6); t.push([x, y + a * Math.sin(i * 1.35 + kv.q + G.t * 0.55) + a * 0.5 * Math.sin(i * 2.3 - G.t * 0.37 + kv.q * 2)]); }
-            const kr = glatko(t); set(kv.f, { d: kr + `L${F(x1)} ${F(yb + 6)}L${F(x0)} ${F(yb + 6)}Z`, 'fill-opacity': 0.94, fill: kv.z.x > 0.01 ? svjetlije(kv.v.boja, kv.z.x * 0.16) : kv.v.boja }); set(kv.c, { d: kr, opacity: pp > 0.05 ? 0.9 : 0 });
+            const kr = glatko(t); set(kv.f, { d: kr + `L${F(x1)} ${F(yb + 6)}L${F(x0)} ${F(yb + 6)}Z`, 'fill-opacity': F(0.94 * meko(pp, 0, 0.08) * 100) / 100, fill: kv.z.x > 0.01 ? svjetlije(kv.v.boja, kv.z.x * 0.16) : kv.v.boja }); set(kv.c, { d: kr, opacity: F(0.9 * meko(pp, 0.03, 0.15) * 100) / 100 });
           }
           this.povrsina = mix(ys, yo, o) - dno;
           const lj = k.vina.find((x) => x.tok !== undefined);
@@ -74,7 +74,7 @@
           const c5 = r.L[9], d5 = r.R[r.R.length - 1 - 9], c3 = r.L[5], d3 = r.R[r.R.length - 1 - 5];
           pl.na(G, (c5[0] + d5[0]) / 2, G.y + G.h * 0.4, G.sw - 12, c3, d3, (1 - meko(o, 0.05, 0.45)) * meko(p, 0.75, 1));
         },
-        red(kv, G) { const h = kv.hh, y = kv.y + h / 2; const b = naPodlozi(kv.v.boja); return { x: G.x + G.w / 2, y, w: G.w - 70, sidro: 'middle', boja: b, boja2: b, dodir: { x: G.x + 6, y: kv.y, w: G.w - 12, h: Math.max(1, h) } }; },
+        red(kv, G) { const h = kv.hh, y = kv.y + h / 2; const b = naPodlozi(kv.v.boja); return { x: G.x + G.w / 2, y, w: G.w - 70, sidro: 'middle', boja: b, boja2: b, vid: meko(h / (G.ot.rh || 60), 0.5, 0.95), dodir: { x: G.x + 6, y: kv.y, w: G.w - 12, h: Math.max(1, h) } }; },
         ulaz(G) { const s = 0.5, a = 116, x = (this.r.L[0][0] + this.r.R[this.r.R.length - 1][0]) / 2, R = (a * Math.PI) / 180; return { x: x - 97 * s * Math.sin(R) + 1, y: G.y - 7 + 97 * s * Math.cos(R), kut: a, s }; },
         gdje(kv, G) { return { x: G.x + G.w / 2, y: kv.y + kv.hh, s: 0.36 }; },
       };

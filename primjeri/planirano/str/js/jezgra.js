@@ -62,9 +62,19 @@ function raspored(odmah) {
   naMjesto(A.plus.sl, r.m[M.kat.length], odmah); A.plus.mj = r.m[M.kat.length];
   for (const k of A.kat) otvorenOkvir(k);
 }
-function otvorenOkvir(k) { const m = kModel(k.id); if (!m) return; k.cilj = A.sc.otvoreno(Math.max(1, m.vina.length), A.W, A.H); if (!k.ot || k.o.x < 0.02) k.ot = { ...k.cilj, vrh: k.ot ? k.ot.vrh : 0 }; }
+function otvorenOkvir(k) {
+  const m = kModel(k.id); if (!m) return;
+  const c = A.sc.otvoreno(Math.max(1, m.vina.length + (k.dolazi || 0)), A.W, A.H);
+  if (!k.ot || k.o.x < 0.02) { k.ot = { ...c, vrh: k.ot ? k.ot.vrh : 0 }; k.cilj = c; k.od = null; return; }
+  if (k.cilj && Object.keys(c).every((q) => c[q] === k.cilj[q])) return;
+  k.cilj = c; k.od = { ...k.ot }; k.tt = 0;
+}
 /** Otvoreni se okvir pri dodavanju i micanju vina glatko prilagodi novom broju redaka. */
-function prilagodi(k, dt) { const z = 1 - Math.exp(-dt * 9); for (const c in k.cilj) { const a = k.ot[c], b = k.cilj[c]; k.ot[c] = typeof b !== 'number' || c === 'st' || k.o.x < 0.02 || Math.abs(b - a) < 0.05 ? b : a + (b - a) * z; } }
+function prilagodi(k, dt) {
+  k.tt += dt / 0.5; const e = meko(k.tt);
+  for (const c in k.cilj) k.ot[c] = typeof k.cilj[c] !== 'number' || c === 'st' ? k.cilj[c] : mix(k.od[c], k.cilj[c], e);
+  if (k.tt >= 1) k.od = null;
+}
 
 // ——— radnje ———
 function otvori(id) {
@@ -113,15 +123,18 @@ function spremi(v, kid, od) {
   if (iz) { iz.vina = iz.vina.filter((x) => x !== v.id); }
   M.ladica = M.ladica.filter((x) => x !== v.id);
   const L = { v, k, od, faza: 'leti', t: 0, g: el('g', { class: 'leti' }, $('zrak')) }; boca(L.g, v); A.let.push(L);
+  if (A.otv === kid) { k.dolazi = (k.dolazi || 0) + 1; L.najavljen = true; } // otvorena potkategorija napravi mjesto dok boca još leti
   uskladi(); prikazi();
 }
 function izLadice() { const r = $('ladica').getBoundingClientRect(); return { x: r.left + 44, y: r.top + r.height - 12, kut: 0, s: 0.58 }; }
 function odakle(k, vid) { const kv = k && k.vina.find((x) => x.v.id === vid), z = $('crtez').getBoundingClientRect(); const p = (kv && k.lik.gdje && k.lik.gdje(kv, k.G)) || { x: k.G.x + k.G.w / 2, y: k.G.y + k.G.h / 2 }; return { x: z.left + p.x, y: z.top + p.y, kut: p.kut || 0, s: p.s || 0.4 }; }
 function sleti(L) {
   const m = kModel(L.k.id); if (!m) return;
+  if (L.najavljen) L.k.dolazi--;
   m.vina.push(L.v.id); uskladi();
   const kv = L.k.vina.find((x) => x.v.id === L.v.id && !x.brise);
   L.kv = kv; if (L.k.lik.odmah) kv.p.odmah(1); if (L.k.lik.stigao) L.k.lik.stigao(kv, L.k);
+  crtajK(L.k, 0, A.o, A.uz); // novo vino odmah stoji na svom mjestu, nikad na tren u kutu
   prikazi();
 }
 function pamti(poruka, vrati) { A.poruka = { tekst: poruka, vrati, kraj: performance.now() + 8000 }; }
@@ -229,7 +242,7 @@ function kadar(ts) {
   const k1 = MIRNO ? 0.034 * 12 : dt; // (bez pokreta: sve stigne odmah)
   let otv = 0, uz = null;
   for (const k of A.kat) if (k.o.x > otv) { otv = k.o.x; uz = k; }
-  A.o = otv;
+  A.o = otv; A.uz = uz;
   const plusZ = A.nad === A.plus ? 1 : A.biraj ? 0.35 + 0.25 * Math.sin(T * 4) : 0;
   for (const k of [...A.kat, A.plus]) {
     for (const s of [k.sl.x, k.sl.y, k.sl.w, k.sl.h, k.o, k.p, k.z]) s.korak(k1);
@@ -250,11 +263,11 @@ function kadar(ts) {
   if (A.poruka && ts > A.poruka.kraj) { A.poruka = null; prikazi(); }
 }
 function crtajK(k, k1, otv, uz) {
-  if (k.cilj && k.ot) prilagodi(k, k1);
+  if (k.od) prilagodi(k, k1);
   const o = ogr(k.o.x, 0, 1.02), s = k.sl, q = k.ot || { x: 0, y: 0, w: 1, h: 1, vrh: 0 }, G = (k.G = k.G || {});
   G.sx = s.x.x; G.sy = s.y.x; G.sw = s.w.x; G.sh = s.h.x;
   G.x = mix(G.sx, q.x, o); G.y = mix(G.sy, q.y + q.vrh, o); G.w = mix(G.sw, q.w, o); G.h = mix(G.sh, q.h, o);
-  G.o = o; G.p = ogr(k.p.x, 0, 1); G.z = k.z.x; G.t = T; G.W = A.W; G.H = A.H; G.ot = q; G.sj = k.sj; G.n = k.vina.length; G.ime = k.ime; G.prvi = q.prvi; G.rh = q.rh; G.pise = !!(A.pisi && A.pisi.id === k.id);
+  G.o = o; G.p = ogr(k.p.x, 0, 1); G.z = k.z.x; G.t = T; G.W = A.W; G.H = A.H; G.ot = q; G.sj = k.sj; G.n = k.vina.length; G.ime = k.ime; const sk = ogr(G.h / q.h, 0, 1.05); G.prvi = q.prvi * sk; G.rh = q.rh * sk; /* redci se skupljaju zajedno s oblikom, pa nikad ne izađu iz njega */ G.pise = !!(A.pisi && A.pisi.id === k.id);
   for (const kv of k.vina) { kv.p.korak(k1); kv.i.korak(k1); kv.z.na(A.vino === kv.v.id ? 1 : 0).korak(k1); }
   // ostale se odmaknu i ugase dok je jedna otvorena
   let vid = 1, dx = 0, dy = 0;
@@ -271,7 +284,7 @@ function crtajK(k, k1, otv, uz) {
     const x = r.sidro === 'middle' ? r.x : r.x, sid = r.sidro || 'start';
     kv.a.na(v.naziv, x, r.y - 9, w, r.vel || 17, 12, 1, { 'text-anchor': sid, fill: r.boja || '#F5EDE6' });
     kv.b.na(v.vinarija, x, r.y + 11, w, 13, 11, 1, { 'text-anchor': sid, fill: r.boja2 || r.boja || '#CDBFC6', 'fill-opacity': r.boja2 ? 1 : 0.78 });
-    set(kv.red, { opacity: F(ogr(kv.p.x) * 100) / 100, transform: r.kut ? `rotate(${F(r.kut)} ${F(r.x)} ${F(r.y)})` : '', tabindex: o > 0.9 ? 0 : -1, 'aria-pressed': A.vino === v.id });
+    set(kv.red, { opacity: F(ogr(kv.p.x) * (r.vid === undefined ? 1 : r.vid) * 100) / 100, transform: r.kut ? `rotate(${F(r.kut)} ${F(r.x)} ${F(r.y)})` : '', tabindex: o > 0.9 ? 0 : -1, 'aria-pressed': A.vino === v.id });
     const h = r.dodir; set(kv.dodir, { x: F(h.x), y: F(h.y), width: F(h.w), height: F(h.h) });
   }
   k.vina = k.vina.filter((kv) => { if (kv.brise && kv.p.x < 0.004) { kv.red.remove(); if (k.lik.maknuto) k.lik.maknuto(kv); return false; } return true; });

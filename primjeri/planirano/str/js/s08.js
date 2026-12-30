@@ -43,7 +43,7 @@
       const pij = Array.from({ length: 9 }, () => el('circle', { fill: 'rgba(214,196,150,.7)', opacity: 0 }, u)), kut = ((k.sj % 7) - 3) * 1.5;
       return {
         lije: 0.25,
-        dodano(kv, odmah) { const z = sjeme(izSlova(kv.v.id) + k.sj), r = riba(ribe, kv.v.boja); kv.gl = r.g; kv.rep = r.rep; kv.f = z() * TAU; kv.br = 0.42 + z() * 0.26; kv.vi = z(); kv.sj2 = z() * TAU; kv.isp = true; kv.sja = el('ellipse', { rx: 36, ry: 22, fill: 'rgba(255,248,206,.24)', opacity: 0 }); r.g.insertBefore(kv.sja, r.g.firstChild); kv.izl = new Opruga(odmah ? 1 : 0, 5); },
+        dodano(kv, odmah) { const u = k.vina.filter((x) => x !== kv && !x.brise); kv.staza = u.filter((x) => x.staza).length * 2 < u.length ? 1 : 0; /* gornja ili donja staza ostaje ista dok je riba tu */ const z = sjeme(izSlova(kv.v.id) + k.sj), r = riba(ribe, kv.v.boja); kv.gl = r.g; kv.rep = r.rep; kv.f = z() * TAU; kv.br = 0.42 + z() * 0.26; kv.vi = z(); kv.sj2 = z() * TAU; kv.isp = true; kv.sja = el('ellipse', { rx: 36, ry: 22, fill: 'rgba(255,248,206,.24)', opacity: 0 }); r.g.insertBefore(kv.sja, r.g.firstChild); kv.izl = new Opruga(odmah ? 1 : 0, 5); },
         maknuto(kv) { kv.gl.remove(); },
         crtaj(G) {
           const o = G.o, p = G.p, pad = 1 - meko(p, 0, 0.7), w = G.sw * 0.7, h = G.sh - 14, cx = G.sx + G.sw / 2, y = G.sy + 12 - pad * 170, op = F(meko(p, 0, 0.25) * 100) / 100;
@@ -62,10 +62,11 @@
           pij.forEach((e, i) => { const z = ogr((p - 0.55) / 0.43); set(e, k.svjezi && p < 0.99 && z > 0 ? { cx: F(cx + (i - 4) * w * 0.17 * (0.5 + z)), cy: F(G.sy + G.sh - 2 - Math.sin(Math.PI * z) * (8 + ((i * 5) % 11))), r: F(3 + z * 7), opacity: F((1 - z) * 55) / 100 } : { opacity: 0 }); });
           set(tama, { x: -40, y: F(G.ot.vrh - 40), width: F(G.W + 80), height: F(Math.max(G.H, G.h) + 90), opacity: F(o * 0.42 * 100) / 100 });
           const n = Math.max(1, G.n), sm = ogr(1.02 - n * 0.03, 0.62, 0.98), rh = G.rh || 60;
-          k.vina.forEach((kv, i) => {
-            const iz = kv.izl.na(1).korak(G.dt || 1 / 60) || true, e = ogr(kv.izl.x); void iz; const f = kv.f + G.t * kv.br, a = Math.cos(f), s = Math.sin(f), RX = G.sw * 0.4, x0 = cx + a * RX, y0 = G.sy + G.sh * (i % 2 ? 0.76 + 0.1 * kv.vi : 0.17 + 0.13 * kv.vi) + s * 5 + 3 * Math.sin(G.t * 1.7 + kv.sj2), naprijed = s > 0; // naprijed = pliva ispred amfore
-            if (naprijed !== kv.isp && o < 0.02) { kv.isp = naprijed; (naprijed ? ribe : ribeIza).appendChild(kv.gl); } else if (o >= 0.02 && !kv.isp) { kv.isp = true; ribe.appendChild(kv.gl); }
-            const okr = Math.cos(f + Math.PI / 2), sm0 = Math.abs(okr) < 0.16 ? (okr < 0 ? -0.16 : 0.16) : okr, ry = G.y + G.prvi + (kv.i.x + 0.5) * rh, vv = Math.sin(kv.i.x * 1.7 + 0.8), X = mix(mix(cx, x0, meko(e, 0.1, 1)), G.x + 56 + vv * 12 + 3 * Math.sin(G.t * 0.9 + kv.sj2), o), Y = mix(mix(G.sy + 2 - 24 * Math.sin(Math.PI * ogr(e * 1.6)), y0, meko(e, 0.3, 1)), ry + 3 * Math.sin(G.t * 1.2 + kv.sj2), o), sx = mix(sm0 > 0 ? Math.max(0.3, sm0) : Math.min(-0.3, sm0), 1, meko(o, 0.2, 0.7)), pp = ogr(kv.p.x), sv = mix(sm * (naprijed ? 1 : 0.86), Math.min(1.24, rh / 50), o) * (0.4 + 0.6 * pp); kv.xy = [X, Y, sv];
+          const vr = this.vr || (this.vr = new Opruga(sm, 60)); vr.na(sm).korak(1 / 60);
+          k.vina.forEach((kv) => {
+            const iz = kv.izl.na(1).korak(G.dt || 1 / 60) || true, e = ogr(kv.izl.x); void iz; const f = kv.f + G.t * kv.br, a = Math.cos(f), s = Math.sin(f), RX = G.sw * 0.4, x0 = cx + a * RX, y0 = G.sy + G.sh * (kv.staza ? 0.76 + 0.1 * kv.vi : 0.17 + 0.13 * kv.vi) + s * 5 + 3 * Math.sin(G.t * 1.7 + kv.sj2), naprijed = s > 0; // naprijed = pliva ispred amfore
+            const isp = o > 0.5 || naprijed; if (isp !== kv.isp) { kv.isp = isp; (isp ? ribe : ribeIza).appendChild(kv.gl); } // red se mijenja samo kad je riba izvan amfore
+            const okr = Math.cos(f + Math.PI / 2), sm0 = Math.abs(okr) < 0.16 ? (okr < 0 ? -0.16 : 0.16) : okr, ry = G.y + G.prvi + (kv.i.x + 0.5) * rh, vv = Math.sin(kv.i.x * 1.7 + 0.8), X = mix(mix(cx, x0, meko(e, 0.1, 1)), G.x + 56 + vv * 12 + 3 * Math.sin(G.t * 0.9 + kv.sj2), o), Y = mix(mix(G.sy + 2 - 24 * Math.sin(Math.PI * ogr(e * 1.6)), y0, meko(e, 0.3, 1)), ry + 3 * Math.sin(G.t * 1.2 + kv.sj2), o), sx = mix(sm0 > 0 ? Math.max(0.3, sm0) : Math.min(-0.3, sm0), 1, meko(o, 0.2, 0.7)), pp = ogr(kv.p.x), sv = mix(vr.x * (0.93 + 0.07 * s), Math.min(1.24, rh / 50), o) * (0.4 + 0.6 * pp); kv.xy = [X, Y, sv];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) rotate(${F(3 * Math.sin(G.t * 1.7 + kv.sj2))}) scale(${Math.round(sv * sx * 100) / 100} ${Math.round(sv * 100) / 100})`, opacity: F(op * pp * 100) / 100 }); set(kv.rep, { transform: `translate(-15 0) scale(${F((0.82 + 0.2 * Math.sin(G.t * 7 + kv.sj2)) * 100) / 100} 1) translate(15 0)` }); set(kv.sja, { opacity: F(kv.z.x * 100) / 100 });
           });
         },
