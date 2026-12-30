@@ -49,6 +49,14 @@ h1{margin:0;font:400 26px/1.1 "DM Serif Display",Georgia,serif;white-space:nowra
 .dva b{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .dva span{color:var(--prigušeno);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dva i{font:600 13px/1.25 Manrope,sans-serif;color:var(--zlatno)}
+/* odabrano vino: na užem zaslonu ime je u svom redu, gumbi ispod, pa ništa nije odrezano */
+@media (max-width:559px){
+  #ladica .odabrano{flex-wrap:wrap;align-content:center;gap:4px 8px;padding-top:6px;padding-bottom:4px}
+  .odabrano .dva{flex:1 0 100%;flex-direction:row;align-items:baseline;gap:8px}
+  .odabrano .dva b{flex:none;max-width:60%;-webkit-line-clamp:1}
+  .odabrano .g{flex:1}
+  .odabrano .g.znak{flex:none}
+}
 
 /* ——— traka s primjerima (nije dio aplikacije) ——— */
 #st{position:fixed;left:50%;bottom:0;z-index:6;width:min(100%,900px);height:var(--traka);transform:translateX(-50%);background:#17181c;border-top:1px solid #34363d;color:#eceef2}

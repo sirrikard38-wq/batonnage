@@ -189,12 +189,12 @@ function prikazi(uDodiru) {
   if (A.poruka) pretopi(L, 'poruka:' + A.poruka.tekst, (d) => { tekst(d, A.poruka.tekst); if (A.poruka.vrati) gumb(d, 'Vrati', () => { const p = A.poruka; A.poruka = null; if (p && p.vrati) p.vrati(); uskladi(); prikazi(); }, 'pun'); });
   else if (A.biraj) pretopi(L, 'biraj:' + A.biraj.v.id, (d) => { d.appendChild(bocaHtml(A.biraj.v, 60)); tekst(d, 'Kamo s vinom?', `${A.biraj.v.naziv} · dodirni mjesto`); gumb(d, 'Odustani', () => { A.biraj = null; prikazi(); }); });
   else if (v) pretopi(L, 'vino:' + v.id, (d) => {
-    tekst(d, v.naziv, `${v.vinarija} · ${v.regija}`);
+    d.classList.add('odabrano'); tekst(d, v.naziv, `${v.vinarija} · ${v.regija}`);
     gumb(d, 'Analiziraj', () => { A.poruka = { tekst: `U aplikaciji se ovdje otvara nova analiza: ${v.naziv}.`, kraj: performance.now() + 4200 }; prikazi(); }, 'pun');
     gumb(d, 'Premjesti', () => { const x = v; zatvori(); A.biraj = { v: x }; prikazi(); });
     gumb(d, ZN.kriz, () => makniVino(v.id), 'znak', 'Makni vino');
   });
-  else if (s) pretopi(L, 'trazi:' + s.id, (d) => { d.classList.add('vuci'); d.appendChild(bocaHtml(s, 60)); const t = tekst(d, s.naziv, `${s.vinarija} · ${s.regija}`), c = document.createElement('i'); c.textContent = 'Iz Traži'; t.prepend(c); gumb(d, 'Spremi', () => pocniBirati(s), 'pun'); });
+  else if (s) pretopi(L, 'trazi:' + s.id, (d) => { d.classList.add('vuci'); d.appendChild(bocaHtml(s, 60)); const t = tekst(d, s.naziv, `${s.vinarija} · ${s.regija}`), c = document.createElement('i'); c.textContent = 'Primjer iz Traži'; t.prepend(c); gumb(d, 'Spremi', () => pocniBirati(s), 'pun'); });
   else pretopi(L, 'prazno', (d) => tekst(d, 'Sva ogledna vina su spremljena.'));
   document.body.classList.toggle('bira', !!A.biraj);
 }
