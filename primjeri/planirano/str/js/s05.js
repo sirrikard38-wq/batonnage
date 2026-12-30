@@ -48,7 +48,7 @@
           mrv.forEach((e, i) => { const [dx, vy, z] = e.q, t = ogr((p - 0.2 - i * 0.02) / 0.6); set(e, p < 0.98 && k.svjezi ? { transform: `translate(${F(x + w / 2 + dx * t)} ${F(y + h * 0.6 + vy * t + 210 * t * t)}) rotate(${F(z * t)})`, opacity: F(meko(t, 0.02, 0.1) * (1 - meko(t, 0.65, 1)) * 100) / 100 } : { opacity: 0 }); });
           const n = Math.max(1, G.n), s0 = Math.min(0.56, (h - 48) / 104), kor = Math.min(30 * s0 + 5, (w - 46) / n), so = Math.min(0.62, (rh - 13) / 100); let po = '';
           k.vina.forEach((kv, i) => {
-            const kx = kv.kx || (kv.kx = new Opruga((i - (n - 1) / 2) * kor, 70)); kx.na((i - (n - 1) / 2) * kor).korak(1 / 60); const ry = G.y + G.prvi + (kv.i.x + 1) * rh - 5, X = mix(x + w / 2 + kx.x, x + 34, o), Y = mix(pod + 1, ry, o), pp = ogr(kv.p.x), s = mix(s0, so, o); kv.xy = [X, Y, s];
+            const kx = kv.kx || (kv.kx = new Opruga((i - (n - 1) / 2) * kor, 70)); kx.na((i - (n - 1) / 2) * kor).korak(KORAK); const ry = G.y + G.prvi + (kv.i.x + 1) * rh - 5, X = mix(x + w / 2 + kx.x, x + 34, o), Y = mix(pod + 1, ry, o), pp = ogr(kv.p.x), s = mix(s0, so, o); kv.xy = [X, Y, s];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) scale(${Math.round(s * (0.6 + 0.4 * pp) * 1000) / 1000})`, opacity: F(pp * 100) / 100 }); set(kv.sja, { opacity: F(kv.z.x * 100) / 100 });
             const a = x + 13, b = mix(x + 14, x + w - 13, meko(pp)); if (pp > 0.02) po += `M${F(a)} ${F(ry)}Q${F(mix(a, b, 0.3))} ${F(ry - 1.6)} ${F(mix(a, b, 0.55))} ${F(ry + 0.6)}T${F(b)} ${F(ry - 0.6)}Q${F(mix(a, b, 0.8))} ${F(ry + 5.6)} ${F(mix(a, b, 0.5))} ${F(ry + 4.4)}T${F(a)} ${F(ry)}Z`;
           });

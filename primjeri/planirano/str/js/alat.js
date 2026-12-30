@@ -16,6 +16,8 @@ function sjeme(n) { n = n | 0; return () => { n = (n + 0x6d2b79f5) | 0; let t = 
 const izSlova = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
 
 /** Opruga bez odskakanja (c = 1) ili s malo odskoka (c < 1). */
+/** Koliko je prošlo od prošle sličice (s); postavlja ga jezgra. */
+let KORAK = 1 / 60;
 class Opruga {
   constructor(x = 0, k = 90, c = 1) { this.x = x; this.v = 0; this.cilj = x; this.k = k; this.c = 2 * Math.sqrt(k) * c; }
   na(x) { this.cilj = x; return this; }

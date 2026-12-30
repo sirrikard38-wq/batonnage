@@ -59,10 +59,10 @@
           }
           mrv.forEach((e, i) => { const [dx, vy, r] = e.q, z = ogr((p - i * 0.02) / 0.8); set(e, p < 0.98 && k.svjezi ? { transform: `translate(${F(cx + dx * z)} ${F(cy + vy * z + 330 * z * z)}) rotate(${F(r * z)})`, opacity: F(meko(z, 0.02, 0.1) * (1 - meko(z, 0.7, 1)) * 100) / 100 } : { opacity: 0 }); });
           // boce: u pregledu im se vidi dno, u otvorenoj niši leže postrance
-          const n = Math.max(1, G.n), hp = hrpa(n, G.sw - 52, (G.sh - 46) * 0.72), hr = (this.hr || (this.hr = new Opruga(hp.r, 70))).na(hp.r).korak(1 / 60) ? this.hr.x : this.hr.x, pod = y + h - 1, tt = meko(o, 0.12, 0.85), so = Math.min(1.26, ((G.rh || 60) - 15) / 31);
+          const n = Math.max(1, G.n), hp = hrpa(n, G.sw - 52, (G.sh - 46) * 0.72), hr = (this.hr || (this.hr = new Opruga(hp.r, 70))).na(hp.r).korak(KORAK) ? this.hr.x : this.hr.x, pod = y + h - 1, tt = meko(o, 0.12, 0.85), so = ogr(((G.rh || 60) - 15) / 31, 0.05, 1.26);
           let lin = '';
           k.vina.forEach((kv, i) => {
-            const a = hp.m[Math.min(hp.m.length - 1, i)], kx = kv.kx || (kv.kx = new Opruga(a[0], 70)), ky = kv.ky || (kv.ky = new Opruga(a[1], 70)); kx.na(a[0]).korak(1 / 60); ky.na(a[1]).korak(1 / 60);
+            const a = hp.m[Math.min(hp.m.length - 1, i)], kx = kv.kx || (kv.kx = new Opruga(a[0], 70)), ky = kv.ky || (kv.ky = new Opruga(a[1], 70)); kx.na(a[0]).korak(KORAK); ky.na(a[1]).korak(KORAK);
             const ry = G.y + G.prvi + (kv.i.x + 0.5) * (G.rh || 60), X = mix(cx + kx.x, x + 24, o), Y = mix(pod - ky.x, ry, o), pp = ogr(kv.p.x), r = mix(hr, 14.5 * so, o); kv.xy = [X, Y, r, so];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)})`, opacity: F(pp * 100) / 100 });
             set(kv.kr, { transform: `scale(${F((r / 20) * (1 - 0.7 * tt) * (0.6 + 0.4 * pp) * 100) / 100} ${F((r / 20) * (0.6 + 0.4 * pp) * 100) / 100})`, opacity: F((1 - meko(tt, 0.75, 1)) * 100) / 100 });
@@ -71,7 +71,7 @@
             if (o > 0.3 && pp > 0.02) { const d = (w - 28) * meko(pp), ly = ry + 14.5 * so; lin += `M${F(x + 14)} ${F(ly + 3)}Q${F(x + 14 + d / 2)} ${F(ly + 4.6)} ${F(x + 14 + d)} ${F(ly + 2.4)}`; }
           });
           set(police, { d: lin || 'M0 0', opacity: F(meko(o, 0.6, 1) * 100) / 100 });
-          const ip = (1 - meko(o, 0.05, 0.4)) * meko(p, 0.6, 1), nw = w - 30, nx = cx - 8, ny = y + h + 13; sj1.vis = im.vis = 25; sj1.na(G.ime || (G.pise ? '…' : 'Nova'), nx + 0.6, ny + 1, nw, 18, 13, 2, { opacity: F(ip * 100) / 100 }); im.na(G.ime || (G.pise ? '…' : 'Nova'), nx, ny, nw, 18, 13, 2, { opacity: F(ip * 100) / 100 });
+          const ip = (1 - meko(o, 0.05, 0.4)) * meko(p, 0.6, 1), nw = w - 30, nx = cx - 8, ny = y + h + 13; sj1.vis = im.vis = 26; sj1.na(G.ime || (G.pise ? '…' : 'Nova'), nx + 0.6, ny + 1, nw, 18, 13.5, 2, { opacity: F(ip * 100) / 100 }); im.na(G.ime || (G.pise ? '…' : 'Nova'), nx, ny, nw, 18, 13.5, 2, { opacity: F(ip * 100) / 100 });
           const f = 1 + 0.1 * Math.sin(G.t * 9.1 + sj) + 0.07 * Math.sin(G.t * 14.7 + sj * 2), nag = Math.sin(G.t * 3.1 + sj) * 1.5, H = 12.5 * f;
           set(sv, { transform: `translate(${F(x + w - 1)} ${F(y + h)})`, opacity: F(meko(p, 0.75, 1) * 100) / 100 }); set(sja, { cy: -26, opacity: F((0.72 + 0.1 * f) * 100) / 100, r: F(74 + 5 * f) });
           set(pla, { d: `M0 -20C-4.6 -23 ${F(-3.4 + nag * 0.3)} ${F(-20 - H * 0.62)} ${F(nag)} ${F(-20 - H)}C${F(3.6 + nag * 0.3)} ${F(-20 - H * 0.6)} 4.6 -23 0 -20Z` }); void vo; void fi;

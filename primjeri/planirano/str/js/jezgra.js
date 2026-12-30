@@ -250,7 +250,8 @@ function kadar(ts) {
   }
   const L = $('lista'), vis = Math.max(A.visina, otv > 0.01 && uz.ot ? uz.ot.vrh + uz.ot.y + uz.ot.h + 10 : 0, A.H);
   if (A.vis !== vis) { A.vis = vis; $('crtez').style.height = vis + 'px'; }
-  if (A.sc.prije) A.sc.prije(T, dt, A);
+  KORAK = k1;
+  if (A.sc.prije) A.sc.prije(T, k1, A);
   for (const k of [...A.kat]) crtajK(k, k1, otv, uz);
   A.kat = A.kat.filter((k) => { if (k.brise && k.p.x < 0.004) { k.g.remove(); return false; } return true; });
   // „nova”
@@ -263,6 +264,7 @@ function kadar(ts) {
   if (A.poruka && ts > A.poruka.kraj) { A.poruka = null; prikazi(); }
 }
 function crtajK(k, k1, otv, uz) {
+  KORAK = k1;
   if (k.od) prilagodi(k, k1);
   const o = ogr(k.o.x, 0, 1.02), s = k.sl, q = k.ot || { x: 0, y: 0, w: 1, h: 1, vrh: 0 }, G = (k.G = k.G || {});
   G.sx = s.x.x; G.sy = s.y.x; G.sw = s.w.x; G.sh = s.h.x;

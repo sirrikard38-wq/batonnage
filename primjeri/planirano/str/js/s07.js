@@ -13,6 +13,12 @@
     const g = el('g', null, u); el('path', { d: 'M-26 -6Q0 1 26 -7Q22 10 10 11H-12Q-22 9 -26 -6Z', fill: '#9A6638', stroke: T1, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g); el('path', { d: 'M-22 1Q0 7 22 0', fill: 'none', stroke: T1, 'stroke-width': 1.2 }, g);
     el('path', { d: 'M-17 -4V-78', stroke: T1, 'stroke-width': 2.4, 'stroke-linecap': 'round' }, g); el('path', { d: 'M-15 -76Q28 -62 25 -20Q4 -28 -15 -14Z', fill: '#FFF6E0', 'fill-opacity': 0.55, stroke: T1, 'stroke-width': 1.7, 'stroke-linejoin': 'round' }, g); el('path', { d: 'M-17 -78l-11 4l11 4Z', fill: '#A3182B', stroke: T1, 'stroke-width': 1 }, g); return g;
   }
+  /** Ruža vjetrova. */
+  function kompas(u) {
+    const g = el('g', { opacity: 0 }, u), R = 23; el('circle', { r: F(R * 0.74), fill: 'none', stroke: 'rgba(74,44,22,.7)', 'stroke-width': 0.8 }, g);
+    for (const k of [1, 0]) for (let i = 0; i < 4; i++) { const L = k ? R * 0.62 : R, z = el('g', { transform: `rotate(${i * 90 + k * 45})` }, g); el('path', { d: `M0 ${F(-L)}L4.6 -4.6L0 0Z`, fill: '#8A5236' }, z); el('path', { d: `M0 ${F(-L)}L-4.6 -4.6L0 0Z`, fill: '#F6EBD0' }, z); el('path', { d: `M0 ${F(-L)}L4.6 -4.6L0 0L-4.6 -4.6Z`, fill: 'none', stroke: '#5C3820', 'stroke-width': 0.8, 'stroke-linejoin': 'round' }, z); }
+    return g;
+  }
   SCENE.push({
     id: 7, ime: 'Karta otoka', opis: 'Potkategorija je otok, svako vino kućica. Bocu doveze brod.',
     svijet(c, W, H, q) {
@@ -21,11 +27,17 @@
       for (let i = 0; i < 9; i++) { const x = q() * W, y = q() * H, r = 24 + q() * 66, z = c.createRadialGradient(x, y, r * 0.5, x, y, r); z.addColorStop(0, 'rgba(130,82,36,.07)'); z.addColorStop(0.9, 'rgba(130,82,36,.12)'); z.addColorStop(1, 'rgba(130,82,36,0)'); c.fillStyle = z; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
       const px = W * 0.5, py = H * 0.52; c.strokeStyle = 'rgba(107,68,35,.2)'; c.lineWidth = 0.9; for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + 0.05; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * 1200, py + Math.sin(a) * 1200); c.stroke(); }
       c.strokeStyle = 'rgba(107,68,35,.36)'; c.lineWidth = 1.1; c.lineCap = 'round'; for (let i = 0; i < W * H / 3600; i++) { const x = q() * W, y = 20 + q() * (H - 40), s = 4 + q() * 3; c.beginPath(); c.moveTo(x - s * 2, y); c.quadraticCurveTo(x - s, y - s * 0.9, x, y); c.quadraticCurveTo(x + s, y - s * 0.9, x + s * 2, y); c.stroke(); }
-      const R = 21; c.save(); c.translate(px, py); for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) { c.save(); c.rotate((i / 4) * TAU + k * Math.PI / 4); const L = k ? R * 0.62 : R; c.beginPath(); c.moveTo(0, -L); c.lineTo(4.4, -4.4); c.lineTo(0, 0); c.closePath(); c.fillStyle = 'rgba(107,48,30,.72)'; c.fill(); c.beginPath(); c.moveTo(0, -L); c.lineTo(-4.4, -4.4); c.lineTo(0, 0); c.closePath(); c.fillStyle = 'rgba(246,235,208,.9)'; c.fill(); c.strokeStyle = 'rgba(74,44,22,.7)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, -L); c.lineTo(4.4, -4.4); c.lineTo(-4.4, -4.4); c.closePath(); c.stroke(); c.restore(); } c.beginPath(); c.arc(0, 0, R * 0.74, 0, TAU); c.stroke(); c.restore();
       const v = c.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.68); v.addColorStop(0, 'rgba(90,50,20,0)'); v.addColorStop(1, 'rgba(70,36,14,.5)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
     },
     def(d) { d.innerHTML = '<radialGradient id="ot-k" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="#DDCF93"/><stop offset=".6" stop-color="#C9BC7E"/><stop offset="1" stop-color="#AA9C62"/></radialGradient><linearGradient id="ot-b" x2="0" y2="1"><stop offset="0" stop-color="#EFE3B4"/><stop offset=".55" stop-color="#D3C68A"/><stop offset="1" stop-color="#CDC083"/></linearGradient>'; },
-    mjesta(n, W, H) { const r = polica(n, W, H, { min: 146, max: 244, dno: 14, vrh: 10, rub: 10 }), st = W < 560 ? 2 : W < 800 ? 3 : 4; r.m.forEach((m, i) => { if (!(i === n - 1 && n % st === 1)) m.y += i % 2 ? 12 : -4; }); r.h += 10; return r; },
+    iza(iza) { this.kom = kompas(iza); this.kv = new Opruga(0, 40); this.kp = null; this.kljuc = ''; },
+    prije(t, dt, A) { // stoji samo u praznom kutu zadnjeg reda
+      const n = M.kat.length + 1, kljuc = n + '|' + A.W + '|' + A.H;
+      if (this.kljuc !== kljuc) { const prvi = !this.kljuc; this.kljuc = kljuc; const m = this.mjesta(n, A.W, A.H).m, st = A.W < 560 ? 2 : A.W < 800 ? 3 : 4, a = m[(Math.ceil(n / st) - 1) * st], z = a.x - 16; this.kc = z >= 60 ? [z / 2 + 6, a.y + a.h / 2 - 8] : null; if (prvi && this.kc) { this.kp = this.kc; this.kv.odmah(1); } }
+      const isto1 = this.kc && this.kp && this.kc[0] === this.kp[0] && this.kc[1] === this.kp[1]; this.kv.na(isto1 ? 1 : 0).korak(dt); if (!isto1 && this.kc && this.kv.x < 0.02) this.kp = this.kc;
+      set(this.kom, { transform: this.kp ? `translate(${F(this.kp[0])} ${F(this.kp[1])})` : '', opacity: F(ogr(this.kv.x) * (1 - meko(A.o, 0.05, 0.5)) * 90) / 100 });
+    },
+    mjesta(n, W, H) { const r = polica(n, W, H, { min: 150, max: 244, dno: 20, vrh: 10, rub: 10 }), st = W < 560 ? 2 : W < 800 ? 3 : 4; r.m.forEach((m, i) => { if (!(i === n - 1 && n % st === 1)) m.y += i % 2 ? 8 : -5; }); r.h += 10; return r; },
     otvoreno(n, W, H) { const rh = ogr((H - 88) / Math.max(n, 4), 56, 86), h = 42 + n * rh + 34; return { x: 8, y: Math.max(10, (H - h) * 0.3), w: W - 16, h, rh, prvi: 42 }; },
     novo(u, k) {
       const ob = obala(k.sj), q = sjeme(k.sj + 5), plic = [26, 17, 8].map((d, i) => ({ d, e: el('path', { fill: i ? 'none' : 'rgba(108,140,128,.17)', stroke: T2, 'stroke-width': [0.7, 0.9, 1.1][i], 'stroke-opacity': [0.28, 0.42, 0.6][i] }, u) })), val = Array.from({ length: 3 }, () => el('ellipse', { fill: 'none', stroke: T2, 'stroke-width': 1.3, opacity: 0 }, u));
@@ -46,9 +58,9 @@
           if (!isto(this.m2 || (this.m2 = {}), G.sw, G.sh, G.sx, G.sy)) { const t = krug(ob, sx, sy, G.sw / 2 - 10, G.sh / 2 - 22, 0, 1); this.rk = (raspon(t, sy, sy + sh * 0.2) || [sx - 50, sx + 50]).map((v) => v - sx); }
           const sir = this.rk[1] - this.rk[0] - 16, ksr = (this.rk[0] + this.rk[1]) / 2, hs = ogr(Math.min(1.08, sir / (red * 34), (sh * (zag ? 0.24 : 0.36)) / 32), 0.45, 1.08);
           const mb = Math.min(1.25, G.sw / 130); const vb = Math.min(1.7, (G.W - 250) / 78); set(br, { transform: `translate(${F(mix(cx + 2, G.x + G.w - 23 - 37 * vb, o))} ${F(mix(sy - sh * 0.13, G.y + 84, o))}) scale(${F(mix(mb, vb, o) * 100) / 100})`, opacity: vg }); set(cem, { transform: `translate(${F(mix(cx, G.x + G.w - 96, o))} ${F(mix(sy + sh * 0.14, G.y + G.h - 58, o))}) scale(${F(mix(mb, 1.5, o) * 100) / 100})`, opacity: vg });
-          const rh = G.rh || 60, so = Math.min(1.42, rh / 46), hod = [], hv = this.hv || (this.hv = new Opruga(hs, 60)); hv.na(hs).korak(1 / 60);
+          const rh = G.rh || 60, so = Math.min(1.42, rh / 46), hod = [], hv = this.hv || (this.hv = new Opruga(hs, 60)); hv.na(hs).korak(KORAK);
           k.vina.forEach((kv, i) => {
-            const r2 = zag && i >= red ? 1 : 0, uk = zag ? (r2 ? n - red : red) : n, j = i - r2 * red, tx = ksr + (j - (uk - 1) / 2) * Math.min(36 * hs, sir / Math.max(1, uk)), ty = (zag ? (r2 ? sh * 0.13 : -sh * 0.09) : 0) + ((i * 7) % 3) * 2 - 2, kx = kv.kx || (kv.kx = new Opruga(tx, 60)), ky = kv.ky || (kv.ky = new Opruga(ty, 60)); kx.na(tx).korak(1 / 60); ky.na(ty).korak(1 / 60);
+            const r2 = zag && i >= red ? 1 : 0, uk = zag ? (r2 ? n - red : red) : n, j = i - r2 * red, tx = ksr + (j - (uk - 1) / 2) * Math.min(36 * hs, sir / Math.max(1, uk)), ty = (zag ? (r2 ? sh * 0.13 : -sh * 0.09) : 0) + ((i * 7) % 3) * 2 - 2, kx = kv.kx || (kv.kx = new Opruga(tx, 60)), ky = kv.ky || (kv.ky = new Opruga(ty, 60)); kx.na(tx).korak(KORAK); ky.na(ty).korak(KORAK);
             const ry2 = G.y + G.prvi + (kv.i.x + 0.5) * rh, sv = Math.sin(kv.i.x * 1.9 + 0.6) * 9, X = mix(cx + kx.x, G.x + 60 + sv, o), Y = mix(sy + sh * 0.18 + ky.x, ry2 + 15 * so * 0.9, o), s = mix(hv.x, so, o), pp = ogr(kv.p.x, 0, 1.2); kv.xy = [X, Y, s]; hod.push([mix(G.x + 70, X + 1, ogr(pp)), Y + 1]);
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) scale(${F(s * 100) / 100} ${F(s * pp * 100) / 100})`, opacity: F(meko(pp, 0, 0.3) * op * 100) / 100 }); set(kv.sja, { opacity: F(kv.z.x * 85) / 100 });
           });

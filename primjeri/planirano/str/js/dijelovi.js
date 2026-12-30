@@ -15,7 +15,7 @@ function police(A, ispuna) {
   });
   s.krenulo = true;
   s.police.forEach((p, i) => {
-    if (i >= s.redovi.length) p.o.na(0); p.y.korak(1 / 60); p.o.korak(1 / 60);
+    if (i >= s.redovi.length) p.o.na(0); p.y.korak(KORAK); p.o.korak(KORAK);
     const y = p.y.x, q = sjeme(i * 13 + 3), t = [], b = [], W = A.W; for (let j = 0; j <= 7; j++) { t.push([(j / 7) * (W - 12) + 6, y + (q() - 0.5) * 1.6]); b.push([(j / 7) * (W - 20) + 10, y + 9.5 + (q() - 0.5) * 5]); }
     set(p.a, { d: glatko(t) + glatko(b.reverse(), false, true) + 'Z' }); set(p.b, { d: glatko(t) }); set(p.c, { d: glatko(b.map((z) => [z[0] + 14, z[1] - 4.5]).filter((z) => z[0] < W * 0.8)) });
     set(p.g, { opacity: F(p.o.x * (1 - meko(A.o, 0.1, 0.6)) * 100) / 100 });

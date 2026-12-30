@@ -48,7 +48,7 @@
         maknuto(kv) { kv.gl.remove(); },
         crtaj(G) {
           const o = G.o, p = G.p, pad = 1 - meko(p, 0, 0.7), w = G.sw * 0.7, h = G.sh - 14, cx = G.sx + G.sw / 2, y = G.sy + 12 - pad * 170, op = F(meko(p, 0, 0.25) * 100) / 100;
-          const Q = G.ot, ispod = (G.H - 38 - (Q.y + Q.prvi + G.n * Q.rh)) / h, pored = (G.W - 250) / (w * 1.12), ve = this.ve || (this.ve = new Opruga(1, 60)); ve.na(ogr(Math.max(ispod, pored), 0.3, Math.min(1.7, (G.W * 0.5) / (w * 1.12)))).korak(1 / 60); // velika amfora stane ispod ili pored imena, nikad preko njih
+          const Q = G.ot, ispod = (G.H - 38 - (Q.y + Q.prvi + G.n * Q.rh)) / h, pored = (G.W - 250) / (w * 1.12), ve = this.ve || (this.ve = new Opruga(1, 60)); ve.na(ogr(Math.max(ispod, pored), 0.3, Math.min(1.7, (G.W * 0.5) / (w * 1.12)))).korak(KORAK); // velika amfora stane ispod ili pored imena, nikad preko njih
           const mj = mix(1, ve.x, o), ax = mix(cx, G.W - 10 - w * 0.56 * mj, o), ay = mix(y + h, G.ot.vrh + G.H - 26, o); set(am, { opacity: F(mix(1, 0.42 * meko(ve.x, 0.4, 0.6), meko(o, 0, 0.7)) * op * 100) / 100, transform: `translate(${F(ax)} ${F(ay)}) scale(${Math.round(mj * 1000) / 1000}) rotate(${F(kut * (1 - o) + pad * 16 * Math.sin(p * 9) + Math.sin(G.t * 0.5 + k.sj) * 0.7)}) translate(${F(-cx)} ${F(-y - h)})` });
           set(sj, { cx: F(cx), cy: F(G.sy + G.sh - 1), rx: F(w * 0.42 * (1 - pad * 0.6)), ry: 6 });
           if (!isto(this.m || (this.m = {}), cx, y, w, h, G.z)) {
@@ -63,7 +63,7 @@
           pij.forEach((e, i) => { const z = ogr((p - 0.55) / 0.43); set(e, k.svjezi && p < 0.99 && z > 0 ? { cx: F(cx + (i - 4) * w * 0.17 * (0.5 + z)), cy: F(G.sy + G.sh - 2 - Math.sin(Math.PI * z) * (8 + ((i * 5) % 11))), r: F(3 + z * 7), opacity: F((1 - z) * 55) / 100 } : { opacity: 0 }); });
           set(tama, { x: -40, y: F(G.ot.vrh - 40), width: F(G.W + 80), height: F(Math.max(G.H, G.h) + 90), opacity: F(o * 0.42 * 100) / 100 });
           const n = Math.max(1, G.n), sm = ogr(1.02 - n * 0.03, 0.62, 0.98), rh = G.rh || 60;
-          const vr = this.vr || (this.vr = new Opruga(sm, 60)); vr.na(sm).korak(1 / 60);
+          const vr = this.vr || (this.vr = new Opruga(sm, 60)); vr.na(sm).korak(KORAK);
           k.vina.forEach((kv) => {
             const iz = kv.izl.na(1).korak(G.dt || 1 / 60) || true, e = ogr(kv.izl.x); void iz; const f = kv.f + G.t * kv.br, a = Math.cos(f), s = Math.sin(f), RX = G.sw * 0.4, x0 = cx + a * RX, y0 = G.sy + G.sh * (kv.staza ? 0.76 + 0.1 * kv.vi : 0.17 + 0.13 * kv.vi) + s * 5 + 3 * Math.sin(G.t * 1.7 + kv.sj2), naprijed = s > 0; // naprijed = pliva ispred amfore
             const isp = o > 0.5 || naprijed; if (isp !== kv.isp) { kv.isp = isp; (isp ? ribe : ribeIza).appendChild(kv.gl); } // red se mijenja samo kad je riba izvan amfore
@@ -77,8 +77,8 @@
       };
     },
     plus(u) {
-      const d = el('path', { fill: 'rgba(240,194,123,.06)', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '6 6', 'stroke-linecap': 'round' }, u), r = el('path', { fill: 'none', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '5 6', 'stroke-linecap': 'round' }, u), z = znakPlus(u), n = new Natpis(u, PISMA.naslov, { fill: '#F0C27B' }), t = OBLICI[1];
-      return { crtaj(G) { const w = G.w * 0.7, h = G.h - 14, cx = G.x + G.w / 2, y = G.y + 12, a = profil(t, 0.07) * w, b = profil(t, 0.35) * w; set(d, { d: obris(t, cx, y, w, h, 1), 'stroke-width': F(1.8 + G.z * 1.6), 'fill-opacity': F((1 + 3 * G.z) * 10) / 10 }); const uh = (s) => `M${F(cx + s * a)} ${F(y + h * 0.07)}C${F(cx + s * w * 0.49)} ${F(y + h * 0.02)} ${F(cx + s * w * 0.56)} ${F(y + h * 0.2)} ${F(cx + s * b)} ${F(y + h * 0.34)}`; set(r, { d: uh(-1) + uh(1) }); z(cx, y + h * 0.4, 12 + G.z * 2); n.na('Nova', cx, y + h * 0.59, w * 0.8, 19, 14, 1); } };
+      const d = el('path', { fill: 'rgba(240,194,123,.06)', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '6 6', 'stroke-linecap': 'round' }, u), r = el('path', { fill: 'none', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '5 6', 'stroke-linecap': 'round' }, u), z = znakPlus(u), n = new Natpis(u, PISMA.naslov, { fill: '#F0C27B', stroke: '#07202C', 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }), t = OBLICI[1];
+      return { crtaj(G) { const w = G.w * 0.7, h = G.h - 14, cx = G.x + G.w / 2, y = G.y + 12, a = profil(t, 0.07) * w, b = profil(t, 0.35) * w; set(d, { d: obris(t, cx, y, w, h, 1), 'stroke-width': F(1.8 + G.z * 1.6), 'fill-opacity': F((1 + 3 * G.z) * 10) / 10 }); const uh = (s) => `M${F(cx + s * a)} ${F(y + h * 0.07)}C${F(cx + s * w * 0.49)} ${F(y + h * 0.02)} ${F(cx + s * w * 0.56)} ${F(y + h * 0.2)} ${F(cx + s * b)} ${F(y + h * 0.34)}`; set(r, { d: uh(-1) + uh(1) }); z(cx, y + h * 0.39, Math.min(12, h * 0.072) + G.z * 2); n.na('Nova', cx, y + h * 0.64, w * 0.8, 19, 14, 1); } };
     },
   });
 }

@@ -50,7 +50,7 @@
           const pad = ogr(p / 0.3); set(kap, p < 0.32 && k.svjezi ? { transform: `translate(${F(gx)} ${F(gy - 190 * (1 - pad * pad))})`, fill: this.b, opacity: F(meko(p, 0, 0.06) * (1 - meko(p, 0.28, 0.32)) * 100) / 100 } : { opacity: 0 });
           const n = Math.max(1, G.n), Mm = Math.min(G.sw / 2, G.sh / 2 - 16) * 0.84, r0 = ogr(Mm / (0.9 + Math.sqrt(n)), 7, 21), rh = G.rh || 60, ro = Math.min(22, rh * 0.35);
           k.vina.forEach((kv, i) => {
-            const d = n === 1 ? 0 : r0 * 1.2 * Math.sqrt(i + 0.42), a = i * 2.4 + (k.sj % 7), kx = kv.kx || (kv.kx = new Opruga(Math.cos(a) * d * 1.22, 60)), ky = kv.ky || (kv.ky = new Opruga(Math.sin(a) * d * 0.92, 60)); kx.na(Math.cos(a) * d * 1.22).korak(1 / 60); ky.na(Math.sin(a) * d * 0.92).korak(1 / 60);
+            const d = n === 1 ? 0 : r0 * 1.2 * Math.sqrt(i + 0.42), a = i * 2.4 + (k.sj % 7), kx = kv.kx || (kv.kx = new Opruga(Math.cos(a) * d * 1.22, 60)), ky = kv.ky || (kv.ky = new Opruga(Math.sin(a) * d * 0.92, 60)); kx.na(Math.cos(a) * d * 1.22).korak(KORAK); ky.na(Math.sin(a) * d * 0.92).korak(KORAK);
             const X = mix(gx + kx.x, G.x + 54, o), Y = mix(gy + ky.x, G.y + G.prvi + (kv.i.x + 0.5) * rh, o), r = mix(r0, ro, o), pp = ogr(kv.p.x); kv.xy = [X, Y, r];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) scale(${F((r / 20) * mix(0.82, 1, pp) * 100) / 100})`, opacity: F(pp * 100) / 100 }); set(kv.sja, { 'fill-opacity': F(kv.z.x * 0.42 * 100) / 100 });
           });
@@ -64,7 +64,7 @@
     plus(u) {
       const ob = oblik(431), d = el('path', { fill: 'rgba(163,24,43,.05)', stroke: '#A3182B', 'stroke-width': 2.4, 'stroke-dasharray': '8 5.5', 'stroke-linecap': 'round' }, u), nit = el('path', { fill: 'none', stroke: '#A3182B', 'stroke-width': 1.6 }, u), igla = el('g', null, u); el('path', { d: 'M0 0L-3 -34Q0 -40 3 -34Z', fill: '#8E8A90', stroke: '#4C474E', 'stroke-width': 0.8 }, igla); el('path', { d: 'M0 -35V-29', stroke: '#E9DDC7', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, igla);
       const z = znakPlus(u, '#A3182B'), n = new Natpis(u, PISMA.ruka, { fill: 'url(#st-k)', stroke: '#7E1024', 'stroke-width': 0.35 });
-      return { crtaj(G) { const cx = G.x + G.w / 2, cy = G.y + G.h / 2 - 14, rx = G.w * 0.43, ry = (G.h / 2 - 16) * 0.88, t = ob.map((r, i) => { const a = (i / N) * TAU - Math.PI / 2; return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; }); set(d, { d: glatko(t, true), 'stroke-width': F(2.4 + G.z * 1.4), 'fill-opacity': F((1 + 3 * G.z) * 10) / 10 }); const a = t[9]; set(igla, { transform: `translate(${F(a[0])} ${F(a[1])}) rotate(104)` }); set(nit, { d: `M${F(a[0] + 32)} ${F(a[1] + 8)}q15 5 11 19t-20 8` }); z(cx, cy, 12 + G.z * 2); n.na('Nova', cx, G.y + G.h - 9, G.w, 25, 16, 1); } };
+      return { crtaj(G) { const cx = G.x + G.w / 2, cy = G.y + G.h / 2 - 14, rx = G.w * 0.43, ry = (G.h / 2 - 16) * 0.88, t = ob.map((r, i) => { const a = (i / N) * TAU - Math.PI / 2; return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; }); set(d, { d: glatko(t, true), 'stroke-width': F(2.4 + G.z * 1.4), 'fill-opacity': F((1 + 3 * G.z) * 10) / 10 }); const a = t[10]; set(igla, { transform: `translate(${F(a[0])} ${F(a[1])}) rotate(148)` }); set(nit, { d: `M${F(a[0] + 17)} ${F(a[1] + 27)}q9 13 -1 17t-15 -4` }); z(cx, cy, 12 + G.z * 2); n.na('Nova', cx, G.y + G.h - 9, G.w, 25, 16, 1); } };
     },
   });
 }

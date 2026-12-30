@@ -7,6 +7,8 @@
     u.forEach((c, r) => { for (let i = 0; i < c; i++) m.push({ x: (i - (c - 1) / 2) * 1.86 + (q() - 0.5) * 0.36, y: r * 1.62 + (q() - 0.5) * 0.3 + 0.9, d: Math.hypot((i - (c - 1) / 2) * 1.1, r - 1.3) + q() * 1.3 }); });
     return { m: m.sort((a, b) => a.d - b.d), sr: sr * 1.86, vis: u.length * 1.62 + 0.6 };
   };
+  /** Vanjski obris grozda: iz sredine u svakom smjeru najdalji rub neke bobice. */
+  const obrisG = (gz, r = 1.12, n = 96) => { const cy = gz.vis * 0.36, t = []; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, ux = Math.sin(a), uy = -Math.cos(a); let d = 0; for (const b of gz.m) { const x = b.x, y = b.y - cy, p = x * ux + y * uy, D = r * r - (x * x + y * y - p * p); if (D >= 0) d = Math.max(d, p + Math.sqrt(D)); } t.push([ux * d, cy + uy * d]); } return t; };
   const listD = (k) => { const t = []; for (let i = 0; i < 46; i++) { const a = (i / 46) * TAU, b = Math.abs(a > Math.PI ? a - TAU : a); let r = 0.6 + 0.4 * Math.pow(Math.abs(Math.cos(a * 2.5)), 0.75); r *= b > 2.5 ? mix(1, 0.35, (b - 2.5) / 0.65) : 1; r *= 1 + 0.055 * Math.sin(a * 21); t.push([Math.sin(a) * r * k, -Math.cos(a) * r * k]); } return glatko(t, true); };
   const L20 = listD(20), ZILE = 'M0 6V-17M0 0L-12 -9M0 0L12 -9M0 2L-11 8M0 2L11 8';
   function list(u, b) { const g = el('g', null, u); el('path', { d: L20, fill: b, stroke: tamnije(b, 0.45), 'stroke-width': 1 }, g); el('path', { d: ZILE, fill: 'none', stroke: svjetlije(b, 0.32), 'stroke-width': 1, 'stroke-linecap': 'round', opacity: 0.75 }, g); return g; }
@@ -58,7 +60,7 @@
             set(e, { transform: `translate(${F(sx)} ${F(sy)}) scale(${F(((r * rast) / 20) * 100) / 100})`, opacity: F(z * (ide ? 0.88 : vg * 0.88) * 100) / 100 });
           });
           k.vina.forEach((kv, i) => {
-            const a = gz.m[Math.min(gz.m.length - 1, i)], kx = kv.kx || (kv.kx = new Opruga(a.x, 60)), ky = kv.ky || (kv.ky = new Opruga(a.y, 60)); kx.na(a.x).korak(1 / 60); ky.na(a.y).korak(1 / 60);
+            const a = gz.m[Math.min(gz.m.length - 1, i)], kx = kv.kx || (kv.kx = new Opruga(a.x, 60)), ky = kv.ky || (kv.ky = new Opruga(a.y, 60)); kx.na(a.x).korak(KORAK); ky.na(a.y).korak(KORAK);
             const z = i % 2 ? 1 : -1, ry = G.y + G.prvi + (kv.i.x + 0.5) * rh, X = mix(cx + kx.x * R + nj * (0.3 + ky.x * 0.16), G.x + 50 + z * 13, o), Y = mix(y0 + ky.x * R, ry, o), pp = Math.max(0, kv.p.x), r = mix(R * 1.06, ro, o); kv.xy = [X, Y, r];
             set(kv.gl, { transform: `translate(${F(X)} ${F(Y)}) scale(${F((r / 20) * pp * (1 + 0.12 * kv.z.x) * 100) / 100})` }); set(kv.sja, { opacity: F(kv.z.x * 100) / 100 });
             st += `M${F(G.x + 50 - z * 2)} ${F(ry - rh * 0.34)}Q${F(G.x + 50)} ${F(ry - 6)} ${F(X)} ${F(Y - r * 0.8)}`;
@@ -72,8 +74,8 @@
       };
     },
     plus(u) {
-      const gr = el('path', { fill: 'none', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '6 6', 'stroke-linecap': 'round' }, u), gz = grozd(4, 11), kr = gz.m.map(() => el('circle', { fill: 'rgba(240,194,123,.05)', stroke: '#F0C27B', 'stroke-width': 1.3, 'stroke-dasharray': '4 4' }, u)), z = znakPlus(u), n = new Natpis(u, PISMA.ruka, { fill: '#F0C27B' });
-      return { crtaj(G) { const cx = G.x + G.w / 2, yv = G.y + 20, R = Math.min(13.5, (G.w - 26) / gz.sr, (G.h - 78) / gz.vis), des = cx > G.W / 2 ? 1 : -1; set(gr, { d: `M${F(G.W / 2 + 6 * des)} ${F(yv + 34)}C${F(mix(G.W / 2, cx, 0.35))} ${F(yv + 24)} ${F(mix(G.W / 2, cx, 0.8))} ${F(yv - 14)} ${F(cx + des * G.w * 0.36)} ${F(yv + 3)}` }); gz.m.forEach((a, i) => set(kr[i], { cx: F(cx + a.x * R), cy: F(yv + 28 + a.y * R), r: F(R * 0.86 * (1 + G.z * 0.12)), 'stroke-width': F(1.3 + G.z) })); z(cx, yv + 28 + gz.vis * R * 0.4, 11 + G.z * 2); n.na('Nova', cx, yv + 28 + gz.vis * R + 12, G.w, 22, 16, 1); } };
+      const gr = el('path', { fill: 'none', stroke: '#F0C27B', 'stroke-width': 1.8, 'stroke-dasharray': '6 6', 'stroke-linecap': 'round' }, u), gz = grozd(4, 11), og = obrisG(gz), ob = el('path', { fill: 'rgba(240,194,123,.06)', stroke: '#F0C27B', 'stroke-width': 1.7, 'stroke-dasharray': '6 6', 'stroke-linecap': 'round' }, u), z = znakPlus(u), n = new Natpis(u, PISMA.ruka, { fill: '#F0C27B' });
+      return { crtaj(G) { const cx = G.x + G.w / 2, yv = G.y + 20, R = Math.min(13.5, (G.w - 26) / gz.sr, (G.h - 78) / gz.vis), des = cx > G.W / 2 ? 1 : -1; set(gr, { d: `M${F(G.W / 2 + 6 * des)} ${F(yv + 34)}C${F(mix(G.W / 2, cx, 0.35))} ${F(yv + 24)} ${F(mix(G.W / 2, cx, 0.8))} ${F(yv - 14)} ${F(cx + des * G.w * 0.36)} ${F(yv + 3)}` }); set(ob, { d: glatko(og.map(([x, y]) => [cx + x * R, yv + 27 + y * R]), true), 'stroke-width': F(1.7 + G.z * 1.5), 'fill-opacity': F((1 + 3 * G.z) * 10) / 10 }); z(cx, yv + 27 + gz.vis * R * 0.36, Math.min(12, R * 1.05) + G.z * 2); n.na('Nova', cx, yv + 28 + gz.vis * R + 13, G.w, 22, 16, 1); } };
     },
   });
 }

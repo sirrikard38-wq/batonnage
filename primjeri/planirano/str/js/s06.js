@@ -33,7 +33,7 @@
     novo(u, k) {
       const q = sjeme(k.sj), z = Array.from({ length: 4 }, () => q() * 6), sj = el('ellipse', { fill: 'rgba(0,0,0,.42)' }, u), st = el('path', { fill: 'rgba(214,240,226,.07)' }, u), ce = el('g', null, u), pr = el('path', { fill: 'url(#ce-s)' }, u), ob = el('path', { fill: 'none', stroke: '#DDEBD9', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, u), us = el('ellipse', { fill: 'none', stroke: '#DDEBD9', 'stroke-width': 1.7 }, u), od = el('path', { fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, u);
       const uze = el('path', { fill: 'none', stroke: '#C9A06A', 'stroke-width': 2.4 }, u), et = el('g', null, u), ep = el('path', { fill: '#F4E8D0', stroke: '#A98352', 'stroke-width': 0.9 }, et), er = el('path', { fill: 'none', stroke: '#A3182B', 'stroke-width': 1, 'stroke-dasharray': '3 2.6' }, et), im = new Natpis(et, PISMA.ruka, { fill: '#33160F' });
-      let e = 9, mir = 0, prvi = true, bw = 0, R = 11;
+      let e = 9, mir = 0, prvi = true, bw = 0, R = 11, ost = 0;
       const stavi = (kv, x, y, vx, vy, a) => { const c = Math.cos(a) * R, s = Math.sin(a) * R; kv.c1 = [x - c, y - s, x - c - vx, y - s - vy]; kv.c2 = [x + c, y + s, x + c - vx * 1.2, y + s - vy]; mir = 0; };
       return {
         lije: 0.42,
@@ -49,8 +49,8 @@
           const o = G.o, p = G.p, ul = (1 - meko(p, 0, 1)) * 90 * (G.sx + G.sw / 2 < G.W / 2 ? -1 : 1), x = G.x + ul, y = G.y, w = G.w, h = G.h, v = mix(18, 24, o), op = F(meko(p, 0, 0.5) * 100) / 100, d = tegla(x, y, w, h, v, z, 1 - o * 0.6);
           set(sj, { cx: F(x + w / 2), cy: F(y + h + 1), rx: F(w * 0.48), ry: F(5 + 2 * o), opacity: F(op * (1 - o) * 100) / 100 }); set(st, { d: d + 'Z', opacity: op }); set(pr, { d: d + 'Z', opacity: op }); set(ob, { d, opacity: op, 'stroke-width': F(1.8 + G.z * 1.6), stroke: G.z > 0.02 ? boja('#DDEBD9', '#FFE9B8', G.z) : '#DDEBD9' }); const uu = 9 + 4 * (1 - o * 0.6); set(us, { cx: F(x + w / 2), cy: F(y + 3), rx: F(w / 2 - uu), ry: F(mix(5, 9, o)), opacity: op }); set(od, { d: `M${F(x + 13)} ${F(y + h * 0.36)}Q${F(x + 9)} ${F(y + h * 0.56)} ${F(x + 13)} ${F(y + h * 0.8)}`, opacity: F(op * 0.8 * 100) / 100 });
           // čepovi: u pregledu slobodno leže, u otvorenoj staklenci se posložе
-          const iw = G.sw - 12, L = k.vina.filter((c) => c.c1), rc = polumjer(G.n, iw, G.sh); if (Math.abs(bw - iw) > 0.4) { bw = iw; mir = 0; } if (prvi) R = rc; else if (Math.abs(rc - R) > 0.02) { R += (rc - R) * 0.08; mir = 0; }
-          if (prvi) { prvi = false; for (let i = 0; i < 520; i++) pomak(L, iw, G.sh, 1 / 120, R); mir = 99; } else if (mir < 1 && L.length) { for (let i = 0; i < 2; i++) e = pomak(L, iw, G.sh, 1 / 120, R);  mir = e < 0.05 ? mir + 1 / 60 : 0; }
+          const iw = G.sw - 12, L = k.vina.filter((c) => c.c1), rc = polumjer(G.n, iw, G.sh); if (Math.abs(bw - iw) > 0.4) { bw = iw; mir = 0; } if (prvi) R = rc; else if (Math.abs(rc - R) > 0.02) { R += (rc - R) * Math.min(1, KORAK * 5); mir = 0; }
+          if (prvi) { prvi = false; for (let i = 0; i < 520; i++) pomak(L, iw, G.sh, 1 / 120, R); mir = 99; } else if (mir < 1 && L.length) { ost = Math.min(ost + KORAK, MIRNO ? 3 : 0.05); while (ost >= 1 / 120) { ost -= 1 / 120; e = pomak(L, iw, G.sh, 1 / 120, R); mir = e < 0.05 ? mir + 1 / 120 : 0; } }
           const Q = G.ot, sir = Q.st || 1;
           k.vina.forEach((kv) => {
             const cx = (kv.c1[0] + kv.c2[0]) / 2, cy = (kv.c1[1] + kv.c2[1]) / 2; let a = (Math.atan2(kv.c2[1] - kv.c1[1], kv.c2[0] - kv.c1[0]) * 180) / Math.PI; if (a > 180) a -= 360; const i = kv.i.x, rr = Math.floor(i + 0.0001), f = i - rr, mj = (j) => [G.x + G.w / 2 + ((j % sir) - (sir - 1) / 2) * ((Q.cw || 100) + 12), G.y + (G.prvi || 0) + (Math.floor(j / sir) + 0.5) * (G.rh || 60)], m0 = mj(rr), m1 = f > 0.002 ? mj(rr + 1) : m0;
