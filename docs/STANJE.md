@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 28. 12. 2026.
+Zadnje ažuriranje: 30. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -131,6 +131,22 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   zadnje stvari su dodatak, vlasnik ih nije tražio.) Provjere dodirom u okviru kao u aplikaciji Claude: `primjeri/studio/okvir/`.
 - **Slova s č, ć, š, đ, ž u Google Fontsu:** provjereno 40-ak; bez č/ć/đ su Fredoka, Lilita One, Philosopher, Almendra, Chango, Bowlby
   One, Sniglet, El Messiri, Laila, Overlock, Kotta One, Elsie, Gaegu, Italiana, Cabin Sketch, Londrina Solid, Tangerine, Rancho, Cookie.
+
+### 1.28 Dva niza od po deset primjera — složeni, čekaju izbor vlasnika (30. 12. 2026.)
+Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
+- **„Podloga riječi – 10 primjera”** (https://claude.ai/artifact/RWY2a3YjwktBz55h1YLKKM). Vlasnik: „pozadina elemenata tj tekst box
+  okolo u novoj analizi neka ne bude vrste i boje vina, neka to bude samo pozadina jer se rijeci ne vide”. Prava nova analiza s trakom na
+  dnu: „Sada”, 1 Dimljeno staklo (preporuka), 2 Mliječno staklo, 3 Samo riječi, 4 Etiketa, 5 Pluto, 6 Kreda, 7 Hrastova daska, 8 Kožna
+  karta vina, 9 Položena boca, 10 Srebrni tastevin. Moj dodatak: ista podloga je i na gumbima i poljima za upis. Izvor: grana
+  `primjer-podloge`, mapa `primjeri/podloge`.
+- **„Planirano analizirati – 10 primjera”** (https://claude.ai/artifact/VQBfqy8a8cFQPFvLaiyEsX). Vlasnik: „da se trazena vina mogu dodati u
+  podrum samo u kategoriju … "planirano analizirati" i unutar te kategorije neka budu podkategorije koje bi korisnik mogao napraviti i
+  nazvati kako zeli”, „ne zelim nesto jednostavno ili neki pravilni oblik zelim nesto jedinstveno i fora”. 1 Kameni svod, 2 Stari trs,
+  3 Dekanteri u slojevima (preporuka), 4 Stolnjak, 5 Krtičin podrum, 6 Staklenke čepova, 7 Karta otoka, 8 Podmorski podrum, 9 Zviježđa,
+  10 Regata bačvi. Moji dodaci: Analiziraj, Premjesti, Preimenuj i „Vrati”, te način na koji vino stigne na mjesto. Izvor: grana
+  `primjer-planirano`, mapa `primjeri/planirano` (sastavlja se s `node slozi.mjs`). Grane se nikad ne spajaju u `main`.
+  Kad odabere, u aplikaciji treba i: novo polje u spremištu (potkategorije s popisom vina; `partialize`, `clean.ts`, sigurnosna kopija),
+  spremanje vina iz Traži i sa stranice vina, savjet i korak u vodiču.
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
@@ -478,6 +494,8 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   preskoči se.
 - Sigurnosna kopija: cijeli krug (spremi, obriši, vrati) prošao je u Chromiumu i WebKitu, ali izbornik „Spremi u Datoteke” i
   izbor datoteke na pravom iPhoneu još nitko nije isprobao.
+- Izmjene od 30. 12. (čaše kao gumb, skeniranje unutar nove analize, upis naziva, pozadinska čaša, gumb na vrhu stranice vina) provjerene su
+  u Chromiumu, a listanje, upis naziva i skeniranje i u WebKitu; na pravom iPhoneu nisu.
 - Činjenice u bazi kviza pisane su iz znanja i provjerene samo strojno (dvostruka pitanja, ispravni odgovori),
   ne svaka prema vanjskom izvoru. Ako se javi krivo pitanje, ispraviti red u `kvizBaza.ts`.
 
