@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from './Txt';
 import { mark } from '../data/savjeti';
-import { scrollParentOf } from '../logic/glide';
+import { scrollParentOf, topIn } from '../logic/glide';
 import type { Stage } from '../logic/stage';
 import { SEL, WORD } from '../logic/stage';
 import { head, MAX_W } from '../theme';
@@ -84,18 +84,24 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     const el = box.current as unknown as HTMLElement | null;
     if (!el) return;
     const sc = scrollParentOf(el);
-    const measure = () => {
+    const measure = (glide: boolean) => {
       if (!el.isConnected) return;
+      const s = stage.get();
+      const at = s.top - s.scroll;
+      const known = s.known;
       const y = sc ? sc.scrollTop : 0;
       const r = el.getBoundingClientRect();
-      if (r.height > 0) stage.setBox(r.top + y, r.height);
+      // (mjesto u rasporedu, ne ono na zaslonu: dok vrh klizi na novo mjesto, zna se kamo ide)
+      if (r.height > 0) stage.setBox(sc ? sc.getBoundingClientRect().top + topIn(el, sc) : r.top, r.height);
       stage.setScroll(y);
+      if (glide && known) s.lead += at - (s.top - s.scroll);
     };
+    const onResize = () => measure(false);
     const onScroll = () => stage.setScroll(sc ? sc.scrollTop : 0);
-    measure();
+    measure(false);
     stage.setMeasure(measure);
     sc?.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', onResize);
     // platno u samom vrhu (iza riječi u kutovima): na njemu je bijela čaša – putuje sa stranicom kao i sve ostalo
     // na njoj (bez zaostajanja za listanjem); crta ga pozadina (bg/vino.ts) u svom ritmu
     const cv = document.createElement('canvas');
@@ -119,7 +125,7 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
     stage.setCanvas(cv, dpr);
     return () => {
       sc?.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', onResize);
       ro?.disconnect();
       stage.setCanvas(null);
       cv.remove();

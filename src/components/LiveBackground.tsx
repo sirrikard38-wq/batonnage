@@ -143,8 +143,8 @@ function textProbe(host: HTMLElement) {
 
 /** Pozadina iza sadržaja kartice; `colour` je boja vina (za etiketu), `top` visina statusne trake (za stalak s čašama). */
 /** Koliko se koja pozadina zatamni, da se tekst preko nje čita (0 = nimalo). */
-// (Traži: 21. 12. 20 % pa još 15 % tamnije – vidi se 0,68 × 0,8 × 0,85 ≈ 0,46 pozadine)
-const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.54, vino: 0.12 };
+// (Traži: 21. 12. 20 % pa još 15 %, a 30. 12. još 30 % tamnije – vidi se 0,68 × 0,8 × 0,85 × 0,7 ≈ 0,32 pozadine)
+const DIM: Record<BgKind, number> = { etiketa: 0.24, podrum: 0.26, case: 0.678, vino: 0.12 };
 const NO_LOOK: WineLook = lookFromAnswers('crno', {});
 
 export type BgHandle = { restart: () => void };

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Modal, Platform, Pressable, ScrollView, View, ViewInstance } from 'react-native';
 import { Text, TextInput } from './Txt';
 import { useK } from '../textScale';
@@ -24,12 +24,14 @@ import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
 import { RatingShifter } from './RatingShifter';
 import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
+import { row, useGlideBlocks } from './useGlideBlocks';
 import { EDGE, edgeBounce, isIOS, useSwipe } from './swipe';
 import { systemBackJustNow } from '../logic/navGuard';
 import { openPage } from '../logic/nav';
-import { AndersenInitial, pickAndersen } from './Andersen';
+import { AndersenInitial, pickAndersen, useWarmAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
+import { LineField } from './LineField';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Rub } from './rub';
 import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
@@ -51,6 +53,16 @@ const priceRange = (eur: number) => (eur <= 10 ? 'p0' : eur <= 20 ? 'p1' : eur <
 
 // šanse za kapljice / mjehuriće na odgovorima i gumbima u analizi, prema razini
 const POLICY = { 1: { drop: 0.85, bubble: 0 }, 2: { drop: 0.4, bubble: 0 }, 3: { drop: 0.1, bubble: 0.2 } } as const;
+
+/** Uputa uz kotačić: čim se vrijednost odabere, izblijedi, ali joj mjesto ostane dok je kotačić otvoren (inače bi sadržaj
+ *  ispod išao gore, pa sa sljedećim kotačićem opet dolje). */
+function WheelHint({ on }: { on: boolean }) {
+  const { t } = useT();
+  const [used, setUsed] = useState(on);
+  if (on && !used) setUsed(true);
+  if (!used) return null;
+  return <Hint size={11} style={[{ marginHorizontal: 20, opacity: on ? 1 : 0 }, Platform.OS === 'web' ? ({ transitionProperty: 'opacity', transitionDuration: '260ms' } as object) : null]}>{t('wheelHint')}</Hint>;
+}
 
 const INFO_FIELDS = ['name', 'producer', 'sort', 'region', 'type'] as const;
 type InfoKey = (typeof INFO_FIELDS)[number];
@@ -234,8 +246,11 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setOpenWheel(null);
   }
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // nakon upisa ili odabira sam se otvori idući podatak koji nedostaje
-  const [advance, setAdvance] = useState(false);
+  // koje je polje ili kotačić sada otvoreno (za kotačić koji se zatvori sam, nakon trena)
+  const openRef = useRef(openWheel);
+  useEffect(() => {
+    openRef.current = openWheel;
+  });
   const [pos] = useState(makePosChannel);
   // (bez vrha izvana – npr. u testu – vrh ima svoj, samo pozadina ga tada ne vidi)
   const [ownStage] = useState(makeStage);
@@ -249,6 +264,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // Vidnog Zaključno. Natrag iz analize ide se zato samo s lijevog ruba zaslona (na iPhoneu tu gestu vodi edgeBack) ili
   // gumbom ←; analiza koju nije otvorilo ništa drugo samo se malo pomakne i vrati, kao magnet.
   const headRef = useRef<ViewInstance>(null);
+  // što se pojavi, nestane ili naraste pomakne ono ispod sebe glatko, bez skoka
+  const openRow = useRef<ViewInstance>(null);
+  useGlideBlocks(headRef, openWheel, openRow, () => stage.measure(true));
   // Andersenovo prvo slovo: pri svakom otvaranju analize nasumično jedan od pet stilova
   const [andersen] = useState(pickAndersen);
   const focused = useIsFocused();
@@ -271,9 +289,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // naziv se pri početku nove analize samo pokaže (crta s „Naziv”), bez tipkovnice: korisnik bira upis ili
   // etiketu. Tipkovnica se otvori tek na dodir polja (ili kad se nakon upisa sam otvori idući podatak).
   const [infoFocus, setInfoFocus] = useState(false);
-  // širina upisanog teksta i visina polja: crta raste s tekstom, a dug tekst se prelama (uvijek se vidi cijeli)
-  const [infoW, setInfoW] = useState(0);
-  const [infoH, setInfoH] = useState(0);
+  // najveća visina prijedloga (sorta, podrijetlo) otkad je polje otvoreno
+  const [tips, setTips] = useState<{ key: string; h: number }>({ key: '', h: 0 });
   // vino prepoznato s etikete (iz baze) – „Nije to vino?” vraća na podatke pročitane s etikete
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
   const catalog = useApp((s) => s.catalog);
@@ -585,6 +602,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setInfoText(k === 'type' ? '' : infoVal(k));
     setInfoErr(null);
     setInfoFocus(true);
+    setTips({ key: k, h: 0 });
   };
   const commitInfo = (k: InfoKey, value?: string) => {
     const v = (value ?? infoText).trim();
@@ -592,26 +610,20 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     const blocked = findBlocked(v);
     if (blocked) return setInfoErr(t('badWords', { w: blocked }));
     setInfoField(k, v);
-    closeWheel();
-    setAdvance(true);
+    openNext(k);
   };
   const infoKey = (INFO_FIELDS as readonly string[]).includes(openWheel || '') ? (openWheel as InfoKey) : null;
-  const infoLineMax = Math.min(560, width - 40);
-  const infoLineW = Math.min(infoLineMax, Math.max(Math.round(width / 3), infoW + 28));
-  useEffect(() => {
-    if (!advance) return;
-    // tek kad se upisano spremi u nacrt (sljedeća sličica)
-    const id = setTimeout(() => {
-      setAdvance(false);
-      const order = ['name', 'producer', 'sort', 'region', 'year', 'alcohol', 'price'];
-      const next = order.find((k) => liveMissing.includes(k));
-      if (!next) return;
-      if ((INFO_FIELDS as readonly string[]).includes(next)) openInfo(next as InfoKey);
-      else setOpenWheel(next);
-    }, 0);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [advance, draft]);
+  // nakon upisa ili odabira (`done`) sam se otvori idući podatak koji nedostaje – u istoj sličici, pa sadržaj ispod ne skoči
+  // gore dok se staro polje zatvori i opet dolje kad se novo otvori
+  const openNext = (done: string) => {
+    if (openRef.current !== done) return;
+    const left = validateDraft(draftRef.current);
+    const missing: string[] = left && !left.ok ? left.missing : [];
+    const next = ['name', 'producer', 'sort', 'region', 'year', 'alcohol', 'price'].find((k) => k !== done && missing.includes(k));
+    if (next && (INFO_FIELDS as readonly string[]).includes(next)) return openInfo(next as InfoKey);
+    closeWheel();
+    if (next) setOpenWheel(next);
+  };
   useEffect(() => () => {
     if (wheelTimer.current) clearTimeout(wheelTimer.current);
   }, []);
@@ -625,8 +637,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // naziv vina s Andersenovim slovom (samo na webu i kad je naziv upisan)
   const nameEditable = infoEditable('name');
   // ostatak naziva stoji na dnu velikog slova: prvi redak ima istu osnovnu crtu kao slovo
-  const [initialH, setInitialH] = useState(0);
-  const nameTop = (fs: number) => (initialH ? Math.max(0, Math.round(4 + initialH - (fs * 1.2 - fs) / 2 - fs * 0.8)) : 8);
+  const [initial, setInitial] = useState({ w: 0, h: 0 });
+  const nameTop = (fs: number) => (initial.h ? Math.max(0, Math.round(4 + initial.h - (fs * 1.2 - fs) / 2 - fs * 0.8)) : 8);
+  useWarmAndersen(andersen, 62);
   const nameArt = (() => {
     const full = infoVal('name').trim();
     if (Platform.OS !== 'web' || !full) return null;
@@ -636,19 +649,28 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // Stupac s podacima je uzak: riječ šira od njega (npr. „Espéridesfontaine”) smanji slova toga retka, umjesto da se
   // prelomi usred riječi bez crtice.
   const [colW, setColW] = useState(0);
+  const colRef = useRef<ViewInstance>(null);
+  // (izmjeri se prije iscrtavanja, pa se vrh sa svakim novim podatkom složi odjednom, a ne u nekoliko koraka)
+  useLayoutEffect(() => {
+    const el = colRef.current as unknown as HTMLElement | null;
+    if (Platform.OS === 'web' && el) setColW(el.offsetWidth);
+  }, [initial.w, nameArt?.first, width]);
   const fonts = useFontsTick();
   const nameFs = nameArt ? wordFitSize(nameArt.rest, Math.round(nameArt.size * andersen.ss), colW, fonts, { family: andersen.script }) : 0;
-  const infoField = (k: InfoKey) => {
+  const infoField = (k: InfoKey, own = false) => {
+    // (`own`: sam je svoj redak, pa se pomiče glatko)
+    const mine = own ? row : null;
     const v = infoVal(k);
     const big = k === 'name';
     const size = wordFitSize(v, big ? (v.length <= 22 ? 25 : v.length <= 40 ? 21 : 18) : 15, colW, fonts, big ? { family: String(head.fontFamily) } : { w: 600 });
     const font = big ? head : body(600);
-    if (!infoEditable(k)) return v ? <Text key={k} style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{breakable(v)}</Text> : null;
+    if (!infoEditable(k)) return v ? <Text key={k} {...mine} style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{breakable(v)}</Text> : null;
     const bad = shownMissing.includes(k);
     const open = openWheel === k;
     return (
       <Text
         key={k}
+        {...mine}
         onPress={() => openInfo(k)}
         accessibilityRole="button"
         accessibilityLabel={`${infoTitle(k)}: ${v || t('choosePrice')}`}
@@ -777,7 +799,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         </View>
         <View {...mark('podaci')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {/* stupac slike je uvijek širok kao slika (ne sužava podatke) */}
-          <View style={{ width: 104, alignItems: 'center', gap: 6 }}>
+          <View {...row} style={{ width: 104, alignItems: 'center', gap: 6 }}>
             {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
             <Pressable
               {...(draft.photo || wine.img ? null : mark('etiketa'))}
@@ -827,12 +849,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 8 }}>
           {nameArt ? (
             <Pressable disabled={!nameEditable} onPress={() => openInfo('name')} accessibilityElementsHidden importantForAccessibility="no" style={{ paddingTop: 4 }}>
-              <AndersenInitial letter={nameArt.first} st={andersen} size={62} big onHeight={setInitialH} />
+              <AndersenInitial letter={nameArt.first} st={andersen} size={62} big onSize={(w, h) => setInitial((p) => (p.w === w && p.h === h ? p : { w, h }))} />
             </Pressable>
           ) : null}
-          <View onLayout={(e) => setColW(Math.floor(e.nativeEvent.layout.width))} style={{ flex: 1, minWidth: 0, gap: 5 }}>
+          <View ref={colRef} onLayout={(e) => setColW(Math.floor(e.nativeEvent.layout.width))} style={{ flex: 1, minWidth: 0, gap: 5 }}>
             {nameArt ? (
               <Text
+                {...row}
                 onPress={nameEditable ? () => openInfo('name') : undefined}
                 accessibilityRole={nameEditable ? 'button' : 'header'}
                 accessibilityLabel={nameArt.full}
@@ -841,23 +864,23 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 {breakable(nameArt.rest)}
               </Text>
             ) : openWheel === 'name' && !infoVal('name') ? null : (
-              infoField('name')
+              infoField('name', true)
             )}
-            {infoField('producer')}
-            {infoField('sort')}
-            <Text style={[body(600), { fontSize: 15, lineHeight: 20, color: pHead.text }]}>
+            {infoField('producer', true)}
+            {infoField('sort', true)}
+            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20, color: pHead.text }]}>
               {infoField('region')}
               {infoVal('region') || infoEditable('region') ? ' · ' : ''}
               {infoField('type')}
             </Text>
-            <Text style={[body(600), { fontSize: 15, lineHeight: 20, color: C.muted }]}>
+            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20, color: C.muted }]}>
               {field('year')}
               {' · '}
               {field('alcohol')}
             </Text>
-            <Text style={[body(600), { fontSize: 15, lineHeight: 20 }]}>{field('price')}</Text>
+            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20 }]}>{field('price')}</Text>
             {onChangeWine ? (
-              <Pressable onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
+              <Pressable {...row} onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
                 <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
               </Pressable>
             ) : null}
@@ -880,7 +903,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       <Tone d={0.8}>
       {/* upis podatka o vinu (naziv, vinarija, sorta, podrijetlo) ili odabir vrste */}
       {infoKey ? (
-        <View style={{ alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, gap: 8 }}>
+        <View key={infoKey === 'type' ? 'vrsta' : 'upis'} ref={openRow} style={{ alignItems: 'center', paddingTop: infoKey === 'type' ? 10 : 2, paddingHorizontal: 20, gap: 8 }}>
           {infoKey === 'type' ? <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{infoTitle(infoKey).toUpperCase()}</T> : null}
           {infoKey === 'type' ? (
             <Row wrap center gap={6} style={{ rowGap: 8 }}>
@@ -888,45 +911,39 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             </Row>
           ) : (
             <>
-              {/* nevidljiva mjerila: koliko je širok upisani tekst (ili natpis polja) i koliko je visok kad se prelomi */}
-              <View pointerEvents="none" aria-hidden style={{ position: 'absolute', left: 0, top: 0, width: infoLineMax, height: 0, overflow: 'hidden', opacity: 0 }}>
-                <Text numberOfLines={1} onLayout={(e) => setInfoW(Math.ceil(e.nativeEvent.layout.width))} style={[body(600), { fontSize: 18, alignSelf: 'flex-start' }]}>
-                  {infoText || infoTitle(infoKey)}
-                </Text>
-                <Text onLayout={(e) => setInfoH(Math.ceil(e.nativeEvent.layout.height))} style={[body(600), { fontSize: 18, lineHeight: 24, width: infoLineW - 22, textAlign: 'center' }]}>
-                  {infoText || ' '}
-                </Text>
-              </View>
-              <TextInput
+              <LineField
                 value={infoText}
-                onChangeText={(v) => { setInfoText(v.replace(/\n/g, ' ')); setInfoErr(null); }}
-                maxLength={60}
+                onChange={(v) => { setInfoText(v); setInfoErr(null); }}
+                onSubmit={() => commitInfo(infoKey)}
+                label={infoTitle(infoKey)}
+                max={Math.min(560, width - 40)}
+                from={Math.round(width / 3)}
+                color={pFields.text}
+                muted={pFields.muted}
+                line={infoErr ? C.danger : pFields.muted}
                 autoFocus={infoFocus}
-                multiline
-                numberOfLines={1}
-                blurOnSubmit
-                returnKeyType="done"
-                placeholder={infoTitle(infoKey)}
-                placeholderTextColor={pFields.muted + '99'}
-                accessibilityLabel={infoTitle(infoKey)}
-                onSubmitEditing={() => commitInfo(infoKey)}
-                // crta: trećina širine zaslona u sredini; s duljim tekstom se produlji, a preko širine se tekst prelama
-                style={[body(600), { width: infoLineW, height: Math.max(42, infoH + 18), borderWidth: 0, borderBottomWidth: 1, borderColor: infoErr ? C.danger : pFields.muted, color: pFields.text, fontSize: 18, lineHeight: 24, textAlign: 'center', backgroundColor: 'transparent', paddingHorizontal: 10, paddingVertical: 9 }, Platform.OS === 'web' ? ({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' } as object) : null]}
               />
-              {suggestions(infoKey).length ? (
-                <Row wrap center gap={6} style={{ rowGap: 8 }}>
-                  {suggestions(infoKey).map((g) => <Chip key={g} small label={g} onPress={() => commitInfo(infoKey, g)} />)}
-                </Row>
+              {/* (kad prijedloga usred upisa bude manje, mjesto ostane – sadržaj ispod ne ide gore-dolje sa svakim slovom) */}
+              {suggestions(infoKey).length || (tips.key === infoKey && tips.h) ? (
+                <View key={infoKey} {...row} style={{ minHeight: tips.key === infoKey ? tips.h : 0, alignSelf: 'stretch' }}>
+                  <View onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setTips((p) => (p.key === infoKey && p.h >= h ? p : { key: infoKey, h })); }}>
+                    <Row wrap center gap={6} style={{ rowGap: 8 }}>
+                      {suggestions(infoKey).map((g) => <Chip key={g} small label={g} onPress={() => commitInfo(infoKey, g)} />)}
+                    </Row>
+                  </View>
+                </View>
               ) : null}
-              <Chip small on action label={t('ok')} onPress={() => commitInfo(infoKey)} />
+              <View {...row}>
+                <Chip small on action label={t('ok')} onPress={() => commitInfo(infoKey)} />
+              </View>
             </>
           )}
-          {infoErr ? <T size={12} color={C.danger} center>{infoErr}</T> : null}
+          {infoErr ? <View {...row}><T size={12} color={C.danger} center>{infoErr}</T></View> : null}
         </View>
       ) : null}
       {/* kotačić se pojavi tek na dodir male oznake u vrhu (Berba / Alkohol / Cijena) */}
       {openW ? (
-        <View style={{ alignItems: 'center', paddingTop: 10, gap: 4 }}>
+        <View key={openW.key} ref={openRow} style={{ alignItems: 'center', paddingTop: 10, gap: 4 }}>
           {((w) => (
             <View style={{ alignItems: 'center', gap: 6 }}>
               <T size={10.5} w={700} color={pFields.muted} style={{ letterSpacing: 1.6 }}>{w.title.toUpperCase()}</T>
@@ -942,10 +959,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                     w.pick(i);
                     if (wheelTimer.current) clearTimeout(wheelTimer.current);
                     if (i === w.items.length - 1) return;
-                    wheelTimer.current = setTimeout(() => {
-                      closeWheel();
-                      setAdvance(true);
-                    }, 1300);
+                    wheelTimer.current = setTimeout(() => openNext(w.key), 1300);
                   }}
                   width={Math.min(340, width - 40)}
                   itemWidth={w.key === 'price' ? 104 : 86}
@@ -956,7 +970,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 />
                 {customFor === w.key ? (
                   // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
-                  <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <View {...row} style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
                     <TextInput
                       value={customText}
                       onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
@@ -967,15 +981,15 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       placeholder={w.ph}
                       placeholderTextColor={C.dim}
                       accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
-                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }}
+                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }}
                       style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: headFills.button(C.panel), padding: 0 }]}
                     />
-                    <Chip small on action label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else { closeWheel(); setAdvance(true); } }} />
+                    <Chip small on action label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }} />
                   </View>
                 ) : null}
             </View>
           ))(openW)}
-          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : openW.index < 0 && !customFor ? <Hint size={11} style={{ marginHorizontal: 20 }}>{t('wheelHint')}</Hint> : null}
+          {customErr ? <T size={12} color={C.danger} center>{customErr}</T> : customFor ? null : <WheelHint on={openW.index < 0} />}
         </View>
       ) : null}
       {shownMissing.length ? <T size={12} color={C.danger} style={{ paddingHorizontal: 20, paddingTop: 6 }}>{t('missing', { list: missLabels.join(', ') })}</T> : null}

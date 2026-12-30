@@ -35,12 +35,17 @@ function Stick({ h, colour }: { h: number; colour: string }) {
 }
 
 type Paint = (y: number, vh: number, ch: number) => void;
+/** Što štapu javljaju listanje, visine i dijelovi stranice koji klize na novo mjesto. */
+type Follow = { scroll: (y: number) => void; size: (vh?: number, ch?: number) => void; glide: (y: number, ch: number) => void; stop: () => void };
+/** Događaj na elementu koji se lista: nešto se otvorilo ili zatvorilo, pa sadržaj (i štap) klizi na novo mjesto ovoliko dugo. */
+export const GLIDES = 'bt-klizi';
+export const GLIDE_MS = 420;
 const HANDLE = 100;
 /**
  * Štap na webu: glava, drška i lopatica su tri gotova dijela koja se samo pomiču i rastežu (transform), izravno na
  * elementima. Listanje stranice i promjena njezine visine (npr. između dviju kategorija) tako ne slažu ništa iznova.
  */
-const WebStick = React.memo(function WebStick({ colour, setPaint, onSize }: { colour: string; setPaint: (f: Paint) => void; onSize: (vh: number, ch: number) => void }) {
+const WebStick = React.memo(function WebStick({ colour, setPaint, follow }: { colour: string; setPaint: (f: Paint) => void; follow: Follow }) {
   const box = useRef<ViewInstance>(null);
   const bar = useRef<ViewInstance>(null);
   const tip = useRef<ViewInstance>(null);
@@ -71,13 +76,17 @@ const WebStick = React.memo(function WebStick({ colour, setPaint, onSize }: { co
     // pa je štap kasnio kad visina klizi – npr. između dviju kategorija.)
     const view = b.parentElement?.firstElementChild as HTMLElement | null | undefined;
     const inner = view?.firstElementChild as HTMLElement | null | undefined;
-    const ro = view && inner && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onSize(view.clientHeight, inner.offsetHeight)) : null;
+    const ro = view && inner && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => follow.size(view.clientHeight, inner.offsetHeight)) : null;
     if (view && inner) [view, inner].forEach((el) => ro?.observe(el));
+    const glide = () => follow.glide(view!.scrollTop, inner!.offsetHeight);
+    if (view && inner) view.addEventListener(GLIDES, glide);
     return () => {
       ro?.disconnect();
+      view?.removeEventListener(GLIDES, glide);
+      follow.stop();
       setPaint(() => {});
     };
-  }, [setPaint, onSize]);
+  }, [setPaint, follow]);
   return (
     <View ref={box} pointerEvents="none" style={[{ position: 'absolute', right: 3, top: 8, width: W, height: 0, opacity: 0 }, { willChange: 'transform' } as object]}>
       <View ref={bar} style={[{ position: 'absolute', left: W / 2 - 1.1, top: 5, width: 2.2, height: HANDLE, backgroundColor: colour }, { transformOrigin: 'top' } as object]} />
@@ -128,14 +137,54 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
     paint.current = f;
     f(m.current.y, m.current.vh, m.current.ch);
   });
-  const [onSize] = useState(() => (vh: number, ch: number) => {
-    Object.assign(m.current, { vh, ch });
-    paint.current(m.current.y, vh, ch);
+  // Štap na webu prati listanje i visinu sadržaja točno, u svakoj sličici (i dok visina klizi između dviju kategorija). Samo
+  // kad se na stranici nešto otvori ili zatvori, a sadržaj na novo mjesto klizi, i štap onamo dođe klizeći.
+  const [follow] = useState((): Follow => {
+    const aim = { y: 0, ch: 0 };
+    let raf = 0;
+    const show = () => paint.current(m.current.y, m.current.vh, m.current.ch);
+    const direct = () => {
+      Object.assign(m.current, aim);
+      show();
+    };
+    return {
+      scroll: (at) => {
+        aim.y = at;
+        if (!raf) direct();
+      },
+      size: (vh = m.current.vh, ch = aim.ch) => {
+        aim.ch = ch;
+        m.current.vh = vh;
+        if (!raf) direct();
+      },
+      glide: (at, ch) => {
+        const from = { y: m.current.y, ch: m.current.ch };
+        const t0 = performance.now();
+        Object.assign(aim, { y: at, ch });
+        cancelAnimationFrame(raf);
+        const step = (now: number) => {
+          const k = Math.min(1, Math.max(0, (now - t0) / GLIDE_MS));
+          const e = 1 - (1 - k) ** 3;
+          Object.assign(m.current, { y: from.y + (aim.y - from.y) * e, ch: from.ch + (aim.ch - from.ch) * e });
+          show();
+          raf = k < 1 ? requestAnimationFrame(step) : 0;
+        };
+        raf = requestAnimationFrame(step);
+      },
+      stop: () => {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      },
+    };
   });
   const update = (d: Partial<{ y: number; vh: number; ch: number }>) => {
+    if (WEB) {
+      if (d.y !== undefined) follow.scroll(d.y);
+      else follow.size(d.vh, d.ch);
+      return;
+    }
     Object.assign(m.current, d);
-    if (WEB) paint.current(m.current.y, m.current.vh, m.current.ch);
-    else if (d.y !== undefined) y.setValue(d.y);
+    if (d.y !== undefined) y.setValue(d.y);
     else setSize({ vh: m.current.vh, ch: m.current.ch });
   };
   return (
@@ -160,7 +209,7 @@ export function BatonScroll({ ref, children, onScroll, onLayout, onContentSizeCh
       >
         {children}
       </ScrollView>
-      {WEB ? <WebStick colour={gold} setPaint={setPaint} onSize={onSize} /> : <NativeStick y={y} vh={size.vh} ch={size.ch} colour={gold} />}
+      {WEB ? <WebStick colour={gold} setPaint={setPaint} follow={follow} /> : <NativeStick y={y} vh={size.vh} ch={size.ch} colour={gold} />}
     </View>
   );
 }

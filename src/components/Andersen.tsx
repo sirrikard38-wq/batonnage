@@ -1,6 +1,6 @@
 // Andersenovo prvo slovo u analizi: pet stilova (gravirano slovo + ukras + pisani font naziva vina),
 // pri svakom otvaranju analize nasumično jedan (ne isti kao prošli put).
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Text } from './Txt';
 import { currentTilt } from '../logic/tilt';
@@ -55,6 +55,21 @@ export function useAndersenFont(st: AndersenStyle, size: number, letter: string)
     };
   }, [ready, st, size, letter]);
   return ready;
+}
+
+/** Fontovi velikih slova koji su se već učitali. */
+const LOADED = new Set<string>();
+const loadCap = (font: string, letter: string) =>
+  document.fonts.load(font, letter).then((faces) => {
+    if (faces.length) LOADED.add(font);
+  });
+/** Pripremi fontove naziva vina dok se on još upisuje (veliko slovo te veličine i pisani ostatak). */
+export function useWarmAndersen(st: AndersenStyle, size: number) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !document.fonts) return;
+    loadCap(`${st.cw} ${size}px ${st.cap}`, 'A').catch(() => undefined);
+    document.fonts.load(`${size}px ${st.script}`, 'a').catch(() => undefined);
+  }, [st, size]);
 }
 
 export function pickAndersen(): AndersenStyle {
@@ -214,19 +229,18 @@ function check(g: Group) {
  * `replay` – svaka promjena ponovo iscrta slovo (npr. kad se kategorija odabere dodirom na kotač).
  * `pos` + `twin` – položaj listanja kategorija i oznaka kategorije: slovo se iscrta čim pri listanju uđe na zaslon.
  */
-export function AndersenInitial({ letter, st, size, big, replay, color, onHeight, pos, twin, still = false, hold = false, blankOn, pace = 1 }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; onHeight?: (h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean; /** dok je true, slovo je prazno (npr. ispod uvoda); kad se pusti, iscrta se */ hold?: boolean; /** svaka promjena isprazni slovo (npr. kartica je otišla s ekrana) – sljedeće iscrtavanje kreće iz praznog */ blankOn?: number; /** koliko puta sporije se iscrtava (1 = uobičajeno) */ pace?: number }) {
+export function AndersenInitial({ letter, st, size, big, replay, color, onSize, pos, twin, still = false, hold = false, blankOn, pace = 1 }: { letter: string; st: AndersenStyle; size: number; big?: boolean; replay?: number; color?: string; /** veličina slova bez ukrasa (raspored oko njega ovisi o njoj) */ onSize?: (w: number, h: number) => void; pos?: PosChannel; twin?: string | number; /** odsjaj ne prati nagib (mali naslovi – manje crtanja) */ still?: boolean; /** dok je true, slovo je prazno (npr. ispod uvoda); kad se pusti, iscrta se */ hold?: boolean; /** svaka promjena isprazni slovo (npr. kartica je otišla s ekrana) – sljedeće iscrtavanje kreće iz praznog */ blankOn?: number; /** koliko puta sporije se iscrtava (1 = uobičajeno) */ pace?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const eng = useRef<Engraved | null>(null);
   const group = useRef<Group | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  // visina slova (bez ukrasa), da se ostatak naziva može postaviti na njegovo dno
-  const hRef = useRef(onHeight);
+  const sizeRef = useRef(onSize);
   const holdRef = useRef(hold);
   useEffect(() => {
-    hRef.current = onHeight;
+    sizeRef.current = onSize;
     holdRef.current = hold;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let gone = false;
     const font = `${st.cw} ${size}px ${st.cap}`;
@@ -242,7 +256,7 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
       if (!still) watch(e.svg, e.tilt);
       e.tilt(lastTilt === 9 ? 0 : lastTilt);
       setBox({ w: e.W, h: e.H });
-      hRef.current?.(e.H);
+      sizeRef.current?.(e.W, e.H);
       // (zadržano slovo, i slovo kategorije koja nije na zaslonu, ostaje prazno; nikad se ne pokaže gotovo pa onda
       // iscrta ispočetka; iscrta se čim uđe na zaslon – vidi promatrača niže)
       const gr = group.current;
@@ -251,10 +265,13 @@ export function AndersenInitial({ letter, st, size, big, replay, color, onHeight
         blank(e);
       } else play(e);
     };
-    // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta)
-    Promise.race([document.fonts.load(font, letter), new Promise((r) => setTimeout(r, 2500))])
-      .catch(() => undefined)
-      .then(build);
+    // slovo se mjeri tek kad se font učita (inače bi mjere bile od zamjenskog fonta); slovo o čijoj veličini ovisi raspored
+    // složi se odmah ako je font već tu, pa se ono oko njega pomakne samo jednom
+    if (sizeRef.current && LOADED.has(font) && document.fonts.check(font, letter)) build();
+    else
+      Promise.race([loadCap(font, letter), new Promise((r) => setTimeout(r, 2500))])
+        .catch(() => undefined)
+        .then(build);
     return () => {
       gone = true;
       if (eng.current) unwatch(eng.current.svg, eng.current.tilt);

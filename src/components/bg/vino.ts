@@ -14,10 +14,11 @@
 // „Suton”: dok je vrh stranice (logic/stage.ts, components/SutonStage.tsx) na zaslonu, čaša je u samom vrhu, na
 // njegovu platnu – putuje sa stranicom kao i sve ostalo, cijela i svijetla: posuda iznutra bijela, oko nje mekan
 // bijeli sjaj, a iz kuta odabrane kategorije dolazi svjetlo u boji vina (pri listanju kategorija klizi iz kuta u
-// kut). Tek kad vrh potpuno ode sa zaslona, čaša se tiho „prebaci” u pozadinu (tamna, prozirna, u sredini zaslona,
-// iza teksta), a kad se vrh vrati, obratno. Prijelaz je vezan uz listanje: pozadinska čaša krene (0 → 1) čim vino
-// u bijeloj čaši ode s vrha zaslona, a gotova je kad ode cijela čaša (put je najmanje 60 px); natrag obrnuto.
-// Uz tamnu čašu crtaju se blijede riječi kategorija u njezinim kutovima (samo ukras), odabrana jasnija. Isto vino (isti pokret, isti izgled) u obje.
+// kut). Kako bijela čaša listanjem odlazi preko vrha zaslona, tako se u pozadini (tamna, prozirna, u sredini zaslona, iza
+// teksta) otkriva ista čaša – od dna prema gore, točno razmjerno: koliko bijele nema, toliko se pozadinske vidi. Pri
+// povratku obrnuto: čim se pojavi dno bijele, pozadinska nestaje od vrha (vlasnik, 30. 12.; prije je granica bila crta
+// ispod vrha stranice). Uz tamnu čašu crtaju se blijede riječi kategorija u njezinim kutovima (samo ukras), odabrana
+// jasnija: donje dođu s dnom čaše, gornje s njezinim rubom. Isto vino (isti pokret, isti izgled) u obje.
 // Iza čaše je tamna podloga s blagim sjajem u boji vina.
 import type { WineType } from '../../data/form';
 import type { Stage } from '../../logic/stage';
@@ -42,20 +43,18 @@ const BODY = 0.75;
 const SHADE = 0.15;
 // debljina obruba refleksije (60 % prvotnih 2,4, pa još 20 % tanje – vlasnik, 23. 12.)
 const RIM_W = 1.15;
-/** Pozadinska čaša: do ove vidljivosti dođe kad je ispod crte vrha otkriveno dovoljno zaslona (dalje raste listanjem). */
-const BACK_MIN = 0.4;
-/** Pozadina se počne pojavljivati kad je ispod crte vrha otkriven ovaj dio zaslona, i dođe do BACK_MIN na još REVEAL_SPAN. */
-const REVEAL_FROM = 0.325;
-const REVEAL_SPAN = 0.15;
-/** Svjetlo iz kuta odabrane kategorije u pozadini (ispod crte vrha, kad se lista dolje): jačina i doseg (polumjer kao
- *  dio veće strane zaslona). 22. 12.: 20 % slabije i 20 % uže (više prema kutu) nego prije (0,6 i 1,16). */
+/** Riječi kategorija u kutovima pozadine: donje se pojave dok se otkriva ovaj dio čaše pri dnu, gornje dok se otkriva
+ *  ovaj dio pri njezinu rubu. */
+const WORDS_IN = 0.2;
+/** Svjetlo iz kuta odabrane kategorije u pozadini (dođe s pozadinskom čašom, kad se lista dolje): jačina i doseg (polumjer
+ *  kao dio veće strane zaslona). 22. 12.: 20 % slabije i 20 % uže (više prema kutu) nego prije (0,6 i 1,16). */
 const BACK_DUSK = 0.6 * 0.8;
 const BACK_DUSK_REACH = 1.16 * 0.8;
 /** Svjetlo (suton u vrhu i u pozadini) ne prati listanje u svakoj sličici nego glatko, s oko sekundu duljim prijelazom
  *  (22. 12.: pri listanju dolje je „titralo”): kritično prigušena opruga, ~95 % puta za ~1 s. */
 const LIGHT_W = 4.8;
-/** Pozadina ispod crte vrha (svjetlo iz kuta, čaša, riječi) ne odsiječe se oštro: ovoliko CSS px (~0,5 cm na mobitelu)
- *  ispod crte postupno nestaje prema crti, kao da ulazi u zamagljenje i izlazi iz njega (22. 12.). */
+/** Pozadinska čaša ne odsiječe se oštro ondje dokle je otkrivena: ovoliko CSS px (~0,5 cm na mobitelu) postupno nestaje,
+ *  kao da ulazi u zamagljenje i izlazi iz njega (22. 12.). */
 const FEATHER = 30;
 /** Korak kritično prigušene opruge prema `to` (točno za svaki dt, bez prebačaja); vraća [položaj, brzina]. */
 function follow(x: number, v: number, to: number, dt: number): [number, number] {
@@ -88,6 +87,7 @@ const css = (c: RGB, a: number) => `rgba(${Math.round(c[0])},${Math.round(c[1])}
 const mixc = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const scale = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const soft = (x: number) => clamp01(x) ** 2 * (3 - 2 * clamp01(x));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Trokutasta težina: 1 u `m`, 0 u `a` i `b` (za pretapanje među vrstama pjene). */
 const hat = (x: number, a: number, m: number, b: number) => (x <= a || x >= b ? 0 : x < m ? (x - a) / (m - a) : (b - x) / (b - m));
@@ -129,6 +129,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   const fy0 = h / 2 + (tall * S0) / 2;
   // čaša u vrhu: cijela (rub, posuda, stalak i stopa), po sredini vrha; sa strane mjesto za kategorije u kutovima
   const FOOT = 4.5;
+  // najviša i najniža točka nacrtane čaše (elipsa ruba, dno stope ili posude bez stalka)
+  const TOP = sh.rimY - Math.max(2, sh.rw * 0.12);
+  const BOT = sh.noStem ? sh.bowlY : FOOT;
   const inStage = (W: number, H: number) => {
     const S = Math.min((H * 0.9) / (sh.sl + sh.bh + FOOT), (W * (sh.noStem ? 0.36 : 0.4)) / (2 * sh.mw)); // (bez stalka je najšira pri dnu, gdje sa strane stoje grozdovi)
     return { S, fx: W / 2, fy: H / 2 - (S * (sh.rimY + FOOT)) / 2 };
@@ -165,22 +168,21 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let swirlT = -1;
   // vrh: čaša se pokaže tek kad se zna gdje je vrh (glatko), pa nikad ne skoči s krivog mjesta
   let appear = stage?.current ? 0 : 1;
-  let back = stage?.current ? 0 : 1;
-  // koliko je listanje već odnijelo čašu s vrha (0–1): po tome se pojavljuju riječi u kutovima i svjetlo kategorije u pozadini
-  let backK = stage?.current ? 0 : 1;
-  // svjetlo koje glatko prati back / backK (−1 = još nije postavljeno: prva sličica ga postavi bez prijelaza)
-  let lightBack = -1;
-  let lightBackV = 0;
+  // koliki dio čaše u vrhu (od ruba do stope) je otišao preko vrha zaslona (0–1) = koliko je pozadinske otkriveno od dna
+  let gone = stage?.current ? 0 : 1;
+  // svjetlo koje glatko prati `gone` (−1 = još nije postavljeno: prva sličica ga postavi bez prijelaza)
   let lightK = -1;
   let lightKV = 0;
-  // pojas ispod crte vrha: podloga kakva je prije pozadine (sa svjetlom vrha), s prozirnošću koja prema dolje raste;
-  // preko pozadine se iscrta na kraju, pa pozadina prema crti mekano nestane
+  // pojas na kojem pozadinska čaša mekano nestaje: podloga kakva je prije nje, s prozirnošću koja prema dolje raste;
+  // iscrta se preko čaše
   let band: HTMLCanvasElement | null = null;
+  /** Koliko redaka platna ima jedan CSS px. */
+  const rowsPerPx = (g: CanvasRenderingContext2D) => g.canvas.height / Math.max(1, h);
   /** Snimi podlogu pojasa [y0, y0 + FEATHER] (u pikselima platna) i pripremi je za mekani prijelaz; vraća redak platna. */
   const snapBand = (g: CanvasRenderingContext2D, y0: number): number => {
     const cvs = g.canvas as HTMLCanvasElement | undefined;
     if (!cvs || typeof document === 'undefined') return -1;
-    const ky = cvs.height / Math.max(1, h);
+    const ky = rowsPerPx(g);
     const row = Math.round(y0 * ky);
     const ph = Math.min(Math.round(FEATHER * ky), cvs.height - row);
     if (ph < 2) return -1;
@@ -649,7 +651,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, alpha: back }, light: { back: lightBack, k: lightK, backK }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
@@ -689,7 +691,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       const sg = stage?.current;
       if (sg && (measureIn -= dt) <= 0) {
         measureIn = 0.5;
-        sg.measure();
+        sg.measure(false);
       }
       const st = sg ? sg.get() : null;
       let stageTop = 0;
@@ -705,58 +707,32 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         const d = ((((target - catShown) % 4) + 6) % 4) - 2;
         catShown += d * (dt > 0 ? 1 - Math.exp(-dt / 0.16) : 1);
         // vrh na zaslonu sada (putuje sa stranicom); je li ijedan dio čaše u vrhu još na zaslonu
-        stageTop = st.top - oy - st.scroll;
+        // (dok vrh stranice klizi na novo mjesto, i svjetlo ide s njim)
+        st.lead = Math.abs(st.lead) < 0.3 || !(dt > 0) ? 0 : st.lead * Math.exp(-dt / 0.13);
+        stageTop = st.top + st.lead - oy - st.scroll;
         const box = inStage(w, st.height);
         const gTop = stageTop + box.fy + sh.rimY * box.S - AURA;
         const gBot = stageTop + box.fy + FOOT * box.S;
         stageOn = gBot > 0 && gTop < h;
       } else if (!sg) appear = 1;
-      // pozadinska čaša (i cijeli taj dio pozadine s riječima kategorija): na vrhu stranice je ne vidi se nimalo; tek kad
-      // listanje prema gore otkrije ispod crte vrha barem trećinu zaslona (30–35 %), krene od 0 do 40 % vidljivosti, a
-      // dok listanje odnosi čašu s vrha zaslona raste do 100 % – mekom krivuljom; vezano uz prst, bez zaglađivanja
-      let wantBack = sg ? 0 : 1;
+      // pozadinska čaša (s riječima kategorija) otkriva se od dna točno onoliko koliko je čaše u vrhu otišlo preko vrha
+      // zaslona; vezano uz prst, bez zaglađivanja
+      gone = sg ? 0 : 1;
       if (st && st.known) {
         const bx = inStage(w, st.height);
-        const yWine = stageTop + bx.fy + sh.bowlY * bx.S;
-        const yGone = stageTop + bx.fy + FOOT * bx.S;
-        const span = 1.5 * Math.max(60, yGone - yWine);
-        const k = Math.max(0, Math.min(1, (span - yGone) / span));
-        // koliki je dio zaslona ispod crte vrha (samo tamo se pozadina vidi)
-        const shown = (h - (stageTop + st.height)) / Math.max(1, h);
-        const r = Math.max(0, Math.min(1, (shown - REVEAL_FROM) / REVEAL_SPAN));
-        wantBack = r * r * (3 - 2 * r) * (BACK_MIN + (1 - BACK_MIN) * k * k * (3 - 2 * k));
-        backK = k * k * (3 - 2 * k);
-      } else backK = sg ? 0 : 1;
-      back = wantBack;
-      if (back < 0.002) back = 0;
-      if (lightBack < 0) {
-        lightBack = back;
-        lightK = backK;
-      } else {
-        [lightBack, lightBackV] = follow(lightBack, lightBackV, back, dt);
-        [lightK, lightKV] = follow(lightK, lightKV, backK, dt);
+        gone = clamp01(-(stageTop + bx.fy + TOP * bx.S) / ((BOT - TOP) * bx.S));
       }
-      const lBack = Math.max(0, Math.min(1, lightBack));
-      const lK = Math.max(0, Math.min(1, lightK));
+      if (lightK < 0) lightK = gone;
+      else [lightK, lightKV] = follow(lightK, lightKV, gone, dt);
+      const lK = clamp01(lightK);
       // sjaj podloge iza čaše koja se vidi
       const sgx = w / 2;
       const sgy = st && st.known ? stageTop + st.height / 2 : fy0 + (S0 * (sh.rimY + sh.bowlY)) / 2;
       const bgy = fy0 + (S0 * (sh.rimY + sh.bowlY)) / 2;
-      base(g, sgx, sgy + (bgy - sgy) * back);
-      if (st && st.known) dusk(g, stageTop, st.height, appear * (0.45 + 0.55 * (1 - lBack)));
-      // i u pozadini zasvijetli četvrtina na strani odabrane kategorije (tamnije nego u vrhu), kad vrh ode sa zaslona
-      // (samo ispod crte vrha – vidi pozadinsku čašu niže)
-      const lineY = st && st.known ? Math.max(0, stageTop + st.height) : 0;
-      // (mekani prijelaz na crti: podloga pojasa se snimi prije pozadine i iscrta preko nje na kraju)
-      const bandRow = st && st.known && lineY > 0 && lineY < h && (lK > 0.002 || back > 0) ? snapBand(g, lineY) : -1;
-      if (st && lK > 0.002) {
-        g.save();
-        g.beginPath();
-        g.rect(0, lineY, w, h - lineY);
-        g.clip();
-        dusk(g, 0, h, BACK_DUSK * lK, BACK_DUSK_REACH);
-        g.restore();
-      }
+      base(g, sgx, sgy + (bgy - sgy) * gone);
+      if (st && st.known) dusk(g, stageTop, st.height, appear * (0.45 + 0.55 * (1 - lK)));
+      // i u pozadini zasvijetli četvrtina na strani odabrane kategorije (tamnije nego u vrhu), zajedno s pozadinskom čašom
+      if (st && lK > 0.002) dusk(g, 0, h, BACK_DUSK * lK, BACK_DUSK_REACH);
       // pokret: nagib i ubrzanje mobitela; bez njih povremena sama vrtnja (gusto vino se zavrti malo teže)
       const acc = readAccel();
       let ax = acc.x;
@@ -852,16 +828,27 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         }
       }
       // pozadinska čaša (tamna, prigušena kao ostatak pozadine)
-      if (back > 0 && lineY < h) {
+      if (gone > 0) {
+        // otkrivena je od dna do `cut` i ondje mekano nestaje (kad bijele više nema, vidi se cijela, i s rubom); na vrlo
+        // niskom zaslonu ne zađe iza vrha stranice dok je on još tu
+        const low = fy0 + S0 * BOT + 2;
+        const cut = gone < 1 ? Math.max(st ? stageTop + st.height : 0, low + (fy0 + S0 * TOP - 2 - FEATHER - low) * gone) : 0;
+        const row = cut > 0 ? snapBand(g, cut) : -1;
         g.save();
-        // pozadinska čaša i riječi kategorija vide se samo ispod crte ispod gornje čaše: kako se lista, tako se otkrivaju
-        if (lineY > 0) {
+        if (cut > 0) {
           g.beginPath();
-          g.rect(0, lineY, w, h - lineY);
+          g.rect(0, row < 0 ? cut : row / rowsPerPx(g), w, h);
           g.clip();
         }
-        g.globalAlpha = back;
         paintGlass(g, fx0, fy0, S0, false, t);
+        g.restore();
+        if (row >= 0 && band) {
+          g.save();
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.drawImage(band, 0, row);
+          g.restore();
+        }
+        g.save();
         // blijede riječi kategorija u kutovima čaše (samo ukras; odabrana jasnija, u svjetlu vina)
         const lb = st ? st.labels : null;
         if (lb && lb.length === 4) {
@@ -911,18 +898,11 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
             g.font = `400 ${fs}px ${HEAD_FAMILY}`;
             g.textAlign = left ? 'right' : 'left';
             g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
-            g.globalAlpha = back * (0.13 + 0.3 * wgt);
+            // (donje dođu s dnom čaše, gornje s njezinim rubom)
+            g.globalAlpha = soft(i < 2 ? (gone - 1 + WORDS_IN) / WORDS_IN : gone / WORDS_IN) * (0.13 + 0.3 * wgt);
             g.fillText(lb[i], xIn, yy);
           }
         }
-        g.restore();
-      }
-      if (bandRow >= 0 && band) {
-        g.save();
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalAlpha = 1;
-        g.globalCompositeOperation = 'source-over';
-        g.drawImage(band, 0, bandRow);
         g.restore();
       }
       // čaša u vrhu: na njegovu platnu (crta se samo dok je vrh na zaslonu)

@@ -11,6 +11,13 @@ export function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+/** Gdje je vrh elementa u rasporedu, mjereno od `root` (bez pomaka i animacija koji su trenutno na zaslonu). */
+export function topIn(el: HTMLElement, root: HTMLElement): number {
+  let y = 0;
+  for (let n: HTMLElement | null = el; n && n !== root; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+  return y;
+}
+
 const GLIDE_MS = 720;
 // (polagano kreće, mekano staje)
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -27,6 +34,19 @@ export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { m
   if (r.bottom > bottom) d = Math.min(r.bottom - bottom, r.top - top);
   else if (r.top < top) d = r.top - top;
   glideBy(sc, d * share);
+}
+
+/**
+ * Koliko `sc` treba odlistati da se element vidi cijeli (px; 0 = već se vidi). Računa se njegovo mjesto u rasporedu (i dok
+ * onamo još klizi) i tipkovnica mobitela.
+ */
+export function outOfView(el: HTMLElement, sc: HTMLElement, margin = 14): number {
+  const box = sc.getBoundingClientRect();
+  const seen = window.visualViewport;
+  const end = Math.min(box.bottom, seen ? seen.offsetTop + seen.height : box.bottom) - margin;
+  const top = box.top + topIn(el, sc) - sc.scrollTop;
+  const above = top - (box.top + margin);
+  return above < 0 ? above : Math.max(0, Math.min(above, top + el.offsetHeight - end));
 }
 
 /** Odlistaj `sc` mekano za `d` px (prst ili kotačić miša ga zaustavi). */

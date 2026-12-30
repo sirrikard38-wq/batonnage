@@ -13,6 +13,8 @@ export type StageInfo = {
   height: number;
   /** Koliko je stranica odlistana (px). */
   scroll: number;
+  /** Koliko je vrh na zaslonu još udaljen od svog mjesta (px): dok onamo klizi jer se nešto iznad njega promijenilo. */
+  lead: number;
   /** Nazivi kategorija (HR/EN) – crtaju se kao blijeda dekoracija u kutovima pozadinske čaše. */
   labels: string[];
   /** Zna li se već gdje je vrh (prije prvog mjerenja čaša se ne crta na krivom mjestu). */
@@ -32,13 +34,14 @@ export type Stage = {
   setScroll: (y: number) => void;
   setCanvas: (cv: HTMLCanvasElement | null, dpr?: number) => void;
   /** Vrh stranice se zna izmjeriti sam (položaj se može promijeniti kad se nešto iznad njega učita). */
-  setMeasure: (f: (() => void) | null) => void;
-  measure: () => void;
+  setMeasure: (f: ((glide: boolean) => void) | null) => void;
+  /** Izmjeri ga iznova; `glide`: na novo mjesto dolazi klizeći (components/useGlideBlocks.ts). */
+  measure: (glide: boolean) => void;
 };
 
 export function makeStage(): Stage {
-  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, labels: [], known: false, canvas: null, dpr: 1 };
-  let measure: (() => void) | null = null;
+  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, lead: 0, labels: [], known: false, canvas: null, dpr: 1 };
+  let measure: ((glide: boolean) => void) | null = null;
   return {
     get: () => s,
     setCat: (i) => {
@@ -65,7 +68,7 @@ export function makeStage(): Stage {
     setMeasure: (f) => {
       measure = f;
     },
-    measure: () => measure?.(),
+    measure: (glide) => measure?.(glide),
   };
 }
 

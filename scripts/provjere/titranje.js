@@ -1,7 +1,7 @@
-// Titra li boja vina u pozadinskoj čaši analize kad se mobitel trese, a stranica stoji na granici na kojoj se čaša tek
-// pojavljuje (vlasnik, 23. 12. 2026.: „boja tekućine kao da nasumično svijetli jače pa slabije”).
+// Titra li boja vina u pozadinskoj čaši analize kad se mobitel trese, a stranica stoji na granici na kojoj se vino tek
+// otkriva (vlasnik, 23. 12. 2026.: „boja tekućine kao da nasumično svijetli jače pa slabije”).
 // Pokretanje (STRESS gradnja): NODE_PATH=$(npm root -g) node scripts/provjere/titranje.js <port>   (~45 s)
-// Za tri položaja stranice (crta vrha tik iznad vina, 45 px i 110 px više) mjeri svjetlinu vina u mirovanju i dok se mobitel
+// Za tri položaja stranice (granica dokle je pozadinska čaša otkrivena tik iznad vina, 45 px i 110 px više) mjeri svjetlinu vina u mirovanju i dok se mobitel
 // trese; vino u sredini posude (uvijek ispod površine) smije se mijenjati samo neznatno.
 const { chromium, devices } = require('playwright');
 const PORT = process.argv[2] || 8786;
@@ -25,12 +25,12 @@ const bad = [];
     await p.evaluate(() => document.querySelector('[aria-label="Nova analiza"]').click()); await p.waitForTimeout(1500);
     // (ispunjena analiza: čaša je dovoljno puna da se sredina vina može mjeriti i dok se ziba)
     await p.evaluate(() => { const { useApp, DEMO_REVIEWS } = window.__bat; useApp.getState().setDraft({ values: DEMO_REVIEWS[0].values }); }); await p.waitForTimeout(3000);
-    // listaj dok crta ispod gornje čaše ne dođe `over` px iznad površine vina u pozadini
+    // listaj dok granica otkrivenog (raste od dna) ne dođe `over` px iznad površine vina u pozadini
     const alpha = await p.evaluate(async (over) => {
       const cv = [...document.querySelectorAll('canvas')].find((c) => c.style.top === '-40px' && c.getBoundingClientRect().width > 0);
       let sc = cv; while (sc && !(sc.scrollHeight > sc.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
       const rest = () => new Promise((r) => setTimeout(r, 60));
-      for (let y = 0; y < 900; y += 6) { sc.scrollTop = y; await rest(); const v = window.__vino(); if (v.back.alpha > 0 && cv.parentElement.getBoundingClientRect().bottom < v.back.fy + v.back.S * v.surfY - over) break; }
+      for (let y = 0; y < 900; y += 6) { sc.scrollTop = y; await rest(); const v = window.__vino(); const B = v.back; if (B.alpha > 0 && B.bottom + (B.top - 30 - B.bottom) * B.alpha < B.fy + B.S * v.surfY - over) break; }
       return window.__vino().back.alpha;
     }, over);
     await p.waitForTimeout(2500); // (svjetlo se smiri)
