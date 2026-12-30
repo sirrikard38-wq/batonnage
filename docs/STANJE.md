@@ -6,6 +6,12 @@ dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
 
+**Najnoviji popis, poslan vlasniku 30. 12. na engleskom – odgovara OVIM brojevima** (samo ono što nije u aplikaciji; u zagradi preporuka):
+1 podloga riječi u novoj analizi, `1.28` (1, Dimljeno staklo) · 2 „Planirano analizirati”, `1.28` (3, Dekanteri u slojevima) · 3 tema, `1.27`
+(4, Slojevi) · 4 ocjena vina, `1.26` (Krilati vadičep) · 5 gdje piše „bâtonnage” (mjesto 1 na svakom od 7 ekrana) · 6 animirana ikona, `1.3`
+(kretanje 2, mjesto A) · 7 ikona za poništavanje tražilice, `1.3` (ostaje strelica) · 8 vlastiti izgled klizačem i plutanje, `1.27` · 9 hrvatska
+vina u bazu (sada ih je 31 od 10 159; da). Srca i spremljeni izgledi pregledani 30. 12.: jedini odabir su tri srca kod ocjene.
+
 **Popis poslan vlasniku 27. 12. – odgovara ovim brojevima** (u zagradi preporuka; pojedinosti su u točkama ispod):
 1. Klizač, `1.27`: radi li na iPhoneu, koji izgled sprema, ide li plutanje u aplikaciju, ostaju li poruka i „Kopiraj” (moji dodaci).
 2. Koja od 20 tema, `1.27` (broj 4, Slojevi).
