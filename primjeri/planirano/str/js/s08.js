@@ -29,7 +29,8 @@
       this.dna = []; this.uDna = iza; this.mjh = []; const q = sjeme(77); for (let i = 0; i < 16; i++) { const e = el('g', null, ispred), r = 1.6 + q() * q() * 5; el('circle', { r: F(r), fill: 'rgba(210,246,242,.1)', stroke: 'rgba(222,250,246,.6)', 'stroke-width': 1 }, e); el('path', { d: `M${F(-r * 0.5)} ${F(-r * 0.2)}Q${F(-r * 0.4)} ${F(-r * 0.6)} 0 ${F(-r * 0.62)}`, fill: 'none', stroke: 'rgba(255,255,255,.8)', 'stroke-width': 1, 'stroke-linecap': 'round' }, e); this.mjh.push({ e, x: q(), f: q(), v: 0.05 + q() * 0.06, z: q() * TAU }); }
     },
     prije(t, dt, A) {
-      for (const m of this.mjh) { const f = (m.f + t * m.v) % 1; set(m.e, { transform: `translate(${F(m.x * A.W + 7 * Math.sin(t * 1.1 + m.z + f * 9))} ${F(A.visina * (1.02 - f * 1.06))})`, opacity: F(meko(f, 0, 0.08) * (1 - meko(f, 0.86, 1)) * 80) / 100 }); }
+      // mjehurići; dok je amfora otvorena, ne prelaze preko imena
+      for (const m of this.mjh) { const f = (m.f + t * m.v) % 1, x = m.x * A.W + 7 * Math.sin(t * 1.1 + m.z + f * 9); set(m.e, { transform: `translate(${F(x)} ${F(A.visina * (1.02 - f * 1.06))})`, opacity: F(meko(f, 0, 0.08) * (1 - meko(f, 0.86, 1)) * (1 - (A.o || 0) * meko(x, 76, 104)) * 80) / 100 }); }
       const n = M.kat.length + 1, kljuc = n + '|' + A.W + '|' + A.H; if (this.kljuc !== kljuc) { this.kljuc = kljuc; this.redovi = this.mjesta(n, A.W, A.H).rd; }
       this.redovi.forEach((y, i) => { if (this.dna[i]) return; const g = el('g', null, this.uDna), z = sjeme(i * 91 + 7); this.dna[i] = { g, y: new Opruga(y, 70), o: new Opruga(0, 40), a: el('path', { fill: 'url(#am-p)' }, g), b: el('path', { fill: 'none', stroke: 'rgba(255,240,196,.5)', 'stroke-width': 1.3 }, g), t: Array.from({ length: 7 }, () => ({ x: z(), h: 20 + z() * 40, f: z() * TAU, e: el('path', { fill: 'none', stroke: boja('#2E7A5C', '#7E9A3E', z()), 'stroke-width': F(3 + z() * 2.6), 'stroke-linecap': 'round' }, g) })) }; });
       this.dna.forEach((d, i) => {
