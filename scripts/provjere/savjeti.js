@@ -11,7 +11,7 @@ let bad = 0;
 const ok = (x, t) => { if (!x) bad++; console.log(x ? 'u redu ' : 'GREŠKA ', t); };
 fs.mkdirSync(OUT, { recursive: true });
 const PLACES = {
-  analiza: ['a-case', 'a-sken', 'a-zapoceto', 'a-nagib', 'a-kartice'],
+  analiza: ['a-case', 'a-zapoceto', 'a-nagib', 'a-kartice'],
   nova: ['n-razine', 'n-vrh', 'n-casa', 'n-grozd', 'n-naziv', 'n-etiketa', 'n-natrag', 'n-spremi', 'n-nagib'],
   trazi: ['t-polja', 't-predlosci', 't-sken', 't-kriterij', 't-vino', 't-nagib'],
   vino: ['v-vrh', 'v-nova'],

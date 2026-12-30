@@ -2,7 +2,7 @@
 // NODE_PATH=$(npm root -g) node koje-vino.js <port> <mapa> <dio> …
 //  1 [širina visina]    svi zasloni × slova 0/10/35 % × jezik, najdulji nazivi iz baze: ništa ne prelazi karticu ni zaslon, tekst nije odrezan
 //  2                    glatkoća: predstava → pitanje → gašenje, kadar po kadar (kartica bez skoka, sadržaj se zamijeni samo dok se ne vidi)
-//  3 <foto> [tijek…]    stvarno skeniranje etikete s koje nije jasno koje je vino: analiza, analizaNe, trazi, traziNe, uAnalizi, odlazak
+//  3 <foto> [tijek…]    stvarno skeniranje etikete s koje nije jasno koje je vino: analiza, analizaNe, trazi, traziNe, odlazak
 const { chromium, devices } = require('playwright');
 const [, , port = 8783, dir = '.', part = '1', ...rest] = process.argv;
 const URL0 = `http://localhost:${port}/batonnage/`;
@@ -88,7 +88,7 @@ async function tijek(b, foto, name) {
   const st = () => p.evaluate(() => { const s = window.__bat.useApp.getState(); return { path: location.pathname.replace('/batonnage', '') || '/', open: s.reviewOpen, wine: s.draft.wineId, info: s.draft.info, year: s.draft.year, photo: !!s.draft.photo, scan: !!s.scanPhoto, scanFor: s.scanFor, q: s.search.f?.name, popup: !!document.querySelector('[data-scan=card]'), ask: window.__bat.useScan.getState().ask?.map((w) => w.id) }; });
   const tab = async (n) => { await p.locator(`[aria-label="${n}"]`).first().tap(); await p.waitForTimeout(1300); };
   if (/trazi/.test(name) || name === 'odlazak') await tab('TRAŽI');
-  if (name === 'uAnalizi') { await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1800); }
+  if (/^analiza/.test(name)) { await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1800); }
   await p.locator('[role=button][aria-label="Skeniraj"],[role=button][aria-label="Slikaj etiketu"]').locator('visible=true').last().tap(); await p.waitForTimeout(500);
   const t0 = Date.now(); await p.chooser.setFiles(foto);
   await p.waitForFunction(() => window.__bat.useScan.getState().ask, null, { timeout: 30000 }).catch(() => {});
@@ -103,7 +103,6 @@ async function tijek(b, foto, name) {
   if (name === 'analizaNe') t('nova analiza s nazivom s etikete, bez vina iz baze', s.open && s.photo && s.wine === 'new' ? true : s.open && s.photo && !/^off-/.test(s.wine), JSON.stringify([s.wine, s.info, s.year]));
   if (name === 'trazi') t('otvorena stranica odabranog vina', s.path === '/vino/' + s0.ask[0] && s.scan && s.scanFor === s0.ask[0], s.path);
   if (name === 'traziNe') t('traži se po nazivu s etikete', s.path === '/trazi' && s.scan && !s.scanFor && !!s.q, s.q);
-  if (name === 'uAnalizi') t('ista analiza povezana s odabranim vinom', s.open && s.photo && s.wine === s0.ask[0], `${s.wine} berba ${s.year}`);
   if (name === 'odlazak') t('nakon odlaska se ništa ne otvori', !s.popup && !/vino/.test(s.path) && !s.scan, JSON.stringify([s.path, s.scan]));
   if (p.errs.length) t('greške', false, p.errs.join(' | '));
   await p.context().close();
@@ -113,6 +112,6 @@ async function tijek(b, foto, name) {
   const b = await chromium.launch();
   if (part === '1') await izgled(b);
   if (part === '2') await glatko(b);
-  if (part === '3') { const [foto, ...names] = rest; await Promise.all((names.length ? names : ['analiza', 'analizaNe', 'trazi', 'traziNe', 'uAnalizi', 'odlazak']).map((n) => tijek(b, foto, n).catch((e) => ok(n, false, String(e).slice(0, 300))))); }
+  if (part === '3') { const [foto, ...names] = rest; await Promise.all((names.length ? names : ['analiza', 'analizaNe', 'trazi', 'traziNe', 'odlazak']).map((n) => tijek(b, foto, n).catch((e) => ok(n, false, String(e).slice(0, 300))))); }
   await b.close(); console.log(bad ? `NEUSPJELO ${bad}` : 'SVE U REDU');
 })();

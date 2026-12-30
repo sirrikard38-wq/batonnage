@@ -45,9 +45,8 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
         let red = g[0]; while (red && getComputedStyle(red).flexWrap !== 'wrap') red = red.parentElement;
         const lok = {};
         if (red) for (const c of red.children) { const e = c.querySelector('[aria-label^="Nastavi analizu"],[aria-label^="Vrati analizu"]'); const u = c.querySelector('[aria-label^="Vrati analizu"]'); const r = c.getBoundingClientRect(); lok[e.getAttribute('aria-label').replace(/^.*?: /, '')] = { o: +getComputedStyle(c).opacity, x: r.left, y: r.top, broj: u ? broj(u) : null, w: r.width, ...kriz(c, u) }; }
-        const nat = (t) => { const e = [...document.querySelectorAll('[dir=auto]')].filter((x) => x.textContent === t && vidi(x)).pop(); return e ? e.getBoundingClientRect().top : null; };
-        const cv = document.querySelector('[data-glide="2"]');
-        window.__log.push({ t: performance.now(), lok, sk: nat('Skeniraj'), no: nat('Nova analiza'), h: cv ? cv.getBoundingClientRect().height : null });
+        const cv = document.querySelector('[data-glide="2"]'), c = cv && cv.getBoundingClientRect();
+        window.__log.push({ t: performance.now(), lok, vrh: c ? c.top : null, dno: c ? c.bottom : null, h: c ? c.height : null });
       };
       requestAnimationFrame(kor);
     });
@@ -115,7 +114,7 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
     ok(s0 && Math.abs(s0[0] - W / 2) < 1 && s0[1] < W * 0.5, `jedina započeta: u sredini, široka ${Math.round(s0[1])} px (kao i kad ih je više)`);
     const t0 = await dir('Obriši započetu analizu: Pošip'); await wait(12200);
     const a = tijek(await log(), t0, 'Pošip');
-    if (a) { skok(a.r, a.kraj - 0.2, (x) => x.sk, '„Skeniraj”', 14); skok(a.r, a.kraj - 0.2, (x) => x.no, '„Nova analiza”', 14); skok(a.r, a.kraj - 0.2, (x) => x.h, 'visina čaša', 14); }
+    if (a) { skok(a.r, a.kraj - 0.2, (x) => x.vrh, 'vrh čaša', 14); skok(a.r, a.kraj - 0.2, (x) => x.dno, 'dno čaša', 14); skok(a.r, a.kraj - 0.2, (x) => x.h, 'visina čaša', 14); }
     await p.context().close();
   };
   await Promise.all([tri(), jedna()].map((x) => x.catch((e) => { bad++; console.log('GREŠKA', String(e).slice(0, 300)); })));

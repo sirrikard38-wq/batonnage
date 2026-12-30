@@ -1,16 +1,18 @@
 // Revizija „natrag”: svi glavni putovi kroz aplikaciju, natrag u pregledniku/mobitelu i gumbom ←.
-// (Novo sučelje: kartica Analiza ima samo stakleni naslov, čaše „Skeniraj” i „Nova analiza” (bez plusa) i popis
+// (Novo sučelje: kartica Analiza ima samo stakleni naslov, čaše bez riječi (dodir otvara novu analizu) i popis
 // „Nastavi analizu”; vino se bira u kartici Traži; podsjetnik na kviz je u Podrumu; „Škola vina” se zove
 // „Vinska akademija” i otvara se iz Podruma.)
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ctx, p; const errs = [];
   const vis = (re) => p.evaluate((src) => { const r = new RegExp(src); return [...document.querySelectorAll('[dir="auto"],[role=button],[role=heading]')].some(e => r.test(e.innerText || '') && !e.closest('[inert]') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[aria-hidden="true"]') && (() => { const q = e.getBoundingClientRect(); return q.bottom > 0 && q.top < innerHeight && q.right > 0 && q.left < innerWidth; })()); }, re.source);
+  // par čaša na kartici Analiza (bez natpisa; prepozna se po oznaci)
+  const casa = () => p.evaluate(() => { const e = document.querySelector('[data-savjet="nova-casa"]'); if (!e || e.closest('[inert]') || e.closest('[aria-hidden="true"]') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; const q = e.getBoundingClientRect(); return q.bottom > 0 && q.top < innerHeight && q.right > 0 && q.left < innerWidth; });
   const where = async () => {
     const path = await p.evaluate(() => location.pathname.replace('/batonnage', '') || '/');
     let what = '?';
     if (await vis(/^Spremi analizu$/)) what = 'urednik analize';
-    else if (await vis(/^Skeniraj$/)) what = 'Analiza: čaše';
+    else if (await casa()) what = 'Analiza: čaše';
     else if (await vis(/^Traži vina$/)) what = 'Traži';
     // (naslov popisa analiza u Podrumu: „Moj podrum”; prihvaća se i „Moje analize”)
     else if (await vis(/^(Moj podrum|Moje analize)$/)) what = 'Podrum';

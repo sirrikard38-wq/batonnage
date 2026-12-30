@@ -1,6 +1,7 @@
 // Kartica Analiza ↔ otvorena analiza: pretapa li se pozadina glatko? (vlasnik, 24. 12.: pri povratku je pozadina u
 // boji vina još stajala na zaslonu pa naglo nestala)
-// Snima zaslon sličicu po sličicu i u praznim poljima uz lijevi rub (tamo nema teksta ni trake za listanje) prati boju pozadine: ni u jednoj sličici
+// Snima zaslon sličicu po sličicu i u praznim poljima uz lijevi rub (ispod naslova „Analiza”, koji pri klizanju stranice
+// prođe uz sam rub; tamo nema teksta ni trake za listanje) prati boju pozadine: ni u jednoj sličici
 // ne smije pasti više od trećine cijele promjene, a prijelaz mora početi odmah i završiti u manje od sekunde.
 // Slučajevi: otvaranje nove analize, natrag gumbom, natrag u pregledniku, nastavak započete, povlačenje s ruba (samo uz
 // ?rub, u Chromiumu s iPhoneovim nazivom preglednika), spremanje analize.
@@ -18,7 +19,7 @@ const read = async (frames) => {
     const c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(bm, 0, 0);
     const z = [];
-    for (const y of [0.08, 0.16, 0.26, 0.36, 0.48, 0.6, 0.7, 0.82]) {
+    for (const y of [0.13, 0.19, 0.26, 0.36, 0.48, 0.6, 0.7, 0.82]) {
       const d = g.getImageData(1, Math.round(y * bm.height) - 12, 8, 24).data; let r = 0, gg = 0, b = 0;
       for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
       const n = d.length / 4; z.push([r / n, gg / n, b / n]);

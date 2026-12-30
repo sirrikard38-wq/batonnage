@@ -146,8 +146,18 @@ export default function WinePage() {
             <T size={18}>←</T>
             <Rub line={lines.chip} />
           </Pressable>
-          {saved ? <T size={13} color={pFar.selText} w={700} style={{ flex: 1 }}>{t('saved')}</T> : null}
+          {/* analiza ovog vina: na vrhu, uz strelicu, kao „Spremi analizu” u samoj analizi (vlasnik, 30. 12.) */}
+          <View {...mark('nova-ovog')} style={{ flexShrink: 1 }}>
+            <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} style={{ minHeight: 44, paddingHorizontal: 18 }} />
+          </View>
         </Row>
+        {saved ? <T size={13} color={pFar.selText} w={700}>{t('saved')}</T> : null}
+        {scanPhoto ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PhotoThumb id={scanPhoto} width={30} height={40} radius={6} />
+            <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
+          </View>
+        ) : null}
         {wine.img ? (
           // fotografija butelje iz baze vina
           <Pressable onPress={() => setViewer(true)} accessibilityRole="button" accessibilityLabel={wine.name} style={{ alignItems: 'center', paddingTop: 4 }}>
@@ -215,15 +225,6 @@ export default function WinePage() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        {scanPhoto ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <PhotoThumb id={scanPhoto} width={30} height={40} radius={6} />
-            <T size={12} color={C.muted} style={{ flex: 1 }}>{t('scanForWine')}</T>
-          </View>
-        ) : null}
-        <View {...mark('nova-ovog')}>
-          <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} />
-        </View>
         {mine.length ? <H size={22} style={{ marginTop: 8 }}>{t('yourReviews')}</H> : null}
         {mine.map((r) => (
           <TapRow key={r.id} onPress={() => openPage({ pathname: '/analiza/[id]', params: { id: r.id } })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: lines.box, backgroundColor: fills.solid() }}>

@@ -11,7 +11,7 @@ import { useT } from '../i18n';
 import { userBusy } from '../logic/idle';
 import { useTabResets } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
-import { draftInfo, useApp, validateDraft } from '../store';
+import { allWines, draftInfo, useApp, validateDraft } from '../store';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
 import { erase, fadeIn, PenCross } from './PenCross';
 import { body, C, head, paletteFor } from '../theme';
@@ -293,7 +293,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   const [tips, setTips] = useState<{ key: string; h: number }>({ key: '', h: 0 });
   // vino prepoznato s etikete (iz baze) – „Nije to vino?” vraća na podatke pročitane s etikete
   const [matched, setMatched] = useState<{ name: string; info: WineInfo } | null>(null);
-  const catalog = useApp((s) => s.catalog);
   const linkDraftWine = useApp((s) => s.linkDraftWine);
   const photoUri = usePhoto(draft.photo);
 
@@ -330,8 +329,13 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     };
   }, []);
   const shoot = async (source: 'camera' | 'library') => {
-    // (vino se traži samo za novo vino; analiza vina iz baze već zna koje je)
-    const res = await scanLabel(source, () => open.current, () => (draftRef.current.wineId === NEW_WINE ? catalog : []));
+    // (vino se traži samo za novo vino, među vlastitima i u bazi; analiza vina iz baze već zna koje je)
+    const known = () => {
+      const { myWines, catalog } = useApp.getState();
+      return draftRef.current.wineId === NEW_WINE ? allWines(myWines, catalog) : [];
+    };
+    // (izbornik fotografija ostao otvoren, a korisnik je prešao na drugu karticu: slika se ne uzima)
+    const res = await scanLabel(source, () => open.current && live.current, known);
     if (!res) return;
     if (!open.current) {
       if (!('error' in res)) void deletePhoto(res.id);
@@ -385,7 +389,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
     setLabelMsg(found ? t('labelRead', { v: found }) : null);
     if (found) setTimeout(() => setLabelMsg(null), 5000);
   };
-  // podaci s fotografije koja je stigla iz Skeniraj upišu se jednom, čim se analiza otvori
+  // podaci s fotografije snimljene u Traži upišu se jednom, čim se analiza otvori
   const fillRef = useRef(fillFrom);
   useEffect(() => {
     fillRef.current = fillFrom;
@@ -800,7 +804,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         <View {...mark('podaci')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {/* stupac slike je uvijek širok kao slika (ne sužava podatke) */}
           <View {...row} style={{ width: 104, alignItems: 'center', gap: 6 }}>
-            {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti, a bez slike skenira */}
+            {/* fotografija: vlastita slika etikete ili slika iz baze vina; dodir je otvara u punoj kvaliteti. Bez slike je tu
+                „Skeniraj”: fotografira bocu, a što se s nje pročita upiše se u polja desno */}
             <Pressable
               {...(draft.photo || wine.img ? null : mark('etiketa'))}
               onPress={() => {
@@ -810,7 +815,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 else shoot('library');
               }}
               accessibilityRole="button"
-              accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scanLabel')}
+              accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scan')}
               style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : headFills.button(), ...SWAP })}
             >
               {photo ? (
@@ -822,9 +827,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                   <Image source={{ uri: wine.img }} style={{ width: 102, height: 138 }} resizeMode="contain" accessibilityLabel={wine.name} />
                 </View>
               ) : (
-                <View key="skeniraj" ref={swapped ? fadeIn : null} style={{ alignItems: 'center', gap: 4 }}>
+                <View key="skeniraj" ref={swapped ? fadeIn : null} style={{ alignItems: 'center', gap: 6 }}>
                   <ScanIcon size={30} color={pHead.text} />
-                  <Text style={[body(700), { fontSize: 9, letterSpacing: 1.1, color: pHead.muted }]}>{t('labelPhoto').toUpperCase()}</Text>
+                  <Text style={[body(700), { fontSize: 13, color: pHead.text }]}>{t('scan')}</Text>
                 </View>
               )}
               <Rub line={lines.chip} on={!photo && !wine.img} />

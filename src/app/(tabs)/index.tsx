@@ -4,14 +4,13 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { PlainCtx, T } from '../../components/ui';
-import { GlassCard, GlassTitle } from '../../components/AnalizaHero';
+import { PlainCtx } from '../../components/ui';
+import { CARD_GAP, GlassCard, GlassTitle } from '../../components/AnalizaHero';
 import { EdgeBlur, edgeLevel } from '../../components/EdgeScroll';
 import { useIntroDone } from '../../logic/intro';
 import { lookFromAnswers } from '../../logic/wineLook';
 import { makeStage } from '../../logic/stage';
 import { useTabHides, useTabVisits } from '../../logic/tabAway';
-import { deletePhoto, scanLabel } from '../../store/photos';
 import { StartedDrafts } from '../../components/StartedDrafts';
 import { BatonScroll } from '../../components/BatonScroll';
 import { BgHandle, LiveBackground, WineBackdrop } from '../../components/LiveBackground';
@@ -20,12 +19,8 @@ import { claimNav, openPage } from '../../logic/nav';
 import { animIn, animOut, clearAnim, holdGlide, nativeBackAnim } from '../../components/pageAnim';
 import { clearEdge, pushBackLayer } from '../../components/edgeBack';
 import { useT } from '../../i18n';
-import { allWines, draftStarted, draftWine, useApp } from '../../store';
-import { C, MAX_W } from '../../theme';
-
-
-// poruka skeniranja: dva retka, mjesto je rezervirano i kad je nema (popis se ne pomakne kad poruka dođe)
-const MSG_H = 34;
+import { draftStarted, draftWine, useApp } from '../../store';
+import { MAX_W } from '../../theme';
 
 function ReviewTab() {
   const { t, lang } = useT();
@@ -34,7 +29,6 @@ function ReviewTab() {
   const draft = useApp((s) => s.draft);
   const setDraft = useApp((s) => s.setDraft);
   const saveDraft = useApp((s) => s.saveDraft);
-  const startReview = useApp((s) => s.startReview);
   const startNewReview = useApp((s) => s.startNewReview);
   const resumeDraft = useApp((s) => s.resumeDraft);
   const myWines = useApp((s) => s.myWines);
@@ -57,14 +51,8 @@ function ReviewTab() {
   const listBg = useRef<BgHandle>(null);
   const wineBg = useRef<React.ComponentRef<typeof View>>(null);
   const [covered, setCovered] = useState(false);
-  // poruka skeniranja ispod čaša (provjera slike, čitanje etikete, greška)
-  const [scanMsg, setScanMsg] = useState<{ text: string; bad?: boolean } | null>(null);
-  // čim se dodirne vino ili „Nova analiza”, popis počne blijedjeti – i dok se analiza još slaže
-  // (poruka skeniranja pripada popisu: odlaskom s njega nestaje)
-  const leaveList = useCallback(() => {
-    setScanMsg(null);
-    animOut(listBox.current as unknown as HTMLElement | null, 'left', true);
-  }, []);
+  // čim se dodirnu čaše ili započeta analiza, popis počne blijedjeti – i dok se analiza još slaže
+  const leaveList = useCallback(() => animOut(listBox.current as unknown as HTMLElement | null, 'left', true), []);
   // nastavak započete analize iz popisa „Nastavi analizu”
   const openDraft = useCallback(
     (id: string) => {
@@ -235,50 +223,10 @@ function ReviewTab() {
   });
   // bez ispune okvira (čaša i boca u kutu): samo obrubi i tekst preko pozadine – i na popisu i u analizi
   const plain = useApp((st) => st.traziPlain);
-  // skeniranje etikete: prepoznato (ili među ponuđenima odabrano) vino iz baze otvara analizu tog vina, a nepoznato novu
-  // analizu s tom slikom i nazivom pročitanim s etikete
-  // je li kartica Analiza i dalje na vrhu (za kraj skeniranja, koje traje nekoliko sekundi)
-  const onTopRef = useRef(onTop);
-  useEffect(() => {
-    onTopRef.current = onTop;
-  });
-  const scanNow = async () => {
-    if (!claimNav()) return;
-    setScanMsg(null);
-    const seq = useApp.getState().openSeq;
-    // Analiza se otvara samo ako je korisnik i dalje ovdje, na popisu: ako je u međuvremenu sam otvorio drugu
-    // analizu ili otišao na drugu karticu, skenirano se ne gura preko toga (slika se odbaci).
-    const here = () => useApp.getState().openSeq === seq && !useApp.getState().reviewOpen && onTopRef.current;
-    const st = useApp.getState();
-    const res = await scanLabel('library', here, () => allWines(st.myWines, st.catalog));
-    if (!res || 'error' in res) {
-      setScanMsg(res && here() ? { bad: true, text: res.error === 'permission' ? t('photoPermission') : res.error === 'dark' ? t('photoDark') : res.error === 'bright' ? t('photoBright') : res.error === 'blurry' ? t('photoBlurry') : res.error === 'nobottle' ? t('photoNoBottle') : res.error === 'nsfw' ? t('photoNsfw') : t('photoFailed') } : null);
-      return;
-    }
-    if (!here()) {
-      void deletePhoto(res.id);
-      return;
-    }
-    claimNav();
-    leaveList();
-    if (res.wine) startReview(res.wine.id, res.id);
-    else startNewReview(res.id, res.info.name || '');
-  };
-  const scanRef = useRef(scanNow);
-  useEffect(() => {
-    scanRef.current = scanNow;
-  });
-  const scan = useCallback(() => void scanRef.current(), []);
   // pri svakom povratku na karticu Analiza prvo slovo naslova se iscrta iznova
   const visits = useTabVisits('index');
   // kartica je otišla s ekrana: ukrasno slovo naslova se isprazni (pri povratku se iscrtava iz praznog)
   const hides = useTabHides('index');
-  // stara poruka skeniranja (npr. greška) ne čeka na povratak na karticu
-  const [msgVisit, setMsgVisit] = useState(visits);
-  if (msgVisit !== visits) {
-    setMsgVisit(visits);
-    if (scanMsg) setScanMsg(null);
-  }
   // Visina vidljivog dijela, sadržaja i pomaka: veličina čaša prati vidljivu visinu, a zamućenje pri dnu pokazuje
   // da ispod ima još započetih analiza – stišava se kako se priđe kraju.
   // Magla ne prekriva prvi red započetih analiza: dok je on pri dnu vidljivog dijela, magla je samo u prostoru
@@ -295,10 +243,10 @@ function ReviewTab() {
     const full = Math.max(56, Math.round(q.vh * 0.13));
     setFogW(q.fr ? Math.max(16, Math.min(full, Math.round(q.vh - (q.dy + q.fr - q.y)))) : full);
   }, []);
-  // „Skeniraj” i „Nova analiza” (karta s dvije čaše) stoje oko sredine zaslona, vodoravno točno u sredini; naslov je
-  // iznad, započete analize ispod. Čaše su što veće (najviše 154 – od 21. 12. 20 % veće), ali tako da karta stane ispod
-  // naslova; na niskom zaslonu se smanje (najmanje 101; samo kad inače prvi red započetih analiza ne bi stao, do 64).
-  // (karta = natpis 30 + čaša + razmak 16 + čaša + natpis 30, pa je pola karte čaša + 38)
+  // Karta s dvije čaše stoji oko sredine zaslona, vodoravno točno u sredini; naslov je iznad, započete analize ispod. Čaše su
+  // što veće (najviše 154 – od 21. 12. 20 % veće), ali tako da karta stane ispod naslova; na niskom zaslonu se smanje (najmanje
+  // 101; samo kad inače prvi red započetih analiza ne bi stao, do 64). (karta = čaša + razmak + čaša)
+  const cardH = (g: number) => 2 * g + CARD_GAP;
   const screenH = useWindowDimensions().height;
   const [titleH, setTitleH] = useState(118);
   const titleBottom = insets.top + 18 + titleH;
@@ -321,19 +269,19 @@ function ReviewTab() {
     glide.current?.();
     glide.current = null;
   }, [hasDrafts]);
-  const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - 38);
-  const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - 38 - 124) : 999;
+  const roomAbove = Math.floor(screenH / 2 - titleBottom - 10 - CARD_GAP / 2);
+  const roomBelow = hasDrafts && vh ? Math.floor(vh - screenH / 2 - CARD_GAP / 2 - 124) : 999;
   // Karta je malo iznad sredine zaslona: razmak od naslova je pola onoga koji bi bio da je karta točno u sredini
   // (bliže riječi „Analiza”), a do „Nastavi analizu” ostaje jasan razmak.
-  const gapFor = (g: number) => Math.max(12, Math.round((screenH / 2 - (g + 38) - titleBottom) / 2));
+  const gapFor = (g: number) => Math.max(12, Math.round((screenH / 2 - cardH(g) / 2 - titleBottom) / 2));
   // Na niskom zaslonu (npr. 320 × 568) ni čaše od 84 px ne ostave mjesta za prvi red: tada se smanje dalje (do 64),
-  // da red bude iznad donje trake (izmjereno: od dna karte do dna prvog reda, bez poruke skeniranja).
-  const draftsGap = Math.round(Math.max(28, Math.min(56, screenH * 0.05)));
-  // (od dna karte do dna prvog reda: razmak 8 ispod karte, 16 u popisu, draftsGap, pa naslov i prvi red)
+  // da red bude iznad donje trake (izmjereno: od dna karte do dna prvog reda).
+  const draftsGap = Math.round(Math.max(28, Math.min(56, screenH * 0.05))) + 8;
+  // (od dna karte do dna prvog reda: 16 u popisu, draftsGap, pa naslov i prvi red)
   const [firstRow, setFirstRow] = useState(0);
-  const rowGap = firstRow ? 8 + 16 + draftsGap + firstRow : 0;
+  const rowGap = firstRow ? 16 + draftsGap + firstRow : 0;
   let glassH = Math.max(101, Math.min(154, roomAbove, roomBelow));
-  if (hasDrafts && vh && rowGap) while (glassH > 64 && titleBottom + gapFor(glassH) + 2 * glassH + 76 + rowGap > vh - 20) glassH--;
+  if (hasDrafts && vh && rowGap) while (glassH > 64 && titleBottom + gapFor(glassH) + cardH(glassH) + rowGap > vh - 20) glassH--;
   const cardGap = gapFor(glassH);
   const onFirstRow = useCallback(
     (v: number) => {
@@ -363,40 +311,29 @@ function ReviewTab() {
               <View {...({ dataSet: { glide: '1' } } as object)} onLayout={(e) => setTitleH(Math.round(e.nativeEvent.layout.height))}>
                 <GlassTitle text={t('tabReview')} />
               </View>
-              <View style={{ marginTop: cardGap, gap: 8 }}>
+              <View style={{ marginTop: cardGap }}>
                 <GlassCard
                   glass={glassH}
                   width={Math.round(glassH * 0.84)}
-                  scanLabel={t('scan')}
-                  newLabel={t('newReview')}
-                  onScan={scan}
-                  onNew={() => {
+                  label={t('newReview')}
+                  onPress={() => {
                     if (!claimNav()) return;
                     leaveList();
                     // etiketa skenirana u Traži koja još čeka analizu ide u ovu (vlastita fotografija ima prednost pred slikom iz baze)
                     startNewReview(useApp.getState().scanPhoto);
                   }}
                 />
-                {/* (spremnik je uvijek tu, pa čitač zaslona javi svaku novu poruku; greška se javlja odmah) */}
-                {/* (mjesto za poruku uvijek je rezervirano za dva retka, pa se popis ne pomakne kad poruka dođe) */}
-                <View accessibilityLiveRegion="polite" style={{ minHeight: MSG_H }}>
-                  {scanMsg ? (
-                    <T size={12} center color={scanMsg.bad ? C.danger : C.text2} accessibilityRole={scanMsg.bad ? 'alert' : undefined}>
-                      {scanMsg.text}
-                    </T>
-                  ) : null}
-                </View>
               </View>
             </View>
             {/* započete analize odmah ispod čaša: sve se čuvaju; dodir na naziv nastavlja, križić uz naziv briše
                 (kad ih je više nego što stane, zamućenje pri dnu pokazuje da ispod ima još) */}
-            <View style={{ marginTop: draftsGap - MSG_H }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
+            <View style={{ marginTop: draftsGap }} onLayout={(e) => measure({ dy: Math.round(e.nativeEvent.layout.y) })}>
               <StartedDrafts onOpen={openDraft} replay={visits} hold={!introN} blankOn={hides} onFirstRow={onFirstRow} onShown={onDraftsShown} />
             </View>
           </BatonScroll>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, scanMsg, scan, measure, visits, introN, hides, onFirstRow, onDraftsShown],
+    [insets.top, lang, openDraft, startNewReview, leaveList, glassH, cardGap, draftsGap, measure, visits, introN, hides, onFirstRow, onDraftsShown],
   );
 
   return (
@@ -407,7 +344,7 @@ function ReviewTab() {
     {/* živa pozadina: na popisu tamna vinska etiketa sa zlatnom lozom (kad nema započetih analiza, grane popune i prazno
         mjesto ispod čaša); dok je analiza otvorena, preko nje je čaša tog vina koja se gradi s odgovorima (boja,
         bistroća, suze, mjehurići; vino raste s brojem odgovora) */}
-    <LiveBackground kind="etiketa" idle={covered} handleRef={listBg} roomTop={hasDrafts || !vh ? null : titleBottom + cardGap + 2 * glassH + 76} />
+    <LiveBackground kind="etiketa" idle={covered} handleRef={listBg} roomTop={hasDrafts || !vh ? null : titleBottom + cardGap + cardH(glassH)} />
     <WineBackdrop on={!!wine} look={look} stage={stage} box={wineBg} onCover={setCovered} />
     {/* skriveni dio ostaje iste veličine (samo proziran i bez dodira), pa se pri prebacivanju ništa ne mjeri iznova */}
     <View ref={listBox} style={[StyleSheet.absoluteFill, { opacity: wine ? 0 : 1 }]} pointerEvents={wine ? 'none' : 'auto'} aria-hidden={!!wine}>

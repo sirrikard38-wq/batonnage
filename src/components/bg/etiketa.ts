@@ -12,7 +12,7 @@
 // Kad ispod čaša nema „Nastavi analizu” (room), prazan prostor do donje trake popune dodatne grane (rowsFor), svaki put
 // drugačije; kad se započeta analiza pojavi, one izblijede, a kad nestane zadnja, narastu.
 // Grane se nikad ne preklapaju (vlasnik, 25. 12.): koja bi dotaknula drugu, manja je ili kraća (apart), a kad ni tako nema
-// mjesta, nema je. Isto vrijedi za sve iza čega bi mogla proći (solids): čaše i njihove natpise, naslov „Nastavi analizu” i
+// mjesta, nema je. Isto vrijedi za sve iza čega bi mogla proći (solids): čaše, naslov „Nastavi analizu” i
 // započete analize (clear) – pa su u donjim kutovima samo dok ondje imaju mjesta.
 import { accentRgba, layer, rgba, rnd, type RGB, type Scene, type TextBox } from './common';
 
@@ -431,13 +431,15 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   };
   const settle = (dt: number) => {
     const free = room.current ? room.current.top : null;
-    const now = solids();
-    if (now !== busy || (free === null) !== (top === null) || Math.abs((free ?? 0) - (top ?? 0)) > 6) {
-      const same = free !== null && top !== null && Math.abs(free - top) <= 6;
+    // (kad se promijeni prazno mjesto, pomaknule su se i čaše: gdje su sada, mjeri se odmah, ne tek pri idućem čitanju)
+    const moved = (free === null) !== (top === null) || Math.abs((free ?? 0) - (top ?? 0)) > 6;
+    const now = solids(moved);
+    if (now !== busy || moved) {
       busy = now;
       for (const v of spots) if (v) v.on = clear(v, busy) && (free === null || !v.low);
-      for (const v of rows) v.on = same;
-      if (!same) top = free;
+      const stay = !moved && rows.every((v) => clear(v, busy));
+      for (const v of rows) v.on = stay;
+      if (moved) top = free;
       open = true;
     }
     for (const v of vines) {

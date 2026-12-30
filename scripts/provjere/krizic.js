@@ -152,8 +152,8 @@ const ALAT = () => {
         const p = await otvori('');
         await p.evaluate(async () => { const { st, slika } = window.__k; await slika('proba-slika', '#7b1e33'); st().startReview('demo-plavac', null, true); st().setDraft({ photo: 'proba-slika' }); }); await wait(2600);
         await obrisi(p, 'Nova analiza: fotografija (vino bez slike)', '[aria-label="Ukloni sliku"]', { treba: (s) => !s.slika, gdje: 0.3 });
-        const t = await p.evaluate(() => { const e = window.__k.nadi('[role=button]::ETIKETA'); return { ima: !!e, vidljivo: e ? +getComputedStyle(e.firstElementChild).opacity : 0, krizic: !!window.__k.nadi('[aria-label="Ukloni sliku"]') }; });
-        reci(t.ima && t.vidljivo > 0.95 && !t.krizic, 'Nova analiza: na mjestu slike opet stoji „Etiketa”', JSON.stringify(t));
+        const t = await p.evaluate(() => { const e = window.__k.nadi('[role=button]::Skeniraj'); return { ima: !!e, vidljivo: e ? +getComputedStyle(e.firstElementChild).opacity : 0, krizic: !!window.__k.nadi('[aria-label="Ukloni sliku"]') }; });
+        reci(t.ima && t.vidljivo > 0.95 && !t.krizic, 'Nova analiza: na mjestu slike opet stoji „Skeniraj”', JSON.stringify(t));
         await p.context().close();
       },
       async () => {

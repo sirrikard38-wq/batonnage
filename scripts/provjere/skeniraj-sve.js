@@ -1,5 +1,6 @@
 // Skeniranje sa svih strana (oponašan iPhone): mobitelovo pitanje za pokret na prvi dodir kartice ili praznog mjesta (nikad na Skeniraj), odustajanje bez javljanja, dvostruki dodir,
 // odlazak na drugu karticu, natrag usred obrade, loša datoteka, spremište koje visi, više skeniranja zaredom.
+// (na kartici Analiza skenira se unutar nove analize: dodir čaša ju otvori, pa „Skeniraj” u okviru fotografije)
 // Testna gradnja (EXPO_PUBLIC_STRESS=1). Pokretanje: NODE_PATH=$(npm root -g) node skeniraj-sve.js <port> <vino.jpg> <nije-vino.jpg> [ime…]
 const { chromium, devices } = require('playwright'); const fs = require('fs');
 const [, , port = 8781, VINO, NIJE, ...only] = process.argv;
@@ -43,7 +44,9 @@ async function start(b, mode, name) {
   p.sk = () => p.locator(SKEN).locator('visible=true').last();
   p.till = async (f, ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await p.st(); if (f(s)) return Date.now() - t0; await p.waitForTimeout(100); } return -1; };
   p.ok = (what, c, extra = '') => console.log(`${c ? 'ok  ' : 'PAD '} ${name}: ${what} ${extra}`);
-  p.scan = async (file) => { const n = p.choosers.length; await p.sk().tap(); await p.waitForTimeout(700); p.ok('izbornik otvoren', p.choosers.length === n + 1, `(${p.choosers.length - n})`); if (file && p.choosers[n]) await p.choosers[n].setFiles(file); };
+  // kartica Analiza: prvo se dodirom čaša otvori nova analiza (ako već nije otvorena)
+  p.nova = async () => { const s = await p.st(); if (s.path !== '/' || s.open) return; await p.locator('[role=button][aria-label="Nova analiza"]').locator('visible=true').first().tap(); await p.waitForTimeout(1500); p.ok('dodir čaša otvara novu analizu', (await p.st()).open); };
+  p.scan = async (file) => { await p.nova(); const n = p.choosers.length; await p.sk().tap(); await p.waitForTimeout(700); p.ok('izbornik otvoren', p.choosers.length === n + 1, `(${p.choosers.length - n})`); if (file && p.choosers[n]) await p.choosers[n].setFiles(file); };
   // (kad nije jasno koje je vino, prozor pita: odabere se prvo ponuđeno; samo pitanje provjerava koje-vino.js)
   p.done = async () => { const a = await p.till((s) => s.popup, 4000); p.ok('prozor se pojavio', a >= 0); let e = await p.till((s) => !s.popup || s.ask, 40000);
     if ((await p.st()).ask) { await p.waitForTimeout(700); const r = await p.locator('[data-scan=card] [role=button]').first().boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); console.log('     pitanje: odabrano prvo'); e = await p.till((s) => !s.popup, 4000); } p.ok('prozor se ugasio', e >= 0, `${e} ms`); await p.waitForTimeout(900); };
@@ -88,11 +91,11 @@ const T = {
   async odlazak(b) {
     const p = await start(b, 'none', 'odlazak');
     await p.scan(); await p.tab('TRAŽI'); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); let s = await p.st();
-    p.ok('Analiza → Traži: bez prozora i bez analize', !s.popup && !s.open && s.path === '/trazi', JSON.stringify(s));
+    p.ok('Analiza → Traži: bez prozora, Traži ostaje', !s.popup && !s.photo && s.path === '/trazi', JSON.stringify(s));
+    await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(700);
     await p.scan(); await p.tab('MOJ PODRUM').catch(() => p.tab('PODRUM')); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); s = await p.st();
     p.ok('Traži → Podrum: ništa', !s.popup && s.path === '/podrum', JSON.stringify(s));
-    await p.tab('ANALIZA'); await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1500);
-    await p.scan(); await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(700); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); s = await p.st();
+    await p.tab('ANALIZA'); await p.scan(); await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(700); await p.choosers.at(-1).setFiles(VINO); await p.waitForTimeout(1500); s = await p.st();
     p.ok('zatvorena analiza: ništa', !s.popup && !s.photo, JSON.stringify(s)); await p.scan(VINO); await p.done(); p.ok('i dalje radi', (await p.st()).open); return p;
   },
   async natrag(b) {
@@ -104,20 +107,20 @@ const T = {
   async lose(b) {
     const p = await start(b, 'none', 'lose');
     for (const t of ['ANALIZA', 'TRAŽI']) { await p.tab(t); await p.scan({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('nije slika') }); await p.done(); p.ok(t + ' poruka o grešci', await p.getByText('Slika se nije mogla učitati').locator('visible=true').first().isVisible().catch(() => false)); }
-    await p.tab('ANALIZA'); await p.tab('TRAŽI'); p.ok('stara greška ne čeka', (await p.getByText('Slika se nije mogla učitati').locator('visible=true').count()) === 0);
+    await p.tab('ANALIZA'); await p.tab('TRAŽI'); p.ok('stara greška ne čeka', (await p.evaluate(() => [...document.querySelectorAll('[dir=auto]')].filter((e) => /Slika se nije mogla učitati/.test(e.textContent) && !e.closest('[inert],[aria-hidden="true"]') && e.checkVisibility({ opacityProperty: true }) && e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().left < innerWidth).length)) === 0);
     await p.scan(NIJE); await p.done(); const s = await p.st(); p.ok('nije vino: ništa se ne otvara', !s.scan && s.path === '/trazi', JSON.stringify(s)); return p;
   },
   async ulaz(b) {
     const p = await start(b, 'none', 'ulaz'); const V = await inacice(p, VINO); const poruka = { bijela: 'presvijetla', crna: 'pretamna', mutna: 'mutna' };
     for (const [ime, bajtovi] of Object.entries(V)) { await p.scan({ name: 'x', mimeType: 'image/' + (ime === 'na prozirnom' ? 'png' : 'jpeg'), buffer: Buffer.from(bajtovi) }); await p.done(); const s = await p.st(); const q = await p.evaluate(() => JSON.stringify([window.__btQ.src, Math.round(window.__btQ.bright), Math.round(window.__btQ.lap)]));
-      if (poruka[ime]) p.ok(ime + ': odbijena s razlogom', !s.open && await p.getByText('Slika je ' + poruka[ime]).locator('visible=true').first().isVisible().catch(() => false), q); else p.ok(ime + ': prošla, analiza sa slikom', s.open && s.photo, q);
+      if (poruka[ime]) p.ok(ime + ': odbijena s razlogom', !s.photo && await p.getByText('Slika je ' + poruka[ime]).locator('visible=true').first().isVisible().catch(() => false), q); else p.ok(ime + ': prošla, analiza sa slikom', s.open && s.photo, q);
       await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await p.waitForTimeout(900); } return p;
   },
   async kasno(b) { const p = await start(b, 'kasno', 'kasno'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('slika nacrtana tek iz četvrte: analiza sa slikom', s.open && s.photo, await p.evaluate(() => JSON.stringify(window.__btQ))); return p; },
-  async nikad(b) { const p = await start(b, 'nikad', 'nikad'); await p.scan(VINO); await p.done(); p.ok('slika se ne da nacrtati: poruka o grešci', !(await p.st()).open && await p.getByText('Slika se nije mogla učitati').locator('visible=true').first().isVisible().catch(() => false)); return p; },
+  async nikad(b) { const p = await start(b, 'nikad', 'nikad'); await p.scan(VINO); await p.done(); p.ok('slika se ne da nacrtati: poruka o grešci', !(await p.st()).photo && await p.getByText('Slika se nije mogla učitati').locator('visible=true').first().isVisible().catch(() => false)); return p; },
   async spremiste(b) { const p = await start(b, 'idb', 'spremiste'); await p.scan(VINO); await p.done(); const s = await p.st(); p.ok('analiza i kad spremište visi', s.open && s.photo, JSON.stringify(s)); return p; },
   async uAnalizi(b) {
-    const p = await start(b, 'none', 'uAnalizi'); await p.getByRole('button', { name: 'Nova analiza' }).first().tap(); await p.waitForTimeout(1500);
+    const p = await start(b, 'none', 'uAnalizi');
     await p.scan(); await p.waitForTimeout(500); await p.scan(VINO); await p.done(); let s = await p.st(); p.ok('slika u analizi', s.open && s.photo, JSON.stringify(s));
     await p.scan(VINO); await p.done(); s = await p.st(); p.ok('ponovno skeniranje', s.open && s.photo); return p;
   },

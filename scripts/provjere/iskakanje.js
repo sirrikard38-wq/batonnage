@@ -61,11 +61,12 @@ const analyse = async ({ frames, t0, B, STEP, SHARE, AREA }) => {
       const ok = () => Promise.resolve('granted');
       window.DeviceOrientationEvent.requestPermission = ok;
       window.DeviceMotionEvent.requestPermission = ok;
-      // kad se traženi tekst zaustavi (tri sličice na istom mjestu, unutar zaslona), zaslon je „stigao”
+      // kad se traženi tekst (ili element zadan oznakom u uglatim zagradama) zaustavi – tri sličice na istom mjestu, unutar
+      // zaslona – zaslon je „stigao”
       window.__stop = (re) => new Promise((res) => {
-        const r = new RegExp(re); let last = null, same = 0; const t0 = performance.now();
+        const r = re[0] === '[' ? null : new RegExp(re); let last = null, same = 0; const t0 = performance.now();
         const loop = () => {
-          const el = [...document.querySelectorAll('div,span')].find((d) => d.childElementCount === 0 && r.test(d.textContent) && d.getBoundingClientRect().width > 0 && getComputedStyle(d).visibility !== 'hidden');
+          const el = [...document.querySelectorAll(r ? 'div,span' : re)].find((d) => (!r || (d.childElementCount === 0 && r.test(d.textContent))) && d.getBoundingClientRect().width > 0 && getComputedStyle(d).visibility !== 'hidden');
           const q = el ? el.getBoundingClientRect() : null;
           const on = q && q.left >= 0 && q.right <= innerWidth + 1;
           if (on && last !== null && Math.abs(q.left - last) < 0.3) same++; else same = 0;
@@ -112,7 +113,7 @@ const analyse = async ({ frames, t0, B, STEP, SHARE, AREA }) => {
   // (tekst po kojem se zna da je zaslon stigao mora postojati samo na njemu: „Dnevni kviz” piše i na gumbu u Podrumu)
   const only = process.argv[4]; // (jedan tijek: 1, 2 ili 3)
   const flows = [
-    () => run(seed, [['Analiza → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Podrum', tab('PODRUM'), 'Moj podrum'], ['Podrum → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Analiza', tab('ANALIZA'), 'Nova analiza|^nova analiza|Analiza']]),
+    () => run(seed, [['Analiza → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Podrum', tab('PODRUM'), 'Moj podrum'], ['Podrum → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Analiza', tab('ANALIZA'), '[data-savjet="nova-casa"]']]),
     () => run(async (p) => { await seed(p); await tab('PODRUM')(p); await p.waitForTimeout(1500); }, [['Podrum → Akademija', textTap(/Vinska akademija/), 'Kako kušati'], ['Akademija → natrag', label('Natrag'), 'Moj podrum'], ['Podrum → Dnevni kviz', textTap(/Dnevni kviz/), '^Pitanje']]),
     () => run(async (p) => { await seed(p); await tab('TRAŽI')(p); await p.waitForTimeout(1500); }, [['Traži → stranica vina', textTap(/^(Plavac mali|Graševina|Pošip|Malvazija)/), 'Početnik'], ['stranica vina → natrag', label('Natrag'), 'Traži vina'], ['Traži → Podrum (2)', tab('PODRUM'), 'Moj podrum']]),
   ];

@@ -30,10 +30,9 @@ export type Tip = {
 const l = (hr: string, en: string): L => ({ hr, en });
 
 export const TIPS: Tip[] = [
-  { id: 'a-case', place: 'analiza', at: 'case', first: true, text: l('Gornja čaša skenira etiketu, a donja otvara novu analizu.', 'The top glass scans a label, the bottom one starts a new analysis.') },
-  { id: 'a-sken', place: 'analiza', at: 'sken-casa', text: l('Fotografiraj etiketu i aplikacija potraži to vino.', 'Take a photo of the label and the app looks for that wine.') },
+  { id: 'a-case', place: 'analiza', at: 'nova-casa', first: true, text: l('Dodirni čaše i otvara se nova analiza.', 'Tap the glasses to start a new analysis.') },
   { id: 'a-zapoceto', place: 'analiza', at: 'zapoceto', text: l('Započeta analiza čeka te ovdje. Dodirni je i nastavi.', 'An analysis you started waits for you here. Tap it to go on.'), read: l('Započete analize čekaju te ispod čaša. Dodirni jednu i nastavi.', 'Analyses you started wait below the glasses. Tap one to go on.') },
-  { id: 'a-nagib', place: 'analiza', at: 'case', how: 'nagni', text: l('Nagni mobitel i vino se prelijeva iz čaše u čašu.', 'Tilt your phone and the wine pours from glass to glass.') },
+  { id: 'a-nagib', place: 'analiza', at: 'nova-casa', how: 'nagni', text: l('Nagni mobitel i vino se prelijeva iz čaše u čašu.', 'Tilt your phone and the wine pours from glass to glass.') },
   { id: 'a-kartice', place: 'analiza', at: 'kartice', touch: true, text: l('Povuci prstom ulijevo i otvara se Traži.', 'Swipe left to open Search.') },
 
   { id: 'n-razine', place: 'nova', at: 'razine', first: true, text: l('Početnik ima najmanje pitanja, Profesionalac sva.', 'Beginner has the fewest questions, Professional has them all.') },
@@ -41,7 +40,7 @@ export const TIPS: Tip[] = [
   { id: 'n-casa', place: 'nova', at: 'vrh', text: l('Svaki odgovor dolije malo vina u čašu.', 'Every answer pours a little wine into the glass.') },
   { id: 'n-grozd', place: 'nova', at: 'grozd', text: l('Svaka ispunjena bobica jedno je odgovoreno pitanje.', 'Every filled grape is one answered question.') },
   { id: 'n-naziv', place: 'nova', at: 'naziv', text: l('Dodirni naziv i otvara se objašnjenje.', 'Tap the name to open an explanation.'), read: l('Dodirni naziv pitanja i otvara se objašnjenje.', 'Tap the name of a question to open an explanation.') },
-  { id: 'n-etiketa', place: 'nova', at: 'etiketa', text: l('Dodirni i fotografiraj etiketu.', 'Tap to take a photo of the label.'), read: null },
+  { id: 'n-etiketa', place: 'nova', at: 'etiketa', text: l('Dodirni Skeniraj i fotografiraj bocu. Što se s nje pročita, samo se upiše.', 'Tap Scan and take a photo of the bottle. Whatever can be read from it is filled in for you.') },
   { id: 'n-natrag', place: 'nova', at: 'natrag', text: l('Stani kad god želiš. Odgovori ostaju zapamćeni.', 'Stop whenever you like. Your answers are kept.') },
   { id: 'n-spremi', place: 'nova', at: 'spremi', text: l('Kad završiš, spremi. Tada daješ i ocjenu.', 'When you are done, save. That is when you give a rating.') },
   { id: 'n-nagib', place: 'nova', at: 'vrh', how: 'nagni', text: l('Nagni mobitel i vino u čaši se zanjiše.', 'Tilt your phone and the wine swirls in the glass.') },
@@ -94,8 +93,8 @@ export type Step = {
 
 export const TOUR: Step[] = [
   { part: 'analiza', tab: 'analiza', at: 'kartica-index', act: 'dodir', text: l('Dodirni Analiza.', 'Tap Analysis.') },
-  { part: 'analiza', place: 'analiza', at: 'nova-casa', act: 'dodir', text: l('Donja čaša otvara novu analizu. Dodirni je.', 'The bottom glass starts a new analysis. Tap it.') },
-  { part: 'analiza', place: 'nova', at: 'podaci', act: 'gledaj', text: l('Ovdje fotografiraš etiketu, a podatke možeš upisati i ručno.', 'Take a photo of the label here, or type the details yourself.') },
+  { part: 'analiza', place: 'analiza', at: 'nova-casa', act: 'dodir', text: l('Čaše otvaraju novu analizu. Dodirni ih.', 'The glasses start a new analysis. Tap them.') },
+  { part: 'analiza', place: 'nova', at: 'podaci', act: 'gledaj', text: l('Ovdje skeniraš bocu, a podatke možeš upisati i ručno.', 'Scan the bottle here, or type the details yourself.') },
   { part: 'analiza', place: 'nova', at: 'razine', act: 'slobodno', text: l('Odaberi razinu. Početnik ima najmanje pitanja, Profesionalac sva.', 'Pick a level. Beginner has the fewest questions, Professional has them all.') },
   { part: 'analiza', place: 'nova', at: 'vrh', act: 'povuci', text: l('Povuci prstom lijevo ili desno za sljedeću kategoriju.', 'Swipe left or right for the next category.') },
   { part: 'analiza', place: 'nova', at: 'odgovori', act: 'dodir', text: l('Dodirni odgovor. Svaki dolije malo vina u čašu.', 'Tap an answer. Each one pours a little wine into the glass.') },

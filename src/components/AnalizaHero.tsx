@@ -2,14 +2,14 @@ import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 
 import { Platform, Pressable, StyleProp, View, ViewStyle } from 'react-native';
 import { Text } from './Txt';
 import { mark } from '../data/savjeti';
-import { body, C, head, HEAD_FAMILY, mix } from '../theme';
+import { C, head, HEAD_FAMILY, mix } from '../theme';
 import { glassCardScene } from './bg/trazi';
 import { onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
 import { usePal } from './ui';
 
-// Kartica Analiza: naslov staklenim slovima u kojima je vino i „karta” s dvije čaše – gore naopaka za skeniranje
-// etikete, dolje uspravna s vinom za novu analizu.
+// Kartica Analiza: naslov staklenim slovima u kojima je vino i „karta” s dvije čaše (gore naopaka, dolje uspravna s vinom) –
+// ikona za novu analizu.
 
 /**
  * Naslov staklenim slovima; u slovima je vino u boji teme, s površinom koja se lagano njiše.
@@ -119,14 +119,15 @@ export function GlassTitle({ text, size = 54, style, hidden = false }: { text: s
   );
 }
 
-const LABEL = 30;
+/** Razmak između dviju čaša (preko njega kapa vino). */
+export const CARD_GAP = 16;
 
 /**
- * Dvije čaše zrcalno kao na igraćoj karti: gornja (naopaka, samo obrub) skenira etiketu, donja (uspravna, s
- * vinom koje se njiše) otvara novu analizu. Oblik čaše i vino svaki su put drugi.
+ * Dvije čaše zrcalno kao na igraćoj karti: gornja naopaka (samo obrub), donja uspravna, s vinom koje se njiše. Obje su jedna
+ * ikona: dodir bilo gdje na njima otvara novu analizu (vlasnik, 30. 12.: bez riječi „Nova analiza” i „Skeniraj”; boca se
+ * skenira u samoj analizi). `label` čuje samo čitač zaslona. Oblik čaše i vino svaki su put drugi.
  */
-export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, glass = 158, gap = 16 }: { scanLabel: string; newLabel: string; onScan: () => void; onNew: () => void; width?: number; glass?: number; gap?: number }) {
-  const pal = usePal();
+export function GlassCard({ label, onPress, width = 132, glass = 158, gap = CARD_GAP }: { label: string; onPress: () => void; width?: number; glass?: number; gap?: number }) {
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const paused = useContext(LiquidPause);
   // (zadnje znano stanje pauze: kad se platno složi iznova – npr. promijeni se veličina čaše – čaša odmah
@@ -157,7 +158,7 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
     const k = h / h0;
     g.setTransform(dpr * k, 0, 0, dpr * k, (dpr * (width - w0 * k)) / 2, 0);
     el.setAttribute('data-glass', scene.kind + '/' + scene.wine);
-    // (loza u pozadini ne prolazi ni iza čaša ni iza natpisa: vidi `solids` u LiveBackground.tsx)
+    // (loza u pozadini ne prolazi iza čaša: vidi `solids` u LiveBackground.tsx)
     el.setAttribute('data-smeta', scene.wide.toFixed(2));
     let drawn = 0;
     const paint = (now: number) => {
@@ -194,22 +195,9 @@ export function GlassCard({ scanLabel, newLabel, onScan, onNew, width = 132, gla
       if (kept.current && kept.current.h !== h) setFresh((n) => n + 1);
     } else run.current?.start();
   }, [paused, h]);
-  const word = (s: string, strong: boolean) => (
-    <View {...({ dataSet: { glide: '1', smeta: '1' } } as object)} style={{ height: LABEL, justifyContent: 'center' }}>
-      <Text style={[body(700), { fontSize: 15, letterSpacing: 0.2, color: strong ? pal.selText : C.text2, textAlign: 'center' }, { whiteSpace: 'nowrap' } as object]}>{s}</Text>
-    </View>
-  );
   return (
-    <View {...mark('case')} style={{ alignSelf: 'center', alignItems: 'center', width: width + 80 }}>
-      <Pressable {...mark('sken-casa')} onPress={onScan} accessibilityRole="button" accessibilityLabel={scanLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
-        {word(scanLabel, true)}
-        <View style={{ height: glass + gap / 2 }} />
-      </Pressable>
-      <Pressable {...mark('nova-casa')} onPress={onNew} accessibilityRole="button" accessibilityLabel={newLabel} style={({ pressed }) => ({ alignSelf: 'stretch', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
-        <View style={{ height: glass + gap / 2 }} />
-        {word(newLabel, true)}
-      </Pressable>
-      <View ref={host} {...({ dataSet: { glide: '2' } } as object)} pointerEvents="none" style={{ position: 'absolute', top: LABEL, left: 40, width, height: h }} />
-    </View>
+    <Pressable {...mark('nova-casa')} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ alignSelf: 'center', alignItems: 'center', width: width + 80, opacity: pressed ? 0.7 : 1 })}>
+      <View ref={host} {...({ dataSet: { glide: '2' } } as object)} style={{ width, height: h }} />
+    </Pressable>
   );
 }

@@ -64,7 +64,7 @@ function textProbe(host: HTMLElement) {
   };
   const base0 = () => host.clientHeight || 1;
   root.addEventListener('scroll', onScroll, { capture: true, passive: true });
-  // Ono iza čega loza ne smije proći (`data-smeta`: čaše s natpisima, naslov „Nastavi analizu” i započete analize; vrijednost je
+  // Ono iza čega loza ne smije proći (`data-smeta`: čaše, naslov „Nastavi analizu” i započete analize; vrijednost je
   // dio širine koji je stvarno zauzet, u sredini): mjesto u rasporedu, bez plutanja, klizanja i skrolanja. Popis je novi samo kad
   // se nešto stvarno pomaknulo.
   let held: TextBox[] = [];

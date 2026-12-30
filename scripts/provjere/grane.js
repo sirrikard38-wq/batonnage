@@ -21,21 +21,21 @@ const N = +process.argv[2] || 120;
 // Izmjereno u aplikaciji: [zaslon, širina i visina platna (bez donje trake), par čaša bez analiza i s analizama [vrh, dno, širina
 // okvira], vrh naslova „Nastavi analizu”, vrh prvog reda analiza]
 const SCREENS = [
-  ['320×568', 320, 497, [126, 446, 128], [163, 307, 54], 389, 430],
-  ['375×667', 375, 596, [143, 467, 129], [172, 378, 80], 465, 508],
-  ['390×664', 390, 593, [142, 466, 129], [172, 376, 79], 463, 506],
-  ['390×844', 390, 773, [187, 511, 129], [187, 511, 129], 607, 651],
-  ['430×932', 430, 861, [209, 533, 129], [209, 533, 129], 634, 677],
-  ['768×1024', 480, 953, [232, 556, 129], [232, 556, 129], 661, 702],
-  ['1280×800', 480, 729, [176, 500, 129], [176, 500, 129], 594, 638],
-  ['1024×1366', 480, 1295, [318, 642, 129], [318, 642, 129], 752, 795],
+  ['320×568', 320, 497, [103, 427, 129], [141, 315, 66], 367, 411],
+  ['375×667', 375, 596, [128, 452, 129], [142, 408, 105], 465, 508],
+  ['390×664', 390, 593, [127, 451, 129], [142, 406, 104], 463, 509],
+  ['390×844', 390, 773, [172, 496, 129], [172, 496, 129], 562, 605],
+  ['430×932', 430, 861, [194, 518, 129], [194, 518, 129], 589, 631],
+  ['768×1024', 480, 953, [217, 541, 129], [217, 541, 129], 616, 657],
+  ['1280×800', 480, 729, [161, 485, 129], [161, 485, 129], 549, 588],
+  ['1024×1366', 480, 1295, [303, 627, 129], [303, 627, 129], 707, 749],
 ];
 // koliki dio okvira zauzmu čaše (od uske za pjenušac do najšire moguće)
 const WIDE = [0.24, 0.37, 0.49, 0.69, 0.92];
-/** Par čaša i natpisi iznad i ispod njega („Skeniraj”, „Nova analiza”). */
+/** Par čaša u sredini. */
 const casa = (w, [t, b, okvir]) => {
-  const u = (sirina, vrh, dno) => ({ l: (w - sirina) / 2, t: vrh, r: (w + sirina) / 2, b: dno });
-  return [u(okvir * WIDE[Math.floor(Math.random() * WIDE.length)], t, b), u(74, t - 30, t), u(108, b, b + 30)];
+  const sirina = okvir * WIDE[Math.floor(Math.random() * WIDE.length)];
+  return [{ l: (w - sirina) / 2, t, r: (w + sirina) / 2, b }];
 };
 /** Naslov i `n` započetih analiza (dvije u redu, neparna zadnja je u sredini), kako ih složi StartedDrafts.tsx. */
 const zapocete = (w, naslov, red, n) => {
@@ -83,8 +83,8 @@ const zapocete = (w, naslov, red, n) => {
   for (const [ime, w, h, sama, uz, naslov, prvi] of SCREENS) {
     for (const n of [1, 2, 3, 4]) red(ime, w, h, `${n} započet${n === 1 ? 'a' : 'e'}`, () => [...casa(w, uz), ...zapocete(w, naslov, prvi, n)], 0);
     const [t, b, okvir] = sama;
-    red(ime, w, h, 'bez analiza', () => casa(w, sama), h - b - 30);
-    for (const prazno of [60, 100, 150, 215, 260]) red(ime, w, h, `prazno ${prazno} px`, () => casa(w, [Math.max(100, h - prazno - 30 - (b - t)), h - prazno - 30, okvir]), prazno);
+    red(ime, w, h, 'bez analiza', () => casa(w, sama), h - b);
+    for (const prazno of [60, 100, 150, 215, 260]) red(ime, w, h, `prazno ${prazno} px`, () => casa(w, [Math.max(100, h - prazno - (b - t)), h - prazno, okvir]), prazno);
   }
   console.log(`${bad ? `\n${bad} GREŠAKA` : '\nSVE U REDU'} (najdulje slaganje ${najdulje.toFixed(0)} ms)`);
   process.exit(bad ? 1 : 0);
