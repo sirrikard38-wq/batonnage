@@ -32,7 +32,9 @@ h1{margin:0;font:400 26px/1.1 "DM Serif Display",Georgia,serif;white-space:nowra
 #lista::-webkit-scrollbar{display:none}
 #crtez{display:block;width:100%;height:100%;overflow:visible;-webkit-user-select:none;user-select:none}
 .kat,.red{cursor:pointer;outline:none}
-.dodir{fill:transparent;stroke:none}
+.redovi[style*="none"] .dodir{pointer-events:none}
+.kat>g:first-child{pointer-events:none}
+.dodir{fill:transparent;stroke:none;pointer-events:all}
 #iza,#ispred{pointer-events:none}
 #zrak{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
 

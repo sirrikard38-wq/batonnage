@@ -62,7 +62,9 @@ function raspored(odmah) {
   naMjesto(A.plus.sl, r.m[M.kat.length], odmah); A.plus.mj = r.m[M.kat.length];
   for (const k of A.kat) otvorenOkvir(k);
 }
-function otvorenOkvir(k) { const m = kModel(k.id); if (m) k.ot = { ...A.sc.otvoreno(Math.max(1, m.vina.length), A.W, A.H), vrh: k.ot ? k.ot.vrh : 0 }; }
+function otvorenOkvir(k) { const m = kModel(k.id); if (!m) return; k.cilj = A.sc.otvoreno(Math.max(1, m.vina.length), A.W, A.H); if (!k.ot || k.o.x < 0.02) k.ot = { ...k.cilj, vrh: k.ot ? k.ot.vrh : 0 }; }
+/** Otvoreni se okvir pri dodavanju i micanju vina glatko prilagodi novom broju redaka. */
+function prilagodi(k, dt) { const z = 1 - Math.exp(-dt * 9); for (const c in k.cilj) { const a = k.ot[c], b = k.cilj[c]; k.ot[c] = typeof b !== 'number' || c === 'st' || k.o.x < 0.02 || Math.abs(b - a) < 0.05 ? b : a + (b - a) * z; } }
 
 // ——— radnje ———
 function otvori(id) {
@@ -248,6 +250,7 @@ function kadar(ts) {
   if (A.poruka && ts > A.poruka.kraj) { A.poruka = null; prikazi(); }
 }
 function crtajK(k, k1, otv, uz) {
+  if (k.cilj && k.ot) prilagodi(k, k1);
   const o = ogr(k.o.x, 0, 1.02), s = k.sl, q = k.ot || { x: 0, y: 0, w: 1, h: 1, vrh: 0 }, G = (k.G = k.G || {});
   G.sx = s.x.x; G.sy = s.y.x; G.sw = s.w.x; G.sh = s.h.x;
   G.x = mix(G.sx, q.x, o); G.y = mix(G.sy, q.y + q.vrh, o); G.w = mix(G.sw, q.w, o); G.h = mix(G.sh, q.h, o);
@@ -256,12 +259,13 @@ function crtajK(k, k1, otv, uz) {
   // ostale se odmaknu i ugase dok je jedna otvorena
   let vid = 1, dx = 0, dy = 0;
   if (uz && uz !== k) { const g = uz.G, b = meko(otv, 0, 0.7); vid = 1 - b; const ax = G.sx + G.sw / 2 - (uz.sl.x.x + uz.sl.w.x / 2), ay = G.sy + G.sh / 2 - (uz.sl.y.x + uz.sl.h.x / 2), l = Math.hypot(ax, ay) || 1; dx = (ax / l) * 70 * otv; dy = (ay / l) * 70 * otv; }
+  if (k.brise) vid *= meko(k.p.x, 0.12, 0.9);
   set(k.g, { opacity: F(vid * 100) / 100, transform: dx || dy ? `translate(${F(dx)} ${F(dy)})` : '', style: vid < 0.02 ? 'visibility:hidden' : '' });
   k.lik.crtaj(G, k);
-  set(k.dodir, { x: F(G.x), y: F(G.y), width: F(Math.max(1, G.w)), height: F(Math.max(1, G.h)) });
+  const D = k.brise ? { x: 0, y: -999, w: 1, h: 1 } : A.otv === k.id ? { x: q.x, y: q.y + q.vrh, w: q.w, h: q.h } : k.mj; set(k.dodir, { x: F(D.x), y: F(D.y), width: F(D.w), height: F(D.h) });
   // redci s nazivima vina (samo dok je otvoreno)
   const vidi = meko(o, 0.5, 0.95);
-  set(k.redovi, { opacity: F(vidi * 100) / 100, style: vidi < 0.02 ? 'visibility:hidden' : '' });
+  set(k.redovi, { opacity: F(vidi * 100) / 100, style: vidi < 0.02 ? 'visibility:hidden;pointer-events:none' : A.otv === k.id ? '' : 'pointer-events:none' });
   if (vidi >= 0.02) for (const kv of k.vina) {
     const r = k.lik.red(kv, G), v = kv.v, w = r.w;
     const x = r.sidro === 'middle' ? r.x : r.x, sid = r.sidro || 'start';

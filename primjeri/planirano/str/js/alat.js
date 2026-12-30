@@ -65,7 +65,7 @@ const PISMA = {
 const mjera = document.createElement('canvas').getContext('2d');
 function sirina(s, font) { mjera.font = font; return mjera.measureText(s).width; }
 /** Veličina i redci u kojima natpis stane u širinu: najprije manja slova, pa dva retka, na kraju trotočka. */
-function stane(s, pismo, w, od, najmanje, redaka = 2) {
+function stane(s, pismo, w, od, najmanje, redaka = 2, vis = 999) {
   s = s.trim() || ' ';
   let px = od;
   while (px > najmanje && sirina(s, pismo(px)) > w) px -= 0.5;
@@ -73,8 +73,8 @@ function stane(s, pismo, w, od, najmanje, redaka = 2) {
   if (redaka > 1 && s.includes(' ')) {
     let naj = null;
     for (let i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) { const a = s.slice(0, i), b = s.slice(i + 1), m = Math.max(sirina(a, pismo(100)), sirina(b, pismo(100))); if (!naj || m < naj.m) naj = { m, r: [a, b] }; }
-    px = Math.max(najmanje, Math.min(od, (w / naj.m) * 100));
-    if ((naj.m * px) / 100 <= w + 0.5) return { px, r: naj.r };
+    px = Math.min(od, (w / naj.m) * 100, vis / 1.96);
+    if (px >= Math.min(najmanje, 11.5)) return { px, r: naj.r };
   }
   px = najmanje; let t = s; while (t.length > 1 && sirina(t + '…', pismo(px)) > w) t = t.slice(0, -1);
   return { px, r: [t.trimEnd() + '…'] };
@@ -84,8 +84,8 @@ class Natpis {
   constructor(u, pismo, a) { this.e = el('text', { 'text-anchor': 'middle', ...a }, u); this.r = [el('tspan', null, this.e), el('tspan', null, this.e)]; this.pismo = pismo; this.kljuc = ''; }
   /** x, y je sredina natpisa; `s` dodatno mjerilo (pri povećavanju). */
   na(s, x, y, w, od, najmanje, redaka = 2, a) {
-    const kljuc = s + '|' + Math.round(w) + '|' + od + '|' + SLOVA_VERZIJA;
-    if (kljuc !== this.kljuc) { this.kljuc = kljuc; this.f = stane(s, this.pismo, w, od, najmanje, redaka); set(this.e, { style: 'font:' + this.pismo(this.f.px) }); }
+    const kljuc = s + '|' + Math.round(w) + '|' + od + '|' + SLOVA_VERZIJA + '|' + Math.round(this.vis || 999);
+    if (kljuc !== this.kljuc) { this.kljuc = kljuc; this.f = stane(s, this.pismo, w, od, najmanje, redaka, this.vis); set(this.e, { style: 'font:' + this.pismo(this.f.px) }); }
     const { px, r } = this.f, lh = px * 0.98;
     r.forEach((t, i) => { txt(this.r[i], t); set(this.r[i], { x: F(x), y: F(y + px * 0.34 + (i - (r.length - 1) / 2) * lh) }); });
     if (r.length < 2) txt(this.r[1], '');

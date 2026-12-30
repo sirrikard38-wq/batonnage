@@ -22,7 +22,7 @@
   };
   let br = 0;
   SCENE.push({
-    id: 3, ime: 'Dekanteri u slojevima', opis: 'Potkategorija je dekanter, a svako vino jedan sloj u njemu. Novo se dolije odozgo.',
+    id: 3, ime: 'Dekanteri u slojevima', opis: 'Potkategorija je dekanter, svako vino sloj. Novo se dolije odozgo.',
     svijet(c, W, H, q) {
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#120a0f'); g.addColorStop(0.55, '#1f1113'); g.addColorStop(1, '#0d070b'); c.fillStyle = g; c.fillRect(0, 0, W, H);
       for (let i = 0; i < 26; i++) { const x = q() * W, y = q() * H * 0.95, r = 10 + q() * 44, a = 0.03 + q() * 0.07, z = c.createRadialGradient(x, y, r * 0.2, x, y, r); const b = q() < 0.5 ? '240,178,96' : '190,70,60'; z.addColorStop(0, `rgba(${b},${a})`); z.addColorStop(0.86, `rgba(${b},${a * 0.8})`); z.addColorStop(1, `rgba(${b},0)`); c.fillStyle = z; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
@@ -31,7 +31,7 @@
     def(d) {
       d.innerHTML = '<linearGradient id="dk-s"><stop offset="0" stop-color="#12050a" stop-opacity=".5"/><stop offset=".16" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".84" stop-color="#12050a" stop-opacity=".06"/><stop offset="1" stop-color="#12050a" stop-opacity=".55"/></linearGradient><linearGradient id="dk-p" x2="0" y2="1"><stop offset="0" stop-color="#6b432a"/><stop offset=".3" stop-color="#4a2c1b"/><stop offset="1" stop-color="#24130d"/></linearGradient>';
     },
-    mjesta: (n, W, H) => polica(n, W, H, { min: 172, max: 250, dno: 16 }),
+    mjesta: (n, W, H) => polica(n, W, H, { min: 150, max: 250, dno: 16 }),
     prije(t, dt, A) { police(A, 'url(#dk-p)'); },
     iza(iza) { A.sc.police = []; A.sc.uPolice = iza; },
     otvoreno(n, W, H) { const rh = ogr((H - 150) / Math.max(n, 3), 54, 84), vr = 118, h = Math.max(vr + n * rh + 26, Math.min(H - 26, vr + n * rh + 60)); return { x: 14, y: 14, w: W - 28, h, rh, vr }; },

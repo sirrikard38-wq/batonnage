@@ -17,7 +17,7 @@
     return { d: glatko([...L, ...R.reverse()], true), t };
   };
   SCENE.push({
-    id: 2, ime: 'Stari trs', opis: 'Potkategorija je grozd, a svako vino jedna zrela bobica. Zelene bobice čekaju nova vina.',
+    id: 2, ime: 'Stari trs', opis: 'Potkategorija je grozd, svako vino zrela bobica. Zelene čekaju nova vina.',
     svijet(c, W, H, q) {
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#120b1d'); g.addColorStop(0.5, '#2a1526'); g.addColorStop(0.74, '#5a2830'); g.addColorStop(0.8, '#3a1a22'); g.addColorStop(1, '#0f070c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
       for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,240,220,${0.12 + q() * 0.4})`; c.fillRect(q() * W, q() * H * 0.5, 1.1, 1.1); }
@@ -26,7 +26,7 @@
       c.strokeStyle = 'rgba(190,110,96,.16)'; c.lineWidth = 2.4; for (let i = -9; i < 18; i++) { c.setLineDash([2, 5]); c.beginPath(); c.moveTo(W * 0.62 + i * 6, H * 0.83); c.quadraticCurveTo(W * 0.55 + i * 22, H * 0.9, W * 0.4 + i * 58, H); c.stroke(); } c.setLineDash([]);
     },
     def(d) { d.innerHTML = '<linearGradient id="tr-d"><stop offset="0" stop-color="#20120d"/><stop offset=".35" stop-color="#7a5238"/><stop offset=".6" stop-color="#4d3022"/><stop offset="1" stop-color="#190d0a"/></linearGradient><linearGradient id="tr-g" x2="0" y2="1"><stop offset="0" stop-color="#8a5f42"/><stop offset="1" stop-color="#2c1a12"/></linearGradient>'; },
-    mjesta(n, W, H) { const r = polica(n, W, H, { min: 176, max: 250, dno: 4, vrh: 14, rub: 8 }); if (n % (W < 560 ? 2 : W < 800 ? 3 : 4) === 1 && n > 1) r.m[n - 1].x = W * 0.5 + 12; return r; },
+    mjesta(n, W, H) { const r = polica(n, W, H, { min: 147, max: 250, dno: 6, vrh: 9, rub: 8 }); if (n % (W < 560 ? 2 : W < 800 ? 3 : 4) === 1 && n > 1) r.m[n - 1].x = W * 0.5 + 12; return r; },
     iza(iza) { this.deblo = el('path', { fill: 'url(#tr-d)' }, iza); this.kora = el('path', { fill: 'none', stroke: 'rgba(12,5,4,.5)', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, iza); this.vrhY = null; },
     prije(t, dt, A) {
       const m = A.plus.mj, sad = Math.min(...A.kat.filter((k) => !k.brise).map((k) => k.mj ? k.mj.y : 1e4), m.y) + 6; this.vrhY = this.vrhY || new Opruga(sad, 60); this.vrhY.na(sad).korak(dt);

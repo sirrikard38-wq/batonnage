@@ -18,7 +18,7 @@
     return { r: 5, m: Array.from({ length: n }, (_, i) => [((i % 9) - 4) * 10, 5 + Math.floor(i / 9) * 9]) };
   };
   SCENE.push({
-    id: 1, ime: 'Kameni svod', opis: 'Potkategorija je niša u zidu podruma, a vina su boce složene u njoj. Nova niša se iskleše.',
+    id: 1, ime: 'Kameni svod', opis: 'Potkategorija je niša u zidu, vina su boce u njoj. Nova se iskleše.',
     svijet(c, W, H, q) {
       c.fillStyle = '#140d0c'; c.fillRect(0, 0, W, H);
       for (let y = -14; y < H + 20;) {
@@ -36,7 +36,7 @@
     def(d) {
       d.innerHTML = '<radialGradient id="ni-d" cx=".5" cy="1" r="1.05"><stop offset="0" stop-color="#5a3520"/><stop offset=".45" stop-color="#2a1711"/><stop offset="1" stop-color="#0b0506"/></radialGradient><radialGradient id="ni-s"><stop offset="0" stop-color="#ffc476" stop-opacity=".62"/><stop offset=".3" stop-color="#ff9d45" stop-opacity=".24"/><stop offset="1" stop-color="#ff8a30" stop-opacity="0"/></radialGradient><linearGradient id="ni-p" x2="0" y2="1"><stop offset="0" stop-color="#C9B59B"/><stop offset="1" stop-color="#8F7B66"/></linearGradient><linearGradient id="ni-v" x2="0" y2="1"><stop offset="0" stop-color="#fff2d6"/><stop offset="1" stop-color="#d8bd92"/></linearGradient><linearGradient id="ni-o" x2="0" y2="1"><stop offset="0" stop-color="#ff9a2e" stop-opacity=".2"/><stop offset=".35" stop-color="#ffb648"/><stop offset="1" stop-color="#fff3c4"/></linearGradient>';
     },
-    mjesta: (n, W, H) => polica(n, W, H, { min: 158, max: 236, dno: 4, rub: 8 }),
+    mjesta: (n, W, H) => polica(n, W, H, { min: 146, max: 236, dno: 4, rub: 8 }),
     otvoreno(n, W, H) { const vr = 66, rh = ogr((H - vr - 60) / Math.max(n, 4), 52, 84), h = vr + n * rh + 52; return { x: 6, y: Math.max(4, (H - h) * 0.25), w: W - 12, h, rh, prvi: vr }; },
     novo(u, k) {
       const sj = k.sj, kam = Array.from({ length: 18 }, () => el('path', { stroke: '#120a08', 'stroke-width': 1.4 }, u)), rupa = el('path', { fill: '#0a0505' }, u), dub = el('path', { fill: 'url(#ni-d)' }, u), police = el('path', { fill: 'none', stroke: 'rgba(214,176,132,.34)', 'stroke-width': 1.3 }, u), boce = el('g', null, u);
@@ -71,7 +71,7 @@
             if (o > 0.3 && !kv.brise) lin += `M${F(x + 14)} ${F(ry + 14.5 * so + 3)}Q${F(cx)} ${F(ry + 14.5 * so + 4.6)} ${F(x + w - 14)} ${F(ry + 14.5 * so + 2.4)}`;
           });
           set(police, { d: lin || 'M0 0', opacity: F(meko(o, 0.6, 1) * 100) / 100 });
-          const ip = (1 - meko(o, 0.05, 0.4)) * meko(p, 0.6, 1), nw = w - 30, nx = cx - 8, ny = y + h + 13; sj1.na(G.ime || (G.pise ? '…' : 'Nova'), nx + 0.6, ny + 1, nw, 18, 12, 1, { opacity: F(ip * 100) / 100 }); im.na(G.ime || (G.pise ? '…' : 'Nova'), nx, ny, nw, 18, 12, 1, { opacity: F(ip * 100) / 100 });
+          const ip = (1 - meko(o, 0.05, 0.4)) * meko(p, 0.6, 1), nw = w - 30, nx = cx - 8, ny = y + h + 13; sj1.vis = im.vis = 25; sj1.na(G.ime || (G.pise ? '…' : 'Nova'), nx + 0.6, ny + 1, nw, 18, 13, 2, { opacity: F(ip * 100) / 100 }); im.na(G.ime || (G.pise ? '…' : 'Nova'), nx, ny, nw, 18, 13, 2, { opacity: F(ip * 100) / 100 });
           const f = 1 + 0.1 * Math.sin(G.t * 9.1 + sj) + 0.07 * Math.sin(G.t * 14.7 + sj * 2), nag = Math.sin(G.t * 3.1 + sj) * 1.5, H = 12.5 * f;
           set(sv, { transform: `translate(${F(x + w - 1)} ${F(y + h)})`, opacity: F(meko(p, 0.75, 1) * 100) / 100 }); set(sja, { cy: -26, opacity: F((0.72 + 0.1 * f) * 100) / 100, r: F(74 + 5 * f) });
           set(pla, { d: `M0 -20C-4.6 -23 ${F(-3.4 + nag * 0.3)} ${F(-20 - H * 0.62)} ${F(nag)} ${F(-20 - H)}C${F(3.6 + nag * 0.3)} ${F(-20 - H * 0.6)} 4.6 -23 0 -20Z` }); void vo; void fi;

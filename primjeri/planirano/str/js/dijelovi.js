@@ -43,6 +43,16 @@ function kugla(b) {
   if (!KUGLE[b]) { KUGLE[b] = 'ku' + b.slice(1); const g = el('radialGradient', { id: KUGLE[b], cx: 0.36, cy: 0.3, r: 0.78 }, $('stalno')); [[0, svjetlije(b, 0.62)], [0.22, svjetlije(b, 0.2)], [0.62, b], [1, tamnije(b, 0.5)]].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, g)); }
   return `url(#${KUGLE[b]})`;
 }
+/** Meki sjaj u boji (zvijezda); napravi se jednom. */
+const SJAJI = {};
+function halo(b) {
+  if (!SJAJI[b]) { SJAJI[b] = 'ha' + b.slice(1); const g = el('radialGradient', { id: SJAJI[b] }, $('stalno')); [[0, 0.95], [0.16, 0.5], [0.45, 0.16], [1, 0]].forEach(([o, a]) => el('stop', { offset: o, 'stop-color': b, 'stop-opacity': a }, g)); }
+  return `url(#${SJAJI[b]})`;
+}
+/** Koliko je lik širok na visini y: [lijevo, desno]. */
+function sirinaNa(t, y) { let a = Infinity, b = -Infinity; for (let i = 0; i < t.length; i++) { const p = t[i], q = t[(i + 1) % t.length]; if ((p[1] - y) * (q[1] - y) > 0) continue; const k = q[1] === p[1] ? 0 : (y - p[1]) / (q[1] - p[1]), x = p[0] + (q[0] - p[0]) * k; if (x < a) a = x; if (x > b) b = x; } return a < b ? [a, b] : null; }
+/** Najuži raspon lika između dvije visine. */
+function raspon(t, y0, y1) { let a = -Infinity, b = Infinity; for (let i = 0; i <= 4; i++) { const r = sirinaNa(t, mix(y0, y1, i / 4)); if (!r) return null; a = Math.max(a, r[0]); b = Math.min(b, r[1]); } return b > a ? [a, b] : null; }
 /** Zaobljen, malo nepravilan četverokut oko (0,0). */
 function plocaOblik(w, h, sj, grub = 2) { const q = sjeme(sj), j = () => (q() - 0.5) * 2 * grub, W = w / 2, H = h / 2; return `M${F(-W + j())} ${F(-H + 4 + j())}Q${F(-W + 1)} ${F(-H)} ${F(-W + 6)} ${F(-H + j())}L${F(j() * 3)} ${F(-H + j())}L${F(W - 6)} ${F(-H + j())}Q${F(W)} ${F(-H)} ${F(W + j())} ${F(-H + 5)}L${F(W + j())} ${F(H - 5)}Q${F(W)} ${F(H)} ${F(W - 6)} ${F(H + j())}L${F(j() * 4)} ${F(H + j())}L${F(-W + 6)} ${F(H + j())}Q${F(-W)} ${F(H)} ${F(-W + j())} ${F(H - 4)}Z`; }
 /** Ne crta ponovno što se nije pomaknulo. */
