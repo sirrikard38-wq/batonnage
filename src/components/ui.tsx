@@ -6,6 +6,7 @@ import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, pal
 import { blob, useLiquidClock } from './liquid';
 import { CROSS, PenCross, whole, wipe } from './PenCross';
 import { Foam } from './pjena';
+import { Izgled, Podloga, useIzgled } from './podloge';
 import { useRub } from './rub';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
@@ -76,8 +77,10 @@ const HINT_BG = 'rgba(20,11,20,0.5)';
  */
 export function Hint({ children, size = 12, color = C.muted, center = true, style, textStyle }: { children: React.ReactNode; size?: number; color?: string; center?: boolean; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle> }) {
   const kk = useK();
+  const izgled = useIzgled();
+  const podloge = useFills();
   return (
-    <View style={[{ alignSelf: center ? 'center' : 'flex-start', maxWidth: '100%', backgroundColor: useFills().solid(HINT_BG), borderRadius: 12 * kk, paddingHorizontal: 12 * kk, paddingVertical: 5 * kk }, style]}>
+    <View style={[{ alignSelf: center ? 'center' : 'flex-start', maxWidth: '100%', backgroundColor: izgled ? 'rgba(10,5,10,0.62)' : podloge.solid(HINT_BG), borderRadius: 12 * kk, paddingHorizontal: 12 * kk, paddingVertical: 5 * kk }, style]}>
       <T size={size} color={color} center={center} style={textStyle}>
         {children}
       </T>
@@ -328,8 +331,16 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
   const pal = own.pal ?? here;
   const plain = own.plain ?? ctx;
   const full = useFull();
+  const izgled = useIzgled();
   return useMemo(
-    () => ({
+    () => izgled ? ({
+      full: false,
+      chip: 'transparent',
+      box: () => 'rgba(16,10,15,0.82)',
+      solid: () => 'rgba(16,10,15,0.86)',
+      button: () => 'rgba(16,10,15,0.7)',
+      cross: CROSS
+    }) : ({
       full,
       chip: full ? pal.fill : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
       box: (bg: string = C.panel) => (full ? pal.box : plain ? 'transparent' : bg),
@@ -339,7 +350,7 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
       /** Križić („obriši”) na gumbu. */
       cross: full ? readable(CROSS, pal.fill, 2.2) : CROSS
     }),
-    [pal, plain, full]
+    [pal, plain, full, izgled]
   );
 }
 /**
@@ -558,7 +569,50 @@ export const useFontsTick = () => useSyncExternalStore(watchFonts, () => fontsTi
 
 const WEB = Platform.OS === 'web';
 
-export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, dot, cross, action, expanded, wrap, fit }: ChipProps) {
+/** (primjer) Podloga izmjerenog gumba: veličina se uzme iz rasporeda prije iscrtavanja. */
+function useMjera(ovisi: unknown[]) {
+  const own = useRef<React.ComponentRef<typeof View> | null>(null);
+  const [sz, setSz] = useState<{ w: number; h: number } | null>(null);
+  const fonts = useFontsTick();
+  const kk = useK();
+  useLayoutEffect(() => {
+    const el = own.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const mjeri = () => setSz((q) => (q && q.w === el.offsetWidth && q.h === el.offsetHeight ? q : { w: el.offsetWidth, h: el.offsetHeight }));
+    mjeri();
+    const r = new ResizeObserver(mjeri);
+    r.observe(el);
+    return () => r.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fonts, kk, ...ovisi]);
+  return { own, sz };
+}
+const BOJA_GLATKO = { transitionProperty: 'color', transitionDuration: '0.34s' } as object;
+function ChipPodloga({ izgled, label, on, onPress, small, dashed, accessibilityLabel, wrap, fit, action }: ChipProps & { izgled: Izgled }) {
+  const { own, sz } = useMjera([label, small]);
+  const k = useLit(!!on, 380);
+  const seed = useSeed();
+  ensureChipCss();
+  return (
+    <Pressable
+      ref={own}
+      onPress={() => onPress?.(own.current)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!on }}
+      {...({ 'aria-pressed': on === undefined || action ? undefined : !!on, dataSet: izgled.id === 3 ? NOT_SOLID : SOLID } as object)}
+      accessibilityLabel={accessibilityLabel || label}
+      style={({ pressed }) => ({ minHeight: small ? 36 : 42, paddingLeft: 14 - (izgled.pomak || 0), paddingRight: 14 + (izgled.pomak || 0), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, ...(wrap ? { maxWidth: '100%' as const, paddingVertical: 6 } : null) })}
+    >
+      {sz ? <Podloga s={izgled} k={k} w={sz.w} h={sz.h} seed={seed} blijedo={dashed} /> : null}
+      <Text {...({ dataSet: { bold: label } } as object)} style={[body(on ? 700 : 600), BOJA_GLATKO, { textAlign: 'center', fontSize: fit ? fit.size : small ? 12.5 : 14, color: k > 0.5 ? izgled.ink : izgled.tx }, wrap ? null : NOWRAP]}>{label}</Text>
+    </Pressable>
+  );
+}
+export function Chip(props: ChipProps) {
+  const izgled = useIzgled();
+  return izgled ? <ChipPodloga {...props} izgled={izgled} /> : <ChipSada {...props} />;
+}
+function ChipSada({ label, on, onPress, small, dashed, accessibilityLabel, dot, cross, action, expanded, wrap, fit }: ChipProps) {
   const pal = usePal();
   const fs = fit ? fit.size : small ? 12 : 14;
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
@@ -1000,7 +1054,45 @@ export const PickChip = React.memo(function PickChip({ label, caption, value, op
   );
 });
 
-export function Btn({ label, onPress, kind = 'primary', cross, style, disabled, drip = 0.15, liquidBoost = 1 }: { label: string; onPress?: (button?: unknown) => void; kind?: 'primary' | 'ghost' | 'danger'; /** Križić („obriši”) ispred natpisa; `onPress` dobije gumb, za `erase`. */ cross?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number }) {
+type BtnProps = { label: string; onPress?: (button?: unknown) => void; kind?: 'primary' | 'ghost' | 'danger'; /** Križić („obriši”) ispred natpisa; `onPress` dobije gumb, za `erase`. */ cross?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean; /** Šansa za kapljice pri dodiru (1 = uvijek, nasumičan smjer i broj). */ drip?: number; /** Koliko je izraženija tekućina (1 = kao ostali gumbi). */ liquidBoost?: number };
+/** (primjer) Polje za upis u istom materijalu kao odgovori; bez primjera samo okvir oko njega. */
+export function UPolju({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const izgled = useIzgled();
+  const { own, sz } = useMjera([]);
+  const seed = useSeed();
+  return (
+    <View ref={own} style={style} {...({ dataSet: izgled && izgled.id !== 3 ? SOLID : NOT_SOLID } as object)}>
+      {izgled && sz ? <Podloga s={izgled} k={0} w={sz.w} h={sz.h} seed={seed} polje /> : null}
+      {children}
+    </View>
+  );
+}
+function BtnPodloga({ izgled, label, onPress, kind = 'primary', cross, style, disabled }: BtnProps & { izgled: Izgled }) {
+  const { own, sz } = useMjera([label]);
+  const seed = useSeed();
+  const puni = kind === 'primary';
+  return (
+    <Pressable
+      ref={own}
+      onPress={() => onPress?.(own.current)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      {...({ dataSet: izgled.id === 3 ? NOT_SOLID : SOLID } as object)}
+      style={({ pressed }) => [{ minHeight: 48, paddingLeft: 22, paddingRight: 22, paddingVertical: 5, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.5 : pressed ? 0.8 : 1, ...(cross ? { flexDirection: 'row' as const, gap: 10 } : null) }, style, izgled.pomak ? { paddingLeft: 22 - izgled.pomak, paddingRight: 22 + izgled.pomak } : null]}
+    >
+      {sz ? <Podloga s={izgled} k={puni ? 1 : 0} w={sz.w} h={sz.h} seed={seed} /> : null}
+      {cross ? <PenCross color={CROSS} /> : null}
+      <Text style={[body(700), BOJA_GLATKO, { fontSize: 15, textAlign: 'center', color: puni ? izgled.ink : izgled.tx }]}>{label}</Text>
+    </Pressable>
+  );
+}
+export function Btn(props: BtnProps) {
+  const izgled = useIzgled();
+  return izgled ? <BtnPodloga {...props} izgled={izgled} /> : <BtnSada {...props} />;
+}
+function BtnSada({ label, onPress, kind = 'primary', cross, style, disabled, drip = 0.15, liquidBoost = 1 }: BtnProps) {
+
   const primary = kind === 'primary';
   const pal = usePal();
   const fills = useFills();

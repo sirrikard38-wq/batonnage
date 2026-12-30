@@ -15,6 +15,7 @@ import { allWines, draftInfo, useApp, validateDraft } from '../store';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
 import { erase, fadeIn, PenCross } from './PenCross';
 import { body, C, head, paletteFor } from '../theme';
+import { UAnalizi, useIzgled } from './podloge';
 import { SutonStage } from './SutonStage';
 import { makeStage, Stage } from '../logic/stage';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
@@ -34,7 +35,7 @@ import { HWheel } from './HWheel';
 import { LineField } from './LineField';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Rub } from './rub';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
+import { UPolju, Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -142,6 +143,7 @@ function revealNext(key: string) {
 const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, groups, stage, adding, text, wordErr, onToggle, onStage, onAdding, onText, onAddCustom }: ItemBlockProps) {
   const { t } = useT();
   const pi = usePalAt(d);
+  const uPolju = useIzgled();
   const fills = useFills({ pal: pi });
   const lines = useLines();
   const opts = useMemo(() => (item.key === 'arome' ? aromasForGroups(groups, chosen) : optionsFor(item, type)), [item, groups, chosen, type]);
@@ -186,17 +188,19 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               </Row>
               {adding ? (
                 <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
+                  <UPolju style={{ flex: 1, minWidth: 0 }}>
                   <TextInput
                     value={text}
                     onChangeText={onText}
                     maxLength={40}
                     placeholder={t('ownPlaceholder')}
-                    placeholderTextColor={C.dim}
+                    placeholderTextColor={uPolju ? uPolju.tx + '99' : C.dim}
                     autoFocus
                     onSubmitEditing={() => onAddCustom(item)}
                     // (minWidth 0: polje se suzi koliko treba da „Dodaj” stane u redak i na uskom zaslonu)
-                    style={[body(500), { flex: 1, minWidth: 0, height: 42, borderRadius: 999, borderWidth: 1, borderColor: lines.chip, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: fills.button(C.panel) }]}
+                    style={[body(500), { flex: 1, minWidth: 0, height: 42, borderRadius: 999, borderWidth: 1, borderColor: lines.chip, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: fills.button(C.panel) }, uPolju ? { flex: undefined, width: '100%', ...BEZ, color: uPolju.tx } : null]}
                   />
+                  </UPolju>
                   <Btn label={t('add')} onPress={() => onAddCustom(item)} style={{ minHeight: 42 }} />
                 </Row>
               ) : null}
@@ -209,11 +213,19 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
 });
 
 // bilješke u prozirnoj temi: okvir napola ispunjen (pozadina se nazire, a tekst se lako čita)
+const BEZ = { backgroundColor: 'transparent', borderColor: 'transparent', outlineStyle: 'none' } as object;
 const NOTES_FILL = 'rgba(28,15,25,0.5)';
 // okvir slike: boja crte i podloge glatko prijeđe kad slika dođe ili ode
 const SWAP = (Platform.OS === 'web' ? { transitionProperty: 'border-color, background-color', transitionDuration: '0.34s' } : null) as object;
 
-export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
+export function ReviewEditor(props: Props) {
+  return (
+    <UAnalizi.Provider value>
+      <Urednik {...props} />
+    </UAnalizi.Provider>
+  );
+}
+function Urednik({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const kk = useK();
   const plain = usePlain();
   const { t, lang } = useT();
@@ -309,6 +321,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
   // boje uz ovo vino: slova jača što su dalje od kotača (d), odabrano jednake boje
   const P = (d: number) => paletteFor(colour, d);
   const pHead = P(1);
+  const izgled = useIzgled();
   const headFills = useFills({ pal: pHead });
   const pFields = P(0.8);
   const pLevels = P(0.6);
@@ -334,7 +347,6 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
       const { myWines, catalog } = useApp.getState();
       return draftRef.current.wineId === NEW_WINE ? allWines(myWines, catalog) : [];
     };
-    // (izbornik fotografija ostao otvoren, a korisnik je prešao na drugu karticu: slika se ne uzima)
     const res = await scanLabel(source, () => open.current && live.current, known);
     if (!res) return;
     if (!open.current) {
@@ -761,18 +773,20 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
             <H size={21}>{t('notes')}</H>
+            <UPolju style={{ width: '100%' }}>
             <TextInput
               value={draft.notes}
               onChangeText={(notes) => onChange({ notes })}
               maxLength={2000}
               placeholder={t('notesPh')}
-              placeholderTextColor={C.dim}
+              placeholderTextColor={izgled ? izgled.tx + 'A6' : C.dim}
               multiline
               // polje raste s tekstom (bez unutarnjeg listanja, pa zadnji redak nikad nije prerezan)
               onContentSizeChange={(e) => setNotesH(Math.ceil(e.nativeEvent.contentSize.height) + 2)}
-              style={[body(400), { width: '100%', minHeight: 96, height: Math.max(96, notesH), borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: headFills.button(plain ? NOTES_FILL : C.panel), textAlignVertical: 'top' }]}
+              style={[body(400), { width: '100%', minHeight: 96, height: Math.max(96, notesH), borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: headFills.button(plain ? NOTES_FILL : C.panel), textAlignVertical: 'top' }, izgled ? { ...BEZ, padding: 16, color: izgled.tx } : null]}
             />
-            <Rub line={lines.chip} before />
+            </UPolju>
+            {izgled ? null : <Rub line={lines.chip} before />}
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
@@ -816,7 +830,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               }}
               accessibilityRole="button"
               accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scan')}
-              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : headFills.button(), ...SWAP })}
+              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? (izgled ? 'rgba(255,255,255,0.7)' : pHead.sel) : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : headFills.button(), ...SWAP })}
             >
               {photo ? (
                 <View key="slika" ref={photoRef}>
@@ -837,9 +851,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
             {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i križić koji sliku ukloni */}
             {hasPhoto ? (
               <View ref={photoRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, backgroundColor: headFills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: izgled ? 'rgba(255,255,255,0.7)' : pHead.sel, backgroundColor: headFills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <ScanIcon size={18} color={pHead.text} />
-                  <Rub line={pHead.sel} />
+                  <Rub line={izgled ? 'rgba(255,255,255,0.7)' : pHead.sel} />
                 </Pressable>
                 {photo ? (
                   <Pressable onPress={(e) => removePhoto(e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
@@ -976,6 +990,7 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 {customFor === w.key ? (
                   // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
                   <View {...row} style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
+                    <UPolju>
                     <TextInput
                       value={customText}
                       onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
@@ -984,11 +999,12 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                       keyboardType={w.kb}
                       returnKeyType="done"
                       placeholder={w.ph}
-                      placeholderTextColor={C.dim}
+                      placeholderTextColor={izgled ? izgled.tx + '99' : C.dim}
                       accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
                       onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }}
-                      style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: headFills.button(C.panel), padding: 0 }]}
+                      style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: headFills.button(C.panel), padding: 0 }, izgled ? { ...BEZ, color: izgled.tx } : null]}
                     />
+                    </UPolju>
                     <Chip small on action label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }} />
                   </View>
                 ) : null}
@@ -1024,8 +1040,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </View>
               <Animated.View style={{ opacity: countsFade }}>
                 {/* odabrana razina: značka s brojem je „tekuća” */}
-                <LiquidView bubbly fill={on ? pLevels.sel : null} style={{ minWidth: 22 * kk, height: 20 * kk, paddingHorizontal: 5, borderRadius: 10 * kk, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
+                <LiquidView bubbly={!izgled} fill={on ? (izgled ? izgled.znak[0] : pLevels.sel) : null} style={{ minWidth: 22 * kk, height: 20 * kk, paddingHorizontal: 5, borderRadius: 10 * kk, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={[body(700), { fontSize: 11, color: on ? (izgled ? izgled.znak[1] : pLevels.ink) : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
                 </LiquidView>
               </Animated.View>
             </Pressable>

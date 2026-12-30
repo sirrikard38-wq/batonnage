@@ -1,0 +1,30 @@
+/* ——— aplikacija iznad trake ——— */
+:root{--traka:154px}
+html,body{background:#0D070D}
+#root{flex:none!important;height:calc(100% - var(--traka))!important;overflow:hidden}
+/* prozori aplikacije (pitanje, skeniranje…) stanu iznad trake */
+body>div:not(#root):not(#st){position:fixed;left:0;right:0;top:0;bottom:var(--traka);transform:translateZ(0);pointer-events:none}
+body>div:not(#root):not(#st)>*{pointer-events:auto}
+
+/* ——— traka: nazivi podloga, što je što, vrsta vina ——— */
+#st{position:fixed;left:50%;bottom:0;z-index:2147483000;width:min(100%,480px);height:154px;transform:translate(-50%,100%);background:#17181c;border-top:1px solid #34363d;color:#eceef2;font:500 14px/1.2 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .5s cubic-bezier(.2,.8,.25,1);box-sizing:border-box}
+#st.tu{transform:translate(-50%,0)}
+#st button{appearance:none;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+#st.tipke button:focus-visible{outline:2px solid #fff;outline-offset:-3px;border-radius:12px}
+.st-imena{position:relative;display:flex;height:44px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;padding:0 10px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 26px),transparent)}
+.st-imena::-webkit-scrollbar{display:none}
+.st-ime{flex:none;height:44px;padding:0 11px!important;white-space:nowrap;color:#a4a8b3!important;transition:color .2s}
+.st-ime[aria-pressed=true]{color:#fff!important;font-weight:700!important}
+/* (širina podebljanog natpisa je zauzeta unaprijed, da se ostali ne pomaknu) */
+.st-ime::after{content:attr(data-ime);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:700}
+.st-crta{position:absolute;left:0;bottom:5px;height:2px;width:100px;border-radius:2px;background:#fff;transform-origin:0 50%;transition:transform .28s cubic-bezier(.3,.7,.25,1),opacity .2s}
+.st-opis{height:40px;margin:0;padding:0 20px;display:flex;align-items:center;font-size:13px;line-height:17px;color:#c9ccd4;transition:opacity .16s}
+.st-opis.mijenja{opacity:0}
+/* (najnižih 24 px je prazno: ondje iPhone povlačenje uzima sebi, za prelazak u drugu aplikaciju) */
+.st-vina{display:flex;justify-content:space-between;height:46px;padding:0 10px;border-top:1px solid #26282e}
+.st-vina button{flex:1 1 auto;min-width:44px;height:46px;padding:0 5px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px!important;line-height:14px!important;color:#a4a8b3!important;transition:color .2s}
+.st-vina i{display:block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px #17181c,0 0 0 3px transparent;transition:box-shadow .2s}
+.st-vina button[aria-pressed=true]{color:#fff!important}
+.st-vina button[aria-pressed=true] i{box-shadow:0 0 0 2px #17181c,0 0 0 3.5px #fff}
+
+@media (prefers-reduced-motion:reduce){#st,#st *{transition:none!important}}
