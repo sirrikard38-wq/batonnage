@@ -7,7 +7,7 @@ dopuni nakon svake veće cjeline.
 ## 1. Otvorene odluke (čekaju vlasnika)
 
 **ODGOVORI VLASNIKA 31. 12. 2026.** na popis od 30. 12. (brojevi su iz tog popisa; „broj 5 i 8 mi zapamti, ostalo sad napravi”):
-1. Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
+1. **NAPRAVLJENO 31. 12.** Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
    dobiva **ispunu dimljenog stakla** (izgled 1) i animiran obrub „jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”.
 2. „Planirano analizirati”: svih 10 odbijeno („uzas”). Vina izgledaju **kao u Traži**; od primjera 1 (Kameni svod) samo ideja grupacije, jer je
    „pretjerano pa kako se to uklapa u trenutni izgled aplikacije imalo?”. Pouka: držati se sadašnjeg izgleda, bez ilustracija.
@@ -15,8 +15,8 @@ dopuni nakon svake veće cjeline.
 4. Ocjena: 1, 2, 4, 5, 6, 7, 8 iz „Ocjena čepom – 10 verzija”, **nasumično**; samo jedan način pomicanja (sam vadičep), bez kotačića ispod.
 5. **ZA KASNIJE (zapamti):** gdje piše „bâtonnage” – „Ime u aplikaciji” (https://claude.ai/artifact/DWH5TWZBjXyeWJWBWK4r8m), 7 ekrana × 10
    mjesta; preporuka: mjesto 1 na svakom ekranu. Ne raditi dok ne kaže.
-6. Animirana ikona: kretanje 2 (miješanje), **60 % sporije** nego na stranici (3× → 1,2×), mjesto A (uvod).
-7. Ikona za poništavanje tražilice: broj 4 (čaša sa strelicom).
+6. **NAPRAVLJENO 31. 12.** Animirana ikona: kretanje 2 (miješanje), **60 % sporije** nego na stranici (3× → 1,2×), mjesto A (uvod).
+7. **NAPRAVLJENO 31. 12.** Ikona za poništavanje tražilice: broj 4 (čaša sa strelicom).
 8. **ZA KASNIJE (zapamti):** vlastiti izgled klizačem i plutanje, `1.27` (https://claude.ai/artifact/1a2Qp1qgEGBH5Yyg2oFeH9). Ne raditi dok ne kaže.
 9. Hrvatska vina u bazu: „da! puno vise!” – samo stvarna, iz provjerljivih izvora.
 
@@ -146,8 +146,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 - **Slova s č, ć, š, đ, ž u Google Fontsu:** provjereno 40-ak; bez č/ć/đ su Fredoka, Lilita One, Philosopher, Almendra, Chango, Bowlby
   One, Sniglet, El Messiri, Laila, Overlock, Kotta One, Elsie, Gaegu, Italiana, Cabin Sketch, Londrina Solid, Tangerine, Rancho, Cookie.
 
-### 1.28 Dva niza od po deset primjera — složeni, čekaju izbor vlasnika (30. 12. 2026.)
-Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
+### 1.28 Dva niza od po deset primjera — ODGOVORENO 31. 12. (nijedan; što je umjesto njih, u točkama 1 i 2 gore)
 - **„Podloga riječi – 10 primjera”** (https://claude.ai/artifact/RWY2a3YjwktBz55h1YLKKM). Vlasnik: „pozadina elemenata tj tekst box
   okolo u novoj analizi neka ne bude vrste i boje vina, neka to bude samo pozadina jer se rijeci ne vide”. Prava nova analiza s trakom na
   dnu: „Sada”, 1 Dimljeno staklo (preporuka), 2 Mliječno staklo, 3 Samo riječi, 4 Etiketa, 5 Pluto, 6 Kreda, 7 Hrastova daska, 8 Kožna
@@ -290,6 +289,7 @@ Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
 | 30. 12. | **Analiza bez riječi „Nova analiza” i „Skeniraj”** (vlasnik: „neka samo ostanu case i to je zapravo ikona za novu analizu, gdje god da se casa stisne te odvede na novu analizu”): obje čaše su jedan gumb (`GlassCard` u `AnalizaHero.tsx`, oznaka `nova-casa`), veće gdje ima mjesta. Skenira se unutar nove analize: u praznom okviru slike piše „Skeniraj”, a novo vino traži se i u bazi. Slika odabrana nakon prelaska na drugu karticu se ne uzima. Grane u pozadini, čim se čaše pomaknu, odmah iznova izmjere gdje smiju stajati (`settle` u `bg/etiketa.ts`; na 320 × 568 jedna je dodirivala stopu čaše) |
 | 30. 12. | **Stranica vina: „+ Nova analiza ovog vina” na samom vrhu**, uz strelicu natrag (vlasnik: „neka na vrhu bude izbor za analizu tog vina”); dotad je bila ispod podataka. Slika skenirane etikete je odmah ispod nje |
 | (31. 12.) | Traži: poništavanje tražilice je čaša sa strelicom (`ResetIcon`, siva kad nema što poništiti); uvod: iznad slova ikona aplikacije u kojoj štap miješa (`StirringIcon` u `AppIcon.tsx`, krug za 1,31 s; pokret ide izravno u crtež) |
+| 31. 12. | **Nova analiza: bijela slova na odabranom, dimljeno staklo na neodabranom** (vlasnik: „samo neka font bude bijeli i neka pozadina ima ispunu dok nije odabrana isto kao sto ispunu ima dimljeno staklo … animiran obrub ali jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”): `Smoke.tsx`; vrijedi za sve gumbe i polja uređivača, ostatak aplikacije je isti. Moj dodatak: na svijetlim vinima je ispuna isto vino u dubljem sloju (`deep` u `theme.ts`, bijelo na njemu 2 : 1) i slova imaju tanku tamnu sjenu, jer se bijelo na slamnatožutoj inače ne vidi. Provjera `staklo.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -336,6 +336,11 @@ Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
   sorta, vrsta vina, boja i podrijetlo sorte, druga imena). Novo pitanje = novi red u bazi.
 - **Nizovi koji se listaju vodoravno:** `components/EdgeScroll.tsx` (`EdgeScroll`, `EdgeBlur`, `edgeLevel`) – zamućeni rub
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
+- **Dimljeno staklo u analizi (`components/Smoke.tsx`, samo web):** `SmokeCtx` je uključen samo oko `ReviewEditor`; tada `Chip`, `Btn` i
+  polja nemaju CSS obrub ni podlogu, nego jedan SVG put s ispunom i crtom koji se giba istim formulama kao lokvice (`Puddle.tsx`: tri
+  vala s periodima 19, 23 i 31 s; najviše 5,5 px, 0,11 manje stranice). Crta se prije prvog prikaza, ~7× u sekundi po elementu, samo dok
+  se vidi. Odabrano: ispuna `pal.deep`, bijela slova, `inkShade`. Polje za upis u staklu ne smije visini sadržaja ništa dodati (beskonačno
+  raste), a staklo ide iza njega (`zIndex: -1`), jer `<textarea>` nije pozicioniran.
 - **Val u obrubu neodabranih elemenata (`components/rub.tsx`, samo web):** `useRub(ref, boja crte, koliko se crta vidi)` u `Chip`,
   `FieldShell` i `Btn` (samo onaj s crtom), a pojedinačni elementi dobiju `<Rub line={…} on={!odabran} />` kao **zadnje dijete**
   (uz polje za upis `before`, odmah iza njega). Novi odabirivi element s crtom treba isto.
@@ -584,6 +589,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
 
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Akademija: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Prst se oponaša u stranici (dodiri kakve šalje mobitel); prave dodire šalje `krug.js`.
+
+**Dimljeno staklo u analizi (nakon izmjene `Smoke.tsx`, `Chip`, `Btn`, polja u `ReviewEditor` ili `deep`/`shade` u `theme.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/staklo.js <port> [širina] [slova %] [boja vina] [puna] [crni]` (~40 s; 390 i 320 s 35 %, jedno svijetlo i jedno tamno vino) – obrub postoji od prve sličice, ne dira slova ni susjeda, slova su bijela i čitljiva, giba se sporo kao lokvica.
 
 **Val u obrubu (nakon izmjene `rub.tsx`, `LiquidGate`, `EdgeScroll`, i kad se doda element s crtom):** `NODE_PATH=$(npm root -g) node scripts/provjere/valovi.js <port> <mapa | -> <1 = analiza | 2 = Traži, Podrum, postavke | 3 = Akademija, kviz, vino> [širina] [slova %] [crni] [puna]` na STRESS gradnji (mogu istodobno, ~50 s): val mora biti točno uz crtu, odabrani ga nemaju, nigdje nije odrezan, zamućeni rub pokriva cijeli niz, raspored je isti kao bez valova (`window.__bezVala`), a ispiše i gumbe s crtom koji ga nemaju. **Crte se ne smiju ocjenjivati na snimkama s Playwrightovim `deviceScaleFactor`** – tamo se obrubi zaokruže na cijele CSS piksele; pravi omjer daje Chromium pokrenut s `--force-device-scale-factor=3` i `viewport: null`.
 

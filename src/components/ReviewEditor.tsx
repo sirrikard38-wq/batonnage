@@ -33,8 +33,8 @@ import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { LineField } from './LineField';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
-import { Rub } from './rub';
-import { Btn, Chip, DripPolicyProvider, FxLayer, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, usePlain, wordFitSize, breakable } from './ui';
+import { Smoke, SmokeCtx, SmokeField, SMOKE_INK } from './Smoke';
+import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -186,17 +186,19 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               </Row>
               {adding ? (
                 <Row gap={8} style={{ width: '100%', maxWidth: 340 }}>
-                  <TextInput
-                    value={text}
-                    onChangeText={onText}
-                    maxLength={40}
-                    placeholder={t('ownPlaceholder')}
-                    placeholderTextColor={C.dim}
-                    autoFocus
-                    onSubmitEditing={() => onAddCustom(item)}
-                    // (minWidth 0: polje se suzi koliko treba da „Dodaj” stane u redak i na uskom zaslonu)
-                    style={[body(500), { flex: 1, minWidth: 0, height: 42, borderRadius: 999, borderWidth: 1, borderColor: lines.chip, paddingHorizontal: 14, color: pi.text, fontSize: 16, backgroundColor: fills.button(C.panel) }]}
-                  />
+                  {/* (minWidth 0: polje se suzi koliko treba da „Dodaj” stane u redak i na uskom zaslonu) */}
+                  <SmokeField r={999} line={lines.chip} style={{ flex: 1, minWidth: 0 }}>
+                    <TextInput
+                      value={text}
+                      onChangeText={onText}
+                      maxLength={40}
+                      placeholder={t('ownPlaceholder')}
+                      placeholderTextColor={FAINT_INK}
+                      autoFocus
+                      onSubmitEditing={() => onAddCustom(item)}
+                      style={[body(500), { width: '100%', height: 42, paddingHorizontal: 16, color: SMOKE_INK, fontSize: 16 }, BARE]}
+                    />
+                  </SmokeField>
                   <Btn label={t('add')} onPress={() => onAddCustom(item)} style={{ minHeight: 42 }} />
                 </Row>
               ) : null}
@@ -208,14 +210,23 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
   );
 });
 
-// bilješke u prozirnoj temi: okvir napola ispunjen (pozadina se nazire, a tekst se lako čita)
-const NOTES_FILL = 'rgba(28,15,25,0.5)';
+// polje za upis na dimljenom staklu nema svoju podlogu ni obrub; dok je prazno, natpis u njemu je bijel i blijed
+const BARE = { backgroundColor: 'transparent', borderWidth: 0, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : null) } as object;
+const FAINT_INK = 'rgba(255,255,255,0.6)';
 // okvir slike: boja crte i podloge glatko prijeđe kad slika dođe ili ode
 const SWAP = (Platform.OS === 'web' ? { transitionProperty: 'border-color, background-color', transitionDuration: '0.34s' } : null) as object;
 
-export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
+/** Uređivač analize: odabrano je tekućina u boji vina, a sve neodabrano od dimljenog stakla (`Smoke.tsx`). */
+export function ReviewEditor(props: Props) {
+  return (
+    <SmokeCtx.Provider value>
+      <Editor {...props} />
+    </SmokeCtx.Provider>
+  );
+}
+
+function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const kk = useK();
-  const plain = usePlain();
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   // visina sadržaja polja Bilješke (polje raste s tekstom)
@@ -761,18 +772,20 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
             <H size={21}>{t('notes')}</H>
-            <TextInput
-              value={draft.notes}
-              onChangeText={(notes) => onChange({ notes })}
-              maxLength={2000}
-              placeholder={t('notesPh')}
-              placeholderTextColor={C.dim}
-              multiline
-              // polje raste s tekstom (bez unutarnjeg listanja, pa zadnji redak nikad nije prerezan)
-              onContentSizeChange={(e) => setNotesH(Math.ceil(e.nativeEvent.contentSize.height) + 2)}
-              style={[body(400), { width: '100%', minHeight: 96, height: Math.max(96, notesH), borderRadius: 14, borderWidth: 1, borderColor: lines.chip, padding: 12, color: pHead.text, fontSize: 16, backgroundColor: headFills.button(plain ? NOTES_FILL : C.panel), textAlignVertical: 'top' }]}
-            />
-            <Rub line={lines.chip} before />
+            <SmokeField r={14} line={lines.chip} style={{ width: '100%' }}>
+              <TextInput
+                value={draft.notes}
+                onChangeText={(notes) => onChange({ notes })}
+                maxLength={2000}
+                placeholder={t('notesPh')}
+                placeholderTextColor={FAINT_INK}
+                multiline
+                // polje raste s tekstom (bez unutarnjeg listanja, pa zadnji redak nikad nije prerezan). Visina sadržaja je bar
+                // visina polja: dodati joj išta, a da polje nema obrub, značilo bi da raste bez kraja
+                onContentSizeChange={(e) => setNotesH(Math.ceil(e.nativeEvent.contentSize.height))}
+                style={[body(400), { width: '100%', minHeight: 96, height: Math.max(96, notesH), padding: 14, color: SMOKE_INK, fontSize: 16, textAlignVertical: 'top' }, BARE]}
+              />
+            </SmokeField>
             <Btn label={mode === 'edit' ? t('saveChanges') : t('saveReview')} onPress={save} drip={1} style={{ alignSelf: 'stretch', marginTop: 6 }} />
             {shownMissing.length ? <T size={13} color={C.danger} center>{t('missing', { list: missLabels.join(', ') })}</T> : null}
             {wordErr && !adding ? <T size={13} color={C.danger} center>{wordErr}</T> : null}
@@ -792,9 +805,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
         {/* gumb je iznad ukrasa Andersenova slova: vitice i listovi prolaze iza njega */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 4 }}>
           {backButton && onExit ? (
-            <Pressable {...(mode === 'new' ? mark('natrag') : null)} onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: lines.chip, backgroundColor: headFills.button('rgba(16,8,14,0.6)'), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-              <Text style={[body(700), { fontSize: 18, color: pHead.text, marginTop: -2 }]}>←</Text>
-              <Rub line={lines.chip} />
+            <Pressable {...(mode === 'new' ? mark('natrag') : null)} onPress={onExit} accessibilityRole="button" accessibilityLabel={t('back')} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+              <Smoke r={19} line={lines.chip} />
+              <Text style={[body(700), { fontSize: 18, color: SMOKE_INK, marginTop: -2 }]}>←</Text>
             </Pressable>
           ) : null}
           <View {...mark('spremi')}>
@@ -816,8 +829,9 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               }}
               accessibilityRole="button"
               accessibilityLabel={draft.photo || wine.img ? t('labelPhoto') : t('scan')}
-              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? pHead.sel : lines.chip, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : headFills.button(), ...SWAP })}
+              style={({ pressed }) => ({ width: 104, height: 140, borderRadius: 14, borderWidth: 1, borderColor: photo ? pHead.sel : wine.img ? lines.chip : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, overflow: 'hidden', backgroundColor: wine.img && !photo ? '#FFFFFF' : 'transparent', ...SWAP })}
             >
+              {wine.img ? null : <Smoke r={13} k={photo ? 1 : 0} line={lines.chip} inside soft />}
               {photo ? (
                 <View key="slika" ref={photoRef}>
                   <PhotoThumb id={photo} width={102} height={138} radius={13} />
@@ -828,18 +842,17 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 </View>
               ) : (
                 <View key="skeniraj" ref={swapped ? fadeIn : null} style={{ alignItems: 'center', gap: 6 }}>
-                  <ScanIcon size={30} color={pHead.text} />
-                  <Text style={[body(700), { fontSize: 13, color: pHead.text }]}>{t('scan')}</Text>
+                  <ScanIcon size={30} color={SMOKE_INK} />
+                  <Text style={[body(700), { fontSize: 13, color: SMOKE_INK }]}>{t('scan')}</Text>
                 </View>
               )}
-              <Rub line={lines.chip} on={!photo && !wine.img} />
             </Pressable>
             {/* uz postojeću sliku: ikona za novo skeniranje (kamera ili galerija) i križić koji sliku ukloni */}
             {hasPhoto ? (
               <View ref={photoRow} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: pHead.sel, backgroundColor: headFills.button(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-                  <ScanIcon size={18} color={pHead.text} />
-                  <Rub line={pHead.sel} />
+                <Pressable onPress={() => shoot('library')} accessibilityRole="button" accessibilityLabel={t('scanLabel')} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  <Smoke r={18} line={lines.chip} />
+                  <ScanIcon size={18} color={SMOKE_INK} />
                 </Pressable>
                 {photo ? (
                   <Pressable onPress={(e) => removePhoto(e.currentTarget)} accessibilityRole="button" accessibilityLabel={t('removePhoto')} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}>
@@ -976,19 +989,21 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
                 {customFor === w.key ? (
                   // „Unesi sam” je zadnji red kotačića, pa polje za upis dolazi odmah ispod njega (preko praznih redova)
                   <View {...row} style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
-                    <TextInput
-                      value={customText}
-                      onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
-                      maxLength={8}
-                      autoFocus
-                      keyboardType={w.kb}
-                      returnKeyType="done"
-                      placeholder={w.ph}
-                      placeholderTextColor={C.dim}
-                      accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
-                      onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }}
-                      style={[body(700), { width: w.width, height: 42, borderRadius: 10, borderWidth: 1, borderColor: customErr ? C.danger : pFields.sel, color: pFields.text, fontSize: 17, textAlign: 'center', backgroundColor: headFills.button(C.panel), padding: 0 }]}
-                    />
+                    <SmokeField r={12} line={customErr ? C.danger : lines.chip}>
+                      <TextInput
+                        value={customText}
+                        onChangeText={(v) => { setCustomText(v); setCustomErr(null); }}
+                        maxLength={8}
+                        autoFocus
+                        keyboardType={w.kb}
+                        returnKeyType="done"
+                        placeholder={w.ph}
+                        placeholderTextColor={FAINT_INK}
+                        accessibilityLabel={`${w.title} (${t('ownEntry').toLowerCase()})`}
+                        onSubmitEditing={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }}
+                        style={[body(700), { width: w.width, height: 42, color: SMOKE_INK, fontSize: 17, textAlign: 'center', padding: 0 }, BARE]}
+                      />
+                    </SmokeField>
                     <Chip small on action label={t('ok')} onPress={() => { const err = w.commit(customText); if (err) setCustomErr(err); else openNext(w.key); }} />
                   </View>
                 ) : null}
@@ -1024,8 +1039,8 @@ export function ReviewEditor({ wine, draft, onChange, onSave, onChangeWine, onDe
               </View>
               <Animated.View style={{ opacity: countsFade }}>
                 {/* odabrana razina: značka s brojem je „tekuća” */}
-                <LiquidView bubbly fill={on ? pLevels.sel : null} style={{ minWidth: 22 * kk, height: 20 * kk, paddingHorizontal: 5, borderRadius: 10 * kk, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[body(700), { fontSize: 11, color: on ? pLevels.ink : pLevels.text }]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
+                <LiquidView bubbly fill={on ? pLevels.deep : null} style={{ minWidth: 22 * kk, height: 20 * kk, paddingHorizontal: 5, borderRadius: 10 * kk, backgroundColor: on ? 'transparent' : C.line2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={[body(700), { fontSize: 11, color: on ? SMOKE_INK : pLevels.text }, on ? inkShade(pLevels.shade) : null]}>{visibleItems(type, (i + 1) as 1 | 2 | 3).length}</Text>
                 </LiquidView>
               </Animated.View>
             </Pressable>

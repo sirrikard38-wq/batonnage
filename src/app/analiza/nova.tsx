@@ -8,8 +8,8 @@ import { pageBack } from '../../logic/nav';
 import { lookFromAnswers } from '../../logic/wineLook';
 import { makeStage } from '../../logic/stage';
 import { ReviewEditor } from '../../components/ReviewEditor';
-import { Rub } from '../../components/rub';
-import { Btn, T, useFills, useLines } from '../../components/ui';
+import { Smoke, SMOKE_INK } from '../../components/Smoke';
+import { Btn, T, useLines } from '../../components/ui';
 import { useT } from '../../i18n';
 import { draftWine, useApp } from '../../store';
 import { MAX_W } from '../../theme';
@@ -22,7 +22,6 @@ export default function NewAnalysis() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const lines = useLines();
-  const fills = useFills();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const draft = useApp((s) => s.draft);
   const setDraft = useApp((s) => s.setDraft);
@@ -48,9 +47,9 @@ export default function NewAnalysis() {
     // ista pozadina kao Traži (odakle se dolazi), puno tamnija
     <PageBackground kind="vino" look={look} stage={stage}>
     <BatonScroll key={`nova:${openSeq}`} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}>
-      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: lines.chip, backgroundColor: fills.button(), alignItems: 'center', justifyContent: 'center' }}>
-        <T size={18}>←</T>
-        <Rub line={lines.chip} />
+      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} style={{ marginLeft: 20, marginTop: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+        <Smoke r={22} line={lines.chip} />
+        <T size={18} color={SMOKE_INK}>←</T>
       </Pressable>
       <ReviewEditor
         key={openSeq}

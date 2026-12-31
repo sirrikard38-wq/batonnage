@@ -7,6 +7,7 @@ import { blob, useLiquidClock } from './liquid';
 import { CROSS, PenCross, whole, wipe } from './PenCross';
 import { Foam } from './pjena';
 import { useRub } from './rub';
+import { Smoke, SMOKE_INK, useSmoke } from './Smoke';
 import { useColourFade } from './useColourFade';
 import { useT } from '../i18n';
 import { useApp } from '../store';
@@ -76,8 +77,9 @@ const HINT_BG = 'rgba(20,11,20,0.5)';
  */
 export function Hint({ children, size = 12, color = C.muted, center = true, style, textStyle }: { children: React.ReactNode; size?: number; color?: string; center?: boolean; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle> }) {
   const kk = useK();
+  const fills = useFills();
   return (
-    <View style={[{ alignSelf: center ? 'center' : 'flex-start', maxWidth: '100%', backgroundColor: useFills().solid(HINT_BG), borderRadius: 12 * kk, paddingHorizontal: 12 * kk, paddingVertical: 5 * kk }, style]}>
+    <View style={[{ alignSelf: center ? 'center' : 'flex-start', maxWidth: '100%', backgroundColor: fills.hint, borderRadius: 12 * kk, paddingHorizontal: 12 * kk, paddingVertical: 5 * kk }, style]}>
       <T size={size} color={color} center={center} style={textStyle}>
         {children}
       </T>
@@ -328,9 +330,11 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
   const pal = own.pal ?? here;
   const plain = own.plain ?? ctx;
   const full = useFull();
+  const smoke = useSmoke();
   return useMemo(
-    () => ({
+    () => (smoke ? SMOKE_FILLS[full ? 'full' : 'plain'] : {
       full,
+      hint: full ? pal.box : HINT_BG,
       chip: full ? pal.fill : plain ? 'transparent' : 'rgba(16,8,14,0.6)',
       box: (bg: string = C.panel) => (full ? pal.box : plain ? 'transparent' : bg),
       solid: (bg: string = C.panel) => (full ? pal.box : bg),
@@ -339,9 +343,22 @@ export function useFills(own: { plain?: boolean; pal?: Palette } = {}) {
       /** Križić („obriši”) na gumbu. */
       cross: full ? readable(CROSS, pal.fill, 2.2) : CROSS
     }),
-    [pal, plain, full]
+    [pal, plain, full, smoke]
   );
 }
+// U analizi nijedna podloga nije u boji vina (vlasnik, 30. i 31. 12.): gumbi i polja su od dimljenog stakla (`Smoke.tsx`), a
+// okviri i upute od iste tamne boje. U punoj temi je sve neprozirno.
+const smokeFills = (full: boolean) => ({
+  full: false,
+  hint: full ? 'rgb(16,10,15)' : 'rgba(10,5,10,0.62)',
+  chip: 'transparent',
+  box: (_bg?: string) => (full ? 'rgb(16,10,15)' : 'rgba(16,10,15,0.82)'),
+  solid: (_bg?: string) => 'rgb(16,10,15)',
+  // (kotačić: okvir odabrane vrijednosti; gumbi su od stakla i nemaju svoju podlogu)
+  button: (bg = 'transparent') => (full ? 'rgb(16,10,15)' : bg),
+  cross: CROSS
+});
+const SMOKE_FILLS = { full: smokeFills(true), plain: smokeFills(false) };
 /**
  * Boje obruba prema postavci „Obrub” (bijeli ili crni): za odgovore i polja, za crtkani rub i za okvire.
  * Vrijedi u cijeloj aplikaciji, uz bilo koju temu (prozirnu ili punu).
@@ -501,6 +518,9 @@ const useSeed = () => {
   return useMemo(() => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 17, [id]);
 };
 
+/** Tanka tamna sjena bijelih slova na svijetlom vinu (`s` 0–1). */
+export const inkShade = (s: number) => (WEB && s > 0.02 ? { textShadow: `0 0 2px rgba(30,8,8,${(0.55 * s).toFixed(2)}), 0 1px 1px rgba(30,8,8,${(0.35 * s).toFixed(2)})` } : null) as unknown as TextStyle | null;
+
 // natpis gumba uvijek u jednom redu (Safari je znao prelomiti zadnje slovo, npr. „Maglićast / o”)
 const NOWRAP = (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as unknown as TextStyle;
 
@@ -564,9 +584,12 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
   // ispuna, rub, sjaj i boja slova pale se zajedno od trenutka dodira – glatko, kao svjetlo (0,5 s)
   const lit = !!on;
   const k = useLit(lit, 500);
+  // u analizi: neodabran je od dimljenog stakla, a slova su uvijek bijela – i na tekućini u boji vina
+  const smoke = useSmoke();
+  const fill = smoke ? pal.deep : pal.sel;
   // kad se zbog kontrasta promijeni boja slova na odabranom (npr. pri promjeni boje vina), i to se glatko pretopi
-  const ink = useColourFade(pal.ink, 500);
-  const offText = pal.wine ? pal.text : C.text2;
+  const ink = useColourFade(smoke ? SMOKE_INK : pal.ink, 500);
+  const offText = smoke ? SMOKE_INK : pal.wine ? pal.text : C.text2;
   const plain = useContext(PlainCtx);
   const fills = useFills();
   const lines = useLines();
@@ -597,9 +620,10 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
     // mjerenje rasporeda prije iscrtavanja (ispuna mora odmah biti točne veličine)
     if (WEB && needs) measure();
   }, [needs, label, small, fonts, fs, fit?.pad, measure]);
-  // dok nije odabran, kroz obrub mu polako putuju jedan do dva vala
-  useRub(own, offLine, 1 - k);
+  // dok nije odabran, kroz obrub mu polako putuju jedan do dva vala (u analizi se giba cijeli obrub, `Smoke`)
+  useRub(own, smoke ? null : offLine, 1 - k);
   if (WEB) ensureChipCss();
+  const edge = smoke ? 0 : 1;
   return (
     <Pressable
       ref={own}
@@ -626,32 +650,33 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {...({ 'aria-pressed': on === undefined || action ? undefined : !!on, 'aria-expanded': expanded } as object)}
       accessibilityLabel={accessibilityLabel || label}
       // tamni obrub slova treba samo gumbu bez podloge (obrub i slova izravno na živoj pozadini) dok nije odabran
-      {...({ dataSet: k > 0 || !plain ? SOLID : NOT_SOLID } as object)}
+      {...({ dataSet: k > 0 || !plain || smoke ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => ({
         minHeight: small ? 34 : 40,
-        paddingHorizontal: fit ? fit.pad : small ? 11 : 12,
+        paddingHorizontal: (fit ? fit.pad : small ? 11 : 12) + 1 - edge,
         ...(wrap ? { maxWidth: '100%' as const, paddingVertical: 6 } : null),
         borderRadius: 999,
-        borderWidth: 1,
+        borderWidth: edge,
         borderStyle: dashed ? 'dashed' : 'solid',
-        borderColor: !liquid ? (k > 0 ? pal.sel : offLine) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
+        borderColor: !liquid ? (k > 0 ? fill : offLine) : k <= 0 ? offLine : lineAlpha(offLine, 1 - k),
         // neodabrani odgovor ima tamnu prozirnu podlogu, da se slova čitaju i preko žive pozadine (bez ispune: samo obrub)
-        backgroundColor: !liquid && k > 0 ? pal.sel + alphaHex(k) : fills.chip,
+        backgroundColor: !liquid && k > 0 ? fill + alphaHex(k) : fills.chip,
         alignItems: 'center',
         justifyContent: 'center',
         ...(dot || cross ? { flexDirection: 'row' as const, gap: 6 } : null),
         opacity: pressed ? 0.75 : 1,
         zIndex: drops.length || bubbles.length ? 2 : 0,
-        ...(k > 0 ? { shadowColor: pal.sel, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
+        ...(k > 0 ? { shadowColor: fill, shadowOpacity: 0.35 * k, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null)
       })}
     >
+      {smoke ? <Smoke k={k} line={offLine} dashed={dashed} /> : null}
       {/* rub gumba je 1 px – ispuna počinje na vanjskom rubu */}
-      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -1, top: -1 }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={pal.sel} seed={seed} drops={drops} /><Foam w={sz.w} h={sz.h} colour={pal.sel} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /></View> : null}
+      {liquid && (k > 0 || drops.length || bubbles.length) ? <View pointerEvents="none" style={{ position: 'absolute', left: -edge, top: -edge }}><LiquidFill w={sz.w} h={sz.h} k={k} fill={fill} seed={seed} drops={drops} /><Foam w={sz.w} h={sz.h} colour={fill} /><BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={fill} /></View> : null}
       {/* točka u boji koju gumb nudi (izbor boje teme); na odabranom – ispunjenom tom bojom – dobije taman rub */}
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {cross ? <PenCross size={18} color={fills.cross} /> : null}
       {WEB ? (
-        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, wrap ? null : NOWRAP]}>{label}</Text>
+        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, smoke ? inkShade(pal.shade * k) : null, wrap ? null : NOWRAP]}>{label}</Text>
       ) : (
         // širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak
         <View>
@@ -1017,7 +1042,10 @@ export function Btn({ label, onPress, kind = 'primary', cross, style, disabled, 
   // gumb samo s crtom: val u obrubu kao na neodabranom odgovoru
   const own = useRef<React.ComponentRef<typeof View> | null>(null);
   const line = kind === 'danger' ? C.danger : lines.chip;
-  useRub(own, line, primary || disabled ? 0 : 1);
+  // (u analizi: gumb samo s crtom je od dimljenog stakla, a na ispunjenom su slova bijela)
+  const smoke = useSmoke();
+  const fill = smoke ? pal.deep : pal.sel;
+  useRub(own, smoke ? null : line, primary || disabled ? 0 : 1);
   return (
     <Pressable
       ref={own}
@@ -1039,20 +1067,21 @@ export function Btn({ label, onPress, kind = 'primary', cross, style, disabled, 
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...({ dataSet: primary ? SOLID : NOT_SOLID } as object)}
+      {...({ dataSet: primary || smoke ? SOLID : NOT_SOLID } as object)}
       style={({ pressed }) => [{
         // (gore i dolje: natpis u dva retka, npr. potvrda brisanja s velikim slovima, ne dira rub)
         minHeight: 48, paddingHorizontal: 20, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
         ...(cross ? { flexDirection: 'row' as const, gap: 10 } : null),
-        backgroundColor: primary && !liquid ? pal.sel : primary ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary ? 0 : 1, borderColor: line,
+        backgroundColor: primary && !liquid ? fill : primary || smoke ? 'transparent' : fills.button('rgba(16,8,14,0.6)'), borderWidth: primary || smoke ? 0 : 1, borderColor: line,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         zIndex: drops.length || bubbles.length ? 3 : 0
       }, style]}
     >
-      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={pal.sel} seed={seed} drops={drops} boost={liquidBoost} /> : null}
-      {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={pal.sel} /> : null}
+      {smoke && !primary ? <Smoke line={line} /> : null}
+      {liquid ? <LiquidFill w={sz.w} h={sz.h} k={1} fill={fill} seed={seed} drops={drops} boost={liquidBoost} /> : null}
+      {liquid ? <BubbleLayer w={sz.w} h={sz.h} bubbles={bubbles} colour={fill} /> : null}
       {cross ? <PenCross color={fills.cross} /> : null}
-      <Text style={[body(700), { fontSize: 15, textAlign: cross ? 'left' : 'center', ...(cross ? { flexShrink: 1 } : null), color: primary ? pal.ink : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : pal.text }]}>{label}</Text>
+      <Text style={[body(700), { fontSize: 15, textAlign: cross ? 'left' : 'center', ...(cross ? { flexShrink: 1 } : null), color: primary ? (smoke ? SMOKE_INK : pal.ink) : kind === 'danger' ? (fills.full ? readable(C.danger, pal.fill) : C.danger) : smoke ? SMOKE_INK : pal.text }, smoke && primary ? inkShade(pal.shade) : null]}>{label}</Text>
     </Pressable>
   );
 }

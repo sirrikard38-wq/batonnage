@@ -88,6 +88,10 @@ export type Palette = {
   selText: string;
   /** Slova na ispuni sel. */
   ink: string;
+  /** Ispuna odabranog na kojoj se čitaju bijela slova (analiza): `sel`, a kod svijetlih vina isto vino u dubljem sloju. */
+  deep: string;
+  /** Koliko bijela slova na `deep` trebaju tamnu sjenu (0–1). */
+  shade: number;
   /** Puna tema: podloga neodabranog gumba i polja – tamna, neprozirna nijansa iste boje. */
   fill: string;
   /** Puna tema: podloga okvira (još malo tamnija, da se gumbi u njemu razaznaju). */
@@ -125,7 +129,27 @@ function fills(sel: string, ...texts: string[]): { fill: string; box: string } {
   return { fill: shade(sel, l, 0.55), box: shade(sel, l * 0.68, 0.5) };
 }
 
-export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk, ...fills(C.gold, C.text2, C.muted) };
+/**
+ * Ispuna u boji vina `c` za bijela slova (vlasnik, 31. 12.: „samo neka font bude bijeli”). Tamna vina ostaju kakva jesu; na
+ * svijetlima se bijela slova ne bi vidjela (1,4 : 1), pa je ispuna isto vino u dubljem sloju – najprije bez dodane bijele, a
+ * dalje svaki kanal pada kao svjetlo kroz deblju tekućinu –, i to samo koliko treba.
+ */
+const WHITE_ON = 2;
+function deepWine(c: string): { deep: string; shade: number } {
+  const at = (u: number) => (u <= 1 ? mix(WHITE, c, 0.75 + 0.25 * u) : '#' + [1, 3, 5].map((i) => Math.round(255 * (parseInt(c.slice(i, i + 2), 16) / 255) ** u).toString(16).padStart(2, '0')).join(''));
+  let lo = 0;
+  let hi = 5;
+  if (contrast(WHITE, at(0)) >= WHITE_ON) hi = 0;
+  else for (let i = 0; i < 9; i++) {
+    const m = (lo + hi) / 2;
+    if (contrast(WHITE, at(m)) >= WHITE_ON) hi = m;
+    else lo = m;
+  }
+  const deep = at(hi);
+  return { deep, shade: Math.max(0, Math.min(1, (4.6 - contrast(WHITE, deep)) / 2.2)) };
+}
+
+export const GOLD_PALETTE: Palette = { wine: false, text: C.text, muted: C.muted, sel: C.gold, selText: C.gold, ink: C.goldInk, ...deepWine(C.gold), ...fills(C.gold, C.text2, C.muted) };
 
 /**
  * Boja teme (postavka „Boja teme”): naglasna boja aplikacije izvan otvorenog vina – ispune odabranog, obrubi u
@@ -153,7 +177,7 @@ const accentPals = new Map<string, Palette>();
 /** Paleta izvan vina u zadanoj boji teme. */
 export function accentPalette(c: string): Palette {
   let p = accentPals.get(c);
-  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c, ...fills(c, C.text2, C.muted) }));
+  if (!p) accentPals.set(c, (p = c === C.gold ? GOLD_PALETTE : { ...GOLD_PALETTE, sel: c, selText: c, ...deepWine(c), ...fills(c, C.text2, C.muted) }));
   return p;
 }
 
@@ -178,6 +202,7 @@ export function paletteFor(wine: string | null | undefined, d = 0.5): Palette {
     sel,
     selText,
     ink: contrast(C.goldInk, sel) >= contrast(WHITE, sel) ? C.goldInk : WHITE,
+    ...deepWine(wine),
     ...fills(wine, text, muted)
   };
   if (palCache.size > 600) palCache.clear(); // među-boje animacije ne smiju puniti memoriju

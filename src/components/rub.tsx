@@ -380,16 +380,18 @@ function add(el: HTMLElement, host: HTMLElement, scope: Rec['scope'], line: stri
 
 /**
  * Val u obrubu elementa `ref` (`near`: njegova roditelja ili prethodnog susjeda). `line` je boja crte, a `fade` koliko se
- * crta vidi – 1 dok element nije odabran, 0 kad jest (tada vala nema).
+ * crta vidi – 1 dok element nije odabran, 0 kad jest (tada vala nema). Bez boje crte (`null`) element nema val – obrub mu
+ * crta netko drugi (dimljeno staklo u analizi, `Smoke.tsx`).
  */
-export function useRub(ref: React.RefObject<unknown>, line: string, fade = 1, near?: 'parent' | 'before') {
+export function useRub(ref: React.RefObject<unknown>, line: string | null, fade = 1, near?: 'parent' | 'before') {
+  const none = line === null;
   const scope = useContext(LiquidScope);
   const live = useRef<HTMLElement | null>(null);
-  const want = useRef({ line, fade });
+  const want = useRef({ line: line || '', fade });
   useLayoutEffect(() => {
-    want.current = { line, fade };
+    want.current = { line: line || '', fade };
     const r = live.current ? byEl.get(live.current) : undefined;
-    if (!r) return;
+    if (!r || !line) return;
     r.line = line;
     r.fade = fade;
   }, [line, fade]);
@@ -397,7 +399,7 @@ export function useRub(ref: React.RefObject<unknown>, line: string, fade = 1, ne
     const own = ref.current as HTMLElement | null;
     const el = near === 'parent' ? own?.parentElement : near === 'before' ? (own?.previousElementSibling as HTMLElement | null) : own;
     const host = el?.parentElement;
-    if (!WEB || !el || !host || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined' || calm()) return;
+    if (!WEB || none || !el || !host || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined' || calm()) return;
     // (provjere uspoređuju zaslon s valovima i bez njih)
     if (process.env.EXPO_PUBLIC_STRESS === '1' && (window as unknown as { __bezVala?: boolean }).__bezVala) return;
     const off = add(el, host, scope, want.current.line, want.current.fade);
@@ -406,7 +408,7 @@ export function useRub(ref: React.RefObject<unknown>, line: string, fade = 1, ne
       live.current = null;
       off();
     };
-  }, [ref, scope, near]);
+  }, [ref, scope, near, none]);
 }
 
 const NOWHERE = { position: 'absolute', width: 0, height: 0 } as const;
