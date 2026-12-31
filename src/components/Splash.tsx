@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Stop, Text as SvgText, TSpan } from 'react-native-svg';
 import { WINE_COLOURS } from '../data/glasses';
+import { useApp } from '../store';
 import { C, HEAD_FAMILY, mix } from '../theme';
+import { StirringIcon } from './AppIcon';
 
 // Uvod pri otvaranju: staklena slova BÂTONNAGE glatko se pojave, napune se vinom nasumične boje
-// (do ~80 %, ~2 s, valovita površina), ostanu puna ~1 s, pa se uvod glatko povuče u aplikaciju.
+// (do ~80 %, ~2 s, valovita površina), ostanu puna ~1 s, pa se uvod glatko povuče u aplikaciju. Iznad slova je ikona
+// aplikacije, ista kao na početnom zaslonu, u kojoj štap cijelo vrijeme miješa vino (vlasnik, 31. 12.).
 
 const WORD = 'BÂTONNAGE';
 const T_LETTERS = 900; // pojava slova
@@ -77,11 +80,15 @@ export function Splash({ onDone, gate }: { onDone: () => void; /** Uvod kreće t
     return () => cancelAnimationFrame(raf);
   }, [ready]);
 
+  const iconType = useApp((s) => s.appIcon);
   const W = width;
   const fs = Math.min(76, (W * 0.86) / (WORD.length * 0.66));
   const base = height * 0.5 + fs * 0.34; // osnovna crta slova
   const capH = fs * 0.7;
   const t = ms / 1000;
+  // ikona iznad slova (i kvačice na Â): na niskom zaslonu (položen mobitel) toliko manja da stane cijela
+  const icon = Math.round(Math.min(fs * 1.7, base - fs * 1.52 - 10));
+  const iconK = ease(clamp(ms / 320));
 
   // razina vina: 0 → 80 % visine slova
   const fillK = ease(clamp((ms - T_FILL0) / T_FILL)) * 0.8;
@@ -159,6 +166,11 @@ export function Splash({ onDone, gate }: { onDone: () => void; /** Uvod kreće t
           {/* odsjaj i rub stakla preko vina */}
           {letters({ fill: 'url(#bt-sheen)', stroke: '#FFFFFF', strokeWidth: 1.1, op: (i) => letterK(i), strokeOp: (i) => 0.6 * letterK(i) })}
         </Svg>
+      ) : null}
+      {ready && icon > 40 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: (W - icon) / 2, top: base - fs * 1.47 - icon, opacity: iconK, transform: [{ scale: 0.86 + 0.14 * iconK }] }}>
+          <StirringIcon type={iconType} size={icon} />
+        </View>
       ) : null}
     </Pressable>
   );

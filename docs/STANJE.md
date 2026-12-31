@@ -1,18 +1,26 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 30. 12. 2026.
+Zadnje ažuriranje: 31. 12. 2026.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
 
-**Najnoviji popis, poslan vlasniku 30. 12. na engleskom – odgovara OVIM brojevima** (samo ono što nije u aplikaciji; u zagradi preporuka):
-1 podloga riječi u novoj analizi, `1.28` (1, Dimljeno staklo) · 2 „Planirano analizirati”, `1.28` (3, Dekanteri u slojevima) · 3 tema, `1.27`
-(4, Slojevi) · 4 ocjena vina, `1.26` (Krilati vadičep) · 5 gdje piše „bâtonnage” (mjesto 1 na svakom od 7 ekrana) · 6 animirana ikona, `1.3`
-(kretanje 2, mjesto A) · 7 ikona za poništavanje tražilice, `1.3` (ostaje strelica) · 8 vlastiti izgled klizačem i plutanje, `1.27` · 9 hrvatska
-vina u bazu (sada ih je 31 od 10 159; da). Srca i spremljeni izgledi pregledani 30. 12.: jedini odabir su tri srca kod ocjene.
+**ODGOVORI VLASNIKA 31. 12. 2026.** na popis od 30. 12. (brojevi su iz tog popisa; „broj 5 i 8 mi zapamti, ostalo sad napravi”):
+1. Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
+   dobiva **ispunu dimljenog stakla** (izgled 1) i animiran obrub „jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”.
+2. „Planirano analizirati”: svih 10 odbijeno („uzas”). Vina izgledaju **kao u Traži**; od primjera 1 (Kameni svod) samo ideja grupacije, jer je
+   „pretjerano pa kako se to uklapa u trenutni izgled aplikacije imalo?”. Pouka: držati se sadašnjeg izgleda, bez ilustracija.
+3. Tema: nijedna od 20 („grozno … bit ce kako je trenutno”). **Tema se više ne predlaže.**
+4. Ocjena: 1, 2, 4, 5, 6, 7, 8 iz „Ocjena čepom – 10 verzija”, **nasumično**; samo jedan način pomicanja (sam vadičep), bez kotačića ispod.
+5. **ZA KASNIJE (zapamti):** gdje piše „bâtonnage” – „Ime u aplikaciji” (https://claude.ai/artifact/DWH5TWZBjXyeWJWBWK4r8m), 7 ekrana × 10
+   mjesta; preporuka: mjesto 1 na svakom ekranu. Ne raditi dok ne kaže.
+6. Animirana ikona: kretanje 2 (miješanje), **60 % sporije** nego na stranici (3× → 1,2×), mjesto A (uvod).
+7. Ikona za poništavanje tražilice: broj 4 (čaša sa strelicom).
+8. **ZA KASNIJE (zapamti):** vlastiti izgled klizačem i plutanje, `1.27` (https://claude.ai/artifact/1a2Qp1qgEGBH5Yyg2oFeH9). Ne raditi dok ne kaže.
+9. Hrvatska vina u bazu: „da! puno vise!” – samo stvarna, iz provjerljivih izvora.
 
-**Popis poslan vlasniku 27. 12. – odgovara ovim brojevima** (u zagradi preporuka; pojedinosti su u točkama ispod):
+**Stariji popis (27. 12.)** – što od njega još vrijedi, u točkama 6–9 (1–5 i 10 su riješeni odgovorima gore):
 1. Klizač, `1.27`: radi li na iPhoneu, koji izgled sprema, ide li plutanje u aplikaciju, ostaju li poruka i „Kopiraj” (moji dodaci).
 2. Koja od 20 tema, `1.27` (broj 4, Slojevi).
 3. Ocjena vina, `1.26`: Krilati vadičep, Konobarski vadičep ili Pet boca (Krilati vadičep).
@@ -155,10 +163,7 @@ Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
   spremanje vina iz Traži i sa stranice vina, savjet i korak u vodiču.
 
 ### 1.3 Sitnije, još bez odgovora
-- **Ikona za poništavanje tražilice:** šest prijedloga u artefaktu „Ikona za poništavanje tražilice”; u
-  aplikaciji je zasad strelica. Čeka broj 1–6.
-- **Animirana ikona u aplikaciji:** prijedlog (brzina, pokret, mjesto) u artefaktu „Animirana ikona
-  Bâtonnagea”. Ikona na početnom zaslonu iPhonea ne može biti animirana (ponovna instalacija ne pomaže).
+- **Ikona na početnom zaslonu iPhonea** ne može biti animirana (ponovna instalacija ne pomaže); u aplikaciji miješa u uvodu.
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
 
 ## 2. Što je napravljeno u ovom krugu rada (prosinac 2026.)
@@ -284,6 +289,7 @@ Ništa od ovoga nije u aplikaciji dok vlasnik ne kaže broj.
 | 30. 12. | **Upis naziva ne pomiče stranicu** (vlasnik: „sve cijela aplikacija ide gore dole, ne, vec se linija samo glatko mora prilagoditi”): polje ima stalnu širinu i uvijek mjesto za drugi redak, a crta je zaseban element koji se za svako slovo glatko produlji za širinu najšireg znaka (`LineField.tsx`). Moji dodaci uz to: nakon potvrde iduće se polje otvori u istom trenutku i na istom mjestu (tipkovnica ostaje), a dijelovi stranice koji se pritom pomaknu klize umjesto da skoče – isto i kad se otvori kotačić ili skeniranje popuni podatke (`useGlideBlocks.ts`). Provjera `upis.js` |
 | 30. 12. | **Analiza bez riječi „Nova analiza” i „Skeniraj”** (vlasnik: „neka samo ostanu case i to je zapravo ikona za novu analizu, gdje god da se casa stisne te odvede na novu analizu”): obje čaše su jedan gumb (`GlassCard` u `AnalizaHero.tsx`, oznaka `nova-casa`), veće gdje ima mjesta. Skenira se unutar nove analize: u praznom okviru slike piše „Skeniraj”, a novo vino traži se i u bazi. Slika odabrana nakon prelaska na drugu karticu se ne uzima. Grane u pozadini, čim se čaše pomaknu, odmah iznova izmjere gdje smiju stajati (`settle` u `bg/etiketa.ts`; na 320 × 568 jedna je dodirivala stopu čaše) |
 | 30. 12. | **Stranica vina: „+ Nova analiza ovog vina” na samom vrhu**, uz strelicu natrag (vlasnik: „neka na vrhu bude izbor za analizu tog vina”); dotad je bila ispod podataka. Slika skenirane etikete je odmah ispod nje |
+| (31. 12.) | Traži: poništavanje tražilice je čaša sa strelicom (`ResetIcon`, siva kad nema što poništiti); uvod: iznad slova ikona aplikacije u kojoj štap miješa (`StirringIcon` u `AppIcon.tsx`, krug za 1,31 s; pokret ide izravno u crtež) |
 
 ## 3. Kako stvari rade (za nastavak rada)
 

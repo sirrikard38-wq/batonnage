@@ -1,6 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View, ViewInstance } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import { WINE_TYPES } from '../data/form';
 import { mark } from '../data/savjeti';
 import { Key, translate, useT } from '../i18n';
@@ -41,15 +41,24 @@ export function SearchIcon({ size = 28, color = C.gold }: { size?: number; color
   );
 }
 
-/** Poništavanje tražilice: kružna strelica unatrag. */
-export function ResetIcon({ size = 26, color = C.text }: { size?: number; color?: string }) {
+/** Poništavanje tražilice: čaša vina, a oko nje kružna strelica unatrag (izbor vlasnika, 31. 12.). `idle`: nema se što poništiti, sve je sivo. */
+export function ResetIcon({ size = 26, color = C.text, idle }: { size?: number; color?: string; idle?: boolean }) {
+  const ink = idle ? C.muted : color;
+  const line = { stroke: ink, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none', ...RESET_FADE } as const;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4.24 13.22 A7.8 7.8 0 1 0 6.49 6.89 L4.23 9.15" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Path d="M4.23 4.6 V9.15 H8.8" stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d="M2.65 13.18 A9.4 9.4 0 1 0 5.01 5.91 L3.17 7.75 M3.17 3.95 V7.75 H6.97" strokeWidth={1.6} {...line} />
+      <G transform="translate(12 12.7) scale(0.6) translate(-12 -12)">
+        <Path d="M7.5 7.4 H16.5 C15.9 10.6 14.3 12.4 12 12.4 C9.7 12.4 8.1 10.6 7.5 7.4Z" fill={idle ? C.muted : RESET_WINE} {...RESET_FADE} />
+        <Path d="M7 3.5 H17 C17 9.6 15 12.4 12 12.4 C9 12.4 7 9.6 7 3.5Z M12 12.4 V19.4 M8.6 20.4 H15.4" strokeWidth={2.5} {...line} />
+      </G>
     </Svg>
   );
 }
+const RESET_WINE = '#C4506E';
+// (boja se pretopi zajedno s prozirnošću gumba, kad se u tražilicu nešto upiše ili se poništi)
+const RESET_FADE = (Platform.OS === 'web' ? { style: { transition: 'stroke .22s ease, fill .22s ease' } } : null) as object;
+const RESET_BUTTON = (Platform.OS === 'web' ? { transitionProperty: 'opacity', transitionDuration: '0.22s' } : null) as object;
 
 const WEB = Platform.OS === 'web';
 // redoslijed polja; prva tri su nepoznate duljine (šira), ostala uska
@@ -463,9 +472,9 @@ export const WineSearch = React.memo(function WineSearch({ fields, onChange, onR
           accessibilityRole="button"
           accessibilityLabel={t('searchReset')}
           accessibilityState={{ disabled: !dirty }}
-          style={({ pressed }) => ({ width: 44, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center', opacity: !dirty ? 0.35 : pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ width: 44, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center', opacity: !dirty ? 0.35 : pressed ? 0.6 : 1, ...RESET_BUTTON })}
         >
-          <ResetIcon size={26} color={dirty ? pal.selText : C.muted} />
+          <ResetIcon size={28} color={pal.selText} idle={!dirty} />
         </Pressable>
       </View>
       <View style={{ gap: GAP }}>
