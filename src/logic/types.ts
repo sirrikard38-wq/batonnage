@@ -103,4 +103,14 @@ export type SearchState = {
   tpls?: string[];
 };
 
+/** Potkategorija u „Planirano analizirati” (Podrum) koju je korisnik sam napravio i nazvao. */
+export type PlanGroup = { id: string; name: string };
+/** Najdulji naziv potkategorije. */
+export const GROUP_MAX = 30;
+/**
+ * Vino spremljeno u „Planirano analizirati”: `group` je potkategorija (null = bez nje). `wine` su prepisani podaci, da se
+ * vino vidi i može otvoriti i prije nego se baza učita, i kad ga u njoj više nema.
+ */
+export type Planned = { wine: Wine; group: string | null; at: number };
+
 export const uid = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

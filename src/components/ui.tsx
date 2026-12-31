@@ -676,7 +676,7 @@ export function Chip({ label, on, onPress, small, dashed, accessibilityLabel, do
       {dot ? <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, borderWidth: 1, borderColor: k > 0 ? mix(dot, ink, k) : dot }} /> : null}
       {cross ? <PenCross size={18} color={fills.cross} /> : null}
       {WEB ? (
-        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, smoke ? inkShade(pal.shade * k) : null, wrap ? null : NOWRAP]}>{label}</Text>
+        <Text {...({ dataSet: { bold: label } } as object)} style={[body(lit ? 700 : 500), { textAlign: 'center', fontSize: fs, color: k >= 1 ? ink : mix(offText, ink, k) }, smoke ? inkShade(pal.shade * k) : null, wrap ? BREAK_ANY : NOWRAP]}>{label}</Text>
       ) : (
         // širinu uvijek drži podebljani (nevidljivi) natpis – odabir ne mijenja veličinu gumba ni pomiče redak
         <View>

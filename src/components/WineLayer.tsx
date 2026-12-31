@@ -102,6 +102,9 @@ export const LayerSeam = React.memo(function LayerSeam({ k, colour, prev }: { k:
   );
 });
 
+/** Oznaka cijelog sloja (`data-sloj`): po njoj ga nađe brisanje (`erase`). */
+const LAYER = { dataSet: { sloj: '1' } } as object;
+
 /** Popis slojeva: granice, ravne plohe i retci. `render` crta sadržaj retka (memoiziran – pri sortiranju se ne crta iznova). */
 export function WineLayers<I>({ items, idOf, colourOf, render }: { items: I[]; idOf: (x: I) => string; colourOf: (x: I) => string; render: (x: I) => React.ReactNode }) {
   const plain = usePlain();
@@ -116,7 +119,7 @@ export function WineLayers<I>({ items, idOf, colourOf, render }: { items: I[]; i
         const f = tint(c, plain);
         return (
           // (gornji sloj je iznad donjega: granica donjega ne prekriva ocjenu ni tekst gornjega)
-          <View key={id} style={{ zIndex: items.length - i }}>
+          <View key={id} {...LAYER} style={{ zIndex: items.length - i }}>
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: HALF, bottom: HALF, backgroundColor: f.fill, opacity: f.o }} />
             <LayerSeam k={waveOf(id)} colour={c} prev={i ? colourOf(items[i - 1]) : undefined} />
             {render(x)}

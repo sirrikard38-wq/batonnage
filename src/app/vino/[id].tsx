@@ -14,6 +14,7 @@ import { makeStage } from '../../logic/stage';
 import { MiniGlass } from '../../components/Glass';
 import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
 import { makePosChannel, OwnPhoto, Pager, PhotoThumb } from '../../components/parts';
+import { PlanChip } from '../../components/Planned';
 import { StatRow } from '../../components/StatRow';
 import { VINE_PAD } from '../../components/Vine';
 import { nextStage, PourStage } from '../../components/Spill';
@@ -151,6 +152,8 @@ export default function WinePage() {
             <Btn label={t('newReviewOfWine')} onPress={() => { startReview(wine.id, scanPhoto, false); /* analiza iznad stranice vina: natrag vraća na ovo vino */ openPage('/analiza/nova'); }} style={{ minHeight: 44, paddingHorizontal: 18 }} />
           </View>
         </Row>
+        {/* spremi vino u „Planirano analizirati” (Podrum) */}
+        <PlanChip wine={wine} />
         {saved ? <T size={13} color={pFar.selText} w={700}>{t('saved')}</T> : null}
         {scanPhoto ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

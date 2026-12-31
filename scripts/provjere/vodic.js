@@ -11,7 +11,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const ok = (x, t) => { if (!x) bad++; console.log(x ? 'u redu ' : 'GREŠKA ', t); };
 fs.mkdirSync(OUT, { recursive: true });
-const ALL = ['kartica-index', 'nova-casa', 'podaci', 'razine', 'vrh', 'odgovori', 'naziv', 'grozd', 'spremi', 'natrag', 'zapoceto', 'kartica-trazi', 'polja', 'predlosci', 'kriterij', 'vino', 'vrh', 'natrag', 'kartica-podrum', 'postavke', 'p-boja', 'p-savjeti', 'p-kopija', 'cep', 'kviz', 'analize', 'akademija', 'lekcije'];
+const ALL = ['kartica-index', 'nova-casa', 'podaci', 'razine', 'vrh', 'odgovori', 'naziv', 'grozd', 'spremi', 'natrag', 'zapoceto', 'kartica-trazi', 'polja', 'predlosci', 'kriterij', 'vino', 'vrh', 'plan', 'natrag', 'kartica-podrum', 'postavke', 'p-boja', 'p-savjeti', 'p-kopija', 'cep', 'kviz', 'planirano', 'analize', 'akademija', 'lekcije'];
 const TAP = ['kartica-index', 'nova-casa', 'odgovori', 'naziv', 'natrag', 'kartica-trazi', 'predlosci', 'vino', 'kartica-podrum', 'postavke', 'cep', 'akademija'];
 
 /** U stranici: svaku sličicu zapiše prozirnosti i otvor. */
@@ -163,7 +163,8 @@ function smooth(log, name, quick) {
     await p.evaluate(() => { const s = window.__bat.useApp.getState(); s.resumeDraft(s.draft.id); }); await wait(1500);
     const keep = '(s) => JSON.stringify([s.draft, ...s.drafts].filter((d) => d.wineId && !d.trial).map((d) => [d.wineId, d.notes, d.values]).sort())';
     const d0 = await st(keep), s0 = await st('(s) => s.search');
-    const want = [ALL.slice(0, 11), ALL.slice(11, 18), ALL.slice(18).filter((x) => x !== 'kartica-podrum')];
+    const [trazi, podrum] = [ALL.indexOf('kartica-trazi'), ALL.indexOf('kartica-podrum')];
+    const want = [ALL.slice(0, trazi), ALL.slice(trazi, podrum), ALL.slice(podrum + 1)];
     for (let i = 0; i < 3; i++) {
       await start(NAMES.parts[i]); const w = await walk('3' + NAMES.parts[i][0], i % 2 ? 'dalje' : 'prst', 0, 40000);
       ok(same(w.seen, want[i]), `${NAMES.parts[i]}: ${w.seen.length} od ${want[i].length} koraka` + (same(w.seen, want[i]) ? '' : ': ' + w.seen.join(' ')));

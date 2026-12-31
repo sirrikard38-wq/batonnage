@@ -2,7 +2,7 @@
 // tekst umjesto popisa…), da jedan loš zapis ne može srušiti aplikaciju pri svakom otvaranju.
 // Ispravni zapisi prolaze nepromijenjeni; nepoznata polja ostaju kakva jesu.
 import { CRIT_BY_KEY } from '../logic/criteria';
-import type { Draft, Review, SearchMode, SearchState, Template, Wine } from '../logic/types';
+import { GROUP_MAX, type Draft, type PlanGroup, type Planned, type Review, type SearchMode, type SearchState, type Template, type Wine } from '../logic/types';
 import { FIELD_KEYS, FieldKey, readFields, WineFields } from '../logic/wineFilter';
 import { cleanTextScale } from '../logic/textScale';
 import { isShapeId } from '../logic/podrumShape';
@@ -62,6 +62,23 @@ function template(x: unknown): Template | null {
     vals: answers(x.vals),
     modes: isObj(x.modes) ? (x.modes as Template['modes']) : {}
   };
+}
+
+function planGroup(x: unknown): PlanGroup | null {
+  if (!isObj(x) || typeof x.id !== 'string' || !x.id || !str(x.name).trim()) return null;
+  return { id: x.id, name: str(x.name).trim().slice(0, GROUP_MAX) };
+}
+
+/** Planirana vina: svako jednom, a potkategorija samo ako postoji. */
+function planned(x: unknown, groups: PlanGroup[]): Planned[] | undefined {
+  const seen = new Set<string>();
+  return list(x, (p) => {
+    const w = isObj(p) ? wine(p.wine) : null;
+    if (!w || seen.has(w.id)) return null;
+    seen.add(w.id);
+    const { group, at } = p as Obj;
+    return { wine: w, group: groups.some((g) => g.id === group) ? (group as string) : null, at: num(at) };
+  });
 }
 
 function quiz(x: unknown): QuizState | undefined {
@@ -133,6 +150,9 @@ export function cleanSaved(p: unknown): Obj {
   const trial = saved.find((d) => isObj(d) && d.trial === true) as Obj | undefined;
   if ('drafts' in p) put('drafts', list(p.drafts, draft)?.filter((d) => !d.trial));
   if ('myTemplates' in p) put('myTemplates', list(p.myTemplates, template));
+  const planGroups = list(p.planGroups, planGroup) || [];
+  if ('planGroups' in p) put('planGroups', planGroups.filter((g, i) => planGroups.findIndex((q) => q.id === g.id) === i));
+  if ('planned' in p) put('planned', planned(p.planned, planGroups));
   if ('draft' in p) put('draft', trial && trial === p.draft ? undefined : draft(p.draft) ?? undefined);
   if ('quiz' in p) put('quiz', quiz(p.quiz));
   if ('search' in p) put('search', search(p.search));

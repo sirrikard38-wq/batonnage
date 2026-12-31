@@ -9,20 +9,21 @@ import { BatonScroll } from '../../components/BatonScroll';
 import { LiveBackground } from '../../components/LiveBackground';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhotoThumb, ScanIcon } from '../../components/parts';
-import { deletePhoto, scanLabel, usePhoto } from '../../store/photos';
+import { deletePhoto, scanLabel } from '../../store/photos';
 import { erase, PenCross } from '../../components/PenCross';
 import { Rub } from '../../components/rub';
-import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, TapRow, useLevelFit } from '../../components/ui';
-import { fullImage, PhotoViewer } from '../../components/PhotoViewer';
-import { WineLayer, WineLayers } from '../../components/WineLayer';
+import { boxed, Btn, Chip, H, Label, PlainCtx, Row, T, useFills, useLines, usePal, useLevelFit } from '../../components/ui';
+import { PhotoViewer } from '../../components/PhotoViewer';
+import { WineLayers } from '../../components/WineLayer';
+import { type Shot, wineId, WineRow } from '../../components/WineRow';
 import { WineSearch } from '../../components/WineSearch';
 import { EMPTY_FIELDS, fieldQuery, hasFields, matchesFields, readFields, WineFields } from '../../logic/wineFilter';
 import { useTabHides } from '../../logic/tabAway';
-import { CATEGORIES, Level, LEVELS, PRICES, tr } from '../../data/form';
-import { defaultGlass, wineColour } from '../../data/glasses';
+import { CATEGORIES, Level, LEVELS, tr } from '../../data/form';
+import { wineColour } from '../../data/glasses';
 import { mark } from '../../data/savjeti';
-import { resultsLabel, useT, reviewsLabel } from '../../i18n';
-import { CRIT_BY_KEY, CRITERIA, valueLabel } from '../../logic/criteria';
+import { resultsLabel, useT } from '../../i18n';
+import { CRIT_BY_KEY, CRITERIA } from '../../logic/criteria';
 import { matches, profileOf } from '../../logic/stats';
 import type { Review, Template, Wine } from '../../logic/types';
 import { activeTemplates, allWines, BUILTIN_TEMPLATES, combineTemplates, reviewsByWine, useApp, ratingsByWine, useHydrated } from '../../store';
@@ -34,46 +35,10 @@ const PANEL = C.panel + 'E6';
 /** Razmak među dijelovima stranice. */
 const GAP = 16;
 
-type Shot = { uri: string; fallback?: string; own?: boolean };
-
-/** Jedan rezultat: sloj vina (WineLayer). Dodir na fotografiju otvara je u punoj kvaliteti, a ostatak otvara vino. */
-const ResultRow = memo(function ResultRow({ w, byWine, rating, active, onPhoto }: { w: Wine; byWine: Map<string, Review[]>; rating?: number; active: string[]; onPhoto: (v: Shot) => void }) {
-  const { t, lang } = useT();
-  const mine = byWine.get(w.id) || [];
-  const p = profileOf(w, byWine);
-  const price = PRICES.find((x) => x.id === (p.cijena || [])[0]);
-  const line = active.filter((k) => p[k]).map((k) => p[k].slice(0, 2).map((v) => valueLabel(k, v, lang)).join(', ')).join(' · ');
-  // fotografija iz baze, a ako je nema, vlastita iz analize tog vina
-  const ownId = w.thumb ? null : mine.find((r) => r.photo)?.photo;
-  const own = usePhoto(ownId);
-  const shot: Shot | null = w.thumb ? { uri: fullImage(w.img) || w.thumb, fallback: w.img || w.thumb } : own ? { uri: own, own: true } : null;
-  return (
-    <TapRow {...mark('vino')} onPress={() => openPage({ pathname: '/vino/[id]', params: { id: w.id } })} accessibilityRole="button">
-      <WineLayer
-        id={w.id}
-        colour={wineColour(w.type)}
-        uri={w.thumb ? w.img || w.thumb : ownId ? own || '' : null}
-        shape={defaultGlass(w.type)}
-        rating={rating}
-        name={w.name}
-        demo={w.demo}
-        info={[w.country, w.sort, w.region]}
-        maker={[w.producer, w.year]}
-        over={shot ? <Pressable onPress={() => onPhoto(shot)} accessibilityRole="button" accessibilityLabel={t('labelPhoto') + ': ' + w.name} style={{ position: 'absolute', left: 0, top: 4, width: 82, height: 78 }} /> : null}
-      >
-        {/* (raspon cijene ostaje u istom retku sa znakom valute) */}
-        <T size={12.5} color={C.muted}>{reviewsLabel(lang, mine.length)}{price ? ' · ' + price[lang].replace(/ /g, '\u00A0') : ''}</T>
-        {line ? <T size={12.5} color={C.gold}>{line}</T> : null}
-      </WineLayer>
-    </TapRow>
-  );
-});
-
 /** Redci rezultata – crtaju se zasebno (i s odgodom), da upis u polja tražilice ostane tečan. */
 const ResultRows = memo(function ResultRows({ list, limit, byWine, ratings, active, onPhoto }: { list: Wine[]; limit: number; byWine: Map<string, Review[]>; ratings: Map<string, number>; active: string[]; onPhoto: (v: Shot) => void }) {
-  return <WineLayers items={list.slice(0, limit)} idOf={wineId} colourOf={typeColour} render={(w) => <ResultRow w={w} byWine={byWine} rating={ratings.get(w.id)} active={active} onPhoto={onPhoto} />} />;
+  return <WineLayers items={list.slice(0, limit)} idOf={wineId} colourOf={typeColour} render={(w) => <WineRow at="vino" w={w} byWine={byWine} rating={ratings.get(w.id)} active={active} onPhoto={onPhoto} />} />;
 });
-const wineId = (w: Wine) => w.id;
 const typeColour = (w: Wine) => wineColour(w.type);
 
 function SearchTab() {

@@ -37,16 +37,16 @@ export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { m
 }
 
 /**
- * Koliko `sc` treba odlistati da se element vidi cijeli (px; 0 = već se vidi). Računa se njegovo mjesto u rasporedu (i dok
- * onamo još klizi) i tipkovnica mobitela.
+ * Koliko `sc` treba odlistati da se element (ili samo gornjih `height` px) vidi cijeli (px; 0 = već se vidi). Računa se
+ * njegovo mjesto u rasporedu (i dok onamo još klizi) i tipkovnica mobitela.
  */
-export function outOfView(el: HTMLElement, sc: HTMLElement, margin = 14): number {
+export function outOfView(el: HTMLElement, sc: HTMLElement, margin = 14, height = el.offsetHeight): number {
   const box = sc.getBoundingClientRect();
   const seen = window.visualViewport;
   const end = Math.min(box.bottom, seen ? seen.offsetTop + seen.height : box.bottom) - margin;
   const top = box.top + topIn(el, sc) - sc.scrollTop;
   const above = top - (box.top + margin);
-  return above < 0 ? above : Math.max(0, Math.min(above, top + el.offsetHeight - end));
+  return above < 0 ? above : Math.max(0, Math.min(above, top + height - end));
 }
 
 /** Odlistaj `sc` mekano za `d` px (prst ili kotačić miša ga zaustavi). */

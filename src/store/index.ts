@@ -6,7 +6,7 @@ import type { Lang, Level, WineType } from '../data/form';
 import type { Place } from '../data/savjeti';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
-import { Draft, NEW_WINE, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
+import { Draft, GROUP_MAX, NEW_WINE, PlanGroup, Planned, Review, SearchState, Template, uid, Wine, WineInfo } from '../logic/types';
 import { deleteAllPhotos, deletePhoto } from './photos';
 import { useScan } from './scan';
 import { cleanSaved } from './clean';
@@ -25,6 +25,18 @@ export type QuizState = { day: string; answers: number[]; score: number; streak:
  */
 export type PodrumView = { sorts: { k: string; desc: boolean }[]; sel: Record<string, string[]>; show: { pub: boolean; priv: boolean } };
 export const initialPodrumView: PodrumView = { sorts: [], sel: {}, show: { pub: true, priv: true } };
+
+/** „Planirano analizirati”: otvorena su sva vina (inače oznaka otvorene potkategorije, ili null = nijedna). */
+export const ALL_PLANNED = 'sve';
+/** Naziv potkategorije bez suvišnih razmaka; isti naziv = ista potkategorija, bez obzira na velika i mala slova. */
+export const groupName = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, GROUP_MAX).trim();
+export const sameName = (a: string, b: string) => groupName(a).toLocaleLowerCase('hr') === groupName(b).toLocaleLowerCase('hr');
+/** Baza vina i planirana vina kojih u njoj nema (još se nije učitala ili je vino iz nje maknuto), da se i ona mogu otvoriti. */
+export function withPlanned(catalog: Wine[], planned: Planned[]): Wine[] {
+  const ids = new Set(catalog.map((w) => w.id));
+  const lost = planned.filter((p) => !(SHOW_DEMO && p.wine.demo) && !ids.has(p.wine.id)).map((p) => p.wine);
+  return lost.length ? [...catalog, ...lost] : catalog;
+}
 
 /**
  * Trajno spremanje koje ne usporava aplikaciju ni s jako puno recenzija:
@@ -324,6 +336,20 @@ type AppState = {
   /** Sortiranje, filteri i prekidači Javno / Privatno u „Moje analize” (Podrum). */
   podrumView: PodrumView;
   setPodrumView: (patch: Partial<PodrumView>) => void;
+  /** Podrum, „Planirano analizirati”: spremljena vina (najnovija prva) i korisnikove potkategorije. */
+  planned: Planned[];
+  planGroups: PlanGroup[];
+  /** Što je od toga otvoreno: sva vina, jedna potkategorija ili ništa (ne sprema se). */
+  planOpen: string | null;
+  setPlanOpen: (id: string | null) => void;
+  /** Spremi vino, ili već spremljeno premjesti u drugu potkategoriju. */
+  planWine: (wine: Wine, group: string | null) => void;
+  unplanWine: (id: string) => void;
+  /** Nova potkategorija; ako s tim nazivom već postoji, vrati nju. */
+  addPlanGroup: (name: string) => string;
+  renamePlanGroup: (id: string, name: string) => void;
+  /** Potkategorije više nema, a njezina vina ostaju spremljena. */
+  deletePlanGroup: (id: string) => void;
   /** Oblik Akademije i kviza u Podrumu: jedan od parova ili „Nasumično” (zadano). */
   podrumShape: PodrumShape;
   setPodrumShape: (s: ShapeId) => void;
@@ -490,7 +516,7 @@ export const useApp = create<AppState>()(
         if (get().catalogState === 'loading' || get().catalogState === 'ready') return;
         set({ catalogState: 'loading' });
         fetchCatalog().then(
-          (catalog) => set({ catalog, catalogState: 'ready' }),
+          (catalog) => set({ catalog: withPlanned(catalog, get().planned), catalogState: 'ready' }),
           () => set({ catalogState: 'error' })
         );
       },
@@ -680,6 +706,34 @@ export const useApp = create<AppState>()(
       },
       podrumView: initialPodrumView,
       setPodrumView: (patch) => set({ podrumView: { ...get().podrumView, ...patch } }),
+      planned: [],
+      planGroups: [],
+      planOpen: null,
+      setPlanOpen: (planOpen) => set({ planOpen }),
+      planWine: (wine, group) => {
+        const old = get().planned.find((p) => p.wine.id === wine.id);
+        if (old && old.group === group) return;
+        // (spremljeno se u Podrumu odmah vidi: njegova je potkategorija otvorena)
+        set({ planned: [{ wine, group, at: Date.now() }, ...get().planned.filter((p) => p !== old)], planOpen: group ?? ALL_PLANNED });
+      },
+      unplanWine: (id) => {
+        const planned = get().planned.filter((p) => p.wine.id !== id);
+        set({ planned, planOpen: !planned.length && get().planOpen === ALL_PLANNED ? null : get().planOpen });
+      },
+      addPlanGroup: (name) => {
+        const old = get().planGroups.find((g) => sameName(g.name, name));
+        if (old) return old.id;
+        const id = uid();
+        set({ planGroups: [...get().planGroups, { id, name: groupName(name) }] });
+        return id;
+      },
+      renamePlanGroup: (id, name) => set({ planGroups: get().planGroups.map((g) => (g.id === id ? { ...g, name: groupName(name) } : g)) }),
+      deletePlanGroup: (id) =>
+        set({
+          planGroups: get().planGroups.filter((g) => g.id !== id),
+          planned: get().planned.map((p) => (p.group === id ? { ...p, group: null } : p)),
+          planOpen: get().planOpen === id ? null : get().planOpen
+        }),
       podrumShape: 'blind',
       setPodrumShape: (podrumShape) => set({ podrumShape }),
       blindShape: randomShape(),
@@ -703,7 +757,7 @@ export const useApp = create<AppState>()(
       deleteTemplate: (id) => set({ myTemplates: get().myTemplates.filter((t) => t.id !== id), search: { ...get().search, tpl: null, tpls: activeTemplates(get().search).filter((x) => x !== id) } }),
       resetAll: () => {
         deleteAllPhotos();
-        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null, podrumView: initialPodrumView, podrumShape: 'blind' });
+        set({ myWines: [], myReviews: [], draft: emptyDraft(get().defaultPublic), drafts: [], search: initialSearch, myTemplates: [], scanPhoto: null, podrumView: initialPodrumView, planned: [], planGroups: [], planOpen: null, podrumShape: 'blind' });
       }
     }),
     {
@@ -724,12 +778,15 @@ export const useApp = create<AppState>()(
         return s as AppState;
       },
       // neispravan spremljeni zapis ne smije srušiti aplikaciju pri svakom otvaranju (vidi clean.ts)
-      merge: (saved, current) => ({ ...current, ...cleanSaved(saved) }) as AppState,
+      merge: (saved, current) => {
+        const s = { ...current, ...cleanSaved(saved) } as AppState;
+        return { ...s, catalog: withPlanned(s.catalog, s.planned) };
+      },
       storage: splitStorage(),
       // (tražilica se sprema: polja, predlošci i kriteriji ostaju i nakon ponovnog pokretanja)
       // (tražilica i sortiranje/filtri Podruma se NE spremaju: dok je aplikacija otvorena ostaju, a pri novom
       // pokretanju kreću od početka – vlasnik, 21. 12.; vrijeme učenja se sprema)
-      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, accentHue: s.accentHue, sparkling: s.sparkling, textScale: s.textScale, hints: s.hints, hintsSeen: s.hintsSeen, guideSeen: s.guideSeen, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
+      partialize: (s) => ({ currency: s.currency, quiz: s.quiz, studySeconds: s.studySeconds, appIcon: s.appIcon, tiltPref: s.tiltPref, traziPlain: s.traziPlain, outline: s.outline, accent: s.accent, accentHue: s.accentHue, sparkling: s.sparkling, textScale: s.textScale, hints: s.hints, hintsSeen: s.hintsSeen, guideSeen: s.guideSeen, lang: s.lang, defaultPublic: s.defaultPublic, myWines: s.myWines, myReviews: s.myReviews, draft: s.draft, drafts: s.drafts, myTemplates: s.myTemplates, planned: s.planned, planGroups: s.planGroups, scanPhoto: s.scanPhoto, scanFor: s.scanFor, podrumShape: s.podrumShape })
     }
   )
 );

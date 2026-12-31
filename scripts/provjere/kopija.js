@@ -25,6 +25,8 @@ const FULL = {
   draft: draft('d1', 'v1', 50, { photo: 'ph-b2' }),
   drafts: [draft('d2', 'new', 40, { info: { name: 'Zlatan' } })],
   myTemplates: [{ id: 't1', name: '#1', active: ['seceri'], vals: { seceri: ['suho'] }, modes: {} }],
+  planGroups: [{ id: 'g1', name: 'Crna' }, { id: 'g2', name: 'Za zimu' }],
+  planned: [{ wine: wine('v2', 'Postup'), group: 'g2', at: T0 + 80000 }, { wine: wine('v1', 'Dingač'), group: 'g1', at: T0 + 70000 }, { wine: wine('off-111', 'Iz baze', { src: 'off' }), group: null, at: T0 + 60000 }],
   quiz: { day: '2026-12-20', answers: [1, 2], score: 1, streak: 4, lastDone: '2026-12-19', best: 6, daily: { '2026-12-19': 5 } },
   studySeconds: 600, accent: 'crno', accentHue: null, sparkling: true, textScale: 20, currency: 'CHF', defaultPublic: false, tiltPref: false, scanPhoto: 'ph-c3'
 };
@@ -63,7 +65,7 @@ const open = async (b, { state, photos, phone, w = 390, h = 844 } = {}) => {
 };
 const saveBtn = (p) => p.locator('[role=button][aria-label="Sigurnosna kopija: Spremi"]');
 const backBtn = (p) => p.locator('[role=button][aria-label="Sigurnosna kopija: Vrati"]');
-const get = (p) => p.evaluate(() => { const s = window.__bat.useApp.getState(); const { myWines, myReviews, draft, drafts, myTemplates, quiz, studySeconds, accent, sparkling, textScale, currency, defaultPublic, tiltPref, scanPhoto } = s; return JSON.parse(JSON.stringify({ myWines, myReviews, draft, drafts, myTemplates, quiz, studySeconds, accent, sparkling, textScale, currency, defaultPublic, tiltPref, scanPhoto })); });
+const get = (p) => p.evaluate(() => { const s = window.__bat.useApp.getState(); const { myWines, myReviews, draft, drafts, planned, planGroups, myTemplates, quiz, studySeconds, accent, sparkling, textScale, currency, defaultPublic, tiltPref, scanPhoto } = s; return JSON.parse(JSON.stringify({ myWines, myReviews, draft, drafts, planned, planGroups, myTemplates, quiz, studySeconds, accent, sparkling, textScale, currency, defaultPublic, tiltPref, scanPhoto })); });
 const pics = (p) => p.evaluate(async () => {
   const db = await new Promise((r) => { const q = indexedDB.open('batonnage-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('photos'); q.onsuccess = () => r(q.result); });
   const s = db.transaction('photos').objectStore('photos');
@@ -89,7 +91,7 @@ const T = {
     ok('u datoteci su vina, analize, započete, predlošci i kviz', x.state.myWines.length === 2 && x.state.myReviews.length === 3 && x.state.draft.id === 'd1' && x.state.drafts.length === 1 && x.state.myTemplates.length === 1 && x.state.quiz.best === 6);
     ok('u datoteci su obje fotografije iz analiza, a skenirana etiketa koja čeka nije', eq(Object.keys(x.photos).sort(), ['ph-a1', 'ph-b2']) && !('scanPhoto' in x.state), Object.keys(x.photos) + ' ' + ('scanPhoto' in x.state));
     let m = await note(a);
-    ok('poruka kaže što je u kopiji', m === 'U kopiji: vina 2, analize 3, započete 2, fotografije 2, predlošci 1.', m);
+    ok('poruka kaže što je u kopiji', m === 'U kopiji: vina 2, analize 3, započete 2, planirana vina 3, fotografije 2, predlošci 1.', m);
     await a.screenshot({ path: path.join(OUT, 'spremljeno.png') });
     const before = await get(a);
     m = await give(a, file);
@@ -99,10 +101,12 @@ const T = {
 
     const c = await open(b);
     m = await give(c, file);
-    ok('na praznom mobitelu vrati sve', m === 'Vraćeno: vina 2, analize 3, započete 2, fotografije 2, predlošci 1.', m);
+    ok('na praznom mobitelu vrati sve', m === 'Vraćeno: vina 2, analize 3, započete 2, planirana vina 3, fotografije 2, predlošci 1.', m);
     await c.screenshot({ path: path.join(OUT, 'vraceno.png') });
     const s = await get(c);
     ok('vina i analize su iste', eq(s.myWines, before.myWines) && eq(s.myReviews, before.myReviews), JSON.stringify(s.myReviews).slice(0, 300));
+    ok('planirana vina i potkategorije su iste', eq(s.planned, before.planned) && eq(s.planGroups, before.planGroups), JSON.stringify([s.planned, s.planGroups]).slice(0, 400));
+    ok('planirano vino kojeg nema u bazi može se otvoriti', await c.evaluate(() => window.__bat.useApp.getState().catalog.some((w) => w.id === 'off-111')));
     ok('započete analize su iste (redoslijed ne smeta)', eq([s.draft, ...s.drafts].filter((q) => q.wineId).map((q) => q.id).sort(), ['d1', 'd2']));
     ok('dopuštenje za pokret ostaje ono s ovog mobitela', s.tiltPref !== false && !('tiltPref' in x.state), String(s.tiltPref));
     ok('postavke su iz kopije', s.accent === 'crno' && s.sparkling && s.textScale === 20 && s.currency === 'CHF' && s.defaultPublic === false, JSON.stringify([s.accent, s.sparkling, s.textScale, s.currency, s.defaultPublic]));
@@ -113,7 +117,7 @@ const T = {
     await c.reload();
     await c.waitForTimeout(2500);
     const again = await get(c);
-    ok('i nakon ponovnog otvaranja sve je tu', eq(again.myReviews, s.myReviews) && eq(again.myWines, s.myWines) && again.accent === 'crno' && [again.draft, ...again.drafts].filter((q) => q.wineId).length === 2);
+    ok('i nakon ponovnog otvaranja sve je tu', eq(again.planned, s.planned) && eq(again.planGroups, s.planGroups) && eq(again.myReviews, s.myReviews) && eq(again.myWines, s.myWines) && again.accent === 'crno' && [again.draft, ...again.drafts].filter((q) => q.wineId).length === 2);
     ok('bez grešaka (2. mobitel)', !c.errs.length, c.errs.join(' | '));
   },
 
@@ -122,6 +126,8 @@ const T = {
     const here = {
       myWines: [wine('v9', 'dingač ', { producer: 'VINARIJA V1' }), wine('v5', 'Malvazija'), wine('v7', 'Zlatan')],
       myReviews: [review('r8', 'v7', 90, { values: { boja: ['rubin'], seceri: ['suho'] } }), review('r1', 'v9', 10, { notes: 'novije', updatedAt: T0 + 95000 })],
+      planGroups: [{ id: 'h1', name: 'za  ZIMU' }, { id: 'h2', name: 'Ljeto' }],
+      planned: [{ wine: wine('off-111', 'Iz baze', { src: 'off' }), group: 'h2', at: T0 + 90000 }, { wine: wine('v2', 'Postup'), group: null, at: T0 + 50000 }],
       draft: draft('d5', 'v5', 96), drafts: [], myTemplates: [{ id: 't7', name: '#1', active: ['vrsta'], vals: { vrsta: ['bijelo'] }, modes: {} }],
       accent: 'rose', textScale: 0, currency: 'EUR', studySeconds: 900,
       quiz: { day: '2026-12-21', answers: [0], score: 1, streak: 1, lastDone: '2026-12-21', best: 3, daily: { '2026-12-19': 2, '2026-12-21': 4 } }
@@ -129,7 +135,7 @@ const T = {
     const p = await open(b, { state: here });
     let m = await give(p, copyOf(FULL, PHOTOS));
     let s = await get(p);
-    ok('dodano je samo ono čega nema', m === 'Vraćeno: vina 1, analize 2, započete 1, fotografije 2, predlošci 1.', m);
+    ok('dodano je samo ono čega nema', m === 'Vraćeno: vina 1, analize 2, započete 1, planirana vina 1, fotografije 2, predlošci 1.', m);
     ok('isto vino upisano ručno ostaje jedno, a analize prijeđu na njega', s.myWines.length === 4 && s.myReviews.find((r) => r.id === 'r2').wineId === 'v9', JSON.stringify(s.myWines.map((w) => w.id)));
     ok('novija analiza s mobitela nije prepisana starijom', s.myReviews.find((r) => r.id === 'r1').notes === 'novije');
     ok('ništa s mobitela nije nestalo', ['r8', 'r1'].every((x) => s.myReviews.some((r) => r.id === x)) && ['v9', 'v5', 'v7'].every((x) => s.myWines.some((w) => w.id === x)) && s.draft.id === 'd5');
@@ -137,6 +143,8 @@ const T = {
     ok('dovršena analiza ne vraća se među započete', !s.drafts.some((d) => d.id === 'd2') && s.drafts.some((d) => d.id === 'd1'), s.drafts.map((d) => d.id).join());
     ok('postavke mobitela ostaju', s.accent === 'rose' && s.textScale === 0 && s.currency === 'EUR');
     ok('kviz: najbolje od oboje', s.quiz.streak === 1 && s.quiz.best === 6 && s.quiz.daily['2026-12-19'] === 5 && s.quiz.daily['2026-12-21'] === 4 && s.studySeconds === 900, JSON.stringify(s.quiz));
+    ok('potkategorija istog naziva ostaje jedna, nova se doda', eq(s.planGroups.map((g) => g.name), ['za  ZIMU', 'Ljeto', 'Crna']), JSON.stringify(s.planGroups));
+    ok('vino koje je ovdje već planirano ostaje gdje jest; Dingač prijeđe na ovdašnji zapis', eq(s.planned.map((x) => [x.wine.id, x.group]), [['off-111', 'h2'], ['v9', 'g1'], ['v2', null]]), JSON.stringify(s.planned.map((x) => [x.wine.id, x.group])));
     ok('predlošci nemaju isto ime', eq(s.myTemplates.map((x) => x.name), ['#1', '#2']), s.myTemplates.map((x) => x.name).join());
     m = await give(p, copyOf(FULL, PHOTOS));
     ok('drugi put isto: ništa novo', m === 'Sve iz kopije već je ovdje.' && eq(await get(p), s), m);
@@ -202,7 +210,7 @@ const T = {
     await p.waitForFunction(() => window.__shares.length === 3, null, { timeout: 3000 });
     ok(`drugi dodir odmah otvori izbornik (${Date.now() - t0} ms)`, Date.now() - t0 < 400);
     m = await note(p);
-    ok('spremljeno je sve, i svih 61 fotografija', m === 'U kopiji: vina 2, analize 60, započete 2, fotografije 61, predlošci 1.', m);
+    ok('spremljeno je sve, i svih 61 fotografija', m === 'U kopiji: vina 2, analize 60, započete 2, planirana vina 3, fotografije 61, predlošci 1.', m);
     const sh = await p.evaluate(() => window.__shares[2]);
     ok('izborniku ide samo datoteka (bez teksta koji bi se spremio posebno)', sh.keys === 'files' && sh.type === 'application/json' && sh.size > 9e6, JSON.stringify(sh));
     // mobitel ni iz novog dodira ne dopusti izbornik: datoteka se preuzme

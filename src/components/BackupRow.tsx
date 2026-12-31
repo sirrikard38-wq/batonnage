@@ -59,7 +59,7 @@ export function BackupRow() {
   if (Platform.OS !== 'web') return null;
 
   const list = (n: BackupCount) =>
-    ([['backupWines', n.wines], ['backupReviews', n.reviews], ['backupDrafts', n.drafts], ['backupPhotos', n.photos], ['backupTemplates', n.templates]] as [Key, number][])
+    ([['backupWines', n.wines], ['backupReviews', n.reviews], ['backupDrafts', n.drafts], ['backupPlanned', n.planned], ['backupPhotos', n.photos], ['backupTemplates', n.templates]] as [Key, number][])
       .filter(([, k]) => k > 0)
       .map(([key, k]) => `${t(key)}\u00A0${k}`)
       .join(', ');

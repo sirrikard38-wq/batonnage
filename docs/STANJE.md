@@ -9,8 +9,9 @@ dopuni nakon svake veće cjeline.
 **ODGOVORI VLASNIKA 31. 12. 2026.** na popis od 30. 12. (brojevi su iz tog popisa; „broj 5 i 8 mi zapamti, ostalo sad napravi”):
 1. **NAPRAVLJENO 31. 12.** Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
    dobiva **ispunu dimljenog stakla** (izgled 1) i animiran obrub „jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”.
-2. „Planirano analizirati”: svih 10 odbijeno („uzas”). Vina izgledaju **kao u Traži**; od primjera 1 (Kameni svod) samo ideja grupacije, jer je
-   „pretjerano pa kako se to uklapa u trenutni izgled aplikacije imalo?”. Pouka: držati se sadašnjeg izgleda, bez ilustracija.
+2. **NAPRAVLJENO 31. 12.** „Planirano analizirati”: svih 10 primjera odbijeno („uzas”). Vina izgledaju **kao u Traži**; od primjera 1 (Kameni svod)
+   samo ideja grupacije, jer je „pretjerano pa kako se to uklapa u trenutni izgled aplikacije imalo?”. Pouka: držati se sadašnjeg izgleda, bez
+   ilustracija. **Pitanje za vlasnika:** treba li vino samo otići iz „Planirano” kad se njegova analiza spremi? (Zasad ostaje dok ga ne makne.)
 3. Tema: nijedna od 20 („grozno … bit ce kako je trenutno”). **Tema se više ne predlaže.**
 4. **NAPRAVLJENO 31. 12.** Ocjena: 1, 2, 4, 5, 6, 7, 8 iz „Ocjena čepom – 10 verzija”, **nasumično** pri svakom otvaranju; samo jedan način
    pomicanja (sam vadičep), bez kotačića ispod.
@@ -158,8 +159,6 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   3 Dekanteri u slojevima (preporuka), 4 Stolnjak, 5 Krtičin podrum, 6 Staklenke čepova, 7 Karta otoka, 8 Podmorski podrum, 9 Zviježđa,
   10 Regata bačvi. Moji dodaci: Analiziraj, Premjesti, Preimenuj i „Vrati”, te način na koji vino stigne na mjesto. Izvor: grana
   `primjer-planirano`, mapa `primjeri/planirano` (sastavlja se s `node slozi.mjs`). Grane se nikad ne spajaju u `main`.
-  Kad odabere, u aplikaciji treba i: novo polje u spremištu (potkategorije s popisom vina; `partialize`, `clean.ts`, sigurnosna kopija),
-  spremanje vina iz Traži i sa stranice vina, savjet i korak u vodiču.
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona na početnom zaslonu iPhonea** ne može biti animirana (ponovna instalacija ne pomaže); u aplikaciji miješa u uvodu.
@@ -291,6 +290,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | (31. 12.) | Traži: poništavanje tražilice je čaša sa strelicom (`ResetIcon`, siva kad nema što poništiti); uvod: iznad slova ikona aplikacije u kojoj štap miješa (`StirringIcon` u `AppIcon.tsx`, krug za 1,31 s; pokret ide izravno u crtež) |
 | 31. 12. | **Nova analiza: bijela slova na odabranom, dimljeno staklo na neodabranom** (vlasnik: „samo neka font bude bijeli i neka pozadina ima ispunu dok nije odabrana isto kao sto ispunu ima dimljeno staklo … animiran obrub ali jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”): `Smoke.tsx`; vrijedi za sve gumbe i polja uređivača, ostatak aplikacije je isti. Moj dodatak: na svijetlim vinima je ispuna isto vino u dubljem sloju (`deep` u `theme.ts`, bijelo na njemu 2 : 1) i slova imaju tanku tamnu sjenu, jer se bijelo na slamnatožutoj inače ne vidi. Provjera `staklo.js` |
 | 31. 12. | **Ocjena vadičepom i čepom** (vlasnik: „nasumicno stavi ove koje sam lajkao 1,2,4,5,6,7,8 ali makni dva nacina na koji se mogu pokretat … neka vadicepi imaju samo sa strane za pokretanje nije potreban jos i kotacic ispod”): `RateWindow.tsx` + `bg/cep.ts`, stari `RatingShifter` uklonjen. Moj dodatak: vino u boci ima boju vina koje se ocjenjuje. Provjera `ocjena.js` |
+| 31. 12. | **„Planirano analizirati” u Podrumu** (vlasnik: „neka podkategorije koje bi korisnik mogao napraviti i nazvati kako zeli”, „neka izgledaju vise kao sto izgledaju vina koja mozes odabrati u "trazi"”): na stranici vina gumb „Planirano analizirati” (prozor: potkategorije, nova potkategorija, Spremi / Makni), u Podrumu iznad „Moj podrum” odjeljak s vinima u istim redcima kao u Traži i tankim svodom nad potkategorijom. Moji dodaci: „Sve”, preimenovanje i brisanje potkategorije olovkom (vina ostaju), križić uz vino, otvorena je zadnja u koju se spremalo, zatvori se nakon minute izvan kartice, dva savjeta i dva koraka vodiča; ulazi u sigurnosnu kopiju. Kako radi: odjeljak 3. Provjera `planirano.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -486,6 +486,18 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   pokretanju čisti neispravne spremljene zapise (npr. `null` u započetim analizama ruši aplikaciju pri svakom
   otvaranju). Svako novo polje u spremljenom stanju dodati i u `cleanSaved`.
 
+### „Planirano analizirati” (`components/Planned.tsx`, `Glide.tsx`, `WineRow.tsx`)
+
+- **Podaci:** `planned` (vino s prepisanim podacima, oznaka potkategorije ili `null`, vrijeme; najnovije prvo) i `planGroups` u spremištu;
+  `planOpen` (što je otvoreno: `'sve'`, oznaka potkategorije ili `null`) se ne sprema. Naziv do 30 znakova; isti naziv bez obzira na velika
+  slova i razmake je ista potkategorija. Uz vino se pamte njegovi podaci i `withPlanned` ga doda bazi, pa se može otvoriti i dok se baza
+  učitava i kad ga u njoj više nema. Vino ostaje i nakon analize (nije traženo drukčije).
+- **`WineRow`** je jedan redak vina za Traži i za ovo; križić (`onRemove`) smanji mjesto samo zadnjem retku teksta.
+- **`Glide`** (niz gumba, popis): djeca klize na nova mjesta, nova se upale, visina klizne; u mirovanju nema stalne visine. **`Change`** zamijeni
+  sadržaj: stari se ugasi, visina klizne, novi se upali. Zaslon ostaje gdje jest; odlista se samo ako se od otvorenoga ne bi vidjelo ni prvo vino.
+- Odjednom se slaže 20 vina (kad su otvorena sva, podijeljeno na potkategorije, svaka barem 4), a dalje „Prikaži još”: s 300 vina najdulji
+  zastoj pri otvaranju pao je s 2,2 s na 0,45 s (računalo usporeno 4 puta).
+
 ### Sigurnosna kopija (`store/backup.ts`, `components/BackupRow.tsx`)
 
 - Datoteka je JSON: `{ app, version, at, state, photos }`. `state` je ono što spremište inače pamti (`partialize`), bez onoga
@@ -495,7 +507,8 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   `data:image/…`. Postavke samo poznatih polja.
 - Spajanje (`join`): vino je isto po oznaci, a ručno upisano i po istim podacima (analize prijeđu na postojeće); analiza,
   započeta analiza i kviz – ostaje novije; započeta koja je nakon kopije dovršena ne vraća se; predložak istog imena dobije
-  sljedeći slobodni broj. **Postavke se vrate samo na mobitel na kojem još nema ničega** (npr. novi).
+  sljedeći slobodni broj; planirano vino koje je ovdje već spremljeno ostaje gdje jest, a potkategorija istog naziva ostaje jedna.
+  **Postavke se vrate samo na mobitel na kojem još nema ničega** (npr. novi).
 - Na mobitelu Spremi otvori izbornik (`navigator.share` s datotekom → „Spremi u Datoteke”); gdje to ne ide (računalo, Chrome
   na Androidu za JSON), datoteka se preuzme. Ako se kopija slagala predugo pa mobitel traži novi dodir, poruka to kaže i
   drugi dodir odmah otvori izbornik; ako ga mobitel ni tada ne dopusti, datoteka se preuzme.
@@ -597,6 +610,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Akademija: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Prst se oponaša u stranici (dodiri kakve šalje mobitel); prave dodire šalje `krug.js`.
 
 **Ocjena vina (nakon izmjene `RateWindow.tsx` ili `bg/cep.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/ocjena.js <port> [širina] [slova %] [boja vina] [mapa za slike]` (~40 s; 390 10 i 320 35)
+
+**Planirano analizirati (nakon izmjene `Planned.tsx`, `Glide.tsx`, `WineRow.tsx`, `LineField.tsx` ili dijela spremišta za planirana vina):** `NODE_PATH=$(npm root -g) node scripts/provjere/planirano.js <port> <1|2> [širina] [slova %] [visina] [puna] [mapa=…]` (1 = spremanje, otvaranje, redci kao u Traži, povratak na isto mjesto; 2 = potkategorije, brisanje, dugi nazivi; ~32–50 s svaki; 390 10 i 320 35)
 
 **Dimljeno staklo u analizi (nakon izmjene `Smoke.tsx`, `Chip`, `Btn`, polja u `ReviewEditor` ili `deep`/`shade` u `theme.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/staklo.js <port> [širina] [slova %] [boja vina] [puna] [crni]` (~40 s; 390 i 320 s 35 %, jedno svijetlo i jedno tamno vino) – obrub postoji od prve sličice, ne dira slova ni susjeda, slova su bijela i čitljiva, giba se sporo kao lokvica.
 

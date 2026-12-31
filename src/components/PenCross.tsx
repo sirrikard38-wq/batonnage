@@ -74,6 +74,13 @@ export function fadeIn(where: unknown) {
   if (el && typeof el.animate === 'function' && !still()) play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease' });
 }
 
+/** Glatko ugasi ono što se nakon `GONE` ms makne sa stranice. */
+export const GONE = 170;
+export function fadeOut(where: unknown) {
+  const el = where as HTMLElement | null | undefined;
+  if (el && typeof el.animate === 'function' && !still()) play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: GONE, easing: 'ease', fill: 'forwards' });
+}
+
 type Going = {
   /** Što se ugasi i skupi, zajedno sa svojim razmakom do susjeda (px); `across`: u retku, pa se skupi po širini. */
   blocks?: { el: unknown; gap?: number; across?: boolean }[];

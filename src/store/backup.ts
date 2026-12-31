@@ -3,7 +3,7 @@
 // mjesta, ostaje novije. Postavke iz kopije vrijede samo na mobitelu na kojem još nema ničega (npr. novom).
 import { Draft, NEW_WINE, Review, Template, uid, Wine } from '../logic/types';
 import { cleanSaved } from './clean';
-import { draftInfo, draftKey, draftStarted, QuizState, useApp } from './index';
+import { draftInfo, draftKey, draftStarted, QuizState, sameName, useApp, withPlanned } from './index';
 import { keepPhoto, photoData } from './photos';
 
 const APP = 'batonnage';
@@ -11,11 +11,12 @@ const APP = 'batonnage';
 const HERE_ONLY = ['scanPhoto', 'scanFor', 'tiltPref'];
 
 type App = ReturnType<typeof useApp.getState>;
-type Data = Pick<App, 'myWines' | 'myReviews' | 'draft' | 'drafts' | 'myTemplates' | 'quiz' | 'studySeconds'>;
-const DATA: (keyof Data)[] = ['myWines', 'myReviews', 'draft', 'drafts', 'myTemplates', 'quiz', 'studySeconds'];
+type Data = Pick<App, 'myWines' | 'myReviews' | 'draft' | 'drafts' | 'planned' | 'planGroups' | 'myTemplates' | 'quiz' | 'studySeconds'>;
+const DATA: (keyof Data)[] = ['myWines', 'myReviews', 'draft', 'drafts', 'planned', 'planGroups', 'myTemplates', 'quiz', 'studySeconds'];
 export type Backup = { state: Partial<App>; photos: [string, string][] };
 /** Koliko je čega spremljeno ili vraćeno; `lost` = fotografije koje se nisu dale pročitati ili spremiti. */
-export type BackupCount = { wines: number; reviews: number; drafts: number; photos: number; templates: number; lost: number };
+export type BackupCount = { wines: number; reviews: number; drafts: number; planned: number; photos: number; templates: number; lost: number };
+const NONE: BackupCount = { wines: 0, reviews: 0, drafts: 0, planned: 0, photos: 0, templates: 0, lost: 0 };
 
 /** Sve što aplikacija inače pamti, bez onoga što vrijedi samo ovdje. */
 function saved(s: App): Record<string, unknown> {
@@ -34,7 +35,7 @@ export async function makeBackup(): Promise<{ file: File; count: BackupCount }> 
   const at = new Date();
   // (dio po dio, da se sve fotografije ne slažu u jedan golemi tekst)
   const parts = [`${JSON.stringify({ app: APP, version: useApp.persist.getOptions().version, at: at.toISOString(), state: saved(s) }).slice(0, -1)},"photos":{`];
-  const count = { wines: s.myWines.length, reviews: s.myReviews.length, drafts: started(s).length, photos: 0, templates: s.myTemplates.length, lost: 0 };
+  const count = { ...NONE, wines: s.myWines.length, reviews: s.myReviews.length, drafts: started(s).length, planned: s.planned.length, templates: s.myTemplates.length };
   for (const id of photosOf(s)) {
     const data = await photoData(id);
     if (!data) {
@@ -80,7 +81,7 @@ function quizOf(a: QuizState, b?: QuizState): QuizState {
 
 /** Spoji ono što je na mobitelu (`now`) s kopijom; `settings` = vraćene su i postavke. */
 function join(now: App, copy: Partial<App>): { next: Partial<App>; count: BackupCount; settings: boolean } {
-  const count = { wines: 0, reviews: 0, drafts: 0, photos: 0, templates: 0, lost: 0 };
+  const count = { ...NONE };
 
   // vina: isto vino je ono s istom oznakom, a među ručno upisanima i ono s istim podacima
   const myWines = [...now.myWines];
@@ -128,6 +129,23 @@ function join(now: App, copy: Partial<App>): { next: Partial<App>; count: Backup
     count.drafts++;
   }
 
+  // planirano: potkategorija s istim nazivom je ista; vino koje je ovdje već spremljeno ostaje gdje jest
+  const planGroups = [...now.planGroups];
+  const groupId = new Map<string, string>();
+  for (const g of copy.planGroups || []) {
+    const old = planGroups.find((x) => x.id === g.id) || planGroups.find((x) => sameName(x.name, g.name));
+    if (!old) planGroups.push(g);
+    groupId.set(g.id, (old || g).id);
+  }
+  const planned = [...now.planned];
+  for (const p of copy.planned || []) {
+    const id = wineId(p.wine.id);
+    if (planned.some((x) => x.wine.id === id)) continue;
+    planned.push({ ...p, wine: { ...p.wine, id }, group: (p.group && groupId.get(p.group)) || null });
+    count.planned++;
+  }
+  planned.sort((a, b) => b.at - a.at);
+
   const myTemplates = [...now.myTemplates];
   for (const x of copy.myTemplates || []) {
     if (myTemplates.some((y) => y.id === x.id || templateText(y) === templateText(x))) continue;
@@ -139,12 +157,12 @@ function join(now: App, copy: Partial<App>): { next: Partial<App>; count: Backup
   }
 
   // postavke samo na mobitel na kojem još nema ničega, i samo one koje aplikacija poznaje
-  const empty = !now.myWines.length && !now.myReviews.length && !started(now).length;
+  const empty = !now.myWines.length && !now.myReviews.length && !started(now).length && !now.planned.length && !now.planGroups.length;
   const known = saved(now);
   const settings = empty ? Object.fromEntries(Object.entries(copy).filter(([k]) => k in known && !DATA.includes(k as keyof Data))) : {};
   return {
     settings: Object.keys(settings).length > 0,
-    next: { ...settings, myWines, myReviews, draft, drafts, myTemplates, quiz: quizOf(now.quiz, copy.quiz), studySeconds: Math.max(now.studySeconds || 0, copy.studySeconds || 0) },
+    next: { ...settings, myWines, myReviews, draft, drafts, planned, planGroups, catalog: withPlanned(now.catalog, planned), myTemplates, quiz: quizOf(now.quiz, copy.quiz), studySeconds: Math.max(now.studySeconds || 0, copy.studySeconds || 0) },
     count
   };
 }

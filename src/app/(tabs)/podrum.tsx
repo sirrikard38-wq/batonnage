@@ -12,6 +12,7 @@ import { HWheel } from '../../components/HWheel';
 import { CURRENCIES, CurrencyCode } from '../../logic/money';
 import { MyReviews } from '../../components/MyReviews';
 import { LiveBackground } from '../../components/LiveBackground';
+import { PlannedWines } from '../../components/Planned';
 import { Rub } from '../../components/rub';
 import { boxed, Btn, Chip, FitLine, H, PlainCtx, Row, T, useChipFit, useFills, useGold, useLines, usePal } from '../../components/ui';
 import { ShapeThumb, StudyPair } from '../../components/StudyShapes';
@@ -251,6 +252,8 @@ function CellarTab() {
         quizLine={quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}
         quizWaiting={quizLeft}
       />
+      {/* vina spremljena sa stranice vina, u potkategorijama koje korisnik sam napravi i nazove */}
+      <PlannedWines />
       <Row gap={10} {...mark('analize')} style={{ justifyContent: 'space-between' }}>
         <H size={24}>{t('cellarTitle')}</H>
         <T size={13} color={C.muted}>{reviewsLabel(lang, list.length)}</T>

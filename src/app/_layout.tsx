@@ -193,7 +193,8 @@ function useViewportGuard() {
     }
     meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no';
     const st = document.createElement('style');
-    st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body,#root{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none}';
+    // (na dodir bez okvira fokusa: nakon upisa u prozoru ostao bi oko gumba koji ga je otvorio)
+    st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body,#root{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none}@media(pointer:coarse){:focus-visible{outline:none}}';
     document.head.appendChild(st);
     // stranica uvijek na lijevom rubu
     const fix = () => {

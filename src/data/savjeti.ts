@@ -54,11 +54,13 @@ export const TIPS: Tip[] = [
 
   { id: 'v-vrh', place: 'vino', at: 'vrh', how: 'povuci', text: l('Povuci prstom lijevo ili desno za sljedeću kategoriju.', 'Swipe left or right for the next category.'), read: l('I na stranici vina kategorije listaš prstom.', 'On a wine page you swipe through the categories too.') },
   { id: 'v-nova', place: 'vino', at: 'nova-ovog', text: l('Dodirni i napiši svoju analizu ovog vina.', 'Tap to write your own analysis of this wine.'), read: l('Sa stranice vina odmah pišeš svoju analizu.', 'Write your own analysis right from a wine page.') },
+  { id: 'v-plan', place: 'vino', at: 'plan', text: l('Spremi vino koje planiraš analizirati. Čeka te u Podrumu.', 'Save a wine you plan to analyse. It waits for you in the Cellar.') },
 
   { id: 'p-postavke', place: 'podrum', at: 'postavke', first: true, text: l('Dodirni vadičep i otvaraju se postavke.', 'Tap the corkscrew to open the settings.') },
   { id: 'p-akademija', place: 'podrum', at: 'akademija', text: l('U akademiji je i vodič kroz cijelu aplikaciju.', 'The academy also has a guide through the whole app.'), read: null },
   { id: 'p-kviz', place: 'podrum', at: 'kviz', text: l('Svaki dan čeka te pet novih pitanja.', 'Five new questions wait for you every day.'), read: l('U kvizu te svaki dan čeka pet novih pitanja.', 'The quiz has five new questions for you every day.') },
   { id: 'p-bodovi', place: 'podrum', at: 'bodovi', text: l('Ovdje se zbrajaju bodovi iz kviza za ovaj tjedan.', 'Your quiz points for this week add up here.'), read: l('Bodovi iz kviza zbrajaju se cijeli tjedan.', 'Quiz points add up through the whole week.') },
+  { id: 'p-planirano', place: 'podrum', at: 'planirano', text: l('Ovdje su vina koja planiraš analizirati, u tvojim potkategorijama.', 'The wines you plan to analyse are here, in your own subcategories.') },
   { id: 'p-sort', place: 'podrum', at: 'sort', text: l('Poredaj analize kako želiš, i po više stvari odjednom.', 'Sort your analyses the way you like, even by several things at once.') },
   { id: 'p-nagib', place: 'podrum', at: 'pozadina', how: 'nagni', text: l('Nagni mobitel i podrum se pomakne.', 'Tilt your phone and the cellar moves.') },
 
@@ -110,6 +112,7 @@ export const TOUR: Step[] = [
   { part: 'trazi', place: 'trazi', at: 'kriterij', act: 'gledaj', text: l('Traži i po aromi, strukturi ili slatkoći.', 'Search by aroma, body or sweetness too.') },
   { part: 'trazi', place: 'trazi', at: 'vino', act: 'dodir', search: true, text: l('Dodirni vino.', 'Tap a wine.') },
   { part: 'trazi', place: 'vino', at: 'vrh', act: 'povuci', text: l('I ovdje kategorije listaš prstom, lijevo ili desno.', 'Here too, swipe left or right through the categories.') },
+  { part: 'trazi', place: 'vino', at: 'plan', act: 'gledaj', text: l('Vino koje planiraš analizirati ovdje spremiš u Podrum.', 'Save a wine you plan to analyse to your Cellar here.') },
   { part: 'trazi', place: 'vino', at: 'natrag', act: 'dodir', text: l('Strelica te vraća natrag.', 'The arrow takes you back.') },
 
   { part: 'podrum', tab: 'podrum', at: 'kartica-podrum', act: 'dodir', text: l('Dodirni Podrum.', 'Tap Cellar.') },
@@ -119,6 +122,7 @@ export const TOUR: Step[] = [
   { part: 'podrum', place: 'podrum', at: 'p-kopija', act: 'gledaj', text: l('Cijeli podrum ovdje spremiš u jednu datoteku i vratiš iz nje.', 'Save your whole cellar to one file here, and restore it from there.') },
   { part: 'podrum', place: 'podrum', at: 'cep', act: 'dodir', text: l('Dodirni čep i postavke se zatvaraju.', 'Tap the cork to close the settings.') },
   { part: 'podrum', place: 'podrum', at: 'kviz', act: 'gledaj', text: l('Svaki dan čeka te pet novih pitanja.', 'Five new questions wait for you every day.') },
+  { part: 'podrum', place: 'podrum', at: 'planirano', act: 'gledaj', text: l('Ovdje su vina koja planiraš analizirati. Potkategorije nazovi kako želiš.', 'The wines you plan to analyse are here. Name the subcategories as you like.') },
   { part: 'podrum', place: 'podrum', at: 'analize', act: 'gledaj', text: l('Ovdje su tvoje analize. Možeš ih poredati i filtrirati.', 'Your analyses are here. You can sort and filter them.') },
   { part: 'podrum', place: 'podrum', at: 'akademija', act: 'dodir', text: l('U akademiji je sve o kušanju vina. Dodirni je.', 'The academy has everything about tasting wine. Tap it.') },
   { part: 'podrum', place: 'skola', at: 'lekcije', act: 'gledaj', text: l('Ovdje je i ovaj vodič, kad god ti zatreba.', 'This guide is here too, whenever you need it.') }

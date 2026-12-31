@@ -32,10 +32,12 @@ type Props = {
   color: string;
   muted: string;
   line: string;
+  /** najviše znakova */
+  maxLength?: number;
   autoFocus?: boolean;
 };
 
-export function LineField({ value, onChange, onSubmit, label, max, from, color, muted, line, autoFocus }: Props) {
+export function LineField({ value, onChange, onSubmit, label, max, from, color, muted, line, maxLength = 60, autoFocus }: Props) {
   const kk = useK();
   const fonts = useFontsTick();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -68,7 +70,7 @@ export function LineField({ value, onChange, onSubmit, label, max, from, color, 
         ref={input}
         value={value}
         onChangeText={(v) => onChange(v.replace(/\n/g, ' '))}
-        maxLength={60}
+        maxLength={maxLength}
         autoFocus={autoFocus && !WEB}
         multiline
         numberOfLines={1}
