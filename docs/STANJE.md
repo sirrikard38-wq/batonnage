@@ -12,7 +12,8 @@ dopuni nakon svake veće cjeline.
 2. „Planirano analizirati”: svih 10 odbijeno („uzas”). Vina izgledaju **kao u Traži**; od primjera 1 (Kameni svod) samo ideja grupacije, jer je
    „pretjerano pa kako se to uklapa u trenutni izgled aplikacije imalo?”. Pouka: držati se sadašnjeg izgleda, bez ilustracija.
 3. Tema: nijedna od 20 („grozno … bit ce kako je trenutno”). **Tema se više ne predlaže.**
-4. Ocjena: 1, 2, 4, 5, 6, 7, 8 iz „Ocjena čepom – 10 verzija”, **nasumično**; samo jedan način pomicanja (sam vadičep), bez kotačića ispod.
+4. **NAPRAVLJENO 31. 12.** Ocjena: 1, 2, 4, 5, 6, 7, 8 iz „Ocjena čepom – 10 verzija”, **nasumično** pri svakom otvaranju; samo jedan način
+   pomicanja (sam vadičep), bez kotačića ispod.
 5. **ZA KASNIJE (zapamti):** gdje piše „bâtonnage” – „Ime u aplikaciji” (https://claude.ai/artifact/DWH5TWZBjXyeWJWBWK4r8m), 7 ekrana × 10
    mjesta; preporuka: mjesto 1 na svakom ekranu. Ne raditi dok ne kaže.
 6. **NAPRAVLJENO 31. 12.** Animirana ikona: kretanje 2 (miješanje), **60 % sporije** nego na stranici (3× → 1,2×), mjesto A (uvod).
@@ -120,14 +121,13 @@ i ogrlica), 4 (Klada i hrastov list), 5 (Svitak i vrpca), 7 (Vosak i boca) i 10 
 postavkama Podruma, uz gumb koji svakim dodirom stavi drugi oblik; zadano je nasumičan par pri svakom ulasku u
 aplikaciju (napravljeno, `5b5447e`).
 
-### 1.26 Izbori za otvorenu analizu — složena, čekaju vlasnika (22. 12. 2026.)
+### 1.26 Izbori za otvorenu analizu — RIJEŠENO (grozd 22. 12., ocjena 31. 12.)
 - **Umjesto trake ispunjenosti:** vlasnik je odabrao Grozd (realističniji) – u aplikaciji, `ef07e5c`.
-- **Način ocjenjivanja na kraju analize** (sada `RatingShifter`): artefakti „Ocjena vina – 10 načina” i „Ocjena vina – drugi
-  krug” (lajkane Kupaža, Moštomjer, Čep, Pečat od voska + 6 sličnih). Preporuka: Medalja. Treći krug na
-  njegov zahtjev: „Ocjena čepom – 10 verzija” (https://claude.ai/artifact/X46npiUdJPLBjwXjMKxFNL, srca u `srca/popis`). **Srca od 22. 12.:
-  Krilati vadičep, Konobarski vadičep, Pet boca** – čeka se koji od ta tri ide u aplikaciju. Ocjena ostaje 0–5 na dvije decimale.
+- **Način ocjenjivanja na kraju analize:** vlasnik je 31. 12. odabrao sedam od „Ocjena čepom – 10 verzija”
+  (https://claude.ai/artifact/X46npiUdJPLBjwXjMKxFNL), nasumično – u aplikaciji, odjeljak 3 „Ocjena vina”. Raniji krugovi („Ocjena vina – 10
+  načina”, „Ocjena vina – drugi krug”) time otpadaju. Ocjena ostaje 0–5 na dvije decimale.
 
-### 1.27 Novi izgled cijele aplikacije — primjeri složeni, čekaju vlasnika (24. 12. 2026.)
+### 1.27 Novi izgled cijele aplikacije — teme ODBIJENE 31. 12.; klizač i plutanje ZA KASNIJE (točke 3 i 8 gore)
 Vlasnik: „za temu mi primjere daj prvo, ništa u aplikaciju”. Cilj: bez pravokutnika, krugova, segmenata i „plus” izbornika;
 nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (srce, spremljen izgled ili izričito „stavljaj”).
 - **„Teme – 20 primjera”** (https://claude.ai/artifact/QGBsiSfPF9uw5r4FVapo4E, srca u `srca/teme`): 1–7 su iteracije sadašnje teme,
@@ -290,6 +290,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 30. 12. | **Stranica vina: „+ Nova analiza ovog vina” na samom vrhu**, uz strelicu natrag (vlasnik: „neka na vrhu bude izbor za analizu tog vina”); dotad je bila ispod podataka. Slika skenirane etikete je odmah ispod nje |
 | (31. 12.) | Traži: poništavanje tražilice je čaša sa strelicom (`ResetIcon`, siva kad nema što poništiti); uvod: iznad slova ikona aplikacije u kojoj štap miješa (`StirringIcon` u `AppIcon.tsx`, krug za 1,31 s; pokret ide izravno u crtež) |
 | 31. 12. | **Nova analiza: bijela slova na odabranom, dimljeno staklo na neodabranom** (vlasnik: „samo neka font bude bijeli i neka pozadina ima ispunu dok nije odabrana isto kao sto ispunu ima dimljeno staklo … animiran obrub ali jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”): `Smoke.tsx`; vrijedi za sve gumbe i polja uređivača, ostatak aplikacije je isti. Moj dodatak: na svijetlim vinima je ispuna isto vino u dubljem sloju (`deep` u `theme.ts`, bijelo na njemu 2 : 1) i slova imaju tanku tamnu sjenu, jer se bijelo na slamnatožutoj inače ne vidi. Provjera `staklo.js` |
+| 31. 12. | **Ocjena vadičepom i čepom** (vlasnik: „nasumicno stavi ove koje sam lajkao 1,2,4,5,6,7,8 ali makni dva nacina na koji se mogu pokretat … neka vadicepi imaju samo sa strane za pokretanje nije potreban jos i kotacic ispod”): `RateWindow.tsx` + `bg/cep.ts`, stari `RatingShifter` uklonjen. Moj dodatak: vino u boci ima boju vina koje se ocjenjuje. Provjera `ocjena.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -336,6 +337,11 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   sorta, vrsta vina, boja i podrijetlo sorte, druga imena). Novo pitanje = novi red u bazi.
 - **Nizovi koji se listaju vodoravno:** `components/EdgeScroll.tsx` (`EdgeScroll`, `EdgeBlur`, `edgeLevel`) – zamućeni rub
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
+- **Ocjena vina (`components/RateWindow.tsx`, crtež i kretanje `components/bg/cep.ts`, samo web):** prozor za spremanje analize pri svakom
+  otvaranju jednakom šansom uzme jedan od sedam (`pickCork`): Krilati vadičep, Konobarski vadičep, Dugi čep, Pet boca, Pjenušac, Dva pera, Čep na
+  spirali. Pokreće se samo predmet (krilo, drška, čep); prst pored njega lista prozor. Prije dodira piše „–” i ne može se spremiti. Vrijednost je
+  0–500 stotinki (opruga 170/22), crta se samo dok se nešto miče; `BOX` je izrez crteža po alatu; brojke rastu s veličinom slova, ali najviše do
+  razmaka na ljestvici. Ocjena živi u prozoru, pa se dok prst vuče analiza ne slaže iznova. STRESS: `window.__cep = 'pera'` zadaje alat.
 - **Dimljeno staklo u analizi (`components/Smoke.tsx`, samo web):** `SmokeCtx` je uključen samo oko `ReviewEditor`; tada `Chip`, `Btn` i
   polja nemaju CSS obrub ni podlogu, nego jedan SVG put s ispunom i crtom koji se giba istim formulama kao lokvice (`Puddle.tsx`: tri
   vala s periodima 19, 23 i 31 s; najviše 5,5 px, 0,11 manje stranice). Crta se prije prvog prikaza, ~7× u sekundi po elementu, samo dok
@@ -547,7 +553,7 @@ node scripts/provjere/pages-server.js
 ```
 
 Skripte za provjeru su u `scripts/provjere/` (Playwright, `http://localhost:8766/batonnage/`); svaka ispiše
-rezultat i `errors []`. Glavne: `back2`, `tap2`, `tab1y`, `nav5`, `nav6` (natrag i kartice), `brzo` (dvostruki i
+rezultat i `errors []`. Glavne: `back2`, `tap2`, `tab1y`, `nav5` (`nav5.js <port> <1|2>`, dvije polovice usporedno), `nav6` (natrag i kartice), `brzo` (dvostruki i
 istodobni dodiri), `dopustenje` (oponašano iPhoneovo pitanje za pokret), `boja` (postavke, Boja teme, Pristup
 pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `kviz-novi`, `minuta` (pražnjenje filtera),
 `desni-rub`, `trazilica2`, `halo-audit`, `chaos`, `rub-zamucenje` i `rub-dodir` (zamućeni rubovi nizova), `izbivanje` (povratak kartice na početno stanje). Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
@@ -589,6 +595,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)
 
 **Listanje kategorija/stranica (obavezno nakon svake izmjene u `Pager` (`components/parts.tsx`), `BatonScroll`, `SutonStage`, `bg/vino.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/slajdanje.js <port>` na STRESS gradnji – nova analiza, otvorena analiza, stranica vina, Akademija: cijeli prijelaz naprijed/natrag, pola puta pa natrag, zastoj prsta usred puta, preko kraja kruga; u svakoj sličici visina okvira mora biti ona stvarnog položaja (±4 px), štap za listanje se ne smije pomaknuti sam, svjetlo kategorije se nakon puštanja ne smije vratiti. (21. 12.: na staroj gradnji 18/19 slučajeva pada – visina je skočila i do 2851 px kad se promijenila kategorija; nakon popravka svi prolaze.) Prst se oponaša u stranici (dodiri kakve šalje mobitel); prave dodire šalje `krug.js`.
+
+**Ocjena vina (nakon izmjene `RateWindow.tsx` ili `bg/cep.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/ocjena.js <port> [širina] [slova %] [boja vina] [mapa za slike]` (~40 s; 390 10 i 320 35)
 
 **Dimljeno staklo u analizi (nakon izmjene `Smoke.tsx`, `Chip`, `Btn`, polja u `ReviewEditor` ili `deep`/`shade` u `theme.ts`):** `NODE_PATH=$(npm root -g) node scripts/provjere/staklo.js <port> [širina] [slova %] [boja vina] [puna] [crni]` (~40 s; 390 i 320 s 35 %, jedno svijetlo i jedno tamno vino) – obrub postoji od prve sličice, ne dira slova ni susjeda, slova su bijela i čitljiva, giba se sporo kao lokvica.
 

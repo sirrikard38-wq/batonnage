@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, Modal, Platform, Pressable, ScrollView, View, ViewInstance } from 'react-native';
+import { Animated, Image, Platform, Pressable, View, ViewInstance } from 'react-native';
 import { Text, TextInput } from './Txt';
 import { useK } from '../textScale';
 import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
-import { defaultGlass, GLASS_BY_ID, wineColour } from '../data/glasses';
+import { defaultGlass, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
 import { mark } from '../data/savjeti';
 import { lessonForItem } from '../data/skola';
@@ -21,7 +21,7 @@ import { findBlocked, findBlockedIn } from '../logic/moderation';
 import { fullImage, PhotoViewer } from './PhotoViewer';
 import { GRAPES, LabelInfo, REGION_NAMES } from '../logic/labelText';
 import { nextStage, PourStage, PourTitle, stageOpen } from './Spill';
-import { RatingShifter } from './RatingShifter';
+import { RateWindow } from './RateWindow';
 import { fromEurText, money, toEur } from '../logic/money';
 import { useColourFade } from './useColourFade';
 import { row, useGlideBlocks } from './useGlideBlocks';
@@ -316,11 +316,9 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
   });
   // nova boja vina se glatko pretopi iz trenutne (ne upali se odjednom)
   const colour = useColourFade(wineColour(type, (draft.values.boja || [])[0]));
-  const shape = (draft.glass && GLASS_BY_ID[draft.glass]) || defaultGlass(type);
   // boje uz ovo vino: slova jača što su dalje od kotača (d), odabrano jednake boje
   const P = (d: number) => paletteFor(colour, d);
   const pHead = P(1);
-  const headFills = useFills({ pal: pHead });
   const pFields = P(0.8);
   const pLevels = P(0.6);
   // razine u retku (širina minus rubovi 12 + 12): uz natpis razmak 4 + 4, gap 5 i značka s brojem stavki
@@ -501,11 +499,9 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
     setMissing(miss);
     if (!miss.length) setAsk(true);
   };
-  // ocjena se bira u prozoru za spremanje (obavezna); u uređivanju kreće od spremljene
-  const [rating, setRating] = useState<number | null>(typeof draft.rating === 'number' ? draft.rating : null);
+  // ocjena se bira u prozoru za spremanje (obavezna)
   const savedAt = useRef(0);
-  const finish = (pub: boolean) => {
-    if (rating === null) return;
+  const finish = (pub: boolean, rating: number) => {
     // (dvostruki dodir ili oba gumba odjednom: sprema se jednom)
     const now = Date.now();
     if (now - savedAt.current < 800) return;
@@ -1066,27 +1062,9 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         <Pager width={width} index={cat} onIndex={setCat} pages={[0, 1, 2, 3].map(page)} pos={pos} grab="page" />
       </View>
 
-      <Modal visible={ask} transparent animationType="fade" onRequestClose={() => setAsk(false)}>
-        <Tone wine={colour} d={1}>
-          <Pressable onPress={() => setAsk(false)} accessibilityLabel={t('cancel')} style={{ flex: 1, backgroundColor: 'rgba(8,4,8,0.74)' }}>
-            {/* prozor viši od zaslona (uzak ili položen mobitel) lista se; inače stoji u sredini */}
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-            <Pressable onPress={() => undefined} accessibilityRole="none" style={{ width: '100%', maxWidth: 360, backgroundColor: headFills.solid(), borderRadius: 22, borderWidth: 1, borderColor: lines.box, padding: 22, gap: 16 }}>
-              <H size={24} center>{t('ratePrompt')}</H>
-              <Hint size={12}>{t('rateHint')}</Hint>
-              <RatingShifter shape={shape} colour={colour} ink={pHead.text} accent={pHead.sel} value={rating} onChange={setRating} />
-              <T size={13} color={C.muted} center>{t('savePrompt')}</T>
-              <Row gap={10}>
-                <Btn label={t('public')} onPress={() => finish(true)} disabled={rating === null} style={{ flex: 1 }} />
-                <Btn label={t('private')} onPress={() => finish(false)} disabled={rating === null} style={{ flex: 1 }} />
-              </Row>
-              <Hint size={12}>{t('privacyHint')}</Hint>
-              <Btn label={t('cancel')} kind="ghost" onPress={() => setAsk(false)} />
-            </Pressable>
-            </ScrollView>
-          </Pressable>
-        </Tone>
-      </Modal>
+      <Tone wine={colour} d={1}>
+        <RateWindow visible={ask} wine={colour} first={typeof draft.rating === 'number' ? draft.rating : null} onClose={() => setAsk(false)} onSave={finish} />
+      </Tone>
     </Tone>
     </DripPolicyProvider>
   );

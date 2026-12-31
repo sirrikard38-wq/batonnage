@@ -2,7 +2,10 @@
 // (Novo sučelje: kartica Analiza ima samo stakleni naslov, čaše bez riječi (dodir otvara novu analizu) i popis
 // „Nastavi analizu”; vino se bira u kartici Traži; podsjetnik na kviz je u Podrumu; „Škola vina” se zove
 // „Vinska akademija” i otvara se iz Podruma.)
+// Pokretanje: NODE_PATH=$(npm root -g) node scripts/provjere/nav5.js [port = 8766] [dio 1 = S1–S5 | 2 = S6–S10; bez toga sve]
 const { chromium, devices } = require('playwright');
+const PORT = process.argv[2] || 8766;
+const DIO = +(process.argv[3] || 0);
 (async () => {
   const b = await chromium.launch(); let ctx, p; const errs = [];
   const vis = (re) => p.evaluate((src) => { const r = new RegExp(src); return [...document.querySelectorAll('[dir="auto"],[role=button],[role=heading]')].some(e => r.test(e.innerText || '') && !e.closest('[inert]') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[aria-hidden="true"]') && (() => { const q = e.getBoundingClientRect(); return q.bottom > 0 && q.top < innerHeight && q.right > 0 && q.left < innerWidth; })()); }, re.source);
@@ -31,12 +34,13 @@ const { chromium, devices } = require('playwright');
   const outside = async () => { const l = await left(); console.log('    (preglednik)', p.url(), l); if (l) fail.push(scen + ' izašao iz aplikacije'); };
   const click = (re) => p.evaluate((src) => { const r = new RegExp(src); const e = [...document.querySelectorAll('[role=button],[role=tab],a')].find(e => (r.test(e.getAttribute('aria-label') || '') || r.test(e.innerText || '')) && !e.closest('[inert]') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[aria-hidden="true"]')); if (!e) throw new Error('nema: ' + src); e.click(); }, re.source);
   const tab = (i) => p.locator('[role=tab]').nth(i).click();
-  const fresh = async (setup, name) => { scen = name || ''; if (ctx) await ctx.close(); ctx = await b.newContext({ ...devices['Pixel 7'] }); p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8766/batonnage/'); await p.waitForTimeout(2500); await p.touchscreen.tap(5, 5); await p.waitForTimeout(900); if (setup) { await p.evaluate(setup); await p.waitForTimeout(800); } console.log('    start'.padEnd(38), '→', await where()); };
-  const left = async () => { const u = p.url(); return u.includes('localhost:8766/batonnage') ? '' : ' [IZAŠAO IZ APLIKACIJE]'; };
+  const fresh = async (setup, name) => { scen = name || ''; if (ctx) await ctx.close(); ctx = await b.newContext({ ...devices['Pixel 7'] }); p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://localhost:${PORT}/batonnage/`); await p.waitForTimeout(2500); await p.touchscreen.tap(5, 5); await p.waitForTimeout(900); if (setup) { await p.evaluate(setup); await p.waitForTimeout(800); } console.log('    start'.padEnd(38), '→', await where()); };
+  const left = async () => { const u = p.url(); return u.includes(`localhost:${PORT}/batonnage`) ? '' : ' [IZAŠAO IZ APLIKACIJE]'; };
   const reviews = () => { const { useApp, DEMO_REVIEWS } = window.__bat; useApp.setState({ myReviews: DEMO_REVIEWS.slice(0, 5).map((r, i) => ({ ...r, id: 'x' + i, mine: true })) }); };
 
   // (natrag s kartice bez ičega u povijesti vodi na karticu lijevo od nje – Podrum → Traži → Analiza –, a s Analize
   // nikamo: aplikacija se ne napušta)
+  if (DIO !== 2) {
   console.log('S1 Analiza: nova analiza i natrag'); await fresh(null, 'S1');
   await step('Nova analiza', () => click(/^Nova analiza$/), 1100, 'urednik analize (/)'); await back('Analiza: čaše'); await back('Analiza: čaše'); await outside();
 
@@ -54,6 +58,8 @@ const { chromium, devices } = require('playwright');
   console.log('S5 Podrum → Vinska akademija'); await fresh(null, 'S5');
   await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('Vinska akademija', () => click(/^Vinska akademija/), 1100, 'Škola (/skola)'); await back('Podrum'); await back('Traži');
 
+  }
+  if (DIO !== 1) {
   console.log('S6 Podrum → moja analiza'); await fresh(reviews, 'S6');
   await step('kartica Podrum', () => tab(2), 1100, 'Podrum'); await step('moja analiza', () => p.evaluate(() => [...document.querySelectorAll('[role=button]')].filter(e => !e.closest('[inert]') && e.checkVisibility() && /Javno|Privatno/.test(e.innerText) && e.innerText.length > 30).pop().click()), 1100, 'urednik analize (/analiza/'); await back('Podrum'); await back('Traži');
 
@@ -76,6 +82,7 @@ const { chromium, devices } = require('playwright');
   console.log('    vidljivo:', await p.evaluate(() => [...document.querySelectorAll('[role=button]')].filter(e => !e.closest('[inert]') && e.checkVisibility() && !e.closest('[aria-hidden="true"]')).map(e => e.innerText || e.getAttribute('aria-label')).filter(Boolean).slice(-8).join(' | ').slice(0, 300)));
   const w10b = await where(); console.log('    nakon spremanja'.padEnd(38), '→', w10b + check('S10 nakon spremanja', w10b, 'stranica vina'));
   await back('Analiza: čaše'); await back('Analiza: čaše'); await outside();
+  }
   console.log('neuspjelo:', fail.length ? fail : 'ništa'); console.log('errors', errs); await b.close();
   if (fail.length || errs.length) process.exitCode = 1;
 })();
