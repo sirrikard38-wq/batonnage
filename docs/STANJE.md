@@ -1,10 +1,23 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 31. 12. 2026.
+Zadnje ažuriranje: 1. 1. 2027.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
+
+**ZAHTJEVI VLASNIKA 1. 1. 2027.** (tri poruke; redom kojim se rade):
+1. **NAPRAVLJENO** „Više u akademiji” → „Više”.
+2. Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
+3. Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u tekućini;
+   odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°).
+4. Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom ulasku ispišu se
+   kao nalivperom za ~1,8 s (ne i kad se samo odlista odozdo na vrh).
+5. Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sva četiri odgovora; jako udaljene države = četiri
+   manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
+6. **Prvo primjeri, ništa u aplikaciju dok ne odabere:** (a) strelica od grančica ili velika boca za povratak na vrh analize, ikone boce i
+   strelice, male ikone podkategorija; (b) simbol akademije sa sekundama učenja umjesto natpisa „Vinska akademija” i mala inačica uz
+   podkategoriju; koje još sitne natpise zamijeniti znakom.
 
 **ODGOVORI VLASNIKA 31. 12. 2026.** na popis od 30. 12. (brojevi su iz tog popisa; „broj 5 i 8 mi zapamti, ostalo sad napravi”):
 1. **NAPRAVLJENO 31. 12.** Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
@@ -20,7 +33,8 @@ dopuni nakon svake veće cjeline.
 6. **NAPRAVLJENO 31. 12.** Animirana ikona: kretanje 2 (miješanje), **60 % sporije** nego na stranici (3× → 1,2×), mjesto A (uvod).
 7. **NAPRAVLJENO 31. 12.** Ikona za poništavanje tražilice: broj 4 (čaša sa strelicom).
 8. **ZA KASNIJE (zapamti):** vlastiti izgled klizačem i plutanje, `1.27` (https://claude.ai/artifact/1a2Qp1qgEGBH5Yyg2oFeH9). Ne raditi dok ne kaže.
-9. Hrvatska vina u bazu: „da! puno vise!” – samo stvarna, iz provjerljivih izvora.
+9. **NAPRAVLJENO 1. 1. 2027.** Hrvatska vina u bazu: „da! puno vise!” – 1.623 umjesto 31, samo stvarna, iz provjerljivih izvora
+   (`scripts/hr/README.md`). Većina nema fotografiju ni berbu. Popis Decantera namjerno nije uzet (izdavačeva baza).
 
 **Stariji popis (27. 12.)** – što od njega još vrijedi, u točkama 6–9 (1–5 i 10 su riješeni odgovorima gore):
 1. Klizač, `1.27`: radi li na iPhoneu, koji izgled sprema, ide li plutanje u aplikaciju, ostaju li poruka i „Kopiraj” (moji dodaci).
@@ -291,6 +305,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 31. 12. | **Nova analiza: bijela slova na odabranom, dimljeno staklo na neodabranom** (vlasnik: „samo neka font bude bijeli i neka pozadina ima ispunu dok nije odabrana isto kao sto ispunu ima dimljeno staklo … animiran obrub ali jaaaako jako sporo … jednako kao obrubi "Nastavi analizu"”): `Smoke.tsx`; vrijedi za sve gumbe i polja uređivača, ostatak aplikacije je isti. Moj dodatak: na svijetlim vinima je ispuna isto vino u dubljem sloju (`deep` u `theme.ts`, bijelo na njemu 2 : 1) i slova imaju tanku tamnu sjenu, jer se bijelo na slamnatožutoj inače ne vidi. Provjera `staklo.js` |
 | 31. 12. | **Ocjena vadičepom i čepom** (vlasnik: „nasumicno stavi ove koje sam lajkao 1,2,4,5,6,7,8 ali makni dva nacina na koji se mogu pokretat … neka vadicepi imaju samo sa strane za pokretanje nije potreban jos i kotacic ispod”): `RateWindow.tsx` + `bg/cep.ts`, stari `RatingShifter` uklonjen. Moj dodatak: vino u boci ima boju vina koje se ocjenjuje. Provjera `ocjena.js` |
 | 31. 12. | **„Planirano analizirati” u Podrumu** (vlasnik: „neka podkategorije koje bi korisnik mogao napraviti i nazvati kako zeli”, „neka izgledaju vise kao sto izgledaju vina koja mozes odabrati u "trazi"”): na stranici vina gumb „Planirano analizirati” (prozor: potkategorije, nova potkategorija, Spremi / Makni), u Podrumu iznad „Moj podrum” odjeljak s vinima u istim redcima kao u Traži i tankim svodom nad potkategorijom. Moji dodaci: „Sve”, preimenovanje i brisanje potkategorije olovkom (vina ostaju), križić uz vino, otvorena je zadnja u koju se spremalo, zatvori se nakon minute izvan kartice, dva savjeta i dva koraka vodiča; ulazi u sigurnosnu kopiju. Kako radi: odjeljak 3. Provjera `planirano.js` |
+| 1. 1. 2027. | **Hrvatska vina: 1.623 umjesto 31** (vlasnik: „da! puno vise!”), 359 vinarija, iz Vinistre, popisa Vina Croatia (HGK), X-Wines i sedam knjižica (`scripts/hr`): naziv, vinarija, sorta, vrsta i podrijetlo. 45 ih je iz Open Food Facts, od toga 40 s fotografijom; njihovi su nazivi ispravljeni prema etiketi (npr. „Dingač skaramuča” je bijela Aria). Na stranici vina piše izvor. „Više u akademiji” je sada „Više” |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -472,7 +487,8 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   - `labelText.ts` iz redaka složi naziv, vinariju, sortu, kraj, vrstu, berbu i alkohol; `catalogMatch.ts` traži vino u bazi: `sure`
     (otvori se odmah) samo kad se slažu i vinarija i naziv, inače `maybe` (najviše tri) → pitanje u `ScanPopup.tsx` (`useScan().ask`).
   - Datoteka je u spremištu `batonnage-citac` (`caches`), pa je nova verzija aplikacije ne preuzima ponovno.
-- **Katalog:** oko 10 000 vina iz Open Food Facts (`public/data/wines.json`) + 8 izmišljenih primjera
+- **Katalog** (`public/data/wines.json`): oko 10 000 vina iz Open Food Facts + 1.578 hrvatskih iz drugih izvora (šifra počinje s „h”, u aplikaciji
+  `src: 'hr'`, izvor u `from` i `data/izvori.ts`; nakon nove gradnje baze vratiti ih prema `scripts/hr/README.md`) + 8 izmišljenih primjera
   (`docs/PRIMJERI.md` – ukloniti prije prave objave) + vlastita vina.
 - **Nova verzija na mobitelu (`src/app/_layout.tsx`):** `version.json` (oznaka gradnje) uspoređuje se s
   `window.__BT_BUILD__`; pri pokretanju se odmah prelazi na novu (`launchCheck`), a dok je aplikacija otvorena

@@ -13,9 +13,10 @@ export type LabelInfo = {
 
 // sorte (prikaz) – traže se u tekstu bez kvačica; dulji nazivi prvi
 export const GRAPES = [
-  'Malvazija istarska', 'Crljenak kaštelanski', 'Plavac mali', 'Muškat žuti', 'Muškat momjanski', 'Traminac mirisavi', 'Pinot crni', 'Pinot sivi', 'Pinot bijeli',
+  'Malvazija istarska', 'Malvasija dubrovačka', 'Crljenak kaštelanski', 'Plavac mali', 'Muškat žuti', 'Muškat momjanski', 'Muškat bijeli', 'Muškat ruža', 'Muškat Ottonel', 'Traminac mirisavi', 'Pinot crni', 'Pinot sivi', 'Pinot bijeli',
   'Rajnski rizling', 'Silvanac zeleni', 'Frankovka', 'Graševina', 'Malvazija', 'Pošip', 'Babić', 'Teran', 'Plavina', 'Vugava', 'Grk', 'Debit', 'Maraština', 'Kujundžuša',
   'Žlahtina', 'Bogdanuša', 'Traminac', 'Škrlet', 'Kraljevina', 'Lasina', 'Tribidrag', 'Dobričić', 'Zinfandel', 'Primitivo',
+  'Pušipel', 'Borgonja', 'Duranija', 'Sansigot', 'Trbljan', 'Zlatarica', 'Kadarun', 'Trnjak', 'Brajdica', 'Zelenac', 'Manzoni bijeli', 'Solaris', 'Rkaciteli',
   'Cabernet Sauvignon', 'Cabernet Franc', 'Sauvignon Blanc', 'Pinot Noir', 'Pinot Grigio', 'Pinot Gris', 'Pinot Blanc', 'Chenin Blanc', 'Grüner Veltliner',
   'Gewürztraminer', 'Chardonnay', 'Sauvignon', 'Merlot', 'Syrah', 'Shiraz', 'Riesling', 'Tempranillo', 'Grenache', 'Garnacha', 'Malbec', 'Carménère', 'Sangiovese',
   'Nebbiolo', 'Barbera', 'Montepulciano', 'Nero d\'Avola', 'Negroamaro', 'Aglianico', 'Glera', 'Vermentino', 'Trebbiano', 'Moscato', 'Muscat', 'Viognier',
@@ -55,7 +56,7 @@ const TYPE_WORDS: [RegExp, WineType][] = [
   [/\b(red|rouge|rosso|tinto|crno|rot|rotwein)\b/, 'crno'],
   [/\b(white|blanc|bianco|blanco|bijelo|wei(ss|ß)(wein)?)\b/, 'bijelo']
 ];
-const RED_GRAPES = new Set(['Plavac mali', 'Crljenak kaštelanski', 'Pinot crni', 'Frankovka', 'Babić', 'Teran', 'Plavina', 'Lasina', 'Tribidrag', 'Dobričić', 'Zinfandel', 'Primitivo', 'Cabernet Sauvignon', 'Cabernet Franc', 'Pinot Noir', 'Merlot', 'Syrah', 'Shiraz', 'Tempranillo', 'Grenache', 'Garnacha', 'Malbec', 'Carménère', 'Carmenere', 'Sangiovese', 'Nebbiolo', 'Barbera', 'Montepulciano', 'Nero d\'Avola', 'Negroamaro', 'Aglianico', 'Mourvèdre', 'Cinsault', 'Carignan', 'Gamay', 'Pinotage', 'Zweigelt', 'Blaufränkisch', 'Kadarka', 'Vranac', 'Prokupac', 'Blatina', 'Mencía', 'Touriga Nacional', 'Petit Verdot', 'Monastrell', 'Bobal', 'Lambrusco', 'Dolcetto', 'Corvina', 'Marselan', 'Refošk', 'Portugizac', 'Petite Sirah', 'Tannat']);
+const RED_GRAPES = new Set(['Borgonja', 'Sansigot', 'Kadarun', 'Trnjak', 'Brajdica', 'Plavac mali', 'Crljenak kaštelanski', 'Pinot crni', 'Frankovka', 'Babić', 'Teran', 'Plavina', 'Lasina', 'Tribidrag', 'Dobričić', 'Zinfandel', 'Primitivo', 'Cabernet Sauvignon', 'Cabernet Franc', 'Pinot Noir', 'Merlot', 'Syrah', 'Shiraz', 'Tempranillo', 'Grenache', 'Garnacha', 'Malbec', 'Carménère', 'Carmenere', 'Sangiovese', 'Nebbiolo', 'Barbera', 'Montepulciano', 'Nero d\'Avola', 'Negroamaro', 'Aglianico', 'Mourvèdre', 'Cinsault', 'Carignan', 'Gamay', 'Pinotage', 'Zweigelt', 'Blaufränkisch', 'Kadarka', 'Vranac', 'Prokupac', 'Blatina', 'Mencía', 'Touriga Nacional', 'Petit Verdot', 'Monastrell', 'Bobal', 'Lambrusco', 'Dolcetto', 'Corvina', 'Marselan', 'Refošk', 'Portugizac', 'Petite Sirah', 'Tannat']);
 
 /** Mala slova bez kvačica. */
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
@@ -64,7 +65,9 @@ const GRAPES_N = [
   ...GRAPES.flatMap((g): [string, string][] => [[norm(g), g], [norm(g).split(' ').reverse().join(' '), g]]),
   ['plavac', 'Plavac mali'],
   ['silvanac', 'Silvanac zeleni'],
-  ['rukatac', 'Maraština']
+  ['rukatac', 'Maraština'],
+  ['moslavac', 'Pušipel'],
+  ['sipon', 'Pušipel']
 ].sort((a, b) => b[0].length - a[0].length);
 const REGIONS_N = REGIONS.map(([k, v]) => [norm(k), v] as const).sort((a, b) => b[0].length - a[0].length);
 

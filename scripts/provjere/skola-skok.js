@@ -1,4 +1,4 @@
-// „Više u akademiji” iz svake stavke analize (razina Profesionalac): akademija se otvori tako da je naslov baš te stavke
+// „Više” iz svake stavke analize (razina Profesionalac): akademija se otvori tako da je naslov baš te stavke
 // na vrhu, odmah ispod trake s lekcijama – već na prvoj sličici, bez naknadnog pomaka.
 // Pokretanje: node skola-skok.js <port testne gradnje> <mapa za slike> <vrsta vina> [kategorije, npr. 01] [slova %] [širina]
 const { chromium, devices } = require('playwright');
@@ -29,7 +29,7 @@ const MIN = +(process.env.OD || 1);
     for (const k of keys) {
       const label = await p.evaluate((k) => {
         const it = [...document.querySelectorAll(`[data-item="${k}"]`)].find((e) => !e.closest('[inert]'));
-        const more = () => [...it.querySelectorAll('[role=button]')].find((e) => /akademiji/.test(e.innerText));
+        const more = () => [...it.querySelectorAll('[role=button]')].find((e) => /^Više/.test(e.innerText));
         const title = it.querySelector('[role=button]');
         if (!more()) title.click();
         return new Promise((ok) => setTimeout(() => { const m = more(); const t = (title.getAttribute('aria-label') || title.innerText).split('\n')[0]; m?.click(); ok(m ? t : null); }, 350));

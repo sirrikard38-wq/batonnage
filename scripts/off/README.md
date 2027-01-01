@@ -18,6 +18,8 @@ Open Food Facts traži da se automatski korisnici služe javnim preuzimanjem cij
    Za alkohol se mogu pročitati i ostale fotografije proizvoda (stražnja etiketa, sastav; popis preko
    `/api/v2/product/<barkod>.json?fields=images`, najviše ~90 upita u minuti); tamo se uzima samo postotak uz „vol”/„alc”.
 
+Nakon pretvorbe u bazu treba vratiti i hrvatska vina iz drugih izvora: `scripts/hr/README.md`.
+
 Redak baze: `[barkod, naziv, proizvođač, vrsta (b/r/c/p/d), zemlja, slika, berba?, alkohol?]`; slika je dio adrese
 `https://images.openfoodfacts.org/images/products/<slika>.400.jpg` (mala: `.200.jpg`).
 Vina bez naziva, bez prepoznate vrste, s nedopuštenim riječima i duplikati se izostave.

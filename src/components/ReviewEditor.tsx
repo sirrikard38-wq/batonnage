@@ -163,7 +163,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               {stageOpen(stage) ? (
                 <View style={{ maxWidth: 330, backgroundColor: fills.solid(C.panel2), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
-                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
+                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" accessibilityLabel={`${t('schoolTitle')}: ${tr(item.label, lang)}`} style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
                     <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
                   </Pressable>
                 </View>

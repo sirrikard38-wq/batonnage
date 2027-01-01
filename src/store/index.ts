@@ -124,10 +124,11 @@ function splitStorage<S>(): PersistStorage<S> {
 }
 
 /**
- * Baza vina: sažeti zapis [barkod, naziv, proizvođač, vrsta, zemlja, slika, berba?, alkohol?] u datoteci data/wines.json uz aplikaciju.
- * Slika je dio adrese na images.openfoodfacts.org (…/images/products/<slika>.400.jpg, mala .200.jpg).
+ * Baza vina: sažeti zapis [barkod, naziv, proizvođač, vrsta, zemlja, slika, berba?, alkohol?, sorta?, podrijetlo?, izvor?] u datoteci
+ * data/wines.json uz aplikaciju. Slika je dio adrese na images.openfoodfacts.org (…/images/products/<slika>.400.jpg, mala .200.jpg).
+ * Hrvatska vina iz drugih izvora (scripts/hr) umjesto barkoda imaju šifru koja počinje slovom „h”.
  */
-type CatalogRow = [string, string, string, string, string, string, number?, number?];
+type CatalogRow = [string, string, string, string, string, string, number?, number?, string?, string?, string?];
 const TYPES: Record<string, WineType> = { b: 'bijelo', r: 'rose', c: 'crno', p: 'pjenusavo', d: 'desertno' };
 async function fetchCatalog(): Promise<Wine[]> {
   let base = './';
@@ -139,17 +140,18 @@ async function fetchCatalog(): Promise<Wine[]> {
   if (!r.ok) throw new Error('catalog ' + r.status);
   const rows = (await r.json()) as CatalogRow[];
   const IMG = 'https://images.openfoodfacts.org/images/products/';
-  return rows.map(([code, name, producer, t, country, img, year, alc]) => ({
-    id: 'off-' + code,
+  return rows.map(([code, name, producer, t, country, img, year, alc, sort, region, from]) => ({
+    id: from ? 'hr-' + code.slice(1) : 'off-' + code,
     code,
     name,
     producer,
-    sort: '',
-    region: country,
+    sort: sort || '',
+    region: region || country,
     country,
     type: TYPES[t] || 'crno',
     createdAt: 0,
-    src: 'off' as const,
+    src: from ? ('hr' as const) : ('off' as const),
+    from: from || undefined,
     img: img ? IMG + img + '.400.jpg' : undefined,
     thumb: img ? IMG + img + '.200.jpg' : undefined,
     year: year || undefined,

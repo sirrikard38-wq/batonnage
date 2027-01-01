@@ -1,0 +1,160 @@
+# izvor|vinarija|podrijetlo|t Ime [Sorta] {podrijetlo}; …   (bez oznake sorte = sorta se čita iz imena; [-] = sorta nepoznata)
+# S – Vinske priče Srijema (HTZ 2023)
+S|Iločki podrumi|Ilok|b Graševina; b Traminac; b Rajnski rizling; b Chardonnay; b Pinot bijeli; c Cabernet Sauvignon; c Frankovka
+S|Vina Papak|Ilok|b Graševina; b Traminac; b Rajnski rizling; b Chardonnay; c Cabernet Sauvignon; c Cabernet Franc; r Rosé [-]; d Graševina izborna berba prosušenih bobica; d Traminac ledena berba
+S|Vinarija Ivan Čobanković|Ilok|b Graševina; b Chardonnay; b Silvanac zeleni; b Pinot sivi; b Traminac; c Frankovka; c Cabernet Sauvignon; d Traminac izborna berba bobica
+S|Vinarija Čobanković|Ilok|b Graševina; b Pinot sivi; b Silvanac zeleni; b Chardonnay
+S|Vinarija Trs|Ilok|b Graševina Dekan; b Graševina; b Chardonnay; b Traminac; c Frankovka; c Cabernet Sauvignon; r Rosé Franka [Frankovka]
+S|Vino Buhač|Ilok|b Graševina; b Rajnski rizling; b Traminac; b Pinot bijeli; b Chardonnay; b Sauvignon; c Cabernet Sauvignon; c Merlot; r Rosé [-]
+S|Vinarija Knezović|Ilok|b Graševina; b Chardonnay; b Pinot bijeli; b Traminac; c Cabernet Sauvignon; c Merlot; r Rosé [-]
+S|Vinarija Julius Stipetić|Ilok|b Graševina; b Rajnski rizling; b Chardonnay; b Traminac; c Cabernet Sauvignon
+S|Vinarija Zajac|Ilok|b Graševina; b Traminac; b Chardonnay; c Frankovka; c Cabernet Sauvignon; r Rosé [-]
+S|Podrumi Krešić|Podunavlje|b Traminac; b Silvanac zeleni; b Sauvignon; b Pinot sivi; b Graševina; b Chardonnay; c Frankovka; c Cabernet Sauvignon; r Rosé [-]
+S|OPG Barbarić|Ilok|b Graševina; b Traminac; c Frank-Cabernet [Frankovka, Cabernet Sauvignon]
+S|OPG Zelenika|Ilok|b Traminac; b Traminac Kadi; p Bigeste [-]; p Aureus [-]; p Carmen Sylva [-]; p U sridu [-]; p Double Gold [-]
+S|Podrum Marija|Ilok|b Graševina; b Traminac; c Frankovka Šokica; r Rosé [-]
+S|Vinogradarska kuća Goldschmidt|Podunavlje|b Graševina; c Frankovka
+S|Srijemska kapljica|Podunavlje|b Pinot bijeli; b Graševina; b Traminac; b Rajnski rizling; c Cabernet Sauvignon
+S|Vinarija Vinar|Ilok|b Graševina; b Traminac; c Pinot crni; r Rosé [-]
+S|Vinarija Burnaz|Ilok|b Graševina; b Traminac; b Chardonnay; b Rajnski rizling; c Frankovka; c Merlot
+S|Vinarija Dolić-Kraljević|Ilok|b Graševina; b Sauvignon; b Traminac; c Frankovka
+S|Vinarija Dragun|Ilok|b Graševina; b Traminac; b Chardonnay; d Traminac izborna berba bobica; c Merlot; c Cabernet Franc; c Cabernet Sauvignon
+S|Vinarija Herceg|Ilok|b Graševina; b Traminac; b Rajnski rizling; c Frankovka
+# A – Atlas vina Osječko-baranjske županije (2019): samo vina za koja izričito piše da ih rade
+A|Vinarija Siber|Erdut|b Sauvignon; b Muškat žuti; c Cabernet Sauvignon; p Pjenušac [-]
+A|Vina Vukoje|Baranja|b Graševina; c Cabernet Sauvignon; c Pinot crni
+A|Svijetli dvori|Baranja|b Graševina; b Sauvignon; b Chardonnay; c Cabernet Sauvignon
+A|Vina Antunović|Erdut|b Graševina Premium
+A|Misna vina|Đakovo|b Traminac; d Traminac ledena berba
+# B – knjižica hrvatskih vinarija za kušanje u SAD-u (2015)
+B|Krauthaker|Kutjevo|b Graševina Mitrovac; b Pinot sivi; c Merlot; c Mercs [Merlot, Cabernet Sauvignon]; d Zelenac TBA
+B|Galić|Kutjevo|b Graševina; b Chardonnay; b Bijelo 9 [Graševina, Chardonnay, Sauvignon Blanc]; b G-točka [Graševina]; r Rosé [Cabernet Sauvignon, Merlot, Pinot crni]; c G-točka [Cabernet Sauvignon, Merlot]
+B|Feravino|Feričanci|b Graševina Dika; b Pinot bijeli Dika; c Frankovka Dika; c Frankovka Miraz; c Syrah Miraz; c Cabernet Sauvignon Miraz
+B|PP Orahovica|Slavonija|b Pinot sivi; b Graševina
+B|Korak|Plešivica|b Rajnski rizling; b Chardonnay sur lie; c Pinot crni
+B|Lagradi|Plešivica|b Pinot sivi; b Sauvignon; d Muškat žuti izborna berba
+B|Kozlović|Istra|b Malvazija istarska; b Santa Lucia [Malvazija istarska]; b Muškat momjanski; c Teran
+B|Matošević|Istra|b Alba [Malvazija istarska]; b Alba Robinia [Malvazija istarska]; b Grimalda bijela [Malvazija istarska, Chardonnay, Sauvignon Blanc]; c Grimalda crna [Merlot, Teran]
+B|Degrassi|Istra|b Malvazija istarska Bomarchese; b Viognier Contarini; b Terre Bianche Cuvée Blanc [Malvazija istarska, Chardonnay, Sauvignon Blanc, Viognier]; c Refošk Terre Rosse; c Cabernet Sauvignon Contarini; c Terre Bianche Cuvée Rouge [Refošk, Cabernet Franc, Cabernet Sauvignon, Merlot]
+B|Vina Laguna|Istra|b Malvazija istarska; b Malvazija istarska Festigia; b Malvazija istarska Riserva Vižinada; b Malvazija istarska Riserva Akacija; c Terra Rossa [Teran, Merlot, Borgonja]; c Merlot; c Festigia Castello [Merlot, Syrah, Cabernet Sauvignon]; c Cabernet Sauvignon Festigia; c Merlot Festigia
+B|Vina Zigante|Istra|b Malvazija istarska; b Cuvée Frasco [Chardonnay, Pinot bijeli, Sauvignon Blanc]; r Rosé Castagna [Vranac, Plavina, Muškat bijeli] {-}; c Terano S. Stefano Reserva [Teran]; c Terano S. Stefano Gran Riserva [Teran]; c Cabernet Sauvignon
+B|Badel 1862 – Vinarija Daruvar|Daruvar|b Sauvignon
+B|Badel 1862|-|b Graševina Križevci barrique {Bregovita Hrvatska}; c Dingač 50° [Plavac mali] {Pelješac}; c Ivan Dolac barrique [Plavac mali] {Hvar}
+B|Badel 1862 – Vinarija Benkovac|Dalmacija|c Korlat Boutique Merlot [Merlot]; c Korlat Cabernet Sauvignon
+B|Bibich|Dalmacija|b Lučica Riserva [Debit]; b R5 Riserva [Debit, Maraština, Pošip]; c R6 Riserva [Plavina, Babić, Lasina]; c Bas de Bas [Syrah, Merlot, Plavina]; c Aleph [Cabernet Sauvignon, Merlot, Cabernet Franc]
+B|Saints Hills|Dalmacija|b Mala Nevina [Malvazija istarska, Chardonnay] {Istra}; b Nevina [Malvazija istarska, Chardonnay] {Istra}; c Black [Plavac mali]; c Sv. Roko [Plavac mali]; c Dingač [Plavac mali] {Pelješac}
+B|Benmosche Family|Pelješac|c Dingač [Plavac mali]; c Zinfandel
+B|Markus|Dalmacija|c Pepejuh [Plavac mali]
+B|Volarević|Komarna|c Syrtis [Plavac mali]
+B|Rizman|Komarna|b Pošip; c Plavac mali Primus; c Tribidrag
+B|Korta Katarina|Pelješac|b Pošip {Dalmacija}; r Rosé [Plavac mali, Zinfandel]; c Plavac mali
+B|Miloš|Pelješac|r Stagnum Rosé [Plavac mali]; c Plavac [Plavac mali]; c Stagnum [Plavac mali]; d Stagnum poluslatki [Plavac mali]; d Stagnum slatki [Plavac mali]
+B|Zlatan Otok|Dalmacija|b Pošip; c Babić; c Crljenak; c Plavac Hvar {Hvar}; c Plavac Šibenik; c Plavac barrique; c Plavac Grand Cru
+B|Grgić|Pelješac|b Pošip {Dalmacija}; c Plavac mali
+B|Stina|Brač|b Pošip {Dalmacija}; b Pošip Majstor {Dalmacija}; c Plavac mali barrique; c Plavac mali Majstor; d Prošek [Plavac mali, Pošip] {Dalmacija}
+B|Gracin|Dalmacija|c Tirada Babić [Babić]; c Babić; c Kontra [Babić, Plavac mali]
+# K – Hrvatska vinska priča (katalog)
+K|Enjingi|Kutjevo|d Graševina kasna berba
+K|Zdjelarević|Slavonija|b Nagual White [Chardonnay, Sauvignon Blanc]
+K|Misna vina|Đakovo|b Traminac
+K|Vina Erdut|Erdut|b Chardonnay
+K|PZ Pošip|Korčula|b Pošip
+K|PZ Vrbnik|Krk|b Zlatna vrbnička žlahtina [Žlahtina]
+K|Blato 1902|Korčula|b Pošip
+K|Gospoja|Krk|b Žlahtina Toljanić
+K|Capo|Istra|b Sauvignon
+K|Mladina|Plešivica|b Sauvignon Gaj
+K|Vinarija Štampar|Međimurje|b Sauvignon
+K|Bodren|Zagorje|d Rajnski rizling ledena berba
+K|Veralda|Istra|p Pjenušac Refošk rosé [Refošk]
+K|Bartolović|Slavonija|c Pinot crni
+K|Vinarija Josić|Baranja|c Ciconia Nigra [-]
+K|Belje|Baranja|c Cabernet Sauvignon Goldberg
+K|Vina Kalazić|Baranja|c Cabernet Sauvignon
+K|Trapan|Istra|c Nigra Virgo Revolution [-]
+K|Vinoplod|Dalmacija|c Babić Premium
+K|Grabovac|Dalmacija|c Modro jezero Grand Reserve [-]
+K|Istravino|Pelješac|c Postup Donja Banda [Plavac mali]
+K|Tomić|Hvar|c Plavac mali barrique
+K|Vino Hvar|Hvar|c Plavac Ploški barrique
+K|Plančić|Hvar|c Pharos Grand Cru [-]
+K|Vina Senjković|Brač|c Bosso Plavac mali
+K|Vinarija Dingač|Pelješac|c Dingač [Plavac mali]
+K|PZ Potomje|Pelješac|c Dingač [Plavac mali]
+# P – Pelješac, vinsko carstvo (Općina Ston, 2024)
+P|Vinarija Škurla|Pelješac|c Plavac mali; b Rukatac; b Pošip {Dalmacija}
+P|Ćurlin|Pelješac|c Plavac mali
+P|Vinarija Vukas|Pelješac|c Plavac mali
+P|Vinarija Andrović|Pelješac|c Plavac mali
+P|Vinarija Ledinić|Pelješac|c Plavac mali; b Maraština
+P|Miloš|Pelješac|c Plavac [Plavac mali]
+P|Vina Marin|Pelješac|c Plavac mali
+P|PZ Putnikovići|Pelješac|c Pelješac [Plavac mali]; c Plavac; r Rosé [-]; b Maraština; c Plavac barrique
+P|Vinarija Dubrava|Pelješac|c Quercetum [-]; c Dubrava [-]; r Rosé [Plavac mali]; b Pegasus [-]
+P|PZ Drače|Pelješac|c Plavac mali; d Prošek [-]
+P|Vinarija Bezek|Pelješac|c Plavac mali; b Rukatac; b Pošip {Dalmacija}
+P|Vinarija Dežulović|Pelješac|c Plavac mali; b Rukatac
+P|Grgić|Pelješac|b Pošip {Dalmacija}; c Plavac mali
+P|Vinarija Roso|Pelješac|b Rukatac; c Plavac
+P|Vina Palihnić|Pelješac|c Dingač [Plavac mali]; c Postup [Plavac mali]; d Prošek [-]; c Plavac mali; b Rukatac
+P|Miličić|Pelješac|c Dingač [Plavac mali]
+P|Vina Madirazza|Pelješac|c Postup [Plavac mali]; c Dingač [Plavac mali]
+P|Matuško|Pelješac|c Dingač [Plavac mali]; c Postup [Plavac mali]; c Plavac mali; b Rukatac; b Chardonnay; b Pošip {Dalmacija}
+P|Podrum Bura|Pelješac|c Dingač [Plavac mali]; c Postup [Plavac mali]
+P|Vinarija Kiridžija|Pelješac|c Dingač [Plavac mali]; c Plavac
+P|Vinarija Antičević|Pelješac|b Rukatac; c Plavac mali; c Dingač [Plavac mali]; c Dingač Traditional [Plavac mali]; r Rosé [-]
+P|PZ Postup|Pelješac|c Postup [Plavac mali]; c Plavac Dalmacija; c Plavac Donja Banda
+P|Saints Hills|Dalmacija|c Dingač Ernest Tolj [Plavac mali] {Pelješac}
+P|Familija Grgurević|Pelješac|c Grand Cru Familia [-]; b Pošip {Dalmacija}; b Grk {Dalmacija}; c Plavac mali sivi; p Pjenušac [-]
+P|Skaramuča|Pelješac|c Dingač [Plavac mali]
+P|Vino Špaleta|Pelješac|c Plavac
+P|Vinarija Jurović|Pelješac|c Plavac mali; b Rukatac
+P|Vinarija Matković|Pelješac|c Dingač [Plavac mali]; c Plavac; b Rukatac; d Prošek crni [-]; d Prošek bijeli [-]
+P|Vinarija Trobok|Pelješac|c Dingač [Plavac mali]; c Plavac mali; b Rukatac
+P|Jurica vino|Pelješac|c Dingač [Plavac mali]; c Plavac; b Rukatac
+P|Vinarija Andričević|Pelješac|c Dingač [Plavac mali]; c Plavac; b Rukatac; d Prošek [-]
+P|Vinarija Šundrica|Pelješac|c Plavac; b Rukatac
+P|Vinarija Bubrig|Pelješac|c Postup [Plavac mali]; c Dingač [Plavac mali]; c Plavac mali; b Rukatac
+P|Vinarija Šaić|Pelješac|c Postup [Plavac mali]; c Plavac mali; b Rukatac
+P|Mikulić|Pelješac|c Postup Don Josip [Plavac mali]
+P|Edivo|Pelješac|c Plavac mali
+P|Vina Violić|Pelješac|c Sagul Plavac mali; c Dingač [Plavac mali]; r Rosé [-]; b Orange [-]; b Rukatac; b Pošip {Dalmacija}
+P|Vinarija Antunović Pelješac|Pelješac|c Plavac mali; b Rukatac
+P|Vina Bartulović|Pelješac|c Plavac mali; c Dingač [Plavac mali]; b Rukatac
+# D – Vinodar Daruvar 2026 (samo vinarije i registrirana gospodarstva)
+D|Badel 1862 – Vinarija Daruvar|Daruvar|b Graševina; b Sauvignon
+D|Duga Grana|Slavonija|b Graševina
+D|Đakovačka vina|Đakovo|b Graševina; b Pinot sivi; b Sauvignon; r Rosé [-]
+D|Iločki podrumi|Ilok|b Graševina; b Chardonnay; b Traminac; d Traminac izborna berba prosušenih bobica
+D|Klet Romić|Moslavina|b Škrlet
+D|PP Orahovica|Slavonija|b Graševina; b Silvanac zeleni
+D|Vina Erdut|Erdut|b Graševina; b Chardonnay; b Pinot sivi; r Rosé [-]
+D|Vina Košutić|Moslavina|b Graševina; b Škrlet; b Pinot bijeli
+D|Vina Vražić|-|b Graševina; b Kerner
+D|Vinarija Coner|-|b Graševina; b Manzoni bijeli; b Traminac; b Sauvignon; b Muškat žuti; c Cabernet Sauvignon
+D|Vinarstvo Žabić|-|b Graševina; b Škrlet; b Rajnski rizling
+D|Vinarstvo Baron|-|b Graševina
+D|OPG Chresno|-|b Solaris; c Cabernet Cortis
+D|OPG Crnojević|-|b Sauvignon
+D|OPG Flegar|-|b Pinot bijeli; c Frankovka
+D|OPG Katarina Zrinski|-|b Škrlet; b Pinot bijeli; b Pinot sivi
+D|OPG Kristijan Franjo|-|b Graševina; b Rajnski rizling; b Chardonnay; b Sauvignon
+D|OPG Matej Kovačević|-|b Graševina
+D|OPG Pintarić|-|b Graševina; b Chardonnay; b Traminac
+D|OPG Tomislav Horvat|-|b Pinot sivi; b Sauvignon; c Cabernet Sauvignon
+D|OPG Vendi Đorđević|-|b Graševina
+D|OPG Vina Soldo|-|b Graševina; b Sauvignon
+D|OPG Vrovina|-|b Graševina; r Rosé [-]
+D|OPG Žitka|-|b Graševina
+# R – Ocjenjivanje mladih vina Varaždinske županije 2024 (samo vinarije)
+R|Vinarija Tomšić|Međimurje|b Silvanac zeleni; c Cabernet Sauvignon; b Muškat žuti
+R|Zlatne Gorice|Varaždin|c Merlot; r Rosé [-]; b Sauvignon
+R|Banfi Vina|Međimurje|p Pjenušac Roko [-]; b Rajnski rizling
+R|Vina Horvat|Međimurje|b Pušipel; b Pinot bijeli; b Horvatov izbor [-]
+R|Vina Repić|Podravina|b Graševina; b Pinot bijeli; c Frankovka; b Muškat žuti
+R|Vina Furjan|Varaždin|b Muškat žuti; b Rajnski rizling
+R|Vina Klajbus|Varaždin|b Pinot bijeli; b Pinot sivi
+R|Vina Medenjak|Međimurje|b Muškat žuti; b Rajnski rizling
+R|Vina Turk|Međimurje|b Sauvignon; c Zweigelt; b Muškat žuti
+R|Cmrečnjak|Međimurje|b Pušipel; b Sauvignon; b Pinot sivi
+R|Vinarija Novak|Međimurje|b Chardonnay barrique; b Muškat žuti; b Rajnski rizling; b Sauvignon

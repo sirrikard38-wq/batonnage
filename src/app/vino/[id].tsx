@@ -24,6 +24,7 @@ import { Rub } from '../../components/rub';
 import { Btn, Chip, DemoTag, FitLine, H, Row, T, Tone, TapRow, TitleRow, RatingTag, useFills, useLevelFit, useLines } from '../../components/ui';
 import { CATEGORIES, Item, Level, LEVELS, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../../data/form';
 import { defaultGlass, GLASS_BY_ID, wineColour } from '../../data/glasses';
+import { sourceNames } from '../../data/izvori';
 import { mark } from '../../data/savjeti';
 import { useT, reviewsLabel } from '../../i18n';
 import { itemStat, wineSummary } from '../../logic/stats';
@@ -175,7 +176,7 @@ export default function WinePage() {
         <T size={13} color={C.muted}>{[wine.producer, wine.sort, wine.region, typeLabel ? typeLabel[lang] : ''].filter(Boolean).join(' · ')}</T>
         {!revs.length ? <T size={13} color={pFar.selText}>{t('noReviewsYet')}</T> : null}
         {/* izvor podataka: uvijek u jednom retku (slova se po potrebi smanje) */}
-        {wine.src === 'off' ? <FitLine text={t('offCredit')} size={10.5} color={C.muted} center={false} /> : null}
+        {wine.src ? <FitLine text={wine.from ? t('wineSource', { list: sourceNames(wine.from, lang) }) : t('offCredit')} size={10.5} color={C.muted} center={false} /> : null}
         {/* arhiva fotografija vina: slika iz baze i fotografije iz recenzija */}
         {ownPhotos.length ? (
           <View style={{ gap: 6, paddingTop: 2 }}>

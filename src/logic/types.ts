@@ -14,7 +14,9 @@ export type Wine = {
   thumb?: string;
   country?: string;
   code?: string;
-  src?: 'off';
+  /** Odakle je: Open Food Facts ili hrvatski izvori (tada su u `from` slova izvora, v. data/izvori.ts). */
+  src?: 'off' | 'hr';
+  from?: string;
   /** Berba (iz naziva) i alkohol (% vol) iz baze, ako su poznati. */
   year?: number;
   alc?: number;

@@ -1,5 +1,5 @@
 // Vinska akademija: kratke lekcije (vlastitim riječima, prema HSK terminologiji i stručnoj literaturi).
-// Svaka stavka analize (i na razini Profesionalac) ima ovdje svoj odlomak s istim naslovom: poveznica „Više u akademiji”
+// Svaka stavka analize (i na razini Profesionalac) ima ovdje svoj odlomak s istim naslovom: poveznica „Više”
 // iz analize otvara lekciju tako da je baš taj naslov na vrhu. Nova stavka obrasca treba i svoj odlomak
 // (provjerava scripts/provjere/skola-skok.js).
 import { ITEM_BY_KEY, type L } from './form';
@@ -107,7 +107,7 @@ export const LESSONS: Lesson[] = [
 ];
 
 /**
- * Kamo vodi „Više u akademiji” iz stavke analize: lekcija (`t`) i odlomak u njoj (`s`) čiji naslov dođe na vrh.
+ * Kamo vodi „Više” iz stavke analize: lekcija (`t`) i odlomak u njoj (`s`) čiji naslov dođe na vrh.
  * (Mane vina su cijela lekcija, pa na vrh dolazi njezin naslov.)
  */
 export function lessonForItem(key: string): { t: string; s: string } {
