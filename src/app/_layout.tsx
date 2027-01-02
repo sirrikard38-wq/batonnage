@@ -22,6 +22,7 @@ import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
 import '../primjer/veza';
+import { PERA_LINK } from '../primjer/pera';
 import { scanBusy } from '../store/scan';
 import { accentColour, C, MAX_W } from '../theme';
 
@@ -244,6 +245,10 @@ function useWebFonts() {
     // (font pera čeka spreman, sa slovima s kvačicama: analiza se ispisuje odmah pri ulasku)
     l.onload = () => void document.fonts?.load("16px 'Playball'", 'Ač').catch(() => undefined);
     document.head.appendChild(l);
+    const jos = document.createElement('link');
+    jos.rel = 'stylesheet';
+    jos.href = PERA_LINK;
+    document.head.appendChild(jos);
   }, []);
 }
 

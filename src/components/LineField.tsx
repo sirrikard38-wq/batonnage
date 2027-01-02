@@ -3,6 +3,7 @@ import { Platform, View } from 'react-native';
 import { useK } from '../textScale';
 import { body, pen } from '../theme';
 import { penMark } from './pero';
+import { peroK } from '../primjer/pera';
 import { Text, TextInput } from './Txt';
 import { textWidth, useFontsTick } from './ui';
 
@@ -67,7 +68,7 @@ export function LineField({ value, onChange, onSubmit, label, max, from, color, 
     el.style.height = had;
     setNeed(h);
   }, [value, max, kk, fonts]);
-  const size = penned ? PEN_SIZE : SIZE;
+  const size = penned ? PEN_SIZE * peroK() : SIZE;
   const font = penned ? pen : body(600);
   const letter = Math.max(...WIDE.map((c) => textWidth(c, size, penned ? 400 : 600, fonts, 0, String(font.fontFamily))));
   const width = Math.min(max, Math.max(from, 2 * PAD + Array.from(value).length * letter));

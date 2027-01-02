@@ -112,7 +112,7 @@ export function NaVrh({ on, colour, gold }: { on: boolean; colour: string; gold:
           cepSOtvaracem(g, v, u, vino, t, { okret: 0, krila: 1, zlato: zl });
           g.restore();
         }
-        boca(g, { u, vino, puna: b.puna, stil: v.stil, v: v.v, naglasak: z });
+        boca(g, { u, vino, puna: b.puna, stil: v.stil, v: v.v, oblik: v.oblik, naglasak: z });
       } else mirna(g, q.ideja, { x, dno, W, u, vino, zlato: zl, t: s.t, let: let_ });
       g.restore();
     };

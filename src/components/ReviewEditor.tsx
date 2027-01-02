@@ -36,6 +36,7 @@ import { penMark, usePen } from './pero';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Smoke, SmokeCtx, SmokeField, SMOKE_INK } from './Smoke';
 import { NaVrh } from '../primjer/NaVrh';
+import { peroK } from '../primjer/pera';
 import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useGold, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
@@ -164,7 +165,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
                 stage={stage}
                 ink={pi.text}
                 wine={pi.sel}
-                size={PEN_TITLE}
+                size={PEN_TITLE * peroK()}
                 penned
                 onPress={() => onStage(item.key)}
               />
@@ -687,7 +688,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
     const mine = own ? PEN_ROW : null;
     const v = infoVal(k);
     const big = k === 'name';
-    const size = wordFitSize(v, big ? (v.length <= 22 ? 24.5 : v.length <= 40 ? 20.5 : 17.5) : PEN_FIELD, colW, fonts, { family: String(pen.fontFamily) });
+    const size = wordFitSize(v, (big ? (v.length <= 22 ? 24.5 : v.length <= 40 ? 20.5 : 17.5) : PEN_FIELD) * peroK(), colW, fonts, { family: String(pen.fontFamily) });
     if (!infoEditable(k)) return v ? <Text key={k} {...mine} style={[pen, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{breakable(v)}</Text> : null;
     const bad = shownMissing.includes(k);
     const open = openWheel === k;
@@ -720,7 +721,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         }}
         accessibilityRole="button"
         accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
-        style={[pen, { fontSize: PEN_FIELD, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+        style={[pen, { fontSize: PEN_FIELD * peroK(), color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
       >
         {w.shown || w.title}
       </Text>
@@ -750,7 +751,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         {c === 0 && infoEditable('type') ? (
           <Tone d={itemD(0)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              <H size={PEN_TITLE} center {...penMark('naslov')} style={pen}>{t('wineType')}</H>
+              <H size={PEN_TITLE * peroK()} center {...penMark('naslov')} style={pen}>{t('wineType')}</H>
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
                 {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => setInfoField('type', wt.id)} />)}
               </Row>
@@ -781,7 +782,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         {c === 3 ? (
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
-            <H size={PEN_TITLE} {...penMark('naslov')} style={pen}>{t('notes')}</H>
+            <H size={PEN_TITLE * peroK()} {...penMark('naslov')} style={pen}>{t('notes')}</H>
             <SmokeField r={14} line={lines.chip} style={{ width: '100%' }}>
               <TextInput
                 value={draft.notes}
@@ -896,17 +897,17 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
             )}
             {infoField('producer', true)}
             {infoField('sort', true)}
-            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20, color: pHead.text }]}>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD * peroK(), lineHeight: 20, color: pHead.text }]}>
               {infoField('region')}
               {infoVal('region') || infoEditable('region') ? ' · ' : ''}
               {infoField('type')}
             </Text>
-            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20, color: C.muted }]}>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD * peroK(), lineHeight: 20, color: C.muted }]}>
               {field('year')}
               {' · '}
               {field('alcohol')}
             </Text>
-            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20 }]}>{field('price')}</Text>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD * peroK(), lineHeight: 20 }]}>{field('price')}</Text>
             {onChangeWine ? (
               <Pressable {...row} onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
                 <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>

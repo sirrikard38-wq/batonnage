@@ -70,7 +70,17 @@ function oboji(g: G, ispuna: string | CanvasGradient, obrub: string, w: number) 
 
 /** Koliko je jedinica ikone visoka boca (bez čepa): od dna do otvora. `v` 0 = točno kao ikona, 1 = vitkija. */
 export const bocaH = (v = 0) => 18 + 3.6 * v;
+/** Oblik boce: ravna ramena (kao ikona), burgundska, visoka rajnska, plosnata i trbušasta u pletenoj košari. */
+export type OblikBoce = 'bordo' | 'burgund' | 'rajnska' | 'plosnata' | 'pletena';
+/** Odsjaj na tijelu (x, od, do) i dokle je vrat ravan – po obliku. */
+const SJAJ: Record<Exclude<OblikBoce, 'bordo'>, [number, number, number, number]> = {
+  burgund: [-3.15, 2.1, 7.6, 15.6],
+  rajnska: [-2.05, 2.1, 9.6, 18.6],
+  plosnata: [-4, 4, 7, 12.4],
+  pletena: [-3.1, 8.9, 9.1, 13.8],
+};
 export type Boca = {
+  oblik?: OblikBoce;
   /** Pikseli po jedinici ikone uz podkategoriju (6 = šest puta veća). */
   u: number;
   vino: string;
@@ -84,9 +94,39 @@ export type Boca = {
   naglasak?: string;
 };
 /** Obris boce iz ikone; (0, 0) je sredina dna. */
-function obrisBoce(g: G, u: number, v: number) {
+function obrisBoce(g: G, u: number, v: number, oblik: OblikBoce = 'bordo') {
   const r = 0.9 * u;
   const vrh = bocaH(v);
+  if (oblik !== 'bordo') {
+    // [pola širine, dokle je stijenka ravna, pa točke zavoja do vrata]
+    const t: Record<string, number[]> = {
+      burgund: [4.5, 7.4, 4.5, 10.6, 2.15, 11.2, 15.4],
+      rajnska: [3.2, 9.2, 3.2, 13.6, 2.15, 14.2, 18.4],
+      plosnata: [5.5, 5.4, 5.5, 9.6, 2, 9.6, 12.2],
+      pletena: [5.1, 5, 5.1, 9.6, 2.1, 9.2, 13.6],
+    };
+    const [w, y0, x1, y1, x2, y2, y3] = t[oblik];
+    const okrugla = oblik === 'plosnata' || oblik === 'pletena';
+    g.beginPath();
+    g.moveTo(-2 * u, -vrh * u);
+    g.lineTo(-2 * u, -y3 * u);
+    g.bezierCurveTo(-x2 * u, -y2 * u, -x1 * u, -y1 * u, -w * u, -y0 * u);
+    if (okrugla) {
+      g.bezierCurveTo(-w * u, -1.6 * u, -3.6 * u, 0, -2.4 * u, 0);
+      g.lineTo(2.4 * u, 0);
+      g.bezierCurveTo(3.6 * u, 0, w * u, -1.6 * u, w * u, -y0 * u);
+    } else {
+      g.lineTo(-w * u, -r);
+      g.quadraticCurveTo(-w * u, 0, -w * u + r, 0);
+      g.lineTo(w * u - r, 0);
+      g.quadraticCurveTo(w * u, 0, w * u, -r);
+      g.lineTo(w * u, -y0 * u);
+    }
+    g.bezierCurveTo(x1 * u, -y1 * u, x2 * u, -y2 * u, 2 * u, -y3 * u);
+    g.lineTo(2 * u, -vrh * u);
+    g.closePath();
+    return;
+  }
   const t = 2 * v; // (tijelo je vitkijoj boci toliko više)
   g.beginPath();
   g.moveTo(-2 * u, -vrh * u);
@@ -101,16 +141,52 @@ function obrisBoce(g: G, u: number, v: number) {
   g.lineTo(2 * u, -vrh * u);
   g.closePath();
 }
+/** Pletena košara oko donjeg dijela trbušaste boce (crta se unutar njezina obrisa). */
+function kosara(g: G, u: number) {
+  const y1 = -7.9 * u;
+  const s = g.createLinearGradient(-5.1 * u, 0, 5.1 * u, 0);
+  s.addColorStop(0, '#7D5A2C');
+  s.addColorStop(0.3, '#DDB873');
+  s.addColorStop(0.62, '#BC9150');
+  s.addColorStop(1, '#6B4A22');
+  g.fillStyle = s;
+  g.fillRect(-6 * u, y1, 12 * u, 9 * u);
+  // vodoravne niti, pa preko njih rebra koja prate trbuh boce
+  g.strokeStyle = 'rgba(70,44,16,.5)';
+  g.lineWidth = Math.max(0.6, 0.12 * u);
+  g.beginPath();
+  for (let r = 0; r < 9; r++) {
+    const y = y1 + (0.75 + r * 0.92) * u;
+    g.moveTo(-5.4 * u, y);
+    g.quadraticCurveTo(0, y + 0.7 * u, 5.4 * u, y);
+  }
+  g.stroke();
+  g.strokeStyle = 'rgba(255,226,166,.55)';
+  g.lineWidth = Math.max(0.8, 0.26 * u);
+  g.beginPath();
+  for (const k of [-0.82, -0.48, -0.16, 0.16, 0.48, 0.82]) {
+    g.moveTo(k * 4.5 * u, y1 + 0.5 * u);
+    g.bezierCurveTo(k * 5.9 * u, -5.4 * u, k * 5.6 * u, -2 * u, k * 2.9 * u, 0);
+  }
+  g.stroke();
+  // gornji rub košare
+  g.strokeStyle = '#F0CF90';
+  g.lineWidth = 0.75 * u;
+  g.beginPath();
+  g.moveTo(-5.2 * u, y1);
+  g.quadraticCurveTo(0, y1 + 0.9 * u, 5.2 * u, y1);
+  g.stroke();
+}
 /** Boca kao ikona uz podkategoriju, samo veća: zeleno staklo, svijetao obrub, zlato na grlu; kroz staklo se vidi vino. */
 export function boca(g: G, b: Boca) {
-  const { u, vino, stil = 'ikona', naglasak = GOLD, v = 0 } = b;
+  const { u, vino, stil = 'ikona', naglasak = GOLD, v = 0, oblik = 'bordo' } = b;
   const vrhB = bocaH(v);
   const dulje = 2 * v;
   const samoObris = stil === 'obris';
   g.save();
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  obrisBoce(g, u, v);
+  obrisBoce(g, u, v, oblik);
   if (samoObris) {
     g.fillStyle = 'rgba(255,255,255,.045)';
     g.fill();
@@ -125,15 +201,15 @@ export function boca(g: G, b: Boca) {
   }
   // vino: površina ostaje vodoravna i kad se boca nagne
   g.save();
-  obrisBoce(g, u, v);
+  obrisBoce(g, u, v, oblik);
   g.clip();
   const vrh = lerp(-0.6, 1.6 - vrhB, clamp(b.puna)) * u;
-  const nag = Math.tan(clamp(b.nagib ?? 0, -0.6, 0.6)) * 5 * u;
+  const nag = Math.tan(clamp(b.nagib ?? 0, -0.6, 0.6)) * 6 * u;
   g.beginPath();
-  g.moveTo(-5 * u, vrh - nag);
-  g.quadraticCurveTo(0, vrh + 0.25 * u, 5 * u, vrh + nag);
-  g.lineTo(5 * u, u);
-  g.lineTo(-5 * u, u);
+  g.moveTo(-6 * u, vrh - nag);
+  g.quadraticCurveTo(0, vrh + 0.25 * u, 6 * u, vrh + nag);
+  g.lineTo(6 * u, u);
+  g.lineTo(-6 * u, u);
   g.closePath();
   const f = g.createLinearGradient(-4 * u, 0, 4 * u, 0);
   if (samoObris) {
@@ -151,18 +227,20 @@ export function boca(g: G, b: Boca) {
   g.strokeStyle = prozirno(mix(vino, '#FFFFFF', 0.35), 0.5);
   g.lineWidth = Math.max(0.7, 0.13 * u);
   g.beginPath();
-  g.moveTo(-5 * u, vrh - nag);
-  g.quadraticCurveTo(0, vrh + 0.25 * u, 5 * u, vrh + nag);
+  g.moveTo(-6 * u, vrh - nag);
+  g.quadraticCurveTo(0, vrh + 0.25 * u, 6 * u, vrh + nag);
   g.stroke();
   // odsjaj uz lijevi rub
   g.strokeStyle = samoObris ? 'rgba(255,255,255,.28)' : 'rgba(225,245,220,.34)';
   g.lineWidth = 0.55 * u;
   g.beginPath();
-  g.moveTo(-2.75 * u, -(7.3 + dulje) * u);
-  g.lineTo(-2.75 * u, -2.1 * u);
+  const [sx, sod, sdo, vrat] = oblik === 'bordo' ? [-2.75, 2.1, 7.3 + dulje, 11.9 + dulje] : SJAJ[oblik];
+  g.moveTo(sx * u, -sdo * u);
+  g.lineTo(sx * u, -sod * u);
   g.moveTo(-1.05 * u, -(vrhB - 4.2) * u);
-  g.lineTo(-1.05 * u, -(11.9 + dulje) * u);
+  g.lineTo(-1.05 * u, -Math.min(vrat, vrhB - 4.4) * u);
   g.stroke();
+  if (oblik === 'pletena') kosara(g, u);
   g.restore();
   // zlato na grlu
   if (!samoObris) {
@@ -187,7 +265,7 @@ export function boca(g: G, b: Boca) {
     g.fillStyle = z;
     g.fill();
   }
-  obrisBoce(g, u, v);
+  obrisBoce(g, u, v, oblik);
   g.strokeStyle = samoObris ? naglasak : INK;
   g.lineWidth = Math.max(1, samoObris ? 0.26 * u : 0.2 * u);
   g.stroke();

@@ -1,6 +1,6 @@
 // Primjeri „Na vrh analize”: put stranice do vrha i let čepa s mlazom vina. Bez ekrana: samo brojke i crtež, pa se
 // isto može provjeriti izvan aplikacije.
-import { clamp, cep, type G, kap, kosarica, konobarski, krilati, lerp, type Mlaz, meko, mlaz, pjena, rucka, sum } from './crtez';
+import { clamp, cep, type G, kap, kosarica, konobarski, krilati, lerp, type Mlaz, meko, mlaz, type OblikBoce, pjena, rucka, sum } from './crtez';
 
 /* ———————————————————————— put stranice ———————————————————————— */
 
@@ -31,6 +31,7 @@ export type Vrsta = {
   opis: string;
   stil: 'ikona' | 'obris' | 'pjenusac';
   v: number;
+  oblik?: OblikBoce;
   otvarac?: Otvarac;
   mlaz: Mlaz;
 };
@@ -40,10 +41,10 @@ export const BOCE: Vrsta[] = [
   { id: 'krilati', ime: 'Krilati', opis: 'Krilati vadičep izvuče čep i u letu maše krilima.', stil: 'ikona', v: 1, otvarac: 'krilati', mlaz: { hw: 3.6 } },
   { id: 'rucka', ime: 'Drvena ručka', opis: 'Vadičep s drvenom ručkom vrti se dok leti.', stil: 'ikona', v: 1, otvarac: 'rucka', mlaz: { hw: 3.4, val: [1.6, 150, 4] } },
   { id: 'pjenusac', ime: 'Pjenušac', opis: 'Zlatna folija i žičana košarica; iz grla ide pjena, a mlaz je pun mjehurića.', stil: 'pjenusac', v: 1, otvarac: 'kosarica', mlaz: { hw: 4.2, pjena: true } },
-  { id: 'nit', ime: 'Tanka nit', opis: 'Najtanji mlaz: samo nit vina od boce do čepa.', stil: 'ikona', v: 1, mlaz: { hw: 1.3 } },
-  { id: 'pletenica', ime: 'Pletenica', opis: 'Dva tanka mlaza ovijaju se jedan oko drugoga.', stil: 'ikona', v: 1, mlaz: { hw: 3.5, pramenovi: true } },
-  { id: 'vrpca', ime: 'Vrpca', opis: 'Mlaz u letu lagano vijuga kao vrpca.', stil: 'ikona', v: 1, mlaz: { hw: 3.3, val: [6, 150, 4.6] } },
-  { id: 'kapi', ime: 'Niz kapi', opis: 'Umjesto mlaza leti niz duguljastih kapi.', stil: 'ikona', v: 1, mlaz: { hw: 4, kapi: true } },
+  { id: 'nit', ime: 'Tanka nit', opis: 'Visoka rajnska boca i najtanji mlaz: samo nit vina od boce do čepa.', stil: 'ikona', v: 1.7, oblik: 'rajnska', mlaz: { hw: 1.3 } },
+  { id: 'pletenica', ime: 'Pletenica', opis: 'Burgundska boca; dva tanka mlaza ovijaju se jedan oko drugoga.', stil: 'ikona', v: 1, oblik: 'burgund', mlaz: { hw: 3.5, pramenovi: true } },
+  { id: 'vrpca', ime: 'Vrpca', opis: 'Plosnata boca; mlaz u letu lagano vijuga kao vrpca.', stil: 'ikona', v: 0.5, oblik: 'plosnata', mlaz: { hw: 3.3, val: [6, 150, 4.6] } },
+  { id: 'kapi', ime: 'Niz kapi', opis: 'Boca u pletenoj košari; umjesto mlaza leti niz duguljastih kapi.', stil: 'ikona', v: 0.8, oblik: 'pletena', mlaz: { hw: 4, kapi: true } },
   { id: 'obris', ime: 'Zlatni obris', opis: 'Prozirna boca sa zlatnim obrubom, kao čaše u aplikaciji.', stil: 'obris', v: 1, mlaz: { hw: 3.6, obris: '' } },
 ];
 

@@ -4,7 +4,7 @@ import { BOCE } from './let';
 import { IDEJE, type IdejaId } from './ideje';
 import { STRELICE, type StrelicaId } from './grana';
 import { MALE } from './mala';
-import { PERA } from './pera';
+import { PERA, staviPero } from './pera';
 
 export type Stanje = {
   /** Što stoji na dnu kategorije. */
@@ -26,11 +26,12 @@ export type Stanje = {
   /** Raste kad se ulazak treba odigrati ispočetka. */
   ulazak: number;
 };
-const s: Stanje = { dolje: 'boca', strelica: 'mladica', boca: 'ikona', ideja: 'kap', mala: 'sada', kada: 'oboje', pero: PERA[0].font, brzina: 1, velicina: 1, sprijeda: false, ulazak: 0 };
+const s: Stanje = { dolje: 'boca', strelica: 'mladica', boca: 'ikona', ideja: 'kap', mala: 'sada', kada: 'oboje', pero: PERA[0].id, brzina: 1, velicina: 1, sprijeda: false, ulazak: 0 };
 let slika = { ...s };
 const svi = new Set<() => void>();
 export const stanje = () => slika;
 export function stavi(p: Partial<Stanje>) {
+  if (p.pero && p.pero !== s.pero) staviPero(p.pero);
   Object.assign(s, p);
   slika = { ...s };
   svi.forEach((f) => f());
