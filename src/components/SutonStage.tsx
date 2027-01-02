@@ -93,6 +93,12 @@ export function SutonStage({ stage, labels, active, onPick, pos, dots, progress 
       const r = el.getBoundingClientRect();
       // (mjesto u rasporedu, ne ono na zaslonu: dok vrh klizi na novo mjesto, zna se kamo ide)
       if (r.height > 0) stage.setBox(sc ? sc.getBoundingClientRect().top + topIn(el, sc) : r.top, r.height);
+      // naslov kategorije ispod vrha (na svim je stranicama na istoj visini): s njim se pale riječi u pozadini
+      const title = sc?.querySelector<HTMLElement>('[data-naslov]');
+      if (sc && title && title.offsetHeight > 0) {
+        const at0 = topIn(title, sc) - topIn(el, sc);
+        stage.setTitle(at0, at0 + title.offsetHeight);
+      }
       stage.setScroll(y);
       if (glide && known) s.lead += at - (s.top - s.scroll);
     };

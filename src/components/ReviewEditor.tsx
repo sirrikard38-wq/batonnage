@@ -721,7 +721,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         <Tone d={0.2}>
           <View style={{ alignItems: 'center', gap: 2 }}>
             {Platform.OS === 'web' ? (
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
+              <View {...({ dataSet: { naslov: '' } } as object)} style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
                 <View style={{ marginBottom: 6, marginRight: 1 }}>
                   <AndersenInitial letter={tr(CATEGORIES[c], lang).charAt(0)} st={andersen} size={40} replay={cat === c ? cat : -1} pos={pos} twin={c} />
                 </View>

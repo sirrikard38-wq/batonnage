@@ -6,9 +6,9 @@ dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
 
-**ZAHTJEVI VLASNIKA 1. 1. 2027.** (tri poruke; redom kojim se rade):
+**ZAHTJEVI VLASNIKA 1. 1. 2027.** (četiri poruke; redom kojim se rade):
 1. **NAPRAVLJENO** „Više u akademiji” → „Više”.
-2. Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
+2. **NAPRAVLJENO** Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
 3. Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u tekućini;
    odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°).
 4. Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom ulasku ispišu se
@@ -306,6 +306,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 31. 12. | **Ocjena vadičepom i čepom** (vlasnik: „nasumicno stavi ove koje sam lajkao 1,2,4,5,6,7,8 ali makni dva nacina na koji se mogu pokretat … neka vadicepi imaju samo sa strane za pokretanje nije potreban jos i kotacic ispod”): `RateWindow.tsx` + `bg/cep.ts`, stari `RatingShifter` uklonjen. Moj dodatak: vino u boci ima boju vina koje se ocjenjuje. Provjera `ocjena.js` |
 | 31. 12. | **„Planirano analizirati” u Podrumu** (vlasnik: „neka podkategorije koje bi korisnik mogao napraviti i nazvati kako zeli”, „neka izgledaju vise kao sto izgledaju vina koja mozes odabrati u "trazi"”): na stranici vina gumb „Planirano analizirati” (prozor: potkategorije, nova potkategorija, Spremi / Makni), u Podrumu iznad „Moj podrum” odjeljak s vinima u istim redcima kao u Traži i tankim svodom nad potkategorijom. Moji dodaci: „Sve”, preimenovanje i brisanje potkategorije olovkom (vina ostaju), križić uz vino, otvorena je zadnja u koju se spremalo, zatvori se nakon minute izvan kartice, dva savjeta i dva koraka vodiča; ulazi u sigurnosnu kopiju. Kako radi: odjeljak 3. Provjera `planirano.js` |
 | 1. 1. 2027. | **Hrvatska vina: 1.623 umjesto 31** (vlasnik: „da! puno vise!”), 359 vinarija, iz Vinistre, popisa Vina Croatia (HGK), X-Wines i sedam knjižica (`scripts/hr`): naziv, vinarija, sorta, vrsta i podrijetlo. 45 ih je iz Open Food Facts, od toga 40 s fotografijom; njihovi su nazivi ispravljeni prema etiketi (npr. „Dingač skaramuča” je bijela Aria). Na stranici vina piše izvor. „Više u akademiji” je sada „Više” |
+| 1. 1. 2027. | **Pozadinska čaša: sve četiri kategorije svijetle jednako** (vlasnik: „neka se sve 4 kategorije upale zajedno ne ove nize jace a gornje slabije”), u analizi i na stranici vina. Koliko je naslova kategorije (`data-naslov`) otišlo preko vrha zaslona, toliko su riječi upaljene; kad nestane, na punoj su svjetlini (0,43). Pri brzom zamahu kasne ~0,5 s, da se ne stvore naglo. `stage.ts` (`setTitle`), `SutonStage.tsx`, `bg/vino.ts` (`WORDS`). Provjera `rijeci-pozadine.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 

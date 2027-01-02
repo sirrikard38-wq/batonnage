@@ -43,9 +43,11 @@ const BODY = 0.75;
 const SHADE = 0.15;
 // debljina obruba refleksije (60 % prvotnih 2,4, pa još 20 % tanje – vlasnik, 23. 12.)
 const RIM_W = 1.15;
-/** Riječi kategorija u kutovima pozadine: donje se pojave dok se otkriva ovaj dio čaše pri dnu, gornje dok se otkriva
- *  ovaj dio pri njezinu rubu. */
-const WORDS_IN = 0.2;
+/** Riječi kategorija u kutovima pozadine: sve četiri jednako jasne, a pale se zajedno – razmjerno tome koliko je naslov
+ *  kategorije otišao preko vrha zaslona; kad ga više nema, najjače (vlasnik, 1. 1. 2027.). */
+const WORDS = 0.43;
+/** Koliko brzo riječi prate listanje (kao LIGHT_W, ali brže: ~95 % puta za ~0,5 s; brzi zamah prstom ih ne smije samo stvoriti). */
+const WORDS_W = 9;
 /** Svjetlo iz kuta odabrane kategorije u pozadini (dođe s pozadinskom čašom, kad se lista dolje): jačina i doseg (polumjer
  *  kao dio veće strane zaslona). 22. 12.: 20 % slabije i 20 % uže (više prema kutu) nego prije (0,6 i 1,16). */
 const BACK_DUSK = 0.6 * 0.8;
@@ -57,12 +59,12 @@ const LIGHT_W = 4.8;
  *  kao da ulazi u zamagljenje i izlazi iz njega (22. 12.). */
 const FEATHER = 30;
 /** Korak kritično prigušene opruge prema `to` (točno za svaki dt, bez prebačaja); vraća [položaj, brzina]. */
-function follow(x: number, v: number, to: number, dt: number): [number, number] {
+function follow(x: number, v: number, to: number, dt: number, w = LIGHT_W): [number, number] {
   if (!(dt > 0)) return [to, 0];
   const y0 = x - to;
-  const c = v + LIGHT_W * y0;
-  const e = Math.exp(-LIGHT_W * dt);
-  return [to + (y0 + c * dt) * e, (v - LIGHT_W * c * dt) * e];
+  const c = v + w * y0;
+  const e = Math.exp(-w * dt);
+  return [to + (y0 + c * dt) * e, (v - w * c * dt) * e];
 }
 // bijeli sjaj oko posude (px) i razlučivost njegove slike
 const AURA = 30;
@@ -87,7 +89,6 @@ const css = (c: RGB, a: number) => `rgba(${Math.round(c[0])},${Math.round(c[1])}
 const mixc = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const scale = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-const soft = (x: number) => clamp01(x) ** 2 * (3 - 2 * clamp01(x));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** Trokutasta težina: 1 u `m`, 0 u `a` i `b` (za pretapanje među vrstama pjene). */
 const hat = (x: number, a: number, m: number, b: number) => (x <= a || x >= b ? 0 : x < m ? (x - a) / (m - a) : (b - x) / (b - m));
@@ -173,6 +174,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // svjetlo koje glatko prati `gone` (−1 = još nije postavljeno: prva sličica ga postavi bez prijelaza)
   let lightK = -1;
   let lightKV = 0;
+  // isto za riječi kategorija: koliko je naslova kategorije otišlo preko vrha zaslona (0–1)
+  let wordK = -1;
+  let wordKV = 0;
   // pojas na kojem pozadinska čaša mekano nestaje: podloga kakva je prije nje, s prozirnošću koja prema dolje raste;
   // iscrta se preko čaše
   let band: HTMLCanvasElement | null = null;
@@ -651,7 +655,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, words: wordK, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
@@ -725,6 +729,12 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       if (lightK < 0) lightK = gone;
       else [lightK, lightKV] = follow(lightK, lightKV, gone, dt);
       const lK = clamp01(lightK);
+      // (naslov se još nije izmjerio: kad nestane cijela čaša)
+      const tl = st && st.known ? st.title : null;
+      const passed = tl ? clamp01(-(stageTop + tl[0]) / Math.max(1, tl[1] - tl[0])) : gone < 1 ? 0 : 1;
+      if (wordK < 0) wordK = passed;
+      else [wordK, wordKV] = follow(wordK, wordKV, passed, dt, WORDS_W);
+      const wK = clamp01(wordK);
       // sjaj podloge iza čaše koja se vidi
       const sgx = w / 2;
       const sgy = st && st.known ? stageTop + st.height / 2 : fy0 + (S0 * (sh.rimY + sh.bowlY)) / 2;
@@ -848,8 +858,10 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
           g.drawImage(band, 0, row);
           g.restore();
         }
+      }
+      if (wK > 0.002) {
         g.save();
-        // blijede riječi kategorija u kutovima čaše (samo ukras; odabrana jasnija, u svjetlu vina)
+        // blijede riječi kategorija u kutovima čaše (samo ukras, u svjetlu vina; sve jednako jasne, odabrana je veća)
         const lb = st ? st.labels : null;
         if (lb && lb.length === 4) {
           const inset = 18 + Math.round(w * 0.07);
@@ -897,9 +909,8 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
             const xIn = left ? inset + wBase : w - inset - wBase;
             g.font = `400 ${fs}px ${HEAD_FAMILY}`;
             g.textAlign = left ? 'right' : 'left';
-            g.fillStyle = wgt > 0.01 ? lit : '#FFFFFF';
-            // (donje dođu s dnom čaše, gornje s njezinim rubom)
-            g.globalAlpha = soft(i < 2 ? (gone - 1 + WORDS_IN) / WORDS_IN : gone / WORDS_IN) * (0.13 + 0.3 * wgt);
+            g.fillStyle = lit;
+            g.globalAlpha = wK * WORDS;
             g.fillText(lb[i], xIn, yy);
           }
         }

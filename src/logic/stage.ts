@@ -15,6 +15,8 @@ export type StageInfo = {
   scroll: number;
   /** Koliko je vrh na zaslonu još udaljen od svog mjesta (px): dok onamo klizi jer se nešto iznad njega promijenilo. */
   lead: number;
+  /** Naslov kategorije ispod vrha (npr. „Vidno”): gdje mu počinje i završava, px od vrha vrha stranice; null dok se ne zna. */
+  title: [number, number] | null;
   /** Nazivi kategorija (HR/EN) – crtaju se kao blijeda dekoracija u kutovima pozadinske čaše. */
   labels: string[];
   /** Zna li se već gdje je vrh (prije prvog mjerenja čaša se ne crta na krivom mjestu). */
@@ -31,6 +33,7 @@ export type Stage = {
   setDrag: (p: number | null) => void;
   setLabels: (l: string[]) => void;
   setBox: (top: number, height: number) => void;
+  setTitle: (from: number, to: number) => void;
   setScroll: (y: number) => void;
   setCanvas: (cv: HTMLCanvasElement | null, dpr?: number) => void;
   /** Vrh stranice se zna izmjeriti sam (položaj se može promijeniti kad se nešto iznad njega učita). */
@@ -40,7 +43,7 @@ export type Stage = {
 };
 
 export function makeStage(): Stage {
-  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, lead: 0, labels: [], known: false, canvas: null, dpr: 1 };
+  const s: StageInfo = { cat: 0, drag: null, top: 0, height: 0, scroll: 0, lead: 0, title: null, labels: [], known: false, canvas: null, dpr: 1 };
   let measure: ((glide: boolean) => void) | null = null;
   return {
     get: () => s,
@@ -57,6 +60,9 @@ export function makeStage(): Stage {
       s.top = top;
       s.height = height;
       s.known = height > 0;
+    },
+    setTitle: (from, to) => {
+      s.title = [from, to];
     },
     setScroll: (y) => {
       s.scroll = y;

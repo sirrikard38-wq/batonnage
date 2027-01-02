@@ -51,7 +51,7 @@ const CatPage = memo(function CatPage({ c, items, sel, type, active, stages, onT
     <View style={{ paddingHorizontal: VINE_PAD, paddingTop: 12, paddingBottom: 24, alignItems: 'center' }}>
       <Tone d={0.2}>
         <View style={{ alignItems: 'center', gap: 2, marginBottom: 4 }}>
-          <H size={28}>{tr(CATEGORIES[c], lang)}</H>
+          <H size={28} {...({ dataSet: { naslov: '' } } as object)}>{tr(CATEGORIES[c], lang)}</H>
           <T size={12} color={C.muted}>{its.length} {t('items')}{nf ? ` · ${nf} ${t('fromFilter')}` : ''}</T>
         </View>
       </Tone>
