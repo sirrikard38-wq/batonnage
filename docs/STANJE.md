@@ -16,9 +16,9 @@ dopuni nakon svake veće cjeline.
    prikazom pisanja idu na stranicu s primjerima (točka 6).
 5. **NAPRAVLJENO 2. 1.** Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sve odgovore; jako udaljene države =
    četiri manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
-6. **Prvo primjeri, ništa u aplikaciju dok ne odabere:** (a) strelica od grančica ili velika boca za povratak na vrh analize, ikone boce i
-   strelice, male ikone podkategorija; (b) simbol akademije sa sekundama učenja umjesto natpisa „Vinska akademija” i mala inačica uz
-   podkategoriju; koje još sitne natpise zamijeniti znakom.
+6. **PRIMJERI SLOŽENI 2. 1., ČEKA IZBOR; ništa od ovoga nije u aplikaciji** (opis u `1.29`):
+   (a) povratak na vrh analize (strelica, boca, ideje), male ikone podkategorija i slova: https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E;
+   (b) simbol akademije sa sekundama učenja i znakovi umjesto sitnih natpisa: https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m.
 7. **NAPRAVLJENO** Promjena razine (Početnik / Amater / Profesionalac): grozdovi u kutovima se u 2 s od dodira pretvore jedan u drugi, bez
    bljeska.
 
@@ -177,6 +177,25 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   10 Regata bačvi. Moji dodaci: Analiziraj, Premjesti, Preimenuj i „Vrati”, te način na koji vino stigne na mjesto. Izvor: grana
   `primjer-planirano`, mapa `primjeri/planirano` (sastavlja se s `node slozi.mjs`). Grane se nikad ne spajaju u `main`.
 
+### 1.29 Dvije stranice s primjerima od 2. 1. 2027. — ČEKA IZBOR
+Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`srca`, oznake `<kartica>_<broj>`). Grane se ne spajaju u `main`.
+- **„Na vrh analize – primjeri”** (https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E; grana `primjer-navrh`, `src/primjer/`). Vlasnik: strelica „kao
+  grane” koja se na dnu zadnje kategorije pojavi zdesna za 5 s, dodir vodi na vrh; „umjesto boce da izgleda kao boca ikona … minimalno 6 puta
+  vece”, čep s otvaračem izleti 10 % brže od listanja, a „kada dode do linije koja dijeli kategoriju i case gore” izleti mlaz (do 15 % tekućine).
+  5 strelica (Mladica, Dvije rozgve, Vitice, Tri grančice, Grozd), 10 boca (Kao ikona, Konobarski, Krilati, Drvena ručka, Pjenušac, Tanka nit,
+  Pletenica, Vrpca, Niz kapi, Zlatni obris), 5 mojih ideja (Kap uvis, Mjehurić, Štap, Loza uz rub, Grozd-baloni), 10 malih ikona (Sitan drhtaj …
+  Vodoskok) i 10 slova za nazive (1 je sadašnji Playball). **Brzina po njegovoj formuli:** 0,8 s po podkategoriji + 0,35 s po dodatnom retku
+  odgovora; to je za Vidno 6,9 s, Okusno 11,3 s, Zaključno 10,3 s, Mirisno 16,5 s (do 26 s kad su prikazane sve arome). Klizač mijenja brzinu.
+  **Pitanje:** koja brzina. Moji dodaci: strelica/boca u sve četiri kategorije, zamjena mlaza ispred ili iza slova, male boce pucaju i dok
+  stranica putuje pored njih, dodir koji zaustavi putovanje ne radi ništa drugo.
+- **„Simbol akademije – primjeri”** (https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m; grana `primjer-simbol`, `src/primjer/`). Vlasnik: „neka ima
+  recimo broj koliko si sekundi proveo uceci … i za svaku decimalu se promijeni jer se mora prosiriti … i neka takav simbol bude u
+  podkategoriji mozda bez broja sitno”. 1 Čaša s kapom, 2 Knjige i boca, 3 Olovka s čepom, 4 Grozd s kapom, 5 Kreda na bačvi, 6 Voštani pečat,
+  7 Tastevin, 8 Vijenac od loze, 9 Svitak s mrljom, 10 Hram s bocama; klizač za 1–6 znamenki, prikaz u Podrumu i uz opis podkategorije.
+  Druga kartica su znakovi umjesto sitnih natpisa („npr x pa znas da je to makni ili otkazi”): 17 mjesta, prekidač Riječi / Znakovi. Riječi su
+  namjerno ostale na „Spremi analizu”, na svemu što briše i gdje bi u istom prozoru stajala dva križića. Moji dodaci: broj dobroji kad se vrati
+  iz akademije; iza broja nema jedinice. Ako se znakovi prihvate, `accessibilityLabel` mora ostati riječ (u primjeru nije).
+
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona na početnom zaslonu iPhonea** ne može biti animirana (ponovna instalacija ne pomaže); u aplikaciji miješa u uvodu.
 - **Pomoćni artefakti** (stari prijedlozi): ne brisati bez izričitog dopuštenja; pitanje je postavljeno, bez odgovora.
@@ -314,6 +333,9 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 2. 1. 2027. | **Mjehurići i tekućina u odabranim elementima** (vlasnik: „svi neovisno o velicini dobiju jedan broj 2.5s do 8.4s i toliko sekundi zive dok ne eksplodiraju … smanji im broj za 20% … ispred svega skroz … od 75% te boje kao sive … do 100%” i „nagib nas 90* mobitelom maksimalno 15%”). `pjena.tsx`: svaki mjehurić dobije svoj vijek, izroni do površine i na njoj se ljulja dok ne pukne; u elementu ih je u prosjeku 1,55 (prije 1,93), stoje iza natpisa u DOM-u i iznad njega na zaslonu, a oni koji izađu (petina) lete u sloju `[data-mjehurici]` ispred cijele stranice. Mali su staklasto sive kuglice, veliki (na dodir) tanka opna. `liquid.ts` `liquidLean()`: razina ispune prati nagib mobitela; na strani s koje vino otječe spusti se do 15 % visine, a ispod se vidi tamno staklo; nikad ne izađe iz elementa. Isto i na punim gumbima, poljima za pretraživanje, razinama i traci lekcija. Provjera `scripts/provjere/mjehurici.js`. |
 | 2. 1. 2027. | **Nova analiza: nazivi i podaci pisani su perom i pri ulasku se ispišu** (vlasnik: „neka nazivi pisu slicije kao tema u pozadini kod i gornji tekst za unos budu nekim kul fora fontom i neka budu na 80% velicine i neka se napisu … kao da se nalifperom nacrta … u ne zanm 1.8s”). Font `pen` (`theme.ts`, Playball) na nazivima podkategorija, podacima o vinu i natpisu polja za upis; mjereno, mala slova i širina riječi su 80 % prijašnjih (velika slova ostaju otprilike jednako visoka, takav je font). `pero.ts` ispisuje stvarno slovo po potezima iz `data/pero.ts`, crta ispod ide s perom; sve na zaslonu gotovo je unutar 1,8 s od ulaska. Piše se pri otvaranju i pri povratku na karticu, svaki naziv niže kad se prvi put pokaže; pri listanju odozdo prema gore, nakon Akademije i nakon upisa ne. Isto i kad se mijenja spremljena analiza (isti zaslon). Provjera `nalivpero.js` |
 | 2. 1. 2027. | **Dnevni kviz: karta ispod odgovora, objašnjenje u odgovoru, iduće pitanje povlačenjem** (vlasnik: „neka ispod mogucih odgovora ako je neko podrucje u pitanju … bude karta tih lokacija … kada se odgovori zadvijetli i ono sto se popupa inace sada se samo desi sa odgovorima i ide s ena iduce pitanje slajdanjem lijevo desno … ako su reciko drzave jakonudaljenje mogu biti 4 njihova obrisa”). Kartu ima oko tri četvrtine pitanja: pokrajine iste države → ta država (a ako su stisnute, samo taj dio), države u blizini → zajednička karta, daleke → četiri manje karte na kojima je svaka država cijela, a susjedne se samo naziru. Kad se odgovori, točno mjesto zasvijetli, pokaže se i samo vinsko područje, a objašnjenje naraste unutar točnog odgovora. Gumba „Sljedeće pitanje” više nema. Moji dodaci: karta i uz pitanja o sorti ili vrsti vina nekog područja, točkice na vrhu vode na pitanje, savjet „Povuci prstom ulijevo…” nakon prvog odgovora, kviz započet prije podneva ostaje isti do kraja i ne prekida niz. Provjere `karta-podaci.js` i `kviz-karta.js` |
+| 2. 1. 2027. | **Odgovor prijašnje vrste vina više se ne broji** (e7b58c8). Kad se nakon odgovora vrsta promijeni (npr. iz crnog u bijelo), skriveni odgovor je i dalje bojio vino, brojio se („6 od 6”) i spremao. `answersOf` u `data/form.ts`; kad se vrsta vrati, vrate se i odgovori. Provjera `vrsta-vina.js` |
+| 2. 1. 2027. | **Kartice: adresa, ekran i svjetlo u traci uvijek pokazuju istu karticu** (7ecea2d). Nakon dva brza „natrag” na ekranu je ostala Traži, a adresa je bila Analiza; nakon dva brza dodira svjetlo je ostalo na krivoj kartici; na sporijem mobitelu drugi se dodir znao izgubiti. Dodir usred prijelaza sad pričeka (`queued`), a ekrani se vrate na mjesto tek kad je kartica stvarno promijenjena. Provjera `kartice.js` |
+| 2. 1. 2027. | **„Smanji kretanje” na mobitelu: opet se vide čaša i boja vina** (c547c50). Uz tu postavku pozadina otvorenog vina crtala se jednom, prije nego što se znalo gdje je vrh stranice. Sad se iscrta kad se promijeni ono što prati (`moved` u `bg/common.ts`), inače miruje; isto i loza na Analizi, koja je prolazila iza započetih analiza. Provjera `mirno.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -622,6 +644,11 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Krug kategorija i niz lekcija (obavezno nakon svake izmjene `Ring.tsx`, `swipe.ts`, `edgeBack.ts` ili `SutonStage`):** `node scripts/provjere/krug.js <port> <1–5> [webkit] [sporo] [ispis] [android] [samo=dio naziva]` (1 = nizovi povlačenja u analizi, 2 = posebni slučajevi i ono što krug ne smije pokvariti, 3 = stranica vina, 4 = nizovi u Akademiji, 5 = krajevi niza i ostalo u Akademiji; ~45 s svaki, po dva usporedno; **1, 2, 4 i 5 uvijek i s `webkit`** – ondje se vidjelo da se klizanje ne zaključi) – pravi dodiri s kratkim razmacima: svako povlačenje mora biti točno jedna kategorija, bez skoka, rupe i vraćanja, a visina razmjerna položaju. Provjera koja stranice pomiče programski ne vidi greške koje nastanu kad novi dodir stigne usred klizanja (22. 12.).
 - **Par čaša na Analizi (obavezno nakon izmjene `bg/kapi.ts`, `glassCardScene`):** `node scripts/provjere/case.js <port> [mapa]` – dva ubrzana kruga u oba početna smjera: čaše se ne pomaknu ni piksel, vino miruje 5 s, smjer se izmjenjuje, ništa ne skoči.
 - **Odrezana sjena ili slovo (nakon izmjene natpisa u jednom retku, `Txt.tsx`, sjene slova):** `node scripts/provjere/sjena-rub.js <port> <1|2|3> [širina] [mapa]` (1 = Analiza i nova analiza, 2 = Traži i stranica vina, 3 = Podrum, Akademija, Postavke; ~30 s svaka, dvije mogu usporedno).
+- **Kartice (nakon izmjene `(tabs)/_layout.tsx`, `nav.ts` ili `tabAway.ts`):** `node scripts/provjere/kartice.js <port> [usporenje = 1]` – dodir odmah nakon
+  pokretanja, dva brza dodira, dva brza „natrag” i film prijelaza: adresa, ekran i svjetlo u traci moraju biti ista kartica (~45 s; pokrenuti i s `5`).
+- **„Smanji kretanje” (nakon izmjene `LiveBackground.tsx`, `bg/vino.ts`, `bg/etiketa.ts`, `SutonStage`):** `node scripts/provjere/mirno.js <port> [mapa]` (~25 s) –
+  sve je nacrtano i prati prst, u mirovanju se ne crta ništa.
+- **Promjena vrste vina (nakon izmjene `data/form.ts`, `answersOf`, `lookFromAnswers`, `toReview`):** `node scripts/provjere/vrsta-vina.js <port>` (~20 s).
 - **Vrtnja vina (nakon izmjene pozadine „vino”, `tilt.ts` ili vrha `SutonStage`):** `node scripts/provjere/vrtnja.js <port> <1|2>` (1 = bez pokreta: dodir ništa, razmaci 11–25 s; 2 = s pokretom; ~65 s svaka, mogu usporedno).
 - **Pozadinska čaša prema gornjoj (nakon izmjene `bg/vino.ts`, `logic/stage.ts`, `SutonStage`):** `node scripts/provjere/otkriva.js <port> [š] [v]` (~45 s) – za svih 10 čaša, dolje pa natrag gore: otkriveni dio pozadinske = dio gornje koji je otišao preko vrha (±2 %), a na samoj slici stalak se vidi tek kad je otkriven.
 - **Upis naziva i ostalih polja (nakon izmjene `LineField`, `useGlideBlocks`, vrha `ReviewEditor` ili `BatonScroll`):** `node scripts/provjere/upis.js <port> [š] [v] [slova %] [stil 0–4]` (~45 s; pokrenuti na 390 × 844 i na 320 568 35) – crta raste jednako za svako slovo, ništa se ne giba gore-dolje dok se tipka, a nakon potvrde svaki dio klizi samo u jednom smjeru i bez skoka.
