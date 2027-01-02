@@ -6,7 +6,7 @@ import { body, C } from '../theme';
 import { useK } from '../textScale';
 import type { PosChannel } from './parts';
 import { onFrames, SLOW } from './frameClock';
-import { blob, LiquidPause, useLiquidClock } from './liquid';
+import { blob, liquidLean, LiquidPause, useLiquidClock } from './liquid';
 import { EdgeBlur, edgeLevel, paintEdge, ROOM } from './EdgeScroll';
 import { Rub } from './rub';
 import { useFills, useFontsTick, useLines, usePal } from './ui';
@@ -162,7 +162,7 @@ const LiquidCanvas = React.memo(function LiquidCanvas({ motion, roll, getTgt, ge
       const f = shown.current;
       if (!f) return;
       const q = shapeOf(f);
-      const path = new Path2D(blob(f.L, f.R, q.top, q.bot, now / 1000, q.amp, q.lead));
+      const path = new Path2D(blob(f.L, f.R, q.top, q.bot, now / 1000, q.amp, q.lead, undefined, (q.bot - q.top) * liquidLean()));
       a = f.L - 16;
       b = f.R + 16;
       g.fillStyle = fill;

@@ -6,7 +6,7 @@
 // 3. raspored na širinama 320–430 px i sa svim veličinama slova: vrste su u jednom retku, ispod njih nijanse, Pjenušavo samo u svojem, ništa se
 //    ne preklapa ni ne izlazi.
 // Izlaz s kodom 1 ako nešto ne valja.
-// Pokretanje (STRESS gradnja poslužena na /batonnage/), oko 50 s:
+// Pokretanje (STRESS gradnja poslužena na /batonnage/), oko 60 s:
 //   NODE_PATH=$(npm root -g) node scripts/provjere/pjenusavo.js [port] [mapa za snimke]
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -61,9 +61,9 @@ async function behaviour(b) {
     let s = await state(p);
     expect(`${name}: boja se promijeni, mjehurići ostanu upaljeni`, s.accent === id && s.sparkling);
     const n = await bubbles(p);
-    await wait(2600);
+    await wait(5300); // (svaka ispuna rodi mjehurić svakih 1,9–5 s)
     const born = (await bubbles(p)) - n;
-    expect(`${name}: mjehurići se dižu`, born > 0, `${born} u 2,6 s`);
+    expect(`${name}: mjehurići se dižu`, born > 0, `${born} u 5,3 s`);
     if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await p.screenshot({ path: `${OUT}/${id}-pjenusavo.png` }); }
     await tap(p, 'Pjenušavo');
     s = await state(p);

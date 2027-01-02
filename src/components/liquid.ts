@@ -1,8 +1,39 @@
 import { createContext, createElement, ReactNode, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { readFullRoll } from '../logic/tilt';
 import { onFrames, SLOW } from './frameClock';
 
-/** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. */
-export function blob(L: number, R: number, top: number, bot: number, t: number, amp: number, lead: number, capBreath = 0.07): string {
+// Odabrani element je pun tekućine koja se naginje s mobitelom (vlasnik, 1. 1. 2027.): prelije se na stranu na koju je mobitel
+// nagnut, a na drugoj se razina spusti, najviše za 15 % visine elementa – toliko tek kad je mobitel nagnut 90°. Kao tekućina u
+// posudi, malo kasni za mobitelom i malo prebaci prije nego se smiri.
+const LEAN = 0.15;
+const PULL = 30;
+const DRAG = 3.4;
+let lean = 0;
+let leanV = 0;
+let leanAt = 0;
+const still = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** Koliko je tekućina nagnuta (udio visine elementa; + = udesno, − = ulijevo). */
+export function liquidLean(): number {
+  if (still?.matches) return 0;
+  const now = performance.now();
+  let left = leanAt ? Math.min(0.25, (now - leanAt) / 1000) : 0;
+  leanAt = now;
+  const to = LEAN * Math.sin((readFullRoll() * Math.PI) / 180);
+  for (; left > 0; left -= 0.016) {
+    const dt = Math.min(0.016, left);
+    leanV += ((to - lean) * PULL - leanV * DRAG) * dt;
+    lean += leanV * dt;
+    // (dalje ne ide ni kad se mobitelom drma)
+    if (Math.abs(lean) > LEAN) {
+      lean = Math.sign(lean) * LEAN;
+      leanV = 0;
+    }
+  }
+  return lean;
+}
+
+/** Obris kapljice: zaobljeni krajevi, valoviti gornji i donji rub koji se lagano miču. `tip`: za koliko je površina niža na lijevom (+) ili desnom (−) kraju; drugi kraj je pun do vrha. */
+export function blob(L: number, R: number, top: number, bot: number, t: number, amp: number, lead: number, capBreath = 0.07, tip = 0): string {
   const h = bot - top;
   const r = Math.min(h / 2, (R - L) / 2);
   const x0 = L + r;
@@ -11,7 +42,8 @@ export function blob(L: number, R: number, top: number, bot: number, t: number, 
   const len = Math.max(1, x1 - x0);
   const f = Math.max(1, len / 80);
   const N = Math.max(10, Math.round(10 * f));
-  const yT = (u: number) => top + amp * Math.sin(Math.PI * u) * Math.sin(u * 7 * f + t * 3.2);
+  const low = (u: number) => Math.abs(tip) * u * u * (3 - 2 * u);
+  const yT = (u: number) => top + low(tip > 0 ? 1 - u : u) + amp * Math.sin(Math.PI * u) * Math.sin(u * 7 * f + t * 3.2);
   const yB = (u: number) => bot + amp * Math.sin(Math.PI * u) * Math.sin(u * 6.3 * f - t * 2.7 + 1.3);
   const pts = (fn: (u: number) => number, rev: boolean) => {
     const out: [number, number][] = [];

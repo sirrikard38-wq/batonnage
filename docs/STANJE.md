@@ -1,6 +1,6 @@
 # Stanje projekta i otvorene odluke
 
-Zadnje ažuriranje: 1. 1. 2027.
+Zadnje ažuriranje: 2. 1. 2027.
 Ovo je „pamćenje” projekta: što je napravljeno, što čeka odluku i kako se nastavlja. Pročitaj prije rada i
 dopuni nakon svake veće cjeline.
 
@@ -9,8 +9,8 @@ dopuni nakon svake veće cjeline.
 **ZAHTJEVI VLASNIKA 1. 1. 2027.** (četiri poruke; redom kojim se rade):
 1. **NAPRAVLJENO** „Više u akademiji” → „Više”.
 2. **NAPRAVLJENO** Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
-3. Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u tekućini;
-   odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°).
+3. **NAPRAVLJENO 2. 1.** Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u
+   tekućini; odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°). Nagib vrijedi i bez Pjenušavog.
 4. Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom ulasku ispišu se
    kao nalivperom za ~1,8 s (ne i kad se samo odlista odozdo na vrh).
 5. Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sva četiri odgovora; jako udaljene države = četiri
@@ -310,6 +310,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 1. 1. 2027. | **Hrvatska vina: 1.623 umjesto 31** (vlasnik: „da! puno vise!”), 359 vinarija, iz Vinistre, popisa Vina Croatia (HGK), X-Wines i sedam knjižica (`scripts/hr`): naziv, vinarija, sorta, vrsta i podrijetlo. 45 ih je iz Open Food Facts, od toga 40 s fotografijom; njihovi su nazivi ispravljeni prema etiketi (npr. „Dingač skaramuča” je bijela Aria). Na stranici vina piše izvor. „Više u akademiji” je sada „Više” |
 | 1. 1. 2027. | **Pozadinska čaša: sve četiri kategorije svijetle jednako** (vlasnik: „neka se sve 4 kategorije upale zajedno ne ove nize jace a gornje slabije”), u analizi i na stranici vina. Koliko je naslova kategorije (`data-naslov`) otišlo preko vrha zaslona, toliko su riječi upaljene; kad nestane, na punoj su svjetlini (0,43). Pri brzom zamahu kasne ~0,5 s, da se ne stvore naglo. `stage.ts` (`setTitle`), `SutonStage.tsx`, `bg/vino.ts` (`WORDS`). Provjera `rijeci-pozadine.js` |
 | 2. 1. 2027. | **Analiza: grozdovi se pri promjeni razine pretvaraju jedan u drugi, 2 s od dodira** (vlasnik: „jako nasilno zamijene jedan i drugi kao da blicnu daj to napravi kao da se transformiraju”). `bunchMorph.ts`: svaka bobica otputuje na najbliže mjesto u novom grozdu i usput promijeni veličinu i oblik, nove ispupaju iz najbliže stare, višak se u nju vrati; peteljka i list idu s njima. Isto i kad vrsta vina promijeni broj podkategorija. Crta se izravno u SVG, bez Reacta; u mirovanju je grozd isti kao prije. Provjera `grozdovi.js` |
+| 2. 1. 2027. | **Mjehurići i tekućina u odabranim elementima** (vlasnik: „svi neovisno o velicini dobiju jedan broj 2.5s do 8.4s i toliko sekundi zive dok ne eksplodiraju … smanji im broj za 20% … ispred svega skroz … od 75% te boje kao sive … do 100%” i „nagib nas 90* mobitelom maksimalno 15%”). `pjena.tsx`: svaki mjehurić dobije svoj vijek, izroni do površine i na njoj se ljulja dok ne pukne; u elementu ih je u prosjeku 1,55 (prije 1,93), stoje iza natpisa u DOM-u i iznad njega na zaslonu, a oni koji izađu (petina) lete u sloju `[data-mjehurici]` ispred cijele stranice. Mali su staklasto sive kuglice, veliki (na dodir) tanka opna. `liquid.ts` `liquidLean()`: razina ispune prati nagib mobitela; na strani s koje vino otječe spusti se do 15 % visine, a ispod se vidi tamno staklo; nikad ne izađe iz elementa. Isto i na punim gumbima, poljima za pretraživanje, razinama i traci lekcija. Provjera `scripts/provjere/mjehurici.js`. |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -324,10 +325,10 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 - **Boja teme:** `ACCENTS`, `ACCENT_HUES`, `accentColour(id, nijansa)` / `accentPalette` u `src/theme.ts` (nikad izravno `ACCENTS[accent]` – izgubi se nijansa); `usePal()` i `useGold()` u `ui.tsx`; pozadine je
   čitaju preko `setBgAccent` / `accentRgba` (`bg/common.ts`). „Točno” u kvizu je uvijek zlatno (`RIGHT`).
   **Pjenušavo** (`sparkling`, prekidač uz bilo koju boju)**:** u odabranim ispunama (Chip, polje, `LiquidView bubbly`; ne na trakama boje vina) rađaju se sitni
-  mjehurići (`components/pjena.tsx`, `Foam`): jedan tajmer 250 ms, samo ispune na zaslonu i izvan `LiquidPause`, pomak
-  rade WAAPI animacije; ~1 u 0,9–1,8 s po ispuni. Svaki peti (`ESCAPE_P` = 0,2) izleti iz ispune 18–30 px iznad, u fiksnom
-  sloju na `document.body`, i pukne. Reduced motion: ništa. Nativno: ništa.
-  STRESS gradnja izlaže `window.__pjena = { count, escapes, force() }`.
+  mjehurići (`components/pjena.tsx`, `Foam`, uvijek iza natpisa u DOM-u): jedan tajmer 250 ms, samo ispune na zaslonu i izvan
+  `LiquidPause`, pomak rade WAAPI animacije; jedan u 1,9–5 s po ispuni, svaki živi 2,5–8,4 s (`life()`) i dotad se ljulja na
+  površini. Svaki peti (`ESCAPE_P` = 0,2) izleti iznad ispune, u sloju `[data-mjehurici]` ispred cijele stranice (pomiče se s njom), i ondje
+  pukne. Reduced motion: ništa. Nativno: ništa. STRESS gradnja izlaže `window.__pjena = { count, escapes, alive, log, fills, force() }`.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).
@@ -607,6 +608,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Pozadinska čaša prema gornjoj (nakon izmjene `bg/vino.ts`, `logic/stage.ts`, `SutonStage`):** `node scripts/provjere/otkriva.js <port> [š] [v]` (~45 s) – za svih 10 čaša, dolje pa natrag gore: otkriveni dio pozadinske = dio gornje koji je otišao preko vrha (±2 %), a na samoj slici stalak se vidi tek kad je otkriven.
 - **Upis naziva i ostalih polja (nakon izmjene `LineField`, `useGlideBlocks`, vrha `ReviewEditor` ili `BatonScroll`):** `node scripts/provjere/upis.js <port> [š] [v] [slova %] [stil 0–4]` (~45 s; pokrenuti na 390 × 844 i na 320 568 35) – crta raste jednako za svako slovo, ništa se ne giba gore-dolje dok se tipka, a nakon potvrde svaki dio klizi samo u jednom smjeru i bez skoka.
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se vino u pozadinskoj čaši tek otkriva; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
+- **Mjehurići i nagib tekućine (nakon izmjene `pjena.tsx`, `liquid.ts` ili ispune u `ui.tsx`):** `node scripts/provjere/mjehurici.js <port>` (~55 s) – vijek, broj, boja,
+  položaj ispred natpisa i stranice, nagib 0/20/90°, drmanje, gašenje.
 - **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
 - **Tema (nakon izmjene boja, `useFills`, novih gumba ili okvira):** `node scripts/provjere/puna-tema.js <port> <mapa> [vrsta] [nijansa]` (svaki element pun i čitljiv na svim zaslonima, ~65 s) i `nijanse.js <port> [mapa]` (izbor u dvije razine bez skoka, ~50 s).
 - **Sigurnosna kopija (nakon izmjene `store/backup.ts`, `BackupRow.tsx`, `Swap.tsx`, `store/clean.ts` ili polja u `partialize`):** `node scripts/provjere/kopija.js <port> <mapa> <1|2|3>` (1 = na prazan mobitel, 2 = na mobitel u uporabi i loše datoteke, 3 = izbornik mobitela i raspored; ~30 s svaki).
