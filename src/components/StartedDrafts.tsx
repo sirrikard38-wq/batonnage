@@ -67,7 +67,9 @@ const holds = (own?: object) => ({ dataSet: { ...(own as { dataSet?: object } | 
 /** Obrisana analiza koja još stoji na svom mjestu u popisu (može se vratiti): nakon `wait` ms (križić) stoji još `ms`. */
 type Gone = { d: Draft; key: string; name: string; sub: string; colour: string; at: number; wait: number; ready: number; leaving: boolean };
 
-// (i najdeblji Manrope uz brojeve jedva se vidi kao deblji, pa mu je i obris malo podebljan; vlasnik, 27. 12.)
+// „Vrati” i broj uz njega: ista slova i boja kao nazivi u lokvicama (vlasnik, 2. 1. 2027.). Ta slova imaju samo jednu
+// debljinu, pa su podebljana tankim obrisom (vlasnik, 27. 12.).
+const UNDO_SIZE = 18;
 const BOLD = (WEB ? { WebkitTextStroke: '.02em currentColor' } : null) as object as TextStyle;
 
 // Naslov „Nastavi analizu”: prvo slovo je Andersenovo gravirano slovo koje se iscrta pri svakom dolasku na karticu
@@ -282,9 +284,9 @@ export const StartedDrafts = memo(function StartedDrafts({ onOpen, replay = 0, h
                   {g ? (
                     <Pressable onPress={() => undo(g)} accessibilityRole="button" accessibilityLabel={t('undoDraft', { name })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 7 * kk, opacity: pressed ? 0.6 : 1 })}>
                       <T size={11.5} color={C.muted} numberOfLines={1}>{t('draftDeleted')}</T>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <T size={14} w={800} color={C.gold} style={BOLD}>{t('undo')}</T>
-                        <Countdown start={g.ready} ms={UNDO_MS} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 * kk }}>
+                        <H size={UNDO_SIZE} style={BOLD}>{t('undo')}</H>
+                        <Countdown start={g.ready} ms={UNDO_MS} size={UNDO_SIZE} style={BOLD} />
                       </View>
                     </Pressable>
                   ) : null}

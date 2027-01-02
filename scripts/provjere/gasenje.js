@@ -1,7 +1,7 @@
 // Dodir na križić: odmah nestane i jednom se brzo povuče (0,34 s), a naziv dotad stoji i brzi drugi dodir ne vraća obrisano.
-// Onda „Obrisano · Vrati 8”: stoji uvijek točno 8 s (s gašenjem), uz to broj odbrojava kao na kutiji u Crash Bandicootu
-// (vlasnik, 27. i 28. 12.): samo cijeli brojevi u fontu aplikacije, redom do 1, svaki 1 s; na svaki se napuhne i vrati, a u svakoj se sličici
-// neki broj vidi potpuno (nema treptanja). Na kraju se lokvica polako ugasi (~0,84 s), a
+// Onda „Obrisano · Vrati 8”: stoji uvijek točno 8 s (s gašenjem), uz to broj odbrojava (vlasnik, 27. i 28. 12.): samo cijeli
+// brojevi, redom do 1, svaki 1 s; na svaki se napuhne i vrati, a u svakoj se sličici neki broj vidi potpuno (nema treptanja).
+// „Vrati” i brojevi istih su slova i boje kao nazivi vina oko njih (vlasnik, 2. 1. 2027.). Na kraju se lokvica polako ugasi (~0,84 s), a
 // ostale lokvice glatko dođu na njezino mjesto; „Vrati” radi i usred gašenja. Kad nestane zadnja, čaše i natpisi glatko
 // dođu na novo mjesto i u novu veličinu (vlasnik, 24. 12.: ništa ne smije skočiti).
 // Pokretanje (STRESS gradnja): NODE_PATH=$(npm root -g) node scripts/provjere/gasenje.js <port> [š v]   (~55 s)
@@ -31,13 +31,14 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
         return { z: sad ? +getComputedStyle(sad.parentElement).opacity : null, v: u ? +getComputedStyle(u.parentElement).opacity : 0, p };
       };
       const vidi = (e) => e.getClientRects().length && !e.closest('[inert]');
-      // broj: prozirnost svakog broja (prvo svi obrisi, pa sve ispune), koliko je napuhnut, i mjesto u gumbu
+      const slova = (x) => { const s = getComputedStyle(x); return `${s.fontFamily.split(',')[0].replace(/["']/g, '')} ${s.fontWeight} ${s.color} ${s.fontSize}`; };
+      // broj: prozirnost svakog broja, koliko je napuhnut, i mjesto u gumbu
       const broj = (u) => {
         const e = u.querySelector('[data-odbrojava]'); if (!e) return null;
         const od = +e.dataset.odbrojava, o = [...e.firstElementChild.children].map((x) => +getComputedStyle(x).opacity), m = new DOMMatrix(getComputedStyle(e.firstElementChild).transform), r = e.getBoundingClientRect();
         let iznad = 1; for (let x = e.firstElementChild; x !== u; x = x.parentElement) iznad = Math.min(iznad, +getComputedStyle(x).opacity);
-        const ispuna = o.slice(od), obris = o.slice(0, od), naj = Math.max(...ispuna);
-        return { od, n: od - ispuna.indexOf(naj), naj: Math.min(naj, Math.max(...obris), iznad), mx: m.a, my: m.d, lijevo: r.left - u.getBoundingClientRect().left, sir: r.width, tekst: [...u.querySelectorAll('[dir=auto]')].map((x) => x.textContent).join(' '), font: [...e.querySelectorAll('text')].map((x) => `${x.textContent} ${getComputedStyle(x).fontFamily.split(',')[0]} ${getComputedStyle(x).fontWeight}`).join() };
+        const naj = Math.max(...o), rijeci = [...u.querySelectorAll('[dir=auto]')].filter((x) => !e.contains(x)), naziv = [...document.querySelectorAll('[aria-label^="Nastavi analizu"] [dir=auto]')][0];
+        return { od, n: od - o.indexOf(naj), naj: Math.min(naj, iznad), mx: m.a, my: m.d, lijevo: r.left - u.getBoundingClientRect().left, sir: r.width, tekst: rijeci.map((x) => x.textContent).join(' '), brojevi: [...e.firstElementChild.children].map((x) => x.textContent).join(), slova: [...new Set([...e.firstElementChild.children, rijeci.at(-1)].map(slova))], naziv: naziv ? slova(naziv).replace(/ [^ ]+$/, '') : null };
       };
       const kor = () => {
         requestAnimationFrame(kor);
@@ -79,8 +80,9 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
     if (!n.length) return ok(false, `${ime}: nema broja uz „Vrati”`);
     const niz = []; for (const q of n) if (!niz.length || niz.at(-1).n !== q.n) niz.push({ n: q.n, s: q.s });
     const traje = niz.slice(1).map((q, i) => (niz[i + 2] ? niz[i + 2].s : kraj.s) - q.s);
-    ok(niz.map((q) => q.n).join() === '8,7,6,5,4,3,2,1' && n[0].font === [1, 2].map(() => [8, 7, 6, 5, 4, 3, 2, 1].map((x) => `${x} Manrope 800`).join()).join() && Math.min(...traje) > 0.88 && Math.max(...traje) < 1.12, `${ime}: brojevi ${niz.map((q) => q.n).join(' ')}, svaki stoji ${f2(Math.min(...traje))}–${f2(Math.max(...traje))} s`);
+    ok(niz.map((q) => q.n).join() === '8,7,6,5,4,3,2,1' && n[0].brojevi === '8,7,6,5,4,3,2,1' && Math.min(...traje) > 0.88 && Math.max(...traje) < 1.12, `${ime}: brojevi ${niz.map((q) => q.n).join(' ')}, svaki stoji ${f2(Math.min(...traje))}–${f2(Math.max(...traje))} s`);
     ok(n.length > 300 && n.every((q) => q.naj > 0.995) && n.every((q) => q.tekst === 'Obrisano Vrati'), `${ime}: u svakoj od ${n.length} sličica jedan se broj vidi potpuno (najmanje ${f2(Math.min(...n.map((q) => q.naj)))}); bez decimala i „s”`);
+    ok(n.every((q) => q.slova.length === 1 && /^DM Serif Display 400 rgb\(245, 237, 230\) /.test(q.slova[0]) && (!q.naziv || q.slova[0].startsWith(q.naziv + ' '))), `${ime}: „Vrati” i brojevi istih su slova i boje kao nazivi (${n[0].slova.join(' / ')})`);
     let trz = 0; for (let i = 1; i < n.length; i++) trz = Math.max(trz, Math.abs(n[i].mx - n[i - 1].mx) / Math.max(1, (n[i].s - n[i - 1].s) / 0.0167));
     const vrh = niz.slice(1).map((q) => Math.max(...n.filter((x) => Math.abs(x.s - q.s) < 0.12).map((x) => x.mx)));
     ok(Math.min(...vrh) > 1.2 && Math.max(...vrh) < 1.4 && trz < 0.12 && Math.abs(n.at(-1).mx - 1) < 0.01, `${ime}: na svaki broj napuhne se na ${f2(Math.min(...vrh))}–${f2(Math.max(...vrh))}, najveći korak ${f2(trz)} po sličici, miruje u ${Math.round((n.filter((q) => Math.abs(q.mx - 1) < 0.005).length / n.length) * 100)} % sličica`);

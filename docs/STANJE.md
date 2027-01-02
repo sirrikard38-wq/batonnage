@@ -6,6 +6,19 @@ dopuni nakon svake veće cjeline.
 
 ## 1. Otvorene odluke (čekaju vlasnika)
 
+**ZAHTJEVI VLASNIKA 2. 1. 2027.** (redom kojim se rade):
+1. **NAPRAVLJENO** Simbol akademije: pri svakom se povratku broj odbroji do novog zbroja („da neka svaki puta pise broj osvjezen”).
+2. **NAPRAVLJENO** Nova analiza: kad se stranica sama pomakne prema dolje, pokret je miran („jako naglo to napravi i nasilno …
+   mora biti malo otmjenija”).
+3. **NAPRAVLJENO** „Vrati” i odbrojavanje u fontu i boji naziva („i ovi brojevi kod vrati i sama ta narancasta rijec Vrati uzas pa kako je to
+   imalo uklapa u aplikaciju ja sam samo usporrdio animaciju pojavljivanja brojeva kao trkaca igrica”). Pouka: usporedba vrijedi samo za ono
+   što je imenovao, a ne za cijeli izgled uzora.
+4. **RADI SE** Nova analiza: pri svakom ulasku nasumična slova naziva (10 fontova s primjera) i nasumična animacija male ikone („ovako male
+   ikone i slova su odlicna neka svaki puta ima nasucimcna slova i nasumicnu animaciju za malu ikonu”).
+5. **RADI SE** Strelica za povratak na vrh: „moza biti sitna nonsalantna … da imalo utjece na duljinu te stranice i dalje je dno kod zadnje pod
+   katrgorije zadnjeg elementa a strelica je uz zadnju podkategoriju zdesna i sitna i ne dolazi iza ekrana vec se samopojavi smooth
+   tranzicija”. Velika boca i moje ideje s iste stranice nisu odabrane.
+
 **ZAHTJEVI VLASNIKA 1. 1. 2027.** (četiri poruke; redom kojim se rade):
 1. **NAPRAVLJENO** „Više u akademiji” → „Više” → od 2. 1. mali simbol akademije bez riječi (točka 6b).
 2. **NAPRAVLJENO** Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
@@ -17,7 +30,7 @@ dopuni nakon svake veće cjeline.
 5. **NAPRAVLJENO 2. 1.** Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sve odgovore; jako udaljene države =
    četiri manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
 6. Primjeri složeni 2. 1. (opis u `1.29`):
-   (a) **ČEKA IZBOR, nije u aplikaciji:** povratak na vrh analize (strelica, boca, ideje), male ikone podkategorija i slova:
+   (a) **ODGOVORENO 2. 1.** (točke 4 i 5 gore): povratak na vrh analize (strelica, boca, ideje), male ikone podkategorija i slova:
    https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E;
    (b) **SIMBOL ODABRAN I NAPRAVLJEN 2. 1.:** broj 1 „Čaša s kapom” („casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada
    se naginje mobitel”). Druga kartica iste stranice, znakovi umjesto sitnih natpisa, **čeka izbor**:
@@ -181,7 +194,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   10 Regata bačvi. Moji dodaci: Analiziraj, Premjesti, Preimenuj i „Vrati”, te način na koji vino stigne na mjesto. Izvor: grana
   `primjer-planirano`, mapa `primjeri/planirano` (sastavlja se s `node slozi.mjs`). Grane se nikad ne spajaju u `main`.
 
-### 1.29 Dvije stranice s primjerima od 2. 1. 2027. — simbol akademije ODABRAN, ostalo ČEKA IZBOR
+### 1.29 Dvije stranice s primjerima od 2. 1. 2027. — ODGOVORENO (čekaju samo znakovi umjesto natpisa)
 Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`srca`, oznake `<kartica>_<broj>`). Grane se ne spajaju u `main`.
 - **„Na vrh analize – primjeri”** (https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E; grana `primjer-navrh`, `src/primjer/`). Vlasnik: strelica „kao
   grane” koja se na dnu zadnje kategorije pojavi zdesna za 5 s, dodir vodi na vrh; „umjesto boce da izgleda kao boca ikona … minimalno 6 puta
@@ -198,7 +211,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   7 Tastevin, 8 Vijenac od loze, 9 Svitak s mrljom, 10 Hram s bocama; klizač za 1–6 znamenki, prikaz u Podrumu i uz opis podkategorije.
   Druga kartica (**čeka izbor**) su znakovi umjesto sitnih natpisa („npr x pa znas da je to makni ili otkazi”): 17 mjesta, prekidač Riječi / Znakovi. Riječi su
   namjerno ostale na „Spremi analizu”, na svemu što briše i gdje bi u istom prozoru stajala dva križića. Moji dodaci: broj dobroji kad se vrati
-  iz akademije (u aplikaciji **ne** broji, novi broj već stoji; **pitanje za vlasnika** želi li to); iza broja nema jedinice. Ako se znakovi prihvate, `accessibilityLabel` mora ostati riječ (u primjeru nije).
+  iz akademije (od 2. 1. i u aplikaciji, na njegovu želju); iza broja nema jedinice. Ako se znakovi prihvate, `accessibilityLabel` mora ostati riječ (u primjeru nije).
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona na početnom zaslonu iPhonea** ne može biti animirana (ponovna instalacija ne pomaže); u aplikaciji miješa u uvodu.
@@ -316,7 +329,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 26. 12. | **Dugi natpisi gumba u dva retka ne diraju rub** (npr. „Sigurno? Dodirni ponovno za brisanje.” na 320 px sa slovima +35 %): `Btn` ima 5 px gore i dolje i tekst u sredini; gumbi u jednom retku su visoki kao i prije. |
 | 27. 12. | **Križići uz započete analize manji i prigušeni** (vlasnik: „smanji malo i neka budu vise boja pozadine kod analize ne toliko jako crveno”): 21 px umjesto 25, `#954256` umjesto `#E5565C` – nijansa pozadine Analize (izmjerena 342–350°), samo toliko svjetlija da se vidi na lokvicama svih boja vina, u prozirnoj i punoj temi. Pokret i „Obrisano · Vrati” isti |
 | 27. 12. | **Križić (broj 10) svuda gdje se nešto briše ili miče** (vlasnik: „mozes dodat tu ikonu svuda gdje si ju i dodao svida mi se” – shvaćeno kao broj 10, ne 20): započete analize, polja tražilice, kriterij, vlastiti predložak, slikana etiketa, fotografija u analizi (umjesto riječi „Ukloni sliku”), „Obriši analizu”, „Očisti filtere”, „Obriši sve moje podatke”. Isti pokret kao uz započete analize, a ono što se briše zatim se glatko ugasi i skupi (dotad je nestalo odjednom). Isto ostaju: × koji samo zatvara, × kod krivog odgovora u kvizu i strelica za cijelu tražilicu. Primjer s prekidačem 10 / 20: https://claude.ai/artifact/22zaVd2DSzpiC3bThAPq26 (grana `primjer-ikone`, **nikad u `main`**; tamo je i boca, broj 20 – ima izrez, ne masku, jer masku Safari zna zapamtiti napola nacrtanu). Svih 20 ikona: https://claude.ai/artifact/Fc5oCNMVg9LabaD2A5v2Yu |
-| 27.–28. 12. | **Odbrojavanje uz „Vrati”** (`Countdown.tsx`): uvijek točno 8 s (`UNDO_MS`), samo cijeli brojevi 8, 7 … 1, bez „s”. Vlasnik: „ma ne brojevi su cjelobrojni … neka izgleda kao kada se u crash bandicootu odbrojava vrijeme”, pa 28. 12.: „ma ne daj vrati font svida mi se kako izgleda ali promijeni font, neka ne bude nasumicno neka uvijek bude tocno 8s”. Zato su znamenke u fontu aplikacije (Manrope 800, isti kao „Vrati”), a od uzora iz igre ostaju žuta boja, tamni obris i pokret: pred svaki otkucaj broj se napuhne, na vrhu se promijeni i elastično vrati. U svakoj je sličici jedan broj potpuno vidljiv: novi se pojavi preko starog, a obrisi svih stoje ispod ispuna. Visina 22·k i napuhavanje 1,32 × 1,18 namješteni su da broj ni na vrhuncu ne dira obris lokvice ni riječi. Uz „manje pokreta” broj se samo mijenja. Vlastito nacrtane znamenke (27. 12.) i desetinke („8,4 s”, moj dodatak) maknute su |
+| 27.–28. 12. | **Odbrojavanje uz „Vrati”** (`Countdown.tsx`): uvijek točno 8 s (`UNDO_MS`), samo cijeli brojevi 8, 7 … 1, bez „s”. Vlasnik: „ma ne brojevi su cjelobrojni … neka izgleda kao kada se u crash bandicootu odbrojava vrijeme”, pa 28. 12.: „ma ne daj vrati font svida mi se kako izgleda ali promijeni font, neka ne bude nasumicno neka uvijek bude tocno 8s”. Zato su znamenke u fontu aplikacije (Manrope 800, isti kao „Vrati”), a od uzora iz igre ostaju žuta boja, tamni obris i pokret: pred svaki otkucaj broj se napuhne, na vrhu se promijeni i elastično vrati. U svakoj je sličici jedan broj potpuno vidljiv: novi se pojavi preko starog, a obrisi svih stoje ispod ispuna. Visina 22·k i napuhavanje 1,32 × 1,18 namješteni su da broj ni na vrhuncu ne dira obris lokvice ni riječi. Uz „manje pokreta” broj se samo mijenja. Vlastito nacrtane znamenke (27. 12.) i desetinke („8,4 s”, moj dodatak) maknute su. **Od 2. 1. nema ni žute boje, obrisa ni Manropea (redak niže)** |
 | 27. 12. | **Križić na dodir odmah nestane i jednom se brzo povuče** (vlasnik: „di nestane pa nastane, daj napravi da samo jednom to napravi”): 0,34 s umjesto 0,76, na svih devet mjesta (`DRAW_MS`, `STROKES` u `PenCross.tsx`). „Vrati” zato prima dodir tek 0,3 s nakon križića: brzi drugi dodir i dalje ne vraća obrisano |
 | 27. 12. | **„Vrati” podebljano**: Manrope 800 (dodan u učitavanje fontova) i obris slova `.02em`; sama debljina 800 uz brojeve se jedva razlikuje od dotadašnjih 700, a deblji obris zatvorio bi točkicu na „i” |
 | 27. 12. | **Pjenušavo: dvostruko više mjehurića izleti iz elementa i pukne** (vlasnik: „poduplaj broj mjehurica koji izadu iz elementa i puknu”): `ESCAPE_P` 0,1 → 0,2 u `pjena.tsx`. Izmjereno na 9 ispuna u postavkama: prije 76 od 699 mjehurića, sada 148 od 701; ukupan broj je isti |
@@ -340,9 +353,10 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 2. 1. 2027. | **Odgovor prijašnje vrste vina više se ne broji** (e7b58c8). Kad se nakon odgovora vrsta promijeni (npr. iz crnog u bijelo), skriveni odgovor je i dalje bojio vino, brojio se („6 od 6”) i spremao. `answersOf` u `data/form.ts`; kad se vrsta vrati, vrate se i odgovori. Provjera `vrsta-vina.js` |
 | 2. 1. 2027. | **Kartice: adresa, ekran i svjetlo u traci uvijek pokazuju istu karticu** (7ecea2d). Nakon dva brza „natrag” na ekranu je ostala Traži, a adresa je bila Analiza; nakon dva brza dodira svjetlo je ostalo na krivoj kartici; na sporijem mobitelu drugi se dodir znao izgubiti. Dodir usred prijelaza sad pričeka (`queued`), a ekrani se vrate na mjesto tek kad je kartica stvarno promijenjena. Isto vrijedi i za prst: drugi brzi povlak, koji počne dok prvi još klizi, više se ne gubi, a ostane li prst na zaslonu, ekran ga prati od mjesta na kojem je bio kad je klizanje završilo (`gliding`/`onLate` u `swipe.ts`). Provjera `kartice.js` |
 | 2. 1. 2027. | **„Smanji kretanje” na mobitelu: opet se vide čaša i boja vina** (c547c50). Uz tu postavku pozadina otvorenog vina crtala se jednom, prije nego što se znalo gdje je vrh stranice. Sad se iscrta kad se promijeni ono što prati (`moved` u `bg/common.ts`), inače miruje; isto i loza na Analizi, koja je prolazila iza započetih analiza. Provjera `mirno.js` |
-| 2. 1. 2027. | **Simbol Vinske akademije „Čaša s kapom”** (vlasnik: „casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada se naginje mobitel”, „i podstavke korigiraj da ne mozes birat iugled akademije vise”). U Podrumu stoji umjesto gumba s natpisom, s brojem sekundi učenja; čaša se širi sa svakom znamenkom (1–6). Uz opis podkategorije u analizi isti simbol, malen i bez broja, umjesto „Više”. Vino u oba prati nagib kao u ostalim čašama. U postavkama je ostao samo oblik kviza („Kviz”). Vrijeme učenja sad se zbroji čim se krene natrag, pa broj nikad ne skoči pred očima. Moje: kapa je poklopac, pa vino ostaje vodoravno i kad se mobitel okrene preko ruba čaše. Provjera `simbol.js` |
+| 2. 1. 2027. | **Simbol Vinske akademije „Čaša s kapom”** (vlasnik: „casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada se naginje mobitel”, „i podstavke korigiraj da ne mozes birat iugled akademije vise”). U Podrumu stoji umjesto gumba s natpisom, s brojem sekundi učenja; čaša se širi sa svakom znamenkom (1–6). Uz opis podkategorije u analizi isti simbol, malen i bez broja, umjesto „Više”. Vino u oba prati nagib kao u ostalim čašama. U postavkama je ostao samo oblik kviza („Kviz”). Moje: kapa je poklopac, pa vino ostaje vodoravno i kad se mobitel okrene preko ruba čaše. Provjera `simbol.js` |
 | 2. 1. 2027. | **Broj u simbolu akademije pri svakom se povratku odbroji do novog zbroja** (vlasnik: „da neka svaki puta pise broj osvjezen”), i kad se učilo u kvizu ili iz analize. Provjera `simbol.js` 4 |
 | 2. 1. 2027. | **Nova analiza: kad se stranica nakon odgovora sama pomakne, pokret je miran** (vlasnik: „jako naglo to napravi i nasilno daj smiri tu animaciju … mora biti malo otmjenija”): 1,2–1,8 s umjesto 0,28 s, najbrže ~430 umjesto ~5.000 px/s, polako krene i polako stane. Isto i u vodiču kroz analizu. Provjera `pomak.js` |
+| 2. 1. 2027. | **„Vrati” i odbrojavanje izgledaju kao nazivi vina oko njih** (vlasnik: „ovi brojevi kod vrati i sama ta narancasta rijec Vrati uzas … ja sam samo usporrdio animaciju pojavljivanja brojeva kao trkaca igrica”): isti font (DM Serif Display), ista boja i veličina, podebljano tankim obrisom. Ostalo je samo kako se broj pojavi (napuhne se, na vrhu se promijeni i vrati), 8 s i cijeli brojevi. Provjere `gasenje.js`, `lokvice.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 

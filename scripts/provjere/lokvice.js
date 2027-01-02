@@ -21,21 +21,21 @@ const [, , PORT = 8781, W = 390, SL = 10, OUT = ''] = process.argv;
       for (let i = 0; i < 240; i++) { const q = path.getPointAtLength((L * i) / 240); pts.push([box.left + (q.x / 100) * box.width, box.top + (q.y / 100) * box.height]); }
       const rub = (r) => { let m = 1e9; for (const [x, y] of pts) { const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom); m = Math.min(m, Math.hypot(dx, dy)); } return m; };
       const dom = document.createRange(); const red = [];
-      cell.querySelectorAll('[dir=auto]').forEach((t) => { if (getComputedStyle(t.closest('[aria-hidden]') || t).opacity === '0') return; dom.selectNodeContents(t); for (const r of dom.getClientRects()) { const f = parseFloat(getComputedStyle(t).fontSize); const cy = (r.top + r.bottom) / 2; red.push([t.textContent.slice(0, 26), rub({ left: r.left, right: r.right, top: cy - f * 0.36, bottom: cy + f * 0.42 }) - 0.9, f]); } });
+      cell.querySelectorAll('[dir=auto]').forEach((t) => { if (t.closest('[data-odbrojava]')) return; if (getComputedStyle(t.closest('[aria-hidden]') || t).opacity === '0') return; dom.selectNodeContents(t); for (const r of dom.getClientRects()) { const f = parseFloat(getComputedStyle(t).fontSize); const cy = (r.top + r.bottom) / 2; red.push([t.textContent.slice(0, 26), rub({ left: r.left, right: r.right, top: cy - f * 0.36, bottom: cy + f * 0.42 }) - 0.9, f]); } });
       // broj na vrhuncu otkucaja (najveće mjerilo iz same animacije), stvarni obrisi svih znamenki koje dolaze: do crte, do riječi
       const e = cell.querySelector('[data-odbrojava]');
       if (e) {
-        const kut = e.firstElementChild, o = e.getBoundingClientRect(), [ox, oy] = getComputedStyle(kut).transformOrigin.split(' ').map(parseFloat), j = o.height / 120;
+        const kut = e.firstElementChild, o = e.getBoundingClientRect(), [ox, oy] = getComputedStyle(kut).transformOrigin.split(' ').map(parseFloat);
         const m = kut.getAnimations()[0].effect.getKeyframes().map((q) => new DOMMatrix(q.transform)), mx = Math.max(...m.map((q) => q.a)), my = Math.max(...m.map((q) => q.d));
-        const tocke = [...e.querySelectorAll('text')].filter((q) => /^url/.test(q.getAttribute('fill'))).flatMap((q) => {
-          // rub crnila znamenke u stvarnom fontu, u mjeri crteža (sredina na x = 40, osnovica y = 99)
-          const st = getComputedStyle(q), f = parseFloat(st.fontSize), pl = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }).getContext('2d', { willReadFrequently: true });
-          pl.font = `${st.fontWeight} ${f}px ${st.fontFamily}`; pl.textAlign = 'center'; pl.fillText(q.textContent, 80, 130);
-          const d = pl.getImageData(0, 0, 160, 160).data, puno = (x, y) => d[(y * 160 + x) * 4 + 3] > 128, rub = [];
-          for (let y = 1; y < 159; y++) for (let x = 1; x < 159; x++) if (puno(x, y) && !(puno(x - 1, y) && puno(x + 1, y) && puno(x, y - 1) && puno(x, y + 1))) rub.push([x + 0.5 - 40, y + 0.5 - 31]);
-          return rub.map(([u, v]) => { const x = (u + 10) * j, y = (v + 10) * j; return [o.left + ox + (x - ox) * mx, o.top + oy + (y - oy) * my]; });
+        const tocke = [...kut.children].flatMap((q) => {
+          // rub crnila znamenke u stvarnom fontu (crta se četiri puta veća), od gornjeg lijevog kuta retka
+          const st = getComputedStyle(q), f = parseFloat(st.fontSize), M = 4, pl = Object.assign(document.createElement('canvas'), { width: 220, height: 220 }).getContext('2d', { willReadFrequently: true });
+          pl.font = `${st.fontWeight} ${f * M}px ${st.fontFamily}`; const mj = pl.measureText(q.textContent), A = mj.fontBoundingBoxAscent / M, D = mj.fontBoundingBoxDescent / M, osn = (parseFloat(st.lineHeight) - A - D) / 2 + A; pl.fillText(q.textContent, 20, 160);
+          const d = pl.getImageData(0, 0, 220, 220).data, puno = (x, y) => d[(y * 220 + x) * 4 + 3] > 128, rub = [];
+          for (let y = 1; y < 219; y++) for (let x = 1; x < 219; x++) if (puno(x, y) && !(puno(x - 1, y) && puno(x + 1, y) && puno(x, y - 1) && puno(x, y + 1))) rub.push([(x + 0.5 - 20) / M, (y + 0.5 - 160) / M + osn]);
+          return rub.map(([x, y]) => [o.left + ox + (x - ox) * mx, o.top + oy + (y - oy) * my]);
         });
-        const obris = 7 * j * mx, crta = Math.min(...tocke.map(([x, y]) => Math.min(...pts.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
+        const obris = (parseFloat(getComputedStyle(kut.firstElementChild).webkitTextStrokeWidth) / 2) * mx, crta = Math.min(...tocke.map(([x, y]) => Math.min(...pts.map((q) => Math.hypot(q[0] - x, q[1] - y)))));
         const rijec = (t) => { const x = [...cell.querySelectorAll('[dir=auto]')].find((q) => q.textContent === t); dom.selectNodeContents(x); const q = dom.getBoundingClientRect(); return { l: q.left, r: q.right, dno: (q.top + q.bottom) / 2 + parseFloat(getComputedStyle(x).fontSize) * 0.36 }; };
         const v = rijec('Vrati'), ob = rijec('Obrisano');
         red.push(['broj', crta - obris - 0.9, 0], ['broj do „Vrati”', Math.min(...tocke.map((q) => q[0])) - obris - v.r, 0], ['broj do „Obrisano”', Math.min(...tocke.filter((q) => q[0] < ob.r + obris).map((q) => q[1])) - obris - ob.dno, 0]);
