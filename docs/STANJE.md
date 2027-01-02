@@ -15,9 +15,11 @@ dopuni nakon svake veće cjeline.
    što je imenovao, a ne za cijeli izgled uzora.
 4. **NAPRAVLJENO** Nova analiza: pri svakom ulasku nasumična slova naziva (10 fontova s primjera) i nasumična animacija male ikone („ovako male
    ikone i slova su odlicna neka svaki puta ima nasucimcna slova i nasumicnu animaciju za malu ikonu”).
-5. **RADI SE** Strelica za povratak na vrh: „moza biti sitna nonsalantna … da imalo utjece na duljinu te stranice i dalje je dno kod zadnje pod
+5. **NAPRAVLJENO** Strelica za povratak na vrh: „moza biti sitna nonsalantna … da imalo utjece na duljinu te stranice i dalje je dno kod zadnje pod
    katrgorije zadnjeg elementa a strelica je uz zadnju podkategoriju zdesna i sitna i ne dolazi iza ekrana vec se samopojavi smooth
-   tranzicija”. Velika boca i moje ideje s iste stranice nisu odabrane.
+   tranzicija”. Velika boca i moje ideje s iste stranice nisu odabrane. **Pitanje:** je li mu dobra brzina puta. Traje točno po njegovoj formuli
+   (0,8 s po podkategoriji + 0,35 s po svakom daljnjem retku odgovora), a to je u Mirisnom i do 26 s; prije je spomenuo i „2-3s”. Mijenja se
+   na jednom mjestu: `SPEED` u `NaVrh.tsx`.
 
 **ZAHTJEVI VLASNIKA 1. 1. 2027.** (četiri poruke; redom kojim se rade):
 1. **NAPRAVLJENO** „Više u akademiji” → „Više” → od 2. 1. mali simbol akademije bez riječi (točka 6b).
@@ -203,7 +205,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   Pletenica, Vrpca, Niz kapi, Zlatni obris), 5 mojih ideja (Kap uvis, Mjehurić, Štap, Loza uz rub, Grozd-baloni), 10 malih ikona (Sitan drhtaj …
   Vodoskok) i 10 slova za nazive (1 je sadašnji Playball). **Brzina po njegovoj formuli:** 0,8 s po podkategoriji + 0,35 s po dodatnom retku
   odgovora; to je za Vidno 6,9 s, Okusno 11,3 s, Zaključno 10,3 s, Mirisno 16,5 s (do 26 s kad su prikazane sve arome). Klizač mijenja brzinu.
-  **Pitanje:** koja brzina. Moji dodaci: strelica/boca u sve četiri kategorije, zamjena mlaza ispred ili iza slova, male boce pucaju i dok
+  Odabrana je sitna strelica (od 2. 1. u aplikaciji), deset slova i deset malih ikona; **ostaje pitanje brzine.** Moji dodaci: strelica/boca u sve četiri kategorije, zamjena mlaza ispred ili iza slova, male boce pucaju i dok
   stranica putuje pored njih, dodir koji zaustavi putovanje ne radi ništa drugo.
 - **„Simbol akademije – primjeri”** (https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m; grana `primjer-simbol`, `src/primjer/`). Vlasnik: „neka ima
   recimo broj koliko si sekundi proveo uceci … i za svaku decimalu se promijeni jer se mora prosiriti … i neka takav simbol bude u
@@ -358,6 +360,8 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 2. 1. 2027. | **Nova analiza: kad se stranica nakon odgovora sama pomakne, pokret je miran** (vlasnik: „jako naglo to napravi i nasilno daj smiri tu animaciju … mora biti malo otmjenija”): 1,2–1,8 s umjesto 0,28 s, najbrže ~430 umjesto ~5.000 px/s, polako krene i polako stane. Isto i u vodiču kroz analizu. Provjera `pomak.js` |
 | 2. 1. 2027. | **„Vrati” i odbrojavanje izgledaju kao nazivi vina oko njih** (vlasnik: „ovi brojevi kod vrati i sama ta narancasta rijec Vrati uzas … ja sam samo usporrdio animaciju pojavljivanja brojeva kao trkaca igrica”): isti font (DM Serif Display), ista boja i veličina, podebljano tankim obrisom. Ostalo je samo kako se broj pojavi (napuhne se, na vrhu se promijeni i vrati), 8 s i cijeli brojevi. Provjere `gasenje.js`, `lokvice.js` |
 | 2. 1. 2027. | **Nova analiza: svaki put druga slova i druga animacija male ikone** (vlasnik o stranici s primjerima: „ovako male ikone i slova su odlicna neka svaki puta ima nasucimcna slova i nasumicnu animaciju za malu ikonu”). Deset fontova i deset animacija s te stranice. Font se bira pri otvaranju i pri povratku na karticu, animacija pri svakom dodiru na naziv; nikad isto dvaput zaredom. Moje: čep je smeđ, čep se vrati u bocu kad se opis zatvori, točka između dva podatka je u osnovnom fontu. Iste ikone na stranici vina i u akademiji ostale su kakve su bile. Provjere `pera.js`, `bocica.js` |
+| 2. 1. 2027. | **Nova analiza: sitna strelica za povratak na vrh** (vlasnik: „moza biti sitna nonsalantna i ne tako velika … strelica je uz zadnju podkategoriju zdesna i sitna i ne dolazi iza ekrana vec se samopojavi smooth tranzicija”). Grančica od 14 × 24 px uz zadnju podkategoriju; kad se ondje nešto odabere, za 0,9 s se pretopi na svojem mjestu, a stranica ostaje jednako duga. Dodir jednoliko vodi do vrha (0,8 s po podkategoriji + 0,35 s po svakom daljnjem retku), a iz malih boca pored kojih stranica prolazi izleti čep. Dodir put zaustavi i ne odabere ništa. Usput popravljeno: na iPhoneu dodir na ikonu u pojasu od 30 px uz rub zaslona nije radio ništa. Provjera `navrh.js` |
+| 2. 1. 2027. | **S dna duge kategorije u kraću: zaslon više nije prazan** (nađeno provjerom strelice; greška od istog dana, otkad mjehurići žive do 8,4 s). Mjehurići prethodne kategorije još su bili u zraku i držali stranicu dugom, pa se ispod kraja kraće kategorije nije vidjelo ništa dok zadnji ne pukne, a onda je sve iskočilo. Događalo se i bez Pjenušavog, jer izlaze i na dodir odgovora. Provjera `mjehurici.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -375,7 +379,8 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   mjehurići (`components/pjena.tsx`, `Foam`, uvijek iza natpisa u DOM-u): jedan tajmer 250 ms, samo ispune na zaslonu i izvan
   `LiquidPause`, pomak rade WAAPI animacije; jedan u 1,9–5 s po ispuni, svaki živi 2,5–8,4 s (`life()`) i dotad se ljulja na
   površini. Svaki peti (`ESCAPE_P` = 0,2) izleti iznad ispune, u sloju `[data-mjehurici]` ispred cijele stranice (pomiče se s njom), i ondje
-  pukne. Reduced motion: ništa. Nativno: ništa. STRESS gradnja izlaže `window.__pjena = { count, escapes, alive, log, fills, force() }`.
+  pukne. Taj sloj (`layerOf`) prvo je dijete sadržaja, visok kao on, i odreže što je ispod njega: ništa što leti iznad stranice ne smije joj
+  mijenjati duljinu. Reduced motion: ništa. Nativno: ništa. STRESS gradnja izlaže `window.__pjena = { count, escapes, alive, log, fills, force() }`.
 - **Ispis nalivperom (`components/pero.ts`, podaci `data/pero.ts`):** natpis se označi s `penMark('naslov' | 'polje')`, a stranica zove
   `usePen(prvi dio stranice, useTabHides, useTabVisits)`. `naslov` se piše kad se prvi put pokaže, `polje` samo pri ulasku (što se pojavi
   poslije – upisano, pročitano s etikete – samo dođe). Preko natpisa stoji platno `[data-trag]`: maska raste po potezima, a kroz nju se vide
@@ -389,10 +394,15 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   Novi naziv ili font: `scripts/pero/potezi.py` (izvuče središnje crte iz fontova i zapiše `data/pero.ts`; ~80 s). Playballovo „đ” je
   islandsko „ð”, pa je `Batonnage Pero` naš font od jednog znaka („d” s crticom, samo za U+111); „Đ” je u redu.
 - **Mala boca i čaša uz naziv (`components/Bocica.tsx`, crtež `bg/bocica.ts`):** platno koje se crta samo dok se nešto miče; dok čep leti,
-  privremeno je veće (`WIDE`). `POP` je trenutak kad čep izleti. `bottlesIn(stranica)` daje sve boce na stranici i `pop()` za pucanje u prolazu.
-  STRESS: `window.__bocica = '<način>'`.
+  privremeno je veće (`WIDE`). `POP` je trenutak kad čep izleti. `bottlesIn(stranica)` daje sve boce na stranici za put pored njih: `pop()` bocu
+  pokrene, a čep izleti `lead` sekundi poslije. STRESS: `window.__bocica = '<način>'`.
+- **Sitna strelica za vrh analize (`components/NaVrh.tsx`):** dijete zadnje podkategorije (`ItemBlock`, `last`), položeno preko njezina desnog ruba, pa
+  stranicu ne produlji. `spotIn` nađe mjesto: uz najdonji redak odgovora koji zdesna ima praznine, inače uz naziv, inače 4 px ispod zadnjeg retka
+  (ispod je na stranici samo 28 px). Kad se mjesto promijeni (dodan vlastiti odgovor), izblijedi i pretopi se na novom; dok blijedi, ne miče se.
+  Brzina puta: `SPEED`, `PER_ITEM`, `PER_ROW` na vrhu datoteke.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
-  (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
+  (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u; klik ondje napravi sama, pa što god dođe uz rub treba isprobati pravim
+  dodirom uz iPhoneov preglednik), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).
 - **Listanje prstom lijevo-desno na webu (`components/Ring.tsx`, zove ga `Pager`):** kategorije u krugu, a lekcije Akademije u
   nizu (`loop={false}`). Stranice su na svojim mjestima, bez kopija i skokova; pomiču se izravno na elementima (`translate3d`), bez Reacta u sličici. Prst ih vuče 1 : 1,
@@ -579,6 +589,8 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 ### Stranica se sama pomakne (`logic/glide.ts`)
 - Svaki takav pomak ide kroz `glideBy` (nikad preglednikov `behavior: 'smooth'`, koji pola zaslona prijeđe za 0,28 s). U analizi i u vodiču kroz nju
   tempo je `CALM`: 0,9 s + 2,6 ms po px, brzina i ubrzanje su na oba kraja nula. Drugdje je zadani, kraći (0,72 s).
+- Put do vrha analize ima tempo `steady(s)`: mekano krene, traje točno `s` sekundi stalnom brzinom i mekano stane. Uz četvrti argument (`Trip`) dodir
+  na ono što je put pokrenulo ne prekida ga, a dodir drugdje stranicu samo zaustavi (`swallow` proguta njegov klik).
 - Vrijeme se zbraja po sličicama (najviše 40 ms po sličici), pa spor mobitel pokret uspori, a ne preskoči. Safari `scrollTop` zaokruži na cijeli
   piksel, pa se ostatak doda pomakom (`place`). Prst, miš, kotačić ili tipka ga odmah zaustave; tipkanje u polje ne.
 
@@ -705,7 +717,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
   – 1 = ulazak i listanje, 2 = kad se piše iznova a kad ne, „smanji pokrete” i bez fonta, 3 = 320–430 px i slova 0–35 %. Izgled i u WebKitu (`webkit.py`).
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se vino u pozadinskoj čaši tek otkriva; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Mjehurići i nagib tekućine (nakon izmjene `pjena.tsx`, `liquid.ts` ili ispune u `ui.tsx`):** `node scripts/provjere/mjehurici.js <port>` (~55 s) – vijek, broj, boja,
-  položaj ispred natpisa i stranice, nagib 0/20/90°, drmanje, gašenje.
+  položaj ispred natpisa i stranice, nagib 0/20/90°, drmanje, gašenje i prijelaz s dna duge kategorije u kraću dok su još u zraku.
 - **Boja teme i Pjenušavo:** `node scripts/provjere/pjenusavo.js <port> [mapa]` – prijenos starog izbora, prekidač uz svaku boju, raspored na 320–430 px i svim veličinama slova.
 - **Tema (nakon izmjene boja, `useFills`, novih gumba ili okvira):** `node scripts/provjere/puna-tema.js <port> <mapa> [vrsta] [nijansa]` (svaki element pun i čitljiv na svim zaslonima, ~65 s) i `nijanse.js <port> [mapa]` (izbor u dvije razine bez skoka, ~50 s).
 - **Sigurnosna kopija (nakon izmjene `store/backup.ts`, `BackupRow.tsx`, `Swap.tsx`, `store/clean.ts` ili polja u `partialize`):** `node scripts/provjere/kopija.js <port> <mapa> <1|2|3>` (1 = na prazan mobitel, 2 = na mobitel u uporabi i loše datoteke, 3 = izbornik mobitela i raspored; ~30 s svaki).
@@ -724,6 +736,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
 - **Simbol akademije (nakon izmjene `AcademyMark.tsx`, `bg/simbol.ts`, `bg/wine.ts`, `logic/study.ts`, `StudyShapes.tsx`):** `node scripts/provjere/simbol.js <port> <1|2|3|4> [širina] [slova %] [visina] [puna] [mapa=…]` na STRESS gradnji (1 = 1–6 znamenki, mjesto u Podrumu i postavke; 2 = vino u nagibu, mirovanje i kad se ne vidi; 3 = mali simbol i dolazak karticom; 4 = povratak iz akademije i kviza: stari broj pa glatko do novog; ~35–45 s, mogu istodobno).
 - **Stranica se sama pomakne (nakon izmjene `logic/glide.ts` ili `revealNext` u `ReviewEditor.tsx`):** `node scripts/provjere/pomak.js <port> <1|2> [š] [v] [slova %]` – put stranice nakon odgovora sličicu po sličicu (1), prst, dodir usred pokreta i smanjeno kretanje (2); ~35 i ~20 s, i 320 568 35.
+- **Strelica za vrh analize (nakon izmjene `NaVrh.tsx`, `steady` ili `Trip` u `glide.ts`, `bottlesIn`, razmaka odgovora ili dna stranice):** `node scripts/provjere/navrh.js <port> <1–5> [š] [v] [slova %] [font | svi]` (1 = mjesto za sve vrste, razine i kategorije, uz `svi` i za svih deset fontova; 2 = pojavljivanje i nestajanje; 3 i 4 = put do vrha i čepovi; 5 = dodiri, miš i smanjeno kretanje; 25–60 s po dijelu, dva odjednom), i 320 568 35 i 430 932 0.
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).
 - **Savjeti i vodič (nakon izmjene `Savjeti.tsx`, `Vodic.tsx`, `Svjetlo.tsx`, `gdje.ts`, `data/savjeti.ts`, i kad se premjesti ili makne nešto što nosi `mark(…)`):** `node scripts/provjere/savjeti.js <port> <mapa> <1|2|3> [š] [v] [slova] [jezik] [zasloni]` (1 = prvi dolazak na svaki zaslon, 2 = stvarnih 20–40 s i prekidač, 3 = svaki savjet posebno) i `node scripts/provjere/vodic.js <port> <mapa> <1–5> [š] [v] [slova] [jezik]` (1 = cijeli prstom, 2 = samo „Dalje”, 3 = dio po dio uz postojeće analize, 4 = „Završi”, Escape i zabranjeni potezi, 5 = smanjeni pokret); svaki tijek ~60 s. Prolazak u WebKitu: `webkit.py` s koracima kao u `vodic.js`. Obje mjere i dira li svijetli obrub gumb ili slovo koje obgrli (`obrub.js`).
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)

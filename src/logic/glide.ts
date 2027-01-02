@@ -26,6 +26,14 @@ const BRISK: Pace = { ms: () => 720, at: (k) => (k < 0.5 ? 4 * k * k * k : 1 - M
  * iz mirovanja i opet padne na nulu bez ijednog trzaja, staje dulje nego što kreće, a dulji put dulje i traje.
  */
 export const CALM: Pace = { ms: (d) => 900 + 2.6 * d, at: (k) => k * k * k * (20 - 45 * k + 36 * k * k - 10 * k * k * k) };
+/** Jednoliko, za dulji put koji traje točno `s` sekundi: mekano krene, putuje stalnom brzinom i mekano stane. */
+export function steady(s: number): Pace {
+  const up = Math.max(0.3, Math.min(0.9, s * 0.28)) / s;
+  const down = Math.max(0.4, Math.min(1.1, s * 0.34)) / s;
+  const v = 1 / (1 - (up + down) / 2);
+  const soft = (x: number) => x * x * x * (1 - x / 2);
+  return { ms: () => s * 1000, at: (k) => (k < up ? v * up * soft(k / up) : k > 1 - down ? 1 - v * down * soft((1 - k) / down) : v * (k - up / 2)) };
+}
 
 export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { margin?: number; share?: number } = {}) {
   const sc = scrollParentOf(el);
@@ -79,8 +87,31 @@ const TAKEN = ['touchstart', 'mousedown', 'wheel', 'keydown'] as const;
 /** Tipkanje u polje stranicu ne zaustavlja (dok se piše, ispod polja se otvara popis prijedloga). */
 const typing = (e: Event) => e.type === 'keydown' && /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName);
 
+/** Dodir koji je stranicu upravo zaustavio samo je zaustavi: ne odabere ono što se zateklo pod prstom. */
+function swallow(el: HTMLElement) {
+  const ENDS = ['touchend', 'touchcancel', 'mouseup'] as const;
+  const click = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+    done();
+  };
+  const done = () => el.removeEventListener('click', click, true);
+  const up = () => {
+    ENDS.forEach((name) => window.removeEventListener(name, up, true));
+    setTimeout(done, 380);
+  };
+  el.addEventListener('click', click, true);
+  ENDS.forEach((name) => window.addEventListener(name, up, true));
+}
+
+/**
+ * Put koji je korisnik sam zatražio (strelica za vrh): `from` je ono što je dotaknuo. Još jedan dodir na isto mjesto put ne prekida
+ * (dvaput brzo dotaknuta strelica), a dodir bilo gdje drugdje stranicu samo zaustavi.
+ */
+type Trip = { from: HTMLElement; step?: (y: number) => void; end?: () => void };
+
 /** Odlistaj `sc` mekano za `by` px (prst, miš ili tipka ga odmah zaustave); vraća koliko će to trajati (ms). */
-export function glideBy(sc: HTMLElement, by: number, pace: Pace = BRISK): number {
+export function glideBy(sc: HTMLElement, by: number, pace: Pace = BRISK, trip?: Trip): number {
   gliding.get(sc)?.();
   const y0 = sc.scrollTop;
   // (najdalje do kraja stranice, da i ondje mekano stane, i na cijeli piksel)
@@ -91,20 +122,25 @@ export function glideBy(sc: HTMLElement, by: number, pace: Pace = BRISK): number
   let last = 0;
   let raf = 0;
   const taken = (e: Event) => {
-    if (!typing(e)) stop();
+    if (typing(e) || trip?.from.contains(e.target as Node)) return;
+    stop();
+    if (trip && (e.type === 'touchstart' || e.type === 'mousedown')) swallow(sc);
   };
   const stop = () => {
     cancelAnimationFrame(raf);
     gliding.delete(sc);
     TAKEN.forEach((name) => sc.removeEventListener(name, taken));
     sc.style.transform = '';
+    trip?.end?.();
   };
   const step = (now: number) => {
     // (kad mobitel zakasni sa sličicom, pokret malo pričeka umjesto da stranica preskoči)
     if (last) t += Math.min(40, Math.max(0, now - last));
     last = now;
     const k = Math.min(1, t / ms);
-    place(sc, y0 + d * pace.at(k));
+    const y = y0 + d * pace.at(k);
+    place(sc, y);
+    trip?.step?.(y);
     if (k < 1) raf = requestAnimationFrame(step);
     else stop();
   };

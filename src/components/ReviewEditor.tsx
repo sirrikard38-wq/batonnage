@@ -34,6 +34,7 @@ import { AndersenInitial, pickAndersen, useWarmAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { LineField } from './LineField';
+import { NaVrh } from './NaVrh';
 import { PenCtx, usePenFont } from './pera';
 import { penMark, usePen } from './pero';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
@@ -115,6 +116,8 @@ type ItemBlockProps = {
   chosen: string[];
   /** odabrane skupine aroma (samo za stavku „arome”) */
   groups: string[];
+  /** zadnja u kategoriji: čim je odgovorena, uz nju je strelica za vrh analize */
+  last: boolean;
   stage: PourStage;
   adding: boolean;
   text: string;
@@ -154,7 +157,7 @@ function revealNext(key: string) {
   }, 340);
 }
 
-const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, groups, stage, adding, text, wordErr, onToggle, onStage, onAdding, onText, onAddCustom }: ItemBlockProps) {
+const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, groups, last, stage, adding, text, wordErr, onToggle, onStage, onAdding, onText, onAddCustom }: ItemBlockProps) {
   const { t } = useT();
   const pi = usePalAt(d);
   const fills = useFills({ pal: pi });
@@ -222,6 +225,7 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               {adding && wordErr ? (
                 <T size={12} color={C.danger} center>{wordErr}</T>
               ) : null}
+              {last ? <NaVrh on={chosen.length > 0} /> : null}
             </View>
             </Tone>
   );
@@ -775,6 +779,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
             type={type}
             chosen={values[item.key] || NO_VALUES}
             groups={item.key === 'arome' ? aromaGroups : NO_VALUES}
+            last={idx === its.length - 1}
             stage={stages[item.key] || 0}
             adding={adding === item.key}
             text={adding === item.key ? text : ''}

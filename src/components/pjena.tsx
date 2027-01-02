@@ -70,13 +70,21 @@ function bubble(parent: HTMLElement, d: number, look: Look): { box: HTMLElement;
   return { box, ball };
 }
 
-/** Sloj ispred svega u istom pomičnom dijelu zaslona – mjehurić izvan ispune ide sa sadržajem i ništa ga ne reže ni ne prekriva. */
+/**
+ * Sloj ispred svega u istom pomičnom dijelu zaslona – mjehurić izvan ispune ide sa sadržajem i ništa ga ne reže ni ne prekriva.
+ * Visok je kao sam sadržaj, a što je ispod toga ne računa se: inače mjehurići s dna duge kategorije drže stranicu dugom i kad se prijeđe u
+ * kraću (2. 1. 2027.: zaslon je ostao prazan dok nisu svi pukli). Prvo je dijete sadržaja jer `useGlideBlocks` i `useStay` gledaju što je na
+ * njegovu kraju; da je ispred, brine se `z-index`.
+ */
 function layerOf(el: HTMLElement): HTMLElement {
   const sc = scrollParentOf(el);
-  const root = sc ?? document.body;
+  let root = sc ? el : document.body;
+  while (sc && root.parentElement && root.parentElement !== sc) root = root.parentElement;
   const old = root.querySelector<HTMLElement>(':scope > [data-mjehurici]');
   if (old) return old;
-  const l = mk('left:0;top:0;width:0;height:0;z-index:2147483000', root);
+  // (`hidden` je za starije preglednike koji ne znaju `clip`)
+  const l = mk('left:0;top:0;right:0;bottom:0;overflow:hidden;overflow:visible clip;z-index:2147483000', root);
+  root.insertBefore(l, root.firstChild);
   if (!sc) l.style.position = 'fixed';
   l.dataset.mjehurici = '';
   l.setAttribute('aria-hidden', 'true');

@@ -234,10 +234,12 @@ export function installEdgeBack() {
     if (st.lock === 0) {
       // običan dodir: klik se ovdje odradi sam (preuzeti dodir ga više ne daje)
       if (now - st.t < 700) {
-        const el = document.elementFromPoint(p.clientX, p.clientY) as HTMLElement | null;
+        // (ikona je SVG i nema `click()`, pa klik dobije element u kojem je – inače dodir na ikonu uz rub ne bi radio ništa)
+        let el = document.elementFromPoint(p.clientX, p.clientY);
+        while (el && !(el instanceof HTMLElement)) el = el.parentElement;
         if (el) {
-          if (el.matches?.('input, textarea')) el.focus();
-          el.click?.();
+          if (el.matches('input, textarea')) el.focus();
+          el.click();
         }
       }
       return;

@@ -29,9 +29,15 @@ function draw(): Way {
   return last;
 }
 
-const shelf = new Map<HTMLElement, () => void>();
-/** Boce na stranici kategorije: element i kako ga natjerati da u prolazu pukne. */
-export const bottlesIn = (page: HTMLElement) => [...shelf].filter(([el]) => page.contains(el)).map(([el, pop]) => ({ el, pop }));
+const shelf = new Map<HTMLElement, (way: Way) => void>();
+/** Boce na stranici kategorije, za put pored njih: `pop` bocu natjera da pukne, a čep izleti `lead` sekundi poslije. */
+export const bottlesIn = (page: HTMLElement) =>
+  [...shelf]
+    .filter(([el]) => page.contains(el))
+    .map(([el, pop]) => {
+      const way = draw();
+      return { el, lead: POP[way], pop: () => pop(way) };
+    });
 
 const toward = (v: number, to: number, dt: number, s: number) => (v < to ? Math.min(to, v + dt / s) : Math.max(to, v - dt / s));
 type Look = { stage: PourStage; ink: string; wine: string };
@@ -112,14 +118,14 @@ function bottle(dom: HTMLElement, scope: { readonly current: boolean }, first: L
     sleep();
   });
   io.observe(dom);
-  const pop = (passing: boolean) => {
-    way = draw();
+  const pop = (passing: boolean, next = draw()) => {
+    way = next;
     if (STRESS) dom.dataset.nacin = way;
     Object.assign(s, { t: 0, cork: 1, passing });
     wake();
   };
-  shelf.set(dom, () => {
-    if (s.t < 0 && look.stage !== 1 && !still()) pop(true);
+  shelf.set(dom, (next) => {
+    if (s.t < 0 && look.stage !== 1 && !still()) pop(true, next);
   });
   settle();
   paint();

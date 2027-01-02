@@ -48,7 +48,10 @@
 - After any change to tabs, page transitions, `EdgeScroll`, or anything shown/hidden on arrival, run
   `scripts/provjere/iskakanje.js` (films every arrival and return frame by frame and fails on pops).
 - When a page moves by itself it must be calm (owner, 2 Jan 2027: „jako naglo … i nasilno … mora biti malo otmjenija”): always through `glideBy`
-  (`logic/glide.ts`), never the browser's `behavior: 'smooth'`. After changing it or `revealNext`, run `scripts/provjere/pomak.js` (1–2).
+  (`logic/glide.ts`), never the browser's `behavior: 'smooth'`. After changing it or `revealNext`, run `scripts/provjere/pomak.js` (1–2);
+  after changing it, `NaVrh.tsx` (the tiny arrow to the top) or the spacing of the answers, run `scripts/provjere/navrh.js` (1–5).
+- On iPhone the app takes over touches within 30 px of the left and right screen edge (`edgeBack.ts`) and makes the click itself. Anything new
+  near an edge must be tried with a real touch and an iPhone user agent (2 Jan 2027: icons there did nothing when tapped).
 - "It stutters" is not always a low frame rate: also record the path of the moving element frame by frame (does it jump,
   or go back and forth?). After changes to `LessonTabs`, `Pager` or `PosChannel` run `scripts/provjere/traka.js`,
   once in Chromium and once with `webkit` (the iPhone's engine; scroll snapping differs and hides bugs in Chromium).

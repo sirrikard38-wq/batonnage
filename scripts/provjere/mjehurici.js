@@ -2,7 +2,9 @@
 //  1. svaki mjehurić živi 2,5–8,4 s i tek onda pukne – i mali i veliki, i oni na dodir; u prosjeku ih je ~1,55 po elementu (prije 1,93);
 //     petina izađe; 75–100 % boje tekućine zamijenjeno je sivom, u različitim jačinama; u elementu su ispred natpisa, a vani ispred svega;
 //  2. tekućina se naginje s mobitelom: uspravno 0, na 90° 15 % visine, nikad više (ni pri drmanju), i nikad ne izađe iz elementa;
-//     mjehurići ostanu kad se promijeni nešto drugo, a kad se Pjenušavo ugasi, polako nestanu.
+//     mjehurići ostanu kad se promijeni nešto drugo, a kad se Pjenušavo ugasi, polako nestanu;
+//  3. s dna duge kategorije prstom u kraću: stranica je odmah kratka iako su mjehurići prethodne još u zraku (2. 1. 2027.: držali su je
+//     dugom, pa je zaslon do 8 s bio prazan).
 // Pokretanje (STRESS gradnja): NODE_PATH=$(npm root -g) node scripts/provjere/mjehurici.js <port>   (~55 s)
 const { chromium, devices } = require('playwright');
 const [PORT = 8783] = process.argv.slice(2);
@@ -48,7 +50,7 @@ async function lives(b, type) {
         if (bros.every((e) => e === f.el || z(e) < z(f.el) || (z(e) === z(f.el) && bros.indexOf(e) < bros.indexOf(f.el)))) front++; else wrong = f.el.parentElement.textContent;
       }
     }
-    const layers = [...document.querySelectorAll('[data-mjehurici]')].map((l) => [l.nextElementSibling === null, +getComputedStyle(l).zIndex]);
+    const layers = [...document.querySelectorAll('[data-mjehurici]')].map((l) => [[...l.parentElement.children].every((e) => e === l || (+getComputedStyle(e).zIndex || 0) < +getComputedStyle(l).zIndex), +getComputedStyle(l).zIndex]);
     // (na dodir: odgovori se biraju dok iz nekog ne izađu mjehurići; tko je bio u starom odgovoru, nestane s njim)
     const cut = performance.now();
     const names = ['Kristalno', 'Sjajno', 'Slabo', 'Srednje', 'Izrazito', 'Duboko', 'Bistro'];
@@ -128,9 +130,36 @@ async function tilt(b) {
   await p.context().close();
 }
 
+async function leave(b) {
+  const p = await open(b, 'crno', 844);
+  await p.evaluate(() => {
+    window.__krug = () => [...document.querySelectorAll('[data-ring]')].filter((e) => e.offsetHeight && !e.closest('[inert]')).pop();
+    window.__sc = () => { let s = window.__krug(); while (!/auto|scroll/.test(getComputedStyle(s).overflowY)) s = s.parentElement; return s; };
+    // (koliko stranica seže ispod zadnje podkategorije, vidi li se ona i koliko je mjehurića u zraku)
+    window.__dno = () => { const s = window.__sc(); const q = window.__krug().getBoundingClientRect(); const t = s.getBoundingClientRect(); return { ispod: Math.round(s.scrollHeight - s.scrollTop - (q.bottom - t.top)), vidi: q.bottom > t.top + 200, zrak: document.querySelectorAll('[data-mjehurici] > *').length }; };
+    document.querySelector('[data-savjet="vrh"]').querySelectorAll('[role="button"],button')[1].click();
+  });
+  await wait(1500);
+  // (u dnu duge kategorije odabrani su odgovori iz kojih mjehurići izlaze)
+  for (let k = 0; k < 4; k++) { await p.evaluate((k) => { const l = [...document.querySelectorAll('[data-item]')].filter((e) => e.offsetHeight && !e.closest('[inert]')).pop().querySelectorAll('button[aria-pressed="false"]'); l[k % l.length]?.click(); }, k); await wait(60); }
+  await p.evaluate(() => { const s = window.__sc(); s.scrollTop = s.scrollHeight; });
+  await p.evaluate(() => { const t = setInterval(() => window.__pjena.force(), 300); setTimeout(() => clearInterval(t), 3800); });
+  await wait(4200);
+  const was = await p.evaluate(() => window.__dno());
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 430 }] });
+  await touch('touchStart', 300);
+  for (let i = 1; i <= 12; i++) { await touch('touchMove', 300 - i * 18); await wait(12); }
+  await touch('touchEnd');
+  await wait(900);
+  const now = await p.evaluate(() => window.__dno());
+  ok('s dna duge kategorije u kraću: stranica je odmah kratka', now.zrak > 0 && now.vidi && Math.abs(now.ispod - was.ispod) <= 3, `(ispod zadnje podkategorije ${was.ispod} → ${now.ispod} px, u zraku još ${now.zrak})`);
+  await p.context().close();
+}
+
 (async () => {
   const b = await chromium.launch();
-  await Promise.all([lives(b, 'bijelo'), lives(b, 'crno'), tilt(b)]);
+  await Promise.all([lives(b, 'bijelo'), lives(b, 'crno'), tilt(b).then(() => leave(b))]);
   await b.close();
   console.log(bad ? `PAD: ${bad}` : 'Mjehurići i tekućina su kako treba.');
   process.exit(bad ? 1 : 0);
