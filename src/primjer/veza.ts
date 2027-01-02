@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { defaultGlass } from '../data/glasses';
 import { aromasForGroups, optionsFor, visibleItems, type WineType } from '../data/form';
 import { openPage } from '../logic/nav';
+import { ucitajPera } from './pera';
 import { mjeri } from './putovanje';
 import { POPISI, stanje, stavi } from './stanje';
 
@@ -21,5 +22,5 @@ const zadnje = (type: WineType, level: 1 | 2 | 3) => [0, 1, 2, 3].map((c) => vis
 
 if (typeof window !== 'undefined') {
   const w = window as unknown as { __bat?: object };
-  w.__bat = { ...w.__bat, openPage, router, navrh: { stavi, stanje, mjeri, popisi: POPISI, popuni, zadnje, casa: (t: WineType) => defaultGlass(t).id } };
+  w.__bat = { ...w.__bat, openPage, router, navrh: { stavi, stanje, mjeri, ucitajPera, popisi: POPISI, popuni, zadnje, casa: (t: WineType) => defaultGlass(t).id } };
 }

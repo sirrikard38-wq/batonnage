@@ -70,6 +70,21 @@ export function samoPut(S0: number, T: number): Let {
   return L;
 }
 
+/** Dodir koji zaustavi stranicu samo je zaustavi: ne odabere odgovor koji se zatekao pod prstom. */
+function progutaj(el: HTMLElement) {
+  const KRAJ = ['touchend', 'touchcancel', 'mouseup'] as const;
+  const klik = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  const gotovo = () => {
+    KRAJ.forEach((d) => window.removeEventListener(d, gotovo, true));
+    setTimeout(() => el.removeEventListener('click', klik, true), 380);
+  };
+  el.addEventListener('click', klik, true);
+  KRAJ.forEach((d) => window.addEventListener(d, gotovo, true));
+}
+
 /** `stani(true)`: ono što još leti meko izblijedi (inače se makne odmah). */
 export type Put = { stani: (meko?: boolean) => void };
 export type Postavke = {
@@ -109,10 +124,11 @@ export function putuj(o: Postavke): Put {
   let stigla = false;
   let gotovo = false;
   let naprijed = o.sprijeda;
-  const prekini = () => {
+  const prekini = (e: Event) => {
     if (prekinuto || stigla) return;
     prekinuto = true;
     pusti(sc);
+    if (e.type === 'touchstart' || e.type === 'mousedown') progutaj(sc);
   };
   const DOGADAJI = ['touchstart', 'wheel', 'mousedown', 'keydown'] as const;
   DOGADAJI.forEach((d) => sc.addEventListener(d, prekini, { passive: true }));

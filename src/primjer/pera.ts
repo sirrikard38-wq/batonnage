@@ -25,6 +25,8 @@ const PRVI = { ...pen };
 let sad = PERA[0];
 /** Omjer veličine odabranog fonta prema sadašnjem. */
 export const peroK = () => sad.k;
+/** Preuzmi sve fontove (kad se otvori njihov izbor), da prvo ispisivanje ne čeka. */
+export const ucitajPera = () => PERA.forEach((p) => void document.fonts.load(`${p.kosi ? 'italic ' : ''}20px ${p.css}`, 'Ač').catch(() => undefined));
 /** Stavi font; analiza ga uzme kad se sljedeći put otvori (tada se nazivi i ispišu). */
 export function staviPero(id: string) {
   sad = PERA.find((p) => p.id === id) ?? PERA[0];

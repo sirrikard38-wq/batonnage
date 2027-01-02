@@ -8,6 +8,7 @@ import { boca, bocaH, boji, clamp, type G, meko, sum } from './crtez';
 import { OS, strelica, STRELICA_H } from './grana';
 import { type IdejaId, letIdeje, mirna } from './ideje';
 import { BOCE, cepSOtvaracem, type Let, letBoce, type Ulaz } from './let';
+import { type MalaId, PUKNE } from './mala';
 import type { Pukne } from './MalaIkona';
 import { listac, mjeri, type Put, putuj, samoPut } from './putovanje';
 import { stanje, useStanje } from './stanje';
@@ -205,8 +206,10 @@ export function NaVrh({ on, colour, gold }: { on: boolean; colour: string; gold:
         s.k = 1;
       } else if (q.dolje === 'strelica') s.vjetar = 1;
       window.dispatchEvent(new CustomEvent('bt-navrh', { detail: { ...mj, T, S0 } }));
+      // (zatrese se dovoljno prije da čep izleti kad je boca malo iznad sredine zaslona)
+      const prag = sc.clientHeight * 0.42 - (S0 / T) * PUKNE[q.mala as MalaId];
       const popuni = (l: Let) => {
-        for (const x of male) if (!x.puklo && l.S + sc.clientHeight * 0.62 < x.y) x.puklo = (x.el.__pukni?.(), true);
+        for (const x of male) if (!x.puklo && l.S + prag < x.y) x.puklo = (x.el.__pukni?.(), true);
       };
       put = putuj({
         sc,
