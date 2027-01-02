@@ -6,8 +6,8 @@
 // s brojem odgovora), za stranicu vina iz svih analiza tog vina (prosjek: za boju najčešći odgovor, za stupnjevane
 // stavke srednja vrijednost, za suze udjeli). Stavka bez odgovora ima srednji izgled koji nije ni jedan od odgovora,
 // pa se svaki odabir na čaši vidi.
-import { ITEM_BY_KEY, optionsFor, visibleItems, type Level, type WineType } from '../data/form';
-import { WINE_COLOURS, wineColour } from '../data/glasses';
+import { answersOf, ITEM_BY_KEY, optionsFor, visibleItems, type Level, type WineType } from '../data/form';
+import { wineColour } from '../data/glasses';
 import type { Tears } from '../components/bg/wine';
 import type { Review } from './types';
 
@@ -68,7 +68,7 @@ function build(type: WineType, pick: (key: string) => string | undefined, mean: 
   const rim = pick('refleksije');
   return {
     type,
-    colour: boja && WINE_COLOURS[boja] ? WINE_COLOURS[boja] : wineColour(type),
+    colour: wineColour(type, boja),
     rim: rim ? REFLEX[rim] || null : null,
     depth: or(mean('obojenost')),
     clarity: or(mean('bistroca')),
@@ -85,7 +85,8 @@ function build(type: WineType, pick: (key: string) => string | undefined, mean: 
  * Izgled iz odgovora jedne analize. `level` je razina analize: čaša se puni najviše do pola dosadašnjeg punjenja –
  * na početku je u njoj 45 % toga, a svaka odgovorena stavka dolije jednak dio ostalih 55 %.
  */
-export function lookFromAnswers(type: WineType, values: Record<string, string[]>, level?: Level, glass?: string | null): WineLook {
+export function lookFromAnswers(type: WineType, all: Record<string, string[]>, level?: Level, glass?: string | null): WineLook {
+  const values = answersOf(type, all);
   const first = (key: string) => (values[key] || [])[0];
   let fill = 1;
   if (level) {
