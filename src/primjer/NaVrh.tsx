@@ -59,6 +59,7 @@ export function NaVrh({ on, colour, gold }: { on: boolean; colour: string; gold:
     const s = { k: odmah ? 1 : 0, brzina: 1, t: 0, prije: 0, odlazi: 0, vjetar: 0, gotovo: false };
     let let_: (Let & { od?: number }) | null = null;
     let put: Put | null = null;
+    let sad: Let | null = null;
     let raf = 0;
     let vidi = false;
     let zadnja = 0;
@@ -159,7 +160,9 @@ export function NaVrh({ on, colour, gold }: { on: boolean; colour: string; gold:
       budi();
     };
     pokreni.current = () => {
-      if (put) return;
+      // (dok stranica putuje, dodir ne znači ništa; kad je stala ili stigla, kreće novi put)
+      if (put && sad?.putuje()) return;
+      put?.stani(true);
       const sc = listac(redak);
       const prsten = redak.closest<HTMLElement>('[data-ring]');
       const stranica = redak.parentElement;
@@ -193,31 +196,38 @@ export function NaVrh({ on, colour, gold }: { on: boolean; colour: string; gold:
         dno,
       };
       const male = q.mala === 'sada' || q.kada === 'dodir' ? [] : maleIkone(stranica, uSadrzaju);
-      const L: Let & { od?: number } = q.dolje === 'strelica' ? samoPut(S0, T) : q.dolje === 'boca' ? letBoce(v, ulaz) : letIdeje(q.ideja as IdejaId, ulaz);
-      let_ = L;
-      if (q.dolje === 'strelica') s.vjetar = 1;
-      s.k = Math.max(s.k, q.dolje === 'strelica' ? s.k : 1);
+      // (dok ispražnjena boca odlazi i dolazi puna, putuje samo stranica)
+      const samo = q.dolje === 'strelica' || s.gotovo || s.odlazi > 0 || s.k < 0.35;
+      const L: Let & { od?: number } = samo ? samoPut(S0, T) : q.dolje === 'boca' ? letBoce(v, ulaz) : letIdeje(q.ideja as IdejaId, ulaz);
+      sad = L;
+      if (!samo) {
+        let_ = L;
+        s.k = 1;
+      } else if (q.dolje === 'strelica') s.vjetar = 1;
       window.dispatchEvent(new CustomEvent('bt-navrh', { detail: { ...mj, T, S0 } }));
+      const popuni = (l: Let) => {
+        for (const x of male) if (!x.puklo && l.S + sc.clientHeight * 0.62 < x.y) x.puklo = (x.el.__pukni?.(), true);
+      };
       put = putuj({
         sc,
         let: L,
-        pojas: q.dolje === 'strelica' ? -1 : q.dolje === 'ideja' && (q.ideja === 'kap' || q.ideja === 'baloni') ? 0 : W,
+        pojas: samo ? -1 : q.dolje === 'ideja' && (q.ideja === 'kap' || q.ideja === 'baloni') ? 0 : W,
         sprijeda: q.sprijeda,
         slicica: (l, now) => {
+          // male boce: zatresu se malo prije nego što stranica (i čep) prođe pored njih
+          popuni(l);
+          if (samo) return;
           const dt = s.prije ? Math.min(0.08, Math.max(0, (now - s.prije) / 1000)) : 0;
           s.prije = now;
           s.t += dt;
-          if (s.k < 1) s.k = Math.min(1, s.k + dt / ULAZAK);
           s.vjetar *= Math.exp(-dt * 1.6);
           if (l.S + sc.clientHeight > dno - 260) crtaj();
-          // male boce: zatresu se malo prije nego što stranica (i čep) prođe pored njih
-          for (const x of male) if (!x.puklo && l.S + sc.clientHeight * 0.62 < x.y) x.puklo = (x.el.__pukni?.(), true);
         },
         kraj: () => {
           put = null;
           let_ = null;
           s.prije = 0;
-          if (q.dolje === 'boca' || q.dolje === 'ideja') {
+          if (!samo) {
             s.gotovo = true;
             // (ako se boca i dalje vidi, prazna ode udesno, a dođe puna)
             if (vidi) s.odlazi = 0.001;
@@ -299,7 +309,8 @@ function gornjaCasa(sc: HTMLElement, S0: number): Ulaz['casa'] {
   const v = (window as unknown as { __vino?: () => { surfY: number; rimY: number; rw: number; stage: { S: number; fx: number; fy: number } | null } }).__vino?.();
   const vrh = [...document.querySelectorAll<HTMLElement>('[data-savjet="vrh"]')].find((e) => sc.contains(e));
   if (!v?.stage || !vrh) return null;
-  const r = vrh.getBoundingClientRect();
+  // (platno bijele čaše malo je više od vrha: položaj se računa od njega)
+  const r = (vrh.querySelector('canvas') || vrh).getBoundingClientRect();
   const y0 = r.top - sc.getBoundingClientRect().top + S0;
   return { x: r.left - sc.getBoundingClientRect().left + v.stage.fx, rub: y0 + v.stage.fy + v.rimY * v.stage.S, vino: y0 + v.stage.fy + v.surfY * v.stage.S, hw: v.rw * v.stage.S };
 }

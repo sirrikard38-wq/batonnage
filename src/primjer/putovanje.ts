@@ -70,7 +70,8 @@ export function samoPut(S0: number, T: number): Let {
   return L;
 }
 
-export type Put = { stani: () => void };
+/** `stani(true)`: ono što još leti meko izblijedi (inače se makne odmah). */
+export type Put = { stani: (meko?: boolean) => void };
 export type Postavke = {
   sc: HTMLElement;
   let: Let;
@@ -107,6 +108,7 @@ export function putuj(o: Postavke): Put {
   let prekinuto = false;
   let stigla = false;
   let gotovo = false;
+  let naprijed = o.sprijeda;
   const prekini = () => {
     if (prekinuto || stigla) return;
     prekinuto = true;
@@ -114,14 +116,21 @@ export function putuj(o: Postavke): Put {
   };
   const DOGADAJI = ['touchstart', 'wheel', 'mousedown', 'keydown'] as const;
   DOGADAJI.forEach((d) => sc.addEventListener(d, prekini, { passive: true }));
-  const pocisti = () => {
+  const pocisti = (meko = false) => {
     if (gotovo) return;
     gotovo = true;
     cancelAnimationFrame(raf);
     DOGADAJI.forEach((d) => sc.removeEventListener(d, prekini));
     if (!stigla) pusti(sc);
-    cv?.remove();
-    if (cv) cv.width = cv.height = 0;
+    const c = cv;
+    const makni = () => {
+      c?.remove();
+      if (c) c.width = c.height = 0;
+    };
+    if (meko && c) {
+      Object.assign(c.style, { transition: 'opacity .24s linear', opacity: '0' });
+      setTimeout(makni, 280);
+    } else makni();
     o.kraj();
   };
   const korak = (now: number) => {
@@ -143,6 +152,11 @@ export function putuj(o: Postavke): Put {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, cv.width, cv.height);
       g.setTransform(dpr, 0, 0, dpr, (w - W) * dpr, 0);
+      // (kap na kraju padne u čašu: od tada se crta ispred nje)
+      if (L.ispred && !naprijed) {
+        naprijed = true;
+        dom.insertBefore(cv, okvir.nextSibling);
+      }
       L.crtaj(g);
     }
     o.slicica(L, now);
@@ -150,5 +164,5 @@ export function putuj(o: Postavke): Put {
     raf = requestAnimationFrame(korak);
   };
   raf = requestAnimationFrame(korak);
-  return { stani: pocisti };
+  return { stani: (meko) => pocisti(meko) };
 }

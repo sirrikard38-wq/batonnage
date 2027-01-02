@@ -90,6 +90,8 @@ export type Let = {
   /** Pomakni za `dt` s; false = sve je gotovo. */
   korak: (dt: number) => boolean;
   crtaj: (g: G) => void;
+  /** Od ovog trenutka crtež ide ispred stranice. */
+  ispred?: boolean;
   /** Traje li još put stranice. */
   putuje: () => boolean;
 };

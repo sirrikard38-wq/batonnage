@@ -425,6 +425,7 @@ export function letIdeje(id: IdejaId, o: Ulaz & { dno: number }): Let & { od: nu
       L.t = p.t;
       L.S = p.S;
       L.od = p.od;
+      L.ispred = id === 'kap' && !!p.slobodan;
       if (L.putuje()) return true;
       const s = p.slobodan ? p.t - p.slobodan : 0;
       if (id === 'kap' && o.casa) return !p.slobodan ? p.stoji && od0 - p.X - p.S > -80 : s < 1.9;
