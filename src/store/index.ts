@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist, PersistStorage, StorageValue } from 'zustand/middleware';
-import type { Lang, Level, WineType } from '../data/form';
+import { answersOf, type Lang, type Level, type WineType } from '../data/form';
 import type { Place } from '../data/savjeti';
 import { defaultGlass } from '../data/glasses';
 import { DEMO_REVIEWS, DEMO_WINES, SHOW_DEMO } from '../data/seed';
@@ -217,7 +217,7 @@ function toReview(d: Draft, base?: Review): Review {
   return {
     id: base?.id || uid(), wineId: d.wineId as string, mine: true, year: parseInt(d.year, 10),
     alcohol: parseFloat(d.alcohol.replace(',', '.')), price: d.price, priceExact: d.priceExact ? parseFloat(d.priceExact.replace(',', '.')) : undefined, level: d.level, glass: d.glass || undefined, photo: d.photo || undefined,
-    values: d.values, notes: d.notes.trim(), public: d.public, rating: typeof d.rating === 'number' ? Math.round(d.rating * 100) / 100 : undefined, createdAt: base?.createdAt || now, updatedAt: now
+    values: answersOf(draftInfo(d).type || d.type, d.values), notes: d.notes.trim(), public: d.public, rating: typeof d.rating === 'number' ? Math.round(d.rating * 100) / 100 : undefined, createdAt: base?.createdAt || now, updatedAt: now
   };
 }
 

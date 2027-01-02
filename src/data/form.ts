@@ -442,6 +442,21 @@ export function optionsFor(item: Item, type?: WineType): Option[] {
   return item.options;
 }
 
+/**
+ * Odgovori koje ova vrsta vina ima u ponudi. Boja, refleksije i slatkoća svakoj su vrsti druge: odgovor koji je ostao
+ * od prijašnje vrste ne vidi se, pa se ni ne broji, ne boji vino i ne sprema (opet vrijedi kad se vrsta vrati).
+ */
+export function answersOf(type: WineType, values: Record<string, string[]>): Record<string, string[]> {
+  let out = values;
+  for (const item of ITEMS) {
+    const v = values[item.key];
+    if (typeof item.options !== 'function' || !v || !v.length) continue;
+    const ids = item.options(type).map((o) => o.id);
+    if (v.some((id) => !ids.includes(id))) out = { ...out, [item.key]: v.filter((id) => ids.includes(id)) };
+  }
+  return out;
+}
+
 /** Arome iz odabranih grupa (bez odabranih grupa – sve); već odabrane arome uvijek ostaju. */
 export function aromasForGroups(groups: string[], chosen: string[] = []): Option[] {
   const all = optionsFor(ITEM_BY_KEY.arome);

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Animated, Image, Platform, Pressable, View, ViewInstance } from 'react-native';
 import { Text, TextInput } from './Txt';
 import { useK } from '../textScale';
-import { AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
+import { answersOf, AROMA_SUBS, aromasForGroups, CATEGORIES, Item, Lang, LEVELS, optionsFor, PRICES, tr, visibleItems, WINE_TYPES, WineType } from '../data/form';
 import { defaultGlass, wineColour } from '../data/glasses';
 import { useIsFocused } from 'expo-router';
 import { mark } from '../data/savjeti';
@@ -321,13 +321,14 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
 
   const type = wine.type;
   const items = visibleItems(type, draft.level);
-  const filled = (k: string) => (draft.values[k] || []).length > 0;
+  const values = useMemo(() => answersOf(type, draft.values), [type, draft.values]);
+  const filled = (k: string) => (values[k] || []).length > 0;
   const perCat = [0, 1, 2, 3].map((c) => {
     const its = items.filter((i) => i.cat === c);
     return { n: its.length, done: its.filter((i) => filled(i.key)).length };
   });
   // nova boja vina se glatko pretopi iz trenutne (ne upali se odjednom)
-  const colour = useColourFade(wineColour(type, (draft.values.boja || [])[0]));
+  const colour = useColourFade(wineColour(type, (values.boja || [])[0]));
   // boje uz ovo vino: slova jača što su dalje od kotača (d), odabrano jednake boje
   const P = (d: number) => paletteFor(colour, d);
   const pHead = P(1);
@@ -453,13 +454,13 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
   // zabranjene riječi (prostote, mržnja) u bilješkama ili vlastitim odgovorima: ne sprema se
   const [wordErr, setWordErr] = useState<string | null>(null);
   // rukovatelji stavki su stalni (čitaju najnovije stanje iz referenci), pa se neizmijenjene stavke ne slažu iznova
-  const latest = useRef({ onChange, text, t });
+  const latest = useRef({ onChange, text, t, type });
   useEffect(() => {
-    latest.current = { onChange, text, t };
+    latest.current = { onChange, text, t, type };
   });
   const toggle = useCallback((item: Item, id: string) => {
     const values = draftRef.current.values;
-    const cur = values[item.key] || [];
+    const cur = answersOf(latest.current.type, values)[item.key] || [];
     const next = item.multi ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : cur[0] === id ? [] : [id];
     latest.current.onChange({ values: { ...values, [item.key]: next } });
     // prvi odgovor na stavku s jednim odgovorom: stranica se lagano pomakne do sljedeće stavke
@@ -762,7 +763,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
             d={itemD(idx)}
             lang={lang}
             type={type}
-            chosen={draft.values[item.key] || NO_VALUES}
+            chosen={values[item.key] || NO_VALUES}
             groups={item.key === 'arome' ? aromaGroups : NO_VALUES}
             stage={stages[item.key] || 0}
             adding={adding === item.key}

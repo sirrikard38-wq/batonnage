@@ -1,5 +1,5 @@
 // Čaše: crteži u koordinatama 120 × 200 (SVG viewBox).
-import type { L, WineType } from './form';
+import { answersOf, type L, type WineType } from './form';
 import PROFILES from './glass-profiles.json';
 import type { GlassKind } from '../components/bg/wine';
 
@@ -86,6 +86,6 @@ export const WINE_COLOURS: Record<string, string> = {
 };
 
 export function wineColour(type: WineType | undefined, boja?: string): string {
-  if (boja && WINE_COLOURS[boja]) return WINE_COLOURS[boja];
+  if (boja && WINE_COLOURS[boja] && (!type || answersOf(type, { boja: [boja] }).boja.length)) return WINE_COLOURS[boja];
   return type === 'crno' ? '#7A1F2B' : type === 'rose' ? '#F19A85' : '#E8CF6A';
 }
