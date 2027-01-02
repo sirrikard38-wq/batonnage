@@ -239,7 +239,9 @@ function useWebFonts() {
     l.rel = 'stylesheet';
     // uz osnovna dva fonta i fontovi Andersenovih stilova u analizi (preuzmu se tek kad se stvarno koriste)
     l.href =
-      'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&family=Abril+Fatface&family=Playfair+Display:wght@900&family=Old+Standard+TT:wght@700&family=Bodoni+Moda:opsz,wght@6..96,900&family=Pinyon+Script&family=Petit+Formal+Script&family=Great+Vibes&family=Italianno&family=Parisienne&display=swap';
+      'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&family=Abril+Fatface&family=Playfair+Display:wght@900&family=Old+Standard+TT:wght@700&family=Bodoni+Moda:opsz,wght@6..96,900&family=Pinyon+Script&family=Petit+Formal+Script&family=Great+Vibes&family=Italianno&family=Parisienne&family=Playball&display=swap';
+    // (font pera čeka spreman, sa slovima s kvačicama: analiza se ispisuje odmah pri ulasku)
+    l.onload = () => void document.fonts?.load("16px 'Playball'", 'Ač').catch(() => undefined);
     document.head.appendChild(l);
   }, []);
 }

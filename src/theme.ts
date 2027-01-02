@@ -20,6 +20,8 @@ export const C = {
 
 const WEB_BODY = 'Manrope, system-ui, -apple-system, Segoe UI, sans-serif';
 const WEB_HEAD = "'DM Serif Display', Georgia, serif";
+// (prvi ima samo slovo đ – u Playballu je na tom mjestu islandsko ð; vidi `components/pero.ts`)
+const WEB_PEN = "'Batonnage Pero', 'Playball', 'DM Serif Display', Georgia, serif";
 
 type W = 400 | 500 | 600 | 700 | 800;
 const NATIVE_BODY: Record<W, string> = {
@@ -32,6 +34,9 @@ const NATIVE_BODY: Record<W, string> = {
 
 /** Font za velike naslove (DM Serif Display). */
 export const head: TextStyle = Platform.OS === 'web' ? { fontFamily: WEB_HEAD, fontWeight: '400' } : { fontFamily: 'DMSerifDisplay_400Regular' };
+
+/** Font pisan perom (Playball): nazivi i podaci o vinu u analizi, ispišu se pri ulasku (`components/pero.ts`). */
+export const pen: TextStyle = Platform.OS === 'web' ? { fontFamily: WEB_PEN, fontWeight: '400' } : head;
 
 /** Font za tekst (Manrope) zadane debljine. */
 export function body(w: W = 400): TextStyle {

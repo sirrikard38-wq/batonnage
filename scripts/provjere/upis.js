@@ -30,7 +30,7 @@ const say = (ok, s) => { if (!ok) bad += 1; if (!ok || process.env.SVE) console.
     const root = document.querySelector('[data-savjet="razine"]').parentElement;
     const sc = root.parentElement;
     const names = new Map(); let n = 0;
-    const id = (el) => { if (!names.has(el)) names.set(el, (el.dataset.savjet || el.querySelector('textarea')?.placeholder || (el.textContent || el.tagName).trim().slice(0, 14) || 'dio') + '#' + n++); return names.get(el); };
+    const id = (el) => { if (!names.has(el)) names.set(el, (el.dataset.savjet || el.querySelector('textarea')?.getAttribute('aria-label') || (el.textContent || el.tagName).trim().slice(0, 14) || 'dio') + '#' + n++); return names.get(el); };
     const op = (el) => { let o = 1; for (let x = el; x && x !== sc; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o; };
     const stick = [...sc.parentElement.children].find((d) => d.style.position === 'absolute' && d.style.right === '3px');
     const go = (t) => {
@@ -67,7 +67,7 @@ const say = (ok, s) => { if (!ok) bad += 1; if (!ok || process.env.SVE) console.
     console.log(`${bad === before ? 'u redu' : 'PAD   '} ${what} (${f.length} sličica, odlistano ${f[0].st} → ${f[f.length - 1].st})`);
   };
   for (const [label, txt] of Object.entries(TXT)) {
-    const ph = (await p.locator('textarea').count()) ? await p.locator('textarea').first().getAttribute('placeholder') : 'ništa';
+    const ph = (await p.locator('textarea').count()) ? await p.locator('textarea').first().getAttribute('aria-label') : 'ništa';
     if (ph !== label) { say(false, `otvoreno je „${ph}” umjesto „${label}”`); break; }
     const seen = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [document.activeElement.tagName, Math.round(r.top), Math.round(r.bottom)]; });
     say(seen[0] === 'TEXTAREA' && seen[1] >= 0 && seen[2] <= +H - 70, `polje „${label}” spremno je za upis i vidi se (${seen})`);

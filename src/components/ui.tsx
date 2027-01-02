@@ -110,9 +110,9 @@ function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTi
  * Širina teksta u fontu aplikacije (px), s razmakom među slovima (`spacing`, kao letterSpacing). Na webu se mjeri
  * (`fontsTick` iz `useFontsTick`: kad se učita font, mjeri se iznova), drugdje je procjena.
  */
-export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, spacing = 0): number {
+export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, spacing = 0, family?: string): number {
   if (!text) return 0;
-  const m = lineWidth(text, size, w, fontsTick);
+  const m = lineWidth(text, size, w, fontsTick, family);
   return (m || text.length * size * 0.62) + spacing * text.length;
 }
 

@@ -3,8 +3,9 @@ import { Pressable, View } from 'react-native';
 import { Text } from './Txt';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { mark } from '../data/savjeti';
-import { head, mix } from '../theme';
+import { head, mix, pen } from '../theme';
 import { useLiquidClock } from './liquid';
+import { penMark } from './pero';
 import { useLit } from './ui';
 
 // Naziv stavke s bocom i čašom – četiri dodira u krug:
@@ -27,9 +28,9 @@ const Stream = memo(function Stream({ wine, strength, run }: { wine: string; str
   return <Path d="M10.6 1.5 C10.2 4 10 6 10 9" stroke={wine} strokeWidth={1.3} fill="none" strokeLinecap="round" strokeOpacity={strength} strokeDasharray="2.2 1.4" strokeDashoffset={-t * 9} />;
 });
 
-type Props = { label: string; stage: PourStage; ink: string; wine: string; size?: number; onPress: () => void; /** bez ikone (npr. kad nema što otvoriti) */ icon?: boolean; /** poravnanje retka naziva (ako se prelomi); zadano sredina */ align?: 'left' | 'center' | 'right' };
+type Props = { label: string; stage: PourStage; ink: string; wine: string; size?: number; onPress: () => void; /** bez ikone (npr. kad nema što otvoriti) */ icon?: boolean; /** poravnanje retka naziva (ako se prelomi); zadano sredina */ align?: 'left' | 'center' | 'right'; /** ispisan perom (analiza), inače font naslova */ penned?: boolean };
 
-export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = true, align = 'center' }: Props) {
+export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = true, align = 'center', penned }: Props) {
   const id = 'pt' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const pour = useLit(stage === 1, 600); // boca nagnuta
   const full = useLit(stage === 1 || stage === 2, 1400); // vino u čaši
@@ -43,7 +44,7 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
   return (
     <Pressable {...mark('naziv')} onPress={onPress} accessibilityRole="button" aria-expanded={stageOpen(stage)} accessibilityState={{ expanded: stageOpen(stage) }} style={{ justifyContent: 'center', minHeight: 36, maxWidth: '72%' }}>
       <View>
-        <Text style={[head, { fontSize: size, lineHeight: Math.round(size * 1.12), color: ink, textAlign: align }]}>
+        <Text {...(penned ? penMark('naslov') : null)} style={[penned ? pen : head, { fontSize: size, lineHeight: Math.round(size * 1.12), color: ink, textAlign: align }]}>
           {rest}
           {/* zadnje slovo: malo zamrljano vinom (boja ~60 %, lagano razmazano), bez velikih mrlja */}
           <Text style={{ color: mix(ink, wine, 0.6 * smudge), textShadowColor: wine, textShadowRadius: 2.5 * smudge, textShadowOffset: { width: 0.6 * smudge, height: 1.2 * smudge } }}>{last}</Text>

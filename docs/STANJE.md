@@ -11,8 +11,9 @@ dopuni nakon svake veće cjeline.
 2. **NAPRAVLJENO** Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
 3. **NAPRAVLJENO 2. 1.** Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u
    tekućini; odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°). Nagib vrijedi i bez Pjenušavog.
-4. Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom ulasku ispišu se
-   kao nalivperom za ~1,8 s (ne i kad se samo odlista odozdo na vrh).
+4. **NAPRAVLJENO 2. 1.** Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom
+   ulasku ispišu se kao nalivperom za ~1,8 s (ne i kad se samo odlista odozdo na vrh). **Font (Playball) je moj izbor;** ostali kandidati s
+   prikazom pisanja idu na stranicu s primjerima (točka 6).
 5. Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sva četiri odgovora; jako udaljene države = četiri
    manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
 6. **Prvo primjeri, ništa u aplikaciju dok ne odabere:** (a) strelica od grančica ili velika boca za povratak na vrh analize, ikone boce i
@@ -311,6 +312,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 1. 1. 2027. | **Pozadinska čaša: sve četiri kategorije svijetle jednako** (vlasnik: „neka se sve 4 kategorije upale zajedno ne ove nize jace a gornje slabije”), u analizi i na stranici vina. Koliko je naslova kategorije (`data-naslov`) otišlo preko vrha zaslona, toliko su riječi upaljene; kad nestane, na punoj su svjetlini (0,43). Pri brzom zamahu kasne ~0,5 s, da se ne stvore naglo. `stage.ts` (`setTitle`), `SutonStage.tsx`, `bg/vino.ts` (`WORDS`). Provjera `rijeci-pozadine.js` |
 | 2. 1. 2027. | **Analiza: grozdovi se pri promjeni razine pretvaraju jedan u drugi, 2 s od dodira** (vlasnik: „jako nasilno zamijene jedan i drugi kao da blicnu daj to napravi kao da se transformiraju”). `bunchMorph.ts`: svaka bobica otputuje na najbliže mjesto u novom grozdu i usput promijeni veličinu i oblik, nove ispupaju iz najbliže stare, višak se u nju vrati; peteljka i list idu s njima. Isto i kad vrsta vina promijeni broj podkategorija. Crta se izravno u SVG, bez Reacta; u mirovanju je grozd isti kao prije. Provjera `grozdovi.js` |
 | 2. 1. 2027. | **Mjehurići i tekućina u odabranim elementima** (vlasnik: „svi neovisno o velicini dobiju jedan broj 2.5s do 8.4s i toliko sekundi zive dok ne eksplodiraju … smanji im broj za 20% … ispred svega skroz … od 75% te boje kao sive … do 100%” i „nagib nas 90* mobitelom maksimalno 15%”). `pjena.tsx`: svaki mjehurić dobije svoj vijek, izroni do površine i na njoj se ljulja dok ne pukne; u elementu ih je u prosjeku 1,55 (prije 1,93), stoje iza natpisa u DOM-u i iznad njega na zaslonu, a oni koji izađu (petina) lete u sloju `[data-mjehurici]` ispred cijele stranice. Mali su staklasto sive kuglice, veliki (na dodir) tanka opna. `liquid.ts` `liquidLean()`: razina ispune prati nagib mobitela; na strani s koje vino otječe spusti se do 15 % visine, a ispod se vidi tamno staklo; nikad ne izađe iz elementa. Isto i na punim gumbima, poljima za pretraživanje, razinama i traci lekcija. Provjera `scripts/provjere/mjehurici.js`. |
+| 2. 1. 2027. | **Nova analiza: nazivi i podaci pisani su perom i pri ulasku se ispišu** (vlasnik: „neka nazivi pisu slicije kao tema u pozadini kod i gornji tekst za unos budu nekim kul fora fontom i neka budu na 80% velicine i neka se napisu … kao da se nalifperom nacrta … u ne zanm 1.8s”). Font `pen` (`theme.ts`, Playball) na nazivima podkategorija, podacima o vinu i natpisu polja za upis; mjereno, mala slova i širina riječi su 80 % prijašnjih (velika slova ostaju otprilike jednako visoka, takav je font). `pero.ts` ispisuje stvarno slovo po potezima iz `data/pero.ts`, crta ispod ide s perom; sve na zaslonu gotovo je unutar 1,8 s od ulaska. Piše se pri otvaranju i pri povratku na karticu, svaki naziv niže kad se prvi put pokaže; pri listanju odozdo prema gore, nakon Akademije i nakon upisa ne. Isto i kad se mijenja spremljena analiza (isti zaslon). Provjera `nalivpero.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -329,6 +331,14 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   `LiquidPause`, pomak rade WAAPI animacije; jedan u 1,9–5 s po ispuni, svaki živi 2,5–8,4 s (`life()`) i dotad se ljulja na
   površini. Svaki peti (`ESCAPE_P` = 0,2) izleti iznad ispune, u sloju `[data-mjehurici]` ispred cijele stranice (pomiče se s njom), i ondje
   pukne. Reduced motion: ništa. Nativno: ništa. STRESS gradnja izlaže `window.__pjena = { count, escapes, alive, log, fills, force() }`.
+- **Ispis nalivperom (`components/pero.ts`, podaci `data/pero.ts`):** natpis se označi s `penMark('naslov' | 'polje')`, a stranica zove
+  `usePen(prvi dio stranice, useTabHides, useTabVisits)`. `naslov` se piše kad se prvi put pokaže, `polje` samo pri ulasku (što se pojavi
+  poslije – upisano, pročitano s etikete – samo dođe). Preko natpisa stoji platno `[data-trag]`: maska raste po potezima, a kroz nju se vide
+  slova nacrtana istim fontom na istom mjestu; na kraju se pretopi u sam natpis (`melt`, po sličicama – prijelaz u CSS-u je u Safariju
+  kasnio na retcima od dva dijela). Do tada CSS skriva natpis od prve sličice. „Smanji pokrete” = bez ispisa; font koji ne stigne za 1,5 s = natpis se
+  samo pojavi. Položaj slova čitati iz zadnjeg okvira (`getClientRects`), ne iz zajedničkog: Safari prvom slovu novog retka doda i kraj prethodnog.
+  Novi naziv ili font: `scripts/pero/potezi.py` (izvuče središnje crte iz fontova i zapiše `data/pero.ts`; ~75 s). Playballovo „đ” je
+  islandsko „ð”, pa je `Batonnage Pero` naš font od jednog znaka („d” s crticom, samo za U+111); „Đ” je u redu.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).
@@ -607,6 +617,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Vrtnja vina (nakon izmjene pozadine „vino”, `tilt.ts` ili vrha `SutonStage`):** `node scripts/provjere/vrtnja.js <port> <1|2>` (1 = bez pokreta: dodir ništa, razmaci 11–25 s; 2 = s pokretom; ~65 s svaka, mogu usporedno).
 - **Pozadinska čaša prema gornjoj (nakon izmjene `bg/vino.ts`, `logic/stage.ts`, `SutonStage`):** `node scripts/provjere/otkriva.js <port> [š] [v]` (~45 s) – za svih 10 čaša, dolje pa natrag gore: otkriveni dio pozadinske = dio gornje koji je otišao preko vrha (±2 %), a na samoj slici stalak se vidi tek kad je otkriven.
 - **Upis naziva i ostalih polja (nakon izmjene `LineField`, `useGlideBlocks`, vrha `ReviewEditor` ili `BatonScroll`):** `node scripts/provjere/upis.js <port> [š] [v] [slova %] [stil 0–4]` (~45 s; pokrenuti na 390 × 844 i na 320 568 35) – crta raste jednako za svako slovo, ništa se ne giba gore-dolje dok se tipka, a nakon potvrde svaki dio klizi samo u jednom smjeru i bez skoka.
+- **Ispis nalivperom (nakon izmjene `pero.ts`, `data/pero.ts`, fonta `pen` ili natpisa s `penMark`):** `node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa]` (~35–60 s, mogu usporedno)
+  – 1 = ulazak i listanje, 2 = kad se piše iznova a kad ne, „smanji pokrete” i bez fonta, 3 = 320–430 px i slova 0–35 %. Izgled i u WebKitu (`webkit.py`).
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se vino u pozadinskoj čaši tek otkriva; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Mjehurići i nagib tekućine (nakon izmjene `pjena.tsx`, `liquid.ts` ili ispune u `ui.tsx`):** `node scripts/provjere/mjehurici.js <port>` (~55 s) – vijek, broj, boja,
   položaj ispred natpisa i stranice, nagib 0/20/90°, drmanje, gašenje.

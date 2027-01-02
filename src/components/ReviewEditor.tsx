@@ -9,12 +9,12 @@ import { mark } from '../data/savjeti';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
 import { userBusy } from '../logic/idle';
-import { useTabResets } from '../logic/tabAway';
+import { useTabHides, useTabResets, useTabVisits } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { allWines, draftInfo, useApp, validateDraft } from '../store';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
 import { erase, fadeIn, PenCross } from './PenCross';
-import { body, C, head, paletteFor } from '../theme';
+import { body, C, paletteFor, pen } from '../theme';
 import { SutonStage } from './SutonStage';
 import { makeStage, Stage } from '../logic/stage';
 import { findBlocked, findBlockedIn } from '../logic/moderation';
@@ -32,6 +32,7 @@ import { AndersenInitial, pickAndersen, useWarmAndersen } from './Andersen';
 import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { LineField } from './LineField';
+import { penMark, usePen } from './pero';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Smoke, SmokeCtx, SmokeField, SMOKE_INK } from './Smoke';
 import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
@@ -90,6 +91,13 @@ type Props = {
 
 /** Obrazac recenzije: čaša, kotač kategorija i stavke s ponuđenim odgovorima. */
 const NO_VALUES: string[] = [];
+// Nazivi i podaci na vrhu pisani su perom na 80 % prijašnje veličine (vlasnik, 1. 1. 2027.). Taj font ima niža mala slova od
+// prijašnja dva, pa su to (mjereno po visini i širini slova) ove veličine, a ukrasno slovo naziva je 50 umjesto 62.
+const PEN_TITLE = 20.5;
+const PEN_FIELD = 16;
+const INITIAL = 50;
+/** Redak podataka na vrhu: ispiše se pri ulasku, a pomiče se glatko. */
+const PEN_ROW = penMark('polje', { red: '1' });
 
 type ItemBlockProps = {
   item: Item;
@@ -155,6 +163,8 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
                 stage={stage}
                 ink={pi.text}
                 wine={pi.sel}
+                size={PEN_TITLE}
+                penned
                 onPress={() => onStage(item.key)}
               />
               {/* „jedan odgovor” je zadano pa se ne piše; napomena samo kad se smije odabrati više */}
@@ -278,6 +288,8 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
   // što se pojavi, nestane ili naraste pomakne ono ispod sebe glatko, bez skoka
   const openRow = useRef<ViewInstance>(null);
   useGlideBlocks(headRef, openWheel, openRow, () => stage.measure(true));
+  // podaci o vinu i nazivi podkategorija pri svakom se ulasku ispišu perom
+  usePen(headRef, useTabHides('index'), useTabVisits('index'));
   // Andersenovo prvo slovo: pri svakom otvaranju analize nasumično jedan od pet stilova
   const [andersen] = useState(pickAndersen);
   const focused = useIsFocused();
@@ -650,12 +662,12 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
   // ostatak naziva stoji na dnu velikog slova: prvi redak ima istu osnovnu crtu kao slovo
   const [initial, setInitial] = useState({ w: 0, h: 0 });
   const nameTop = (fs: number) => (initial.h ? Math.max(0, Math.round(4 + initial.h - (fs * 1.2 - fs) / 2 - fs * 0.8)) : 8);
-  useWarmAndersen(andersen, 62);
+  useWarmAndersen(andersen, INITIAL);
   const nameArt = (() => {
     const full = infoVal('name').trim();
     if (Platform.OS !== 'web' || !full) return null;
     const first = Array.from(full)[0];
-    return { full, first, rest: full.slice(first.length), size: full.length <= 22 ? 25 : full.length <= 40 ? 21 : 18 };
+    return { full, first, rest: full.slice(first.length), size: full.length <= 22 ? 20 : full.length <= 40 ? 17 : 14.5 };
   })();
   // Stupac s podacima je uzak: riječ šira od njega (npr. „Espéridesfontaine”) smanji slova toga retka, umjesto da se
   // prelomi usred riječi bez crtice.
@@ -670,12 +682,11 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
   const nameFs = nameArt ? wordFitSize(nameArt.rest, Math.round(nameArt.size * andersen.ss), colW, fonts, { family: andersen.script }) : 0;
   const infoField = (k: InfoKey, own = false) => {
     // (`own`: sam je svoj redak, pa se pomiče glatko)
-    const mine = own ? row : null;
+    const mine = own ? PEN_ROW : null;
     const v = infoVal(k);
     const big = k === 'name';
-    const size = wordFitSize(v, big ? (v.length <= 22 ? 25 : v.length <= 40 ? 21 : 18) : 15, colW, fonts, big ? { family: String(head.fontFamily) } : { w: 600 });
-    const font = big ? head : body(600);
-    if (!infoEditable(k)) return v ? <Text key={k} {...mine} style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{breakable(v)}</Text> : null;
+    const size = wordFitSize(v, big ? (v.length <= 22 ? 24.5 : v.length <= 40 ? 20.5 : 17.5) : PEN_FIELD, colW, fonts, { family: String(pen.fontFamily) });
+    if (!infoEditable(k)) return v ? <Text key={k} {...mine} style={[pen, { fontSize: size, lineHeight: Math.round(size * 1.18), color: big ? pHead.text : pHead.text }]}>{breakable(v)}</Text> : null;
     const bad = shownMissing.includes(k);
     const open = openWheel === k;
     return (
@@ -685,7 +696,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         onPress={() => openInfo(k)}
         accessibilityRole="button"
         accessibilityLabel={`${infoTitle(k)}: ${v || t('choosePrice')}`}
-        style={[font, { fontSize: size, lineHeight: Math.round(size * 1.18), color: bad ? C.danger : open ? pFields.selText : v ? pHead.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+        style={[pen, { fontSize: size, lineHeight: Math.round(size * 1.18), color: bad ? C.danger : open ? pFields.selText : v ? pHead.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
       >
         {v ? breakable(v) : infoTitle(k)}
       </Text>
@@ -707,7 +718,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         }}
         accessibilityRole="button"
         accessibilityLabel={`${w.title}: ${w.shown || t('choosePrice')}`}
-        style={[body(w.shown ? 700 : 600), { fontSize: 15, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
+        style={[pen, { fontSize: PEN_FIELD, color: bad ? C.danger : open ? pFields.selText : w.shown ? pFields.text : pFields.muted, textDecorationLine: 'underline', textDecorationStyle: 'solid', textDecorationColor: open ? pFields.sel : bad ? C.danger : pFields.muted }]}
       >
         {w.shown || w.title}
       </Text>
@@ -737,7 +748,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         {c === 0 && infoEditable('type') ? (
           <Tone d={itemD(0)}>
             <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
-              <H size={22} center>{t('wineType')}</H>
+              <H size={PEN_TITLE} center {...penMark('naslov')} style={pen}>{t('wineType')}</H>
               <Row wrap center gap={6} style={{ rowGap: 8 }}>
                 {WINE_TYPES.map((wt) => <Chip key={wt.id} small label={wt[lang]} on={(isNew ? winfo.type : wine.type) === wt.id} onPress={() => setInfoField('type', wt.id)} />)}
               </Row>
@@ -767,7 +778,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
         {c === 3 ? (
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
-            <H size={21}>{t('notes')}</H>
+            <H size={PEN_TITLE} {...penMark('naslov')} style={pen}>{t('notes')}</H>
             <SmokeField r={14} line={lines.chip} style={{ width: '100%' }}>
               <TextInput
                 value={draft.notes}
@@ -863,13 +874,13 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 8 }}>
           {nameArt ? (
             <Pressable disabled={!nameEditable} onPress={() => openInfo('name')} accessibilityElementsHidden importantForAccessibility="no" style={{ paddingTop: 4 }}>
-              <AndersenInitial letter={nameArt.first} st={andersen} size={62} big onSize={(w, h) => setInitial((p) => (p.w === w && p.h === h ? p : { w, h }))} />
+              <AndersenInitial letter={nameArt.first} st={andersen} size={INITIAL} big onSize={(w, h) => setInitial((p) => (p.w === w && p.h === h ? p : { w, h }))} />
             </Pressable>
           ) : null}
           <View ref={colRef} onLayout={(e) => setColW(Math.floor(e.nativeEvent.layout.width))} style={{ flex: 1, minWidth: 0, gap: 5 }}>
             {nameArt ? (
               <Text
-                {...row}
+                {...PEN_ROW}
                 onPress={nameEditable ? () => openInfo('name') : undefined}
                 accessibilityRole={nameEditable ? 'button' : 'header'}
                 accessibilityLabel={nameArt.full}
@@ -882,17 +893,17 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
             )}
             {infoField('producer', true)}
             {infoField('sort', true)}
-            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20, color: pHead.text }]}>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20, color: pHead.text }]}>
               {infoField('region')}
               {infoVal('region') || infoEditable('region') ? ' · ' : ''}
               {infoField('type')}
             </Text>
-            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20, color: C.muted }]}>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20, color: C.muted }]}>
               {field('year')}
               {' · '}
               {field('alcohol')}
             </Text>
-            <Text {...row} style={[body(600), { fontSize: 15, lineHeight: 20 }]}>{field('price')}</Text>
+            <Text {...PEN_ROW} style={[pen, { fontSize: PEN_FIELD, lineHeight: 20 }]}>{field('price')}</Text>
             {onChangeWine ? (
               <Pressable {...row} onPress={onChangeWine} accessibilityRole="button" style={{ minHeight: 28, justifyContent: 'center' }}>
                 <T size={12} color={pHead.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('changeWine')}</T>
@@ -936,6 +947,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
                 muted={pFields.muted}
                 line={infoErr ? C.danger : pFields.muted}
                 autoFocus={infoFocus}
+                penned
               />
               {/* (kad prijedloga usred upisa bude manje, mjesto ostane – sadržaj ispod ne ide gore-dolje sa svakim slovom) */}
               {suggestions(infoKey).length || (tips.key === infoKey && tips.h) ? (
