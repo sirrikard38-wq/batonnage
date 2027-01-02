@@ -8,7 +8,7 @@ import { tr } from '../data/form';
 import type { Place, Step } from '../data/savjeti';
 import { useT } from '../i18n';
 import { Box, boxOf, busyScreen, find, onTop, usePlace } from '../logic/gdje';
-import { glideBy, scrollParentOf } from '../logic/glide';
+import { CALM, glideBy, scrollParentOf } from '../logic/glide';
 import { useTabHides } from '../logic/tabAway';
 import { beforeTrial, dropTrial, endTour, markTrial, restoreSearch, useTour } from '../logic/vodic';
 import { useApp } from '../store';
@@ -212,8 +212,9 @@ function Guide({ steps, on }: { steps: Step[]; on: boolean }) {
         scrolled = true;
         const go = scrollFor(el, b, f, h, step.at);
         if (go) {
-          restAt = now + 200;
-          return glideBy(go.sc, go.d);
+          // (kroz novu analizu ide isti mirni pokret kao nakon odgovora)
+          restAt = now + glideBy(go.sc, go.d, here === 'nova' ? CALM : undefined);
+          return;
         }
       }
       const box = fitBox(clampBox(b, f, step.at), h, f);

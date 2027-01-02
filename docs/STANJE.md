@@ -341,6 +341,8 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 2. 1. 2027. | **Kartice: adresa, ekran i svjetlo u traci uvijek pokazuju istu karticu** (7ecea2d). Nakon dva brza „natrag” na ekranu je ostala Traži, a adresa je bila Analiza; nakon dva brza dodira svjetlo je ostalo na krivoj kartici; na sporijem mobitelu drugi se dodir znao izgubiti. Dodir usred prijelaza sad pričeka (`queued`), a ekrani se vrate na mjesto tek kad je kartica stvarno promijenjena. Isto vrijedi i za prst: drugi brzi povlak, koji počne dok prvi još klizi, više se ne gubi, a ostane li prst na zaslonu, ekran ga prati od mjesta na kojem je bio kad je klizanje završilo (`gliding`/`onLate` u `swipe.ts`). Provjera `kartice.js` |
 | 2. 1. 2027. | **„Smanji kretanje” na mobitelu: opet se vide čaša i boja vina** (c547c50). Uz tu postavku pozadina otvorenog vina crtala se jednom, prije nego što se znalo gdje je vrh stranice. Sad se iscrta kad se promijeni ono što prati (`moved` u `bg/common.ts`), inače miruje; isto i loza na Analizi, koja je prolazila iza započetih analiza. Provjera `mirno.js` |
 | 2. 1. 2027. | **Simbol Vinske akademije „Čaša s kapom”** (vlasnik: „casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada se naginje mobitel”, „i podstavke korigiraj da ne mozes birat iugled akademije vise”). U Podrumu stoji umjesto gumba s natpisom, s brojem sekundi učenja; čaša se širi sa svakom znamenkom (1–6). Uz opis podkategorije u analizi isti simbol, malen i bez broja, umjesto „Više”. Vino u oba prati nagib kao u ostalim čašama. U postavkama je ostao samo oblik kviza („Kviz”). Vrijeme učenja sad se zbroji čim se krene natrag, pa broj nikad ne skoči pred očima. Moje: kapa je poklopac, pa vino ostaje vodoravno i kad se mobitel okrene preko ruba čaše. Provjera `simbol.js` |
+| 2. 1. 2027. | **Broj u simbolu akademije pri svakom se povratku odbroji do novog zbroja** (vlasnik: „da neka svaki puta pise broj osvjezen”), i kad se učilo u kvizu ili iz analize. Provjera `simbol.js` 4 |
+| 2. 1. 2027. | **Nova analiza: kad se stranica nakon odgovora sama pomakne, pokret je miran** (vlasnik: „jako naglo to napravi i nasilno daj smiri tu animaciju … mora biti malo otmjenija”): 1,2–1,8 s umjesto 0,28 s, najbrže ~430 umjesto ~5.000 px/s, polako krene i polako stane. Isto i u vodiču kroz analizu. Provjera `pomak.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -552,15 +554,21 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   pokretanju čisti neispravne spremljene zapise (npr. `null` u započetim analizama ruši aplikaciju pri svakom
   otvaranju). Svako novo polje u spremljenom stanju dodati i u `cleanSaved`.
 
+### Stranica se sama pomakne (`logic/glide.ts`)
+- Svaki takav pomak ide kroz `glideBy` (nikad preglednikov `behavior: 'smooth'`, koji pola zaslona prijeđe za 0,28 s). U analizi i u vodiču kroz nju
+  tempo je `CALM`: 0,9 s + 2,6 ms po px, brzina i ubrzanje su na oba kraja nula. Drugdje je zadani, kraći (0,72 s).
+- Vrijeme se zbraja po sličicama (najviše 40 ms po sličici), pa spor mobitel pokret uspori, a ne preskoči. Safari `scrollTop` zaokruži na cijeli
+  piksel, pa se ostatak doda pomakom (`place`). Prst, miš, kotačić ili tipka ga odmah zaustave; tipkanje u polje ne.
+
 ### Simbol akademije (`components/AcademyMark.tsx`, `components/bg/simbol.ts`, samo web)
 - `AcademyMark` je veliki simbol u Podrumu (`data-savjet="akademija"`), `AcademyMini` mali uz opis podkategorije (`data-simbol="mali"`, svi mali
   dijele jedno vino). Crta se na platnu, samo dok se vino giba i dok je simbol na zaslonu; u mirovanju ne troši ništa.
 - Vino računa ista fizika kao u ostalim čašama (`stepWine` iz `bg/wine.ts`), ali bez granice na rubu (`w.crit.a = Infinity`): kapa je poklopac,
   pa je površina vodoravna u svakom položaju mobitela, i naopako. Uz „smanji kretanje” vino stoji ravno.
 - Oblik čaše ovisi o broju znamenki (`curves(n)`), i između cijelih brojeva, pa se pri promjeni pred očima (npr. vraćena sigurnosna kopija)
-  glatko širi. Kad se Podrum ne vidi ili se tek vraća, broj i širina postave se odmah.
-- `useStudyClock` (`logic/study.ts`) zbroji vrijeme čim se zaslon ispod krene otkrivati (strelica ili povlačenje s ruba, `subPeek`), a ne tek kad
-  se akademija zatvori; odustane li se od povlačenja, broji dalje.
+  glatko širi.
+- Pri svakom povratku (iz akademije, kviza ili s druge kartice) Podrum stigne sa starim brojem, a 0,32 s nakon što se smiri broj se za 1,4 s odbroji
+  do novog zbroja (`REST`, `COUNT`). Ode li se usred brojanja, stane gdje jest i pri povratku nastavi. Uz „smanji kretanje” novi broj odmah stoji.
 
 ### „Planirano analizirati” (`components/Planned.tsx`, `Glide.tsx`, `WineRow.tsx`)
 
@@ -690,7 +698,8 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Odbija li prave boce (obavezno nakon izmjene `check()` u `photoWorker.ts` ili `isWineLabel`):** `node scripts/provjere/boce.js <port> <mapa> <mapa gradnje> [svaka n-ta = 5] [pomak]` – izgrađena nit na stvarnim fotografijama (`boce.json`: 270 vina iz ruke, 69 uz čaše, 200 drugih; prvi put se preuzmu u `<mapa>`); pada ako odbije ijednu bocu. Svaka peta ~1 min (dvije usporedno ~2 min); vlastitu fotografiju dodati u `<mapa>` pod imenom nekog koda iz popisa.
 - **Pitanje „Koje je ovo vino?” (nakon izmjene `ScanPopup.tsx`, `store/scan.ts`, `catalogMatch.ts`, `labelRead.ts`):** `node scripts/provjere/koje-vino.js <port> <mapa> 1 [š v]` (stane li na zaslon, sve veličine slova, oba jezika), `… 2` (pojavljuje li se i gasi glatko), `… 3 <foto> [analiza analizaNe trazi traziNe uAnalizi odlazak]` (cijeli tijek; fotografija mora biti s etiketom za koju aplikacija nije sigurna)
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
-- **Simbol akademije (nakon izmjene `AcademyMark.tsx`, `bg/simbol.ts`, `bg/wine.ts`, `logic/study.ts`, `StudyShapes.tsx`):** `node scripts/provjere/simbol.js <port> <1|2|3> [širina] [slova %] [visina] [puna] [mapa=…]` na STRESS gradnji (1 = 1–6 znamenki, mjesto u Podrumu i postavke; 2 = vino u nagibu, mirovanje i kad se ne vidi; 3 = mali simbol i povratak iz akademije; ~35–45 s, mogu istodobno).
+- **Simbol akademije (nakon izmjene `AcademyMark.tsx`, `bg/simbol.ts`, `bg/wine.ts`, `logic/study.ts`, `StudyShapes.tsx`):** `node scripts/provjere/simbol.js <port> <1|2|3|4> [širina] [slova %] [visina] [puna] [mapa=…]` na STRESS gradnji (1 = 1–6 znamenki, mjesto u Podrumu i postavke; 2 = vino u nagibu, mirovanje i kad se ne vidi; 3 = mali simbol i dolazak karticom; 4 = povratak iz akademije i kviza: stari broj pa glatko do novog; ~35–45 s, mogu istodobno).
+- **Stranica se sama pomakne (nakon izmjene `logic/glide.ts` ili `revealNext` u `ReviewEditor.tsx`):** `node scripts/provjere/pomak.js <port> <1|2> [š] [v] [slova %]` – put stranice nakon odgovora sličicu po sličicu (1), prst, dodir usred pokreta i smanjeno kretanje (2); ~35 i ~20 s, i 320 568 35.
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).
 - **Savjeti i vodič (nakon izmjene `Savjeti.tsx`, `Vodic.tsx`, `Svjetlo.tsx`, `gdje.ts`, `data/savjeti.ts`, i kad se premjesti ili makne nešto što nosi `mark(…)`):** `node scripts/provjere/savjeti.js <port> <mapa> <1|2|3> [š] [v] [slova] [jezik] [zasloni]` (1 = prvi dolazak na svaki zaslon, 2 = stvarnih 20–40 s i prekidač, 3 = svaki savjet posebno) i `node scripts/provjere/vodic.js <port> <mapa> <1–5> [š] [v] [slova] [jezik]` (1 = cijeli prstom, 2 = samo „Dalje”, 3 = dio po dio uz postojeće analize, 4 = „Završi”, Escape i zabranjeni potezi, 5 = smanjeni pokret); svaki tijek ~60 s. Prolazak u WebKitu: `webkit.py` s koracima kao u `vodic.js`. Obje mjere i dira li svijetli obrub gumb ili slovo koje obgrli (`obrub.js`).
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)

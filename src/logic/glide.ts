@@ -18,9 +18,14 @@ export function topIn(el: HTMLElement, root: HTMLElement): number {
   return y;
 }
 
-const GLIDE_MS = 720;
-// (polagano kreće, mekano staje)
-const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+/** Kako se stranica sama pomakne: koliko dugo (ms) za put od `d` px i dokle je stigla u dijelu vremena `k` (oboje 0–1). */
+type Pace = { ms: (d: number) => number; at: (k: number) => number };
+const BRISK: Pace = { ms: () => 720, at: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2) };
+/**
+ * Miran pokret za analizu (vlasnik, 2. 1. 2027.: „jako naglo to napravi i nasilno … mora biti malo otmjenija”): brzina raste
+ * iz mirovanja i opet padne na nulu bez ijednog trzaja, staje dulje nego što kreće, a dulji put dulje i traje.
+ */
+export const CALM: Pace = { ms: (d) => 900 + 2.6 * d, at: (k) => k * k * k * (20 - 45 * k + 36 * k * k - 10 * k * k * k) };
 
 export function glideIntoView(el: HTMLElement, { margin = 20, share = 0.9 }: { margin?: number; share?: number } = {}) {
   const sc = scrollParentOf(el);
@@ -49,26 +54,62 @@ export function outOfView(el: HTMLElement, sc: HTMLElement, margin = 14, height 
   return above < 0 ? above : Math.max(0, Math.min(above, top + height - end));
 }
 
-/** Odlistaj `sc` mekano za `d` px (prst ili kotačić miša ga zaustavi). */
-export function glideBy(sc: HTMLElement, d: number) {
-  if (Math.abs(d) < 2) return;
+/** Prima li preglednik mjesto između dva piksela. Safari ga zaokruži na cijeli, pa bi se polagan pokret vidio kao trzanje. */
+let exact: boolean | null = null;
+function place(sc: HTMLElement, y: number) {
+  const dpr = window.devicePixelRatio || 1;
+  const at = Math.round(y * dpr) / dpr;
+  if (exact === null && at % 1) {
+    sc.scrollTop = at;
+    exact = sc.scrollTop % 1 !== 0;
+  }
+  if (exact !== false) {
+    sc.scrollTop = at;
+    return;
+  }
+  // (ostatak do točnog mjesta: pomakne se sam dio koji se lista, koji je ionako svoj sloj)
+  const whole = Math.ceil(at);
+  sc.scrollTop = whole;
+  sc.style.transform = whole === at ? '' : `translate3d(0,${whole - at}px,0)`;
+}
+
+/** Stranica koja se upravo sama pomiče → kako je zaustaviti. */
+const gliding = new WeakMap<HTMLElement, () => void>();
+const TAKEN = ['touchstart', 'mousedown', 'wheel', 'keydown'] as const;
+/** Tipkanje u polje stranicu ne zaustavlja (dok se piše, ispod polja se otvara popis prijedloga). */
+const typing = (e: Event) => e.type === 'keydown' && /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName);
+
+/** Odlistaj `sc` mekano za `by` px (prst, miš ili tipka ga odmah zaustave); vraća koliko će to trajati (ms). */
+export function glideBy(sc: HTMLElement, by: number, pace: Pace = BRISK): number {
+  gliding.get(sc)?.();
   const y0 = sc.scrollTop;
-  const t0 = performance.now();
-  let stop = false;
-  const cancel = () => {
-    stop = true;
+  // (najdalje do kraja stranice, da i ondje mekano stane, i na cijeli piksel)
+  const d = Math.round(Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, y0 + by))) - y0;
+  if (Math.abs(d) < 2) return 0;
+  const ms = pace.ms(Math.abs(d));
+  let t = 0;
+  let last = 0;
+  let raf = 0;
+  const taken = (e: Event) => {
+    if (!typing(e)) stop();
   };
-  sc.addEventListener('touchstart', cancel, { passive: true, once: true });
-  sc.addEventListener('wheel', cancel, { passive: true, once: true });
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    gliding.delete(sc);
+    TAKEN.forEach((name) => sc.removeEventListener(name, taken));
+    sc.style.transform = '';
+  };
   const step = (now: number) => {
-    if (stop) return;
-    const k = Math.min(1, (now - t0) / GLIDE_MS);
-    sc.scrollTop = y0 + d * ease(k);
-    if (k < 1) requestAnimationFrame(step);
-    else {
-      sc.removeEventListener('touchstart', cancel);
-      sc.removeEventListener('wheel', cancel);
-    }
+    // (kad mobitel zakasni sa sličicom, pokret malo pričeka umjesto da stranica preskoči)
+    if (last) t += Math.min(40, Math.max(0, now - last));
+    last = now;
+    const k = Math.min(1, t / ms);
+    place(sc, y0 + d * pace.at(k));
+    if (k < 1) raf = requestAnimationFrame(step);
+    else stop();
   };
-  requestAnimationFrame(step);
+  gliding.set(sc, stop);
+  TAKEN.forEach((name) => sc.addEventListener(name, taken, { passive: true }));
+  raf = requestAnimationFrame(step);
+  return ms;
 }

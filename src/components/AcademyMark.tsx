@@ -1,6 +1,7 @@
 // Simbol Vinske akademije „Čaša s kapom” (vlasnik, 2. 1. 2027.): veliki u Podrumu umjesto natpisa „Vinska akademija”, s brojem
 // sekundi provedenih u učenju, i mali, bez broja, uz opis podkategorije umjesto „Više”. Crtež i vino su u bg/simbol.ts.
-// Samo web. Crta se samo dok se vino ljulja i dok je simbol na zaslonu; kad vino miruje, ne troši ništa.
+// Pri svakom povratku u Podrum broj se pred očima odbroji do novog zbroja, a čaša se za novu znamenku proširi.
+// Samo web. Crta se samo dok se vino ljulja ili broj mijenja i dok je simbol na zaslonu; inače ne troši ništa.
 import { useIsFocused } from 'expo-router';
 import React, { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { Platform, Pressable, View, type ViewInstance } from 'react-native';
@@ -22,8 +23,13 @@ const WINE = '#7E2036';
 const PX = 1.08;
 /** Koliko crtež viri preko mjesta simbola (px). */
 const EDGE = 5;
-/** Toliko nakon povratka na Podrum (ms) novi se broj samo upiše: učenje se zbroji tek kad se akademija zatvori. */
-const ARRIVING = 900;
+/** Podrum stigne sa starim brojem; kad se smiri, još se toliko (ms) vidi, pa krene prema novom zbroju. */
+const REST = 320;
+/** Koliko (s) broj putuje do novog zbroja i koliko se čaša širi za svaku novu znamenku. */
+const COUNT = 1.4;
+const WIDEN = 0.42;
+/** Broj i širina idu punim ritmom zaslona (ms po sličici), a vino u ritmu ostalih čaša. */
+const FULL = 16;
 
 // (testna gradnja: scripts/provjere/simbol.js čita kut vina i broj crtanja)
 const tell = (name: 'big' | 'mini', probe: () => object) => {
@@ -80,7 +86,8 @@ function bigMark(dom: HTMLElement, scope: { readonly current: boolean }, first: 
   const cv = canvasIn(dom);
   const eye = watch(dom, scope);
   let look = first;
-  let hereAt = -Infinity;
+  // od kada se na Podrumu smije brojiti (dok se ne vidi ili tek dolazi: nikad)
+  let ready = first.here ? 0 : Infinity;
   // shown = broj koji se vidi, n = za koliko je znamenki čaša široka
   let shown = first.seconds;
   let n = digitsOf(shown);
@@ -88,6 +95,7 @@ function bigMark(dom: HTMLElement, scope: { readonly current: boolean }, first: 
   let way = 1;
   let wine: MarkWine = markWine(n);
   let last = 0;
+  let lastCount = 0;
   let paints = 0;
   levelMark(wine);
   const paint = () => {
@@ -101,52 +109,64 @@ function bigMark(dom: HTMLElement, scope: { readonly current: boolean }, first: 
     drawMark(cv.g, colours, wide, String(Math.round(shown)).padStart(Math.ceil(wide - 0.001), '1'), wine);
     paints++;
   };
-  /** Broj i širina idu do novog broja (samo kad se promijeni pred očima: vraćena sigurnosna kopija). */
+  const counting = () => way < 1 || n !== digitsOf(shown);
+  /** Broj ide prema novom zbroju, a širina za njim. */
   const count = (dt: number) => {
-    const goal = digitsOf(shown);
-    if (way >= 1 && n === goal) return false;
-    way = Math.min(1, way + dt / 1.4);
-    const q = soft(way);
-    shown = way >= 1 ? look.seconds : Math.exp(Math.log(from + 1) * (1 - q) + Math.log(look.seconds + 1) * q) - 1;
-    const to = digitsOf(shown);
-    n = n < to ? Math.min(to, n + dt / 0.42) : Math.max(to, n - dt / 0.42);
-    wine = markWine(Math.floor(n) + soft(n - Math.floor(n)), wine);
-    return true;
-  };
-  const stop = onFrames(FAST, (now) => {
-    if (!eye.seen()) {
-      last = 0;
-      return;
+    if (way < 1) {
+      way = Math.min(1, way + dt / COUNT);
+      const q = soft(way);
+      shown = way >= 1 ? look.seconds : Math.exp(Math.log(from + 1) * (1 - q) + Math.log(look.seconds + 1) * q) - 1;
     }
-    const dt = sinceLast(now, last);
-    last = now;
-    const counted = count(dt);
-    if (swayMark(wine, dt) || counted) paint();
-  });
+    const goal = digitsOf(shown);
+    if (n === goal) return;
+    n = n < goal ? Math.min(goal, n + dt / WIDEN) : Math.max(goal, n - dt / WIDEN);
+    wine = markWine(Math.floor(n) + soft(n - Math.floor(n)), wine);
+  };
+  const stops = [
+    onFrames(FULL, (now) => {
+      if (!counting() && now >= ready && shown !== look.seconds && eye.seen()) {
+        from = shown;
+        way = 0;
+      }
+      if (!counting() || !eye.seen()) {
+        lastCount = 0;
+        return;
+      }
+      count(sinceLast(now, lastCount));
+      lastCount = now;
+      paint();
+    }),
+    onFrames(FAST, (now) => {
+      if (!eye.seen()) {
+        last = 0;
+        return;
+      }
+      const dt = sinceLast(now, last);
+      last = now;
+      if (swayMark(wine, dt) && !counting()) paint();
+    })
+  ];
   paint();
   tell('big', () => ({ angle: wine.w.ea, shown, n, paints, seen: eye.seen() }));
   return {
     set(next: Look) {
-      const now = performance.now();
-      if (next.here && !look.here) hereAt = now;
-      if (!next.here) hereAt = Infinity;
-      const changed = next.seconds !== look.seconds;
+      if (next.here && !look.here) ready = performance.now() + REST;
+      if (!next.here) {
+        // (odlazak usred brojanja: broj stane gdje jest, a pri povratku nastavi do tada najnovijeg zbroja)
+        ready = Infinity;
+        way = 1;
+      }
       look = next;
-      if (changed) {
-        if (next.here && now - hereAt > ARRIVING && !still()) {
-          from = shown;
-          way = 0;
-        } else {
-          // Podrum se ne vidi ili se tek vraća: broj i širina su gotovi prije nego što zaslon stigne
-          shown = next.seconds;
-          way = 1;
-          if (n !== digitsOf(shown)) wine = markWine((n = digitsOf(shown)), wine);
-        }
+      if (still() && shown !== next.seconds) {
+        // (uz smanjeno kretanje novi se zbroj samo upiše)
+        shown = next.seconds;
+        way = 1;
+        if (n !== digitsOf(shown)) wine = markWine((n = digitsOf(shown)), wine);
       }
       paint();
     },
     remove() {
-      stop();
+      stops.forEach((stop) => stop());
       eye.stop();
       cv.remove();
     }

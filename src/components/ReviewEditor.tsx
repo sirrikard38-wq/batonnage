@@ -8,6 +8,7 @@ import { useIsFocused } from 'expo-router';
 import { mark } from '../data/savjeti';
 import { lessonForItem } from '../data/skola';
 import { useT } from '../i18n';
+import { CALM, glideBy } from '../logic/glide';
 import { userBusy } from '../logic/idle';
 import { useTabHides, useTabResets, useTabVisits } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
@@ -125,7 +126,7 @@ type ItemBlockProps = {
  * (odabrani odgovor, otvoreno objašnjenje…), a ne pri svakom dodiru bilo gdje u analizi ili promjeni kategorije.
  */
 /**
- * Nakon prvog odgovora na stavku s jednim odgovorom stranica se lagano pomakne tako da sljedeća stavka dođe u
+ * Nakon prvog odgovora na stavku s jednim odgovorom stranica se mirno pomakne tako da sljedeća stavka dođe u
  * gornju trećinu zaslona – ali samo ako je sljedeća nisko ili izvan zaslona, nikad više od pola zaslona, ne ako
  * je korisnik u međuvremenu sam dotaknuo zaslon, i ne kad je uključeno „manje kretanja”. Stavke s više odgovora
  * (arome, mane…) se ne pomiču: tamo se bira više toga.
@@ -144,7 +145,7 @@ function revealNext(key: string) {
     const vh = window.innerHeight;
     const top = nextEl.getBoundingClientRect().top;
     if (top < vh * 0.55) return;
-    sc.scrollBy({ top: Math.min(top - vh * 0.34, vh * 0.5), behavior: 'smooth' });
+    glideBy(sc, Math.min(top - vh * 0.34, vh * 0.5), CALM);
   }, 340);
 }
 

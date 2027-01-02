@@ -1,11 +1,13 @@
 // Simbol Vinske akademije (AcademyMark.tsx, bg/simbol.ts) na STRESS gradnji:
-//   node scripts/provjere/simbol.js <port> <1|2|3> [širina = 390] [slova % = 10] [visina = 844] [puna] [mapa=…]
+//   node scripts/provjere/simbol.js <port> <1|2|3|4> [širina = 390] [slova % = 10] [visina = 844] [puna] [mapa=…]
 // 1 = crtež: 1–6 znamenki stane u čašu, ništa nije odrezano ni ne dira susjede, promjena pred očima je glatka, u Podrumu više nema
 //     natpisa, a u postavkama se bira samo oblik kviza (~35 s);
 // 2 = vino: vodoravno u svakom nagibu (i preko 180°), zaljulja se i smiri, ne izlazi iz čaše; kad miruje, kad je simbol izvan zaslona ili
 //     na drugoj kartici ne crta se ništa; uz smanjeno kretanje stoji (~45 s);
-// 3 = mali simbol uz opis podkategorije (ljulja se isto kao čaša u pozadini, otvara svoj odlomak) i povratak iz akademije strelicom i
-//     prstom s ruba: broj je gotov prije nego što se Podrum vidi (~45 s).
+// 3 = mali simbol uz opis podkategorije (ljulja se isto kao čaša u pozadini, otvara svoj odlomak), a zatim kartica Podrum: broj se
+//     odbroji i kad se učilo iz analize; uz smanjeno kretanje novi je broj odmah tu (~45 s);
+// 4 = povratak u Podrum iz akademije (strelica, prst s ruba, odlazak usred brojanja) i iz kviza: dok zaslon dolazi vidi se stari broj,
+//     a kad se smiri, glatko se odbroji točno do novog zbroja (~55 s).
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const [PORT = '8783', PART = '1', ...rest] = process.argv.slice(2);
@@ -89,6 +91,35 @@ const off = (a, b) => { const d = a - b; return Math.abs(d - Math.round(d / 360)
     }
     return { ink, wine, leak: open ? -1 : leak, edge, gap: gap / (w / parseFloat(cv.style.width)) };
   });
+
+  const seconds = (p) => p.evaluate(() => Math.floor(window.__bat.useApp.getState().studySeconds));
+  /** Sličicu po sličicu: broj, širina i pokriva li Podrum još što (otvorena stranica ili klizanje kartica). */
+  const film = (p, ms) => p.evaluate((ms) => new Promise((ok) => {
+    const back = [...document.querySelectorAll('[aria-label="Natrag"]')].filter((e) => !e.closest('[inert]')).pop();
+    const out = []; const t0 = performance.now();
+    const f = (t) => {
+      let o = 1, x = 0;
+      for (let e = back; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); o = Math.min(o, +s.opacity); if (s.transform !== 'none') x = Math.max(x, new DOMMatrix(s.transform).m41); }
+      const mark = [...document.querySelectorAll('[data-savjet="akademija"]')].pop().getBoundingClientRect();
+      const page = !!back && back.isConnected && o > 0.03 && x < innerWidth - 2;
+      const b = window.__simbol.big();
+      out.push({ t: Math.round(t - t0), v: b.shown, n: b.n, cover: page || !/podrum$/.test(location.pathname) || Math.abs((mark.left + mark.right) / 2 - innerWidth / 2) > 1 });
+      if (t - t0 < ms) requestAnimationFrame(f); else ok(out);
+    };
+    requestAnimationFrame(f);
+  }), ms);
+  const judge = async (p, what, frames, before) => {
+    const here = frames.length - 1 - [...frames].reverse().findIndex((f) => f.cover);
+    const start = frames.findIndex((f) => f.v !== before);
+    const end = frames.length - 1 - [...frames].reverse().findIndex((f) => f.v !== frames[frames.length - 1].v);
+    const real = await seconds(p);
+    const last = frames[frames.length - 1];
+    say(start > here && frames[start].t - frames[here].t >= 200, `${what}: zaslon stigne sa starim brojem`, `${Math.round(before)}, brojanje kreće ${frames[start]?.t - frames[here]?.t} ms nakon dolaska`);
+    say(last.v === real && real > before && last.n === String(real).length, `${what}: na kraju točan zbroj`, `${Math.round(before)} → ${last.v}, za ${frames[end]?.t - frames[start]?.t} ms`);
+    const steps = frames.slice(1).map((f, i) => f.v - frames[i].v);
+    say(steps.every((d) => d >= 0) && Math.max(...steps) <= Math.max(3, (real - before) * 0.2), `${what}: broj ide samo naprijed, bez skoka`, `najveći korak ${Math.max(...steps).toFixed(1)}`);
+    say(Math.max(...frames.slice(1).map((f, i) => Math.abs(f.n - frames[i].n))) <= 0.25, `${what}: čaša se širi glatko`);
+  };
 
   if (PART === '1') {
     const p = await open('/podrum', { state: { studySeconds: 7 } });
@@ -203,44 +234,69 @@ const off = (a, b) => { const d = a - b; return Math.abs(d - Math.round(d / 360)
     say(/\/skola\?.*s=/.test(at), `dodir na mali simbol otvara odlomak „${name}”`, at);
     await p.context().close();
 
-    // povratak iz akademije: od trenutka kad se Podrum počne vidjeti broj se više ne mijenja
+    // učilo se iz analize: kartica Podrum stigne sa starim brojem, pa se pred očima odbroji do novog
+    const t = await open('/', { phone: true, state: { studySeconds: 97 } });
+    await t.evaluate(() => document.querySelector('[data-savjet="kartica-podrum"]').click());
+    await t.waitForTimeout(1500);
+    await t.evaluate(() => document.querySelector('[data-savjet="kartica-index"]').click());
+    await t.waitForTimeout(1200);
+    await t.evaluate(() => window.__bat.useApp.getState().addStudy(41));
+    const shown = film(t, 4200);
+    await t.waitForTimeout(150);
+    await t.evaluate(() => document.querySelector('[data-savjet="kartica-podrum"]').click());
+    await judge(t, 'dolazak karticom', await shown, 97);
+    await t.context().close();
+    // uz smanjeno kretanje ništa se ne odbrojava
+    const c = await open('/podrum', { calm: true, state: { studySeconds: 97 } });
+    await c.evaluate(() => [...document.querySelectorAll('[data-savjet="akademija"]')].pop().click());
+    await c.waitForTimeout(3200);
+    const still = film(c, 1800);
+    await c.waitForTimeout(150);
+    await c.evaluate(() => [...document.querySelectorAll('[aria-label="Natrag"]')].pop().click());
+    const f = (await still).filter((x) => !x.cover);
+    const real = await seconds(c);
+    say(f.length > 20 && f.every((x) => x.v === real) && real >= 99, 'uz smanjeno kretanje novi je broj odmah tu', `${real}`);
+  }
+
+  if (PART === '4') {
     const q = await open('/podrum', { phone: true, state: { studySeconds: 97 } });
     const cdp = await q.context().newCDPSession(q);
-    const film = (ms) => q.evaluate((ms) => new Promise((ok) => {
-      const mark = [...document.querySelectorAll('[data-savjet="akademija"]')].pop();
-      // koliko se gornji zaslon još vidi: od naslova stranice do korijena najmanja prozirnost i najveći pomak
-      const back = [...document.querySelectorAll('[aria-label="Natrag"]')].pop();
-      const out = []; const t0 = performance.now();
-      const f = (t) => {
-        let o = 1, x = 0;
-        for (let e = back; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); o = Math.min(o, +s.opacity); if (s.transform !== 'none') x = Math.max(x, new DOMMatrix(s.transform).m41); }
-        out.push({ t: Math.round(t - t0), v: window.__simbol.big().shown, open: !back.isConnected || o < 0.98 || x > 2, n: window.__simbol.big().n, seen: !!mark.isConnected });
-        if (t - t0 < ms) requestAnimationFrame(f); else ok(out);
-      };
-      requestAnimationFrame(f);
-    }), ms);
-    const judge = async (what, frames, before) => {
-      const open = frames.findIndex((f) => f.open);
-      const after = frames.slice(open);
-      const real = await q.evaluate(() => Math.floor(window.__bat.useApp.getState().studySeconds));
-      say(open >= 0 && after.every((f) => f.v === after[0].v && f.n === after[0].n), `${what}: broj je gotov prije nego što se Podrum vidi`, `${before} → ${after[0]?.v}, vidi se od ${frames[open]?.t} ms`);
-      say(after[after.length - 1].v === real && real >= before + 3, `${what}: broj odgovara vremenu učenja`, `${real}`);
-    };
-    const enter = async () => { await q.evaluate(() => [...document.querySelectorAll('[data-savjet="akademija"]')].pop().click()); await q.waitForTimeout(6700); };
-    await enter();
-    let go = film(1500); await q.waitForTimeout(150);
-    await q.evaluate(() => [...document.querySelectorAll('[aria-label="Natrag"]')].pop().click());
-    await judge('strelica natrag', await go, 97);
+    const enter = async (what, ms) => { await q.evaluate((m) => [...document.querySelectorAll(`[data-savjet="${m}"]`)].pop().click(), what); await q.waitForTimeout(ms); };
+    const back = () => q.evaluate(() => [...document.querySelectorAll('[aria-label="Natrag"]')].pop().click());
+    // strelica natrag (97 → 100 i više: čaša se pritom i proširi)
+    await enter('akademija', 5600);
+    let go = film(q, 3600); await q.waitForTimeout(150);
+    await back();
+    await judge(q, 'strelica natrag', await go, 97);
     await shot(q, 'povratak');
-    const was = (await big(q)).shown;
-    await enter();
-    go = film(2200); await q.waitForTimeout(150);
+    // odlazak usred brojanja: broj stane, a pri povratku dobroji do najnovijeg zbroja
+    await q.evaluate(() => window.__bat.useApp.getState().addStudy(60));
+    let was = (await big(q)).shown;
+    for (let i = 0; i < 60 && (await big(q)).shown < was + 15; i++) await q.waitForTimeout(25);
+    await enter('akademija', 400);
+    const half = (await big(q)).shown;
+    await q.waitForTimeout(2400);
+    const held = (await big(q)).shown;
+    say(half > was && half < was + 60 && held === half, 'odlazak usred brojanja: broj stane', `${Math.round(half)} od ${was + 60}`);
+    go = film(q, 3600); await q.waitForTimeout(150);
+    await back();
+    await judge(q, 'povratak nakon prekida', await go, half);
+    // prst s lijevog ruba
+    was = (await big(q)).shown;
+    await enter('akademija', 2600);
+    go = film(q, 4200); await q.waitForTimeout(150);
     const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
     await touch('touchStart', 4);
     for (let i = 1; i <= 16; i++) { await touch('touchMove', 4 + i * W * 0.045); await q.waitForTimeout(22); }
     await touch('touchEnd', 0);
-    await judge('povlačenje s ruba', await go, was);
+    await judge(q, 'povlačenje s ruba', await go, was);
     say(await q.evaluate(() => /podrum$/.test(location.pathname)), 'vratilo se na Podrum');
+    // kviz se također broji
+    was = (await big(q)).shown;
+    await enter('kviz', 2800);
+    go = film(q, 3600); await q.waitForTimeout(150);
+    await back();
+    await judge(q, 'povratak iz kviza', await go, was);
   }
 
   await b.close();
