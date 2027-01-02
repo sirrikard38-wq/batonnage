@@ -12,6 +12,7 @@ import type { ShapeId } from '../logic/podrumShape';
 import { body, C, head, MAX_W, mix, readable } from '../theme';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
+import { VelikiSimbol } from '../primjer/Simbol';
 import { boxed, useFontsTick, useFills, useGold, usePal, usePlain, tint } from './ui';
 
 type Deco = { d: string; k: 'l' | 's' | 'ff' };
@@ -171,8 +172,6 @@ export const PAIRS: Record<ShapeId, { a: Shape; q: Shape }> = {
   tablet: { a: tablet(), q: medal() }
 };
 const GAP = 10;
-/** Stalna visina mjesta za par (najviši par): promjena oblika ne pomiče ništa ispod. */
-const PAIR_H = Math.max(...Object.values(PAIRS).map((p) => p.a.h + p.q.h));
 const PAIR_W = Math.max(...Object.values(PAIRS).map((p) => Math.max(p.a.w, p.q.w)));
 /** Oblici rastu sa slovima (postavka „Veličina slova”), ali nikad preko širine stranice (20 px razmaka sa svake strane). */
 function useShapeK(): { k: number; K: number } {
@@ -231,12 +230,11 @@ function useSparkle(on: boolean): number {
 type Props = { shape: ShapeId; schoolTitle: string; studyLine: string; quizTitle: string; quizLine: string; quizWaiting: boolean };
 
 /** Par oblika: Vinska akademija (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini, iste širine. */
-export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, quizWaiting }: Props) {
+export function StudyPair({ shape, schoolTitle, quizTitle, quizLine, quizWaiting }: Props) {
   const p = PAIRS[shape];
-  const { k } = useShapeK();
   return (
-    <View style={{ alignSelf: 'center', height: PAIR_H * k + GAP, justifyContent: 'center', alignItems: 'center', gap: GAP }}>
-      <ShapeButton at="akademija" sh={p.a} title={schoolTitle} line={studyLine} onPress={() => openPage('/skola')} />
+    <View style={{ alignSelf: 'center', alignItems: 'center', gap: GAP + 8 }}>
+      <VelikiSimbol naziv={schoolTitle} />
       <ShapeButton at="kviz" sh={p.q} title={quizTitle} line={quizLine} lineMuted={!quizWaiting} waiting={quizWaiting} onPress={() => openPage('/kviz')} />
     </View>
   );

@@ -33,6 +33,7 @@ import { WheelItem } from './Wheel';
 import { HWheel } from './HWheel';
 import { LineField } from './LineField';
 import { penMark, usePen } from './pero';
+import { MaliSimbol } from '../primjer/Simbol';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Smoke, SmokeCtx, SmokeField, SMOKE_INK } from './Smoke';
 import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
@@ -173,8 +174,8 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               {stageOpen(stage) ? (
                 <View style={{ maxWidth: 330, backgroundColor: fills.solid(C.panel2), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
-                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" accessibilityLabel={`${t('schoolTitle')}: ${tr(item.label, lang)}`} style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
-                    <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
+                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" accessibilityLabel={`${t('schoolTitle')}: ${tr(item.label, lang)}`} style={({ pressed }) => ({ alignSelf: 'center', minHeight: 44, minWidth: 56, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: -4, opacity: pressed ? 0.6 : 1 })}>
+                    <MaliSimbol />
                   </Pressable>
                 </View>
               ) : null}
@@ -237,7 +238,7 @@ export function ReviewEditor(props: Props) {
 
 function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const kk = useK();
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const [cat, setCat] = useState(0);
   // visina sadržaja polja Bilješke (polje raste s tekstom)
   const [notesH, setNotesH] = useState(0);
@@ -850,8 +851,8 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
                 </View>
               ) : (
                 <View key="skeniraj" ref={swapped ? fadeIn : null} style={{ alignItems: 'center', gap: 6 }}>
-                  <ScanIcon size={30} color={SMOKE_INK} />
-                  <Text style={[body(700), { fontSize: 13, color: SMOKE_INK }]}>{t('scan')}</Text>
+                  <ScanIcon size={zn ? 38 : 30} color={SMOKE_INK} />
+                  {zn ? null : <Text style={[body(700), { fontSize: 13, color: SMOKE_INK }]}>{t('scan')}</Text>}
                 </View>
               )}
             </Pressable>

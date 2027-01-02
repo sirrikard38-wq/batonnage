@@ -36,7 +36,7 @@ const WHEEL_ORDER = ['GBP', 'CHF', 'SEK', 'USD', 'EUR', 'AUD', 'CAD', 'JPY'];
 const WHEEL_CURRENCIES = [...CURRENCIES].sort((a, b) => WHEEL_ORDER.indexOf(a.code) - WHEEL_ORDER.indexOf(b.code));
 
 function CellarTab() {
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const insets = useSafeAreaInsets();
   const myReviews = useApp((s) => s.myReviews);
   const setLang = useApp((s) => s.setLang);
@@ -132,7 +132,7 @@ function CellarTab() {
         <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
           <Corkscrew size={44} color={gold} open={settingsOpen} />
         </View>
-        <CorkLabel open={settingsOpen} label={t('settings')} color={gold} />
+        <CorkLabel open={settingsOpen} label={zn ? '' : t('settings')} color={gold} />
       </Pressable>
       {/* postavke „iscure” iz vadičepa – samo redovi s odgovorima */}
       {/* kapljica seže do vrha podignutog vadičepa (razmak u popisu + prazan dio ispod njega) */}

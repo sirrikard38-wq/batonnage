@@ -21,6 +21,7 @@ import { appBack } from '../logic/nav';
 import { installNavGuard, rewindToFloor } from '../logic/navGuard';
 import { askTilt, explainTilt, onTiltProblem, stopTilt, tiltDecision, tiltGranted, TiltProblem } from '../logic/tilt';
 import { useApp } from '../store';
+import '../primjer/veza';
 import { scanBusy } from '../store/scan';
 import { accentColour, C, MAX_W } from '../theme';
 

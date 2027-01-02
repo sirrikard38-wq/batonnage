@@ -1,5 +1,7 @@
 import type { Lang } from '../data/form';
 import { useApp } from '../store';
+import { useStanje } from '../primjer/stanje';
+import { ZNAK } from '../primjer/znakovi';
 
 const S = {
   hr: {
@@ -98,8 +100,8 @@ const S = {
 
 export type Key = keyof typeof S.hr;
 
-export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
-  let s: string = S[lang][key] ?? S.hr[key];
+export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>, zn = false): string {
+  let s: string = (zn && ZNAK[key]) || (S[lang][key] ?? S.hr[key]);
   if (vars) for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));
   return s;
 }
@@ -108,7 +110,8 @@ export function useT() {
   const lang = useApp((s) => s.lang);
   // valuta mijenja oznake cijena – komponente se iscrtaju ponovno
   useApp((s) => s.currency);
-  return { lang, t: (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars) };
+  const zn = useStanje().znakovi;
+  return { lang, zn, t: (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars, zn) };
 }
 
 /** Hrvatski oblik: 1 vino, 2–4 vina, 5+ vina. */

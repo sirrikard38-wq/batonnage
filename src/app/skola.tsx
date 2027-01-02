@@ -27,7 +27,7 @@ type Target = { key: string; ref: React.RefObject<ViewInstance | null>; room: nu
 
 /** Jedna lekcija. Složi se jednom i više se ne iscrtava iznova kad se promijeni odabrana kategorija. */
 const LessonPage = memo(function LessonPage({ lesson, k, onNext, target }: { lesson: Lesson; k: number; onNext: (i: number) => void; target?: Target }) {
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const fills = useFills();
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 16 }}>
@@ -49,7 +49,7 @@ const LessonPage = memo(function LessonPage({ lesson, k, onNext, target }: { les
           {s.widget === 'vaga' ? <Vaga lang={lang} /> : s.widget === 'razvoj' ? <Razvoj lang={lang} /> : s.widget === 'seceri' ? <Seceri lang={lang} /> : null}
         </View>
       ))}
-      {LESSONS[k + 1] ? <Chip label={`${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => onNext(FIRST + k + 1)} /> : <Chip label={`${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => onNext(FIRST + k + 1)} />}
+      {LESSONS[k + 1] ? <Chip label={zn ? `${tr(LESSONS[k + 1].title, lang)} ${t('schoolNext')}` : `${t('schoolNext')}: ${tr(LESSONS[k + 1].title, lang)} →`} onPress={() => onNext(FIRST + k + 1)} /> : <Chip label={zn ? `${t('countriesTab')} ${t('schoolNext')}` : `${t('schoolNext')}: ${t('countriesTab')} →`} onPress={() => onNext(FIRST + k + 1)} />}
       <View style={{ height: 8 + (target?.room || 0) }} />
     </View>
   );

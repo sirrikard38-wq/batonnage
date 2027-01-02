@@ -17,6 +17,7 @@ import { LineField } from './LineField';
 import { erase, fadeIn, fadeOut, GONE } from './PenCross';
 import { PhotoViewer } from './PhotoViewer';
 import { BREAK_ANY, Btn, Chip, H, Hint, Row, T, useFills, useLines } from './ui';
+import { Z } from '../primjer/znakovi';
 import { WineLayers } from './WineLayer';
 import { type Shot, wineId, WineRow } from './WineRow';
 
@@ -158,7 +159,7 @@ function Pen() {
 }
 
 export function PlannedWines() {
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const planned = useApp((s) => s.planned);
   const groups = useApp((s) => s.planGroups);
   const open = useApp((s) => s.planOpen);
@@ -278,7 +279,7 @@ export function PlannedWines() {
             </View>
           ))}
           <View key="nova">
-            <Chip small dashed action label={`+ ${t('newGroup')}`} onPress={() => setEdit('nova')} />
+            <Chip small dashed action accessibilityLabel={t('newGroup')} label={zn ? Z.plus : `+ ${t('newGroup')}`} onPress={() => setEdit('nova')} />
           </View>
         </Glide>
       </View>

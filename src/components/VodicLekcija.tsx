@@ -13,7 +13,7 @@ const NAME: Record<PartId, Key> = { analiza: 'tabReview', trazi: 'tabSearch', po
 
 /** Kategorija „Vodič” u Vinskoj akademiji: pokreće vodič kroz cijelu aplikaciju ili jedan njezin dio, a ispod su i svi savjeti. */
 export const GuidePage = memo(function GuidePage({ next, onNext }: { next: string; onNext: () => void }) {
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const nav = useNavigation();
   const [no, setNo] = useState(false);
   const go = (part?: PartId) => {
@@ -38,7 +38,7 @@ export const GuidePage = memo(function GuidePage({ next, onNext }: { next: strin
           ))}
         </View>
       ))}
-      <Chip label={`${t('schoolNext')}: ${next} →`} onPress={onNext} />
+      <Chip label={zn ? `${next} ${t('schoolNext')}` : `${t('schoolNext')}: ${next} →`} onPress={onNext} />
       <View style={{ height: 8 }} />
     </View>
   );

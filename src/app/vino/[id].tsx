@@ -69,7 +69,7 @@ export default function WinePage() {
   useSwipeBack();
   const top = useRef<ViewInstance>(null);
   const lines = useLines();
-  const { t, lang } = useT();
+  const { t, lang, zn } = useT();
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, MAX_W);
   const { id, saved } = useLocalSearchParams<{ id: string; saved?: string }>();
@@ -237,7 +237,7 @@ export default function WinePage() {
               <T size={14} w={700}>{r.year} · {dateLabel(r.updatedAt, lang)}</T>
               {r.notes ? <T size={12} color={C.muted} numberOfLines={1}>{r.notes}</T> : null}
             </View>
-            <T size={12} color={pFar.text} w={600} style={{ textDecorationLine: 'underline' }}>{t('edit')}</T>
+            <T size={12} color={pFar.text} w={600} style={{ textDecorationLine: zn ? 'none' : 'underline' }}>{t('edit')}</T>
           </TapRow>
         ))}
       </View>

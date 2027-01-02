@@ -8,6 +8,7 @@ import { BackupCount, makeBackup, readBackup, restoreBackup } from '../store/bac
 import { C } from '../theme';
 import { Swap } from './Swap';
 import { Chip, H, Hint, Row } from './ui';
+import { Z } from '../primjer/znakovi';
 
 /** Obavijest da se radi tek ako potraje. */
 const SLOW = 400;
@@ -51,7 +52,7 @@ function pickFile(got: (f: File) => void) {
 }
 
 export function BackupRow() {
-  const { t } = useT();
+  const { t, zn } = useT();
   const [note, setNote] = useState('');
   // kopija koja čeka još jedan dodir
   const ready = useRef<{ file: File; done: string } | null>(null);
@@ -105,8 +106,8 @@ export function BackupRow() {
       <View {...mark('p-kopija')} style={{ alignItems: 'center', gap: 8 }}>
         <H size={20}>{t('backup')}</H>
         <Row gap={8} wrap center>
-          <Chip small label={t('save')} accessibilityLabel={`${t('backup')}: ${t('save')}`} onPress={() => void save()} />
-          <Chip small label={t('restore')} accessibilityLabel={`${t('backup')}: ${t('restore')}`} onPress={restore} />
+          <Chip small label={zn ? Z.spremi : t('save')} accessibilityLabel={`${t('backup')}: ${t('save')}`} onPress={() => void save()} />
+          <Chip small label={zn ? Z.izvadi : t('restore')} accessibilityLabel={`${t('backup')}: ${t('restore')}`} onPress={restore} />
         </Row>
       </View>
       <View accessibilityLiveRegion="polite" style={{ alignSelf: 'stretch' }}>
