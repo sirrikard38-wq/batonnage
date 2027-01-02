@@ -3,12 +3,13 @@
 import type { L } from '../data/form';
 import { AREA, AREA_NEAR, LAND, PODRUCJA, SORTE } from '../data/kvizBaza';
 import { COUNTRIES, GRAPES } from '../data/svijet';
+import type { Option, Spot } from './karta';
 import type { QuizQ } from './quiz';
 
 type Rnd = () => number;
 export type Make = (r: Rnd) => QuizQ;
-/** Točan odgovor + pogrešni (prva tri nakon miješanja), izmiješano – daje ga quiz.ts. */
-type Compose = (id: string, q: L, correct: L, wrong: L[], why: L, r: Rnd) => QuizQ;
+/** Točan odgovor + pogrešni (prva tri nakon miješanja), izmiješano; `spot` = područje iz pitanja (za kartu) – daje ga quiz.ts. */
+type Compose = (id: string, q: L, correct: Option, wrong: Option[], why: L, r: Rnd, spot?: Spot) => QuizQ;
 
 const l = (hr: string, en: string): L => ({ hr, en });
 const same = (s: string): L => ({ hr: s, en: s });
@@ -93,8 +94,10 @@ export function buildBank(make: Compose): Bank {
   const oldGrape = new Set(GRAPES.map((g) => plain(g.name)));
   const oldSyn = new Set(GRAPES.flatMap((g) => (g.also || []).map((a) => plain(a.n))));
 
-  const land = (id: string) => pair(LAND[id]);
-  const area = (id: string) => pair(AREA[id]);
+  // (odgovor koji je mjesto nosi i svoju oznaku na karti)
+  const land = (id: string): Option => ({ ...pair(LAND[id]), at: id });
+  const area = (id: string): Option => ({ ...pair(AREA[id]), at: id });
+  const spot = (a: Area): Spot => ({ key: a.key, name: a.n, land: a.land, area: a.area || undefined });
   const about = (a: Area): L => {
     const g = a.grape;
     const t = a.type ? TYPE[a.type][1] : null;
@@ -115,7 +118,7 @@ export function buildBank(make: Compose): Bank {
   // država vinskog područja
   const lands = [...new Set(A.map((a) => a.land))];
   const country: Make[] = A.filter((a) => !a.star && !oldRegion.has(plain(a.key))).map(
-    (a) => (r: Rnd) => make(`pc:${a.key}`, l(`U kojoj je državi vinsko područje ${a.n.hr}?`, `In which country is the ${a.n.en} wine region?`), land(a.land), wrongLands(a.land, lands, [], r).map(land), about(a), r),
+    (a) => (r: Rnd) => make(`pc:${a.key}`, l(`U kojoj je državi vinsko područje ${a.n.hr}?`, `In which country is the ${a.n.en} wine region?`), land(a.land), wrongLands(a.land, lands, [], r).map(land), about(a), r, spot(a)),
   );
 
   // šire područje (pokrajina, regija, savezna država): nude se samo područja iste države
@@ -123,7 +126,7 @@ export function buildBank(make: Compose): Bank {
   for (const a of A) if (a.area) areasOf.set(a.land, [...new Set([...(areasOf.get(a.land) || []), a.area])]);
   const areaQ: Make[] = A.filter((a) => a.area && (areasOf.get(a.land) || []).length >= 2).map((a) => (r: Rnd) => {
     const others = (areasOf.get(a.land) || []).filter((x) => x !== a.area && !(AREA_NEAR[a.area] || []).includes(x));
-    return make(`pa:${a.key}`, l(`Gdje se nalazi vinsko područje ${a.n.hr} (${land(a.land).hr})?`, `Where is the ${a.n.en} wine area (${land(a.land).en})?`), area(a.area), others.map(area), about(a), r);
+    return make(`pa:${a.key}`, l(`Gdje se nalazi vinsko područje ${a.n.hr} (${land(a.land).hr})?`, `Where is the ${a.n.en} wine area (${land(a.land).en})?`), area(a.area), others.map(area), about(a), r, spot(a));
   });
 
   // glavna sorta (ne pita se kad je sorta već u nazivu područja)
@@ -141,14 +144,14 @@ export function buildBank(make: Compose): Bank {
     const far = known.filter((g) => ok(g) && !near.includes(g));
     const rest = mains.filter((g) => ok(g) && !near.includes(g) && !far.includes(g));
     const wrong = [...pickSome(near, 2, r), ...pickSome(far, 3, r), ...pickSome(rest, 3, r)].slice(0, 3);
-    return make(`pg:${a.key}`, l(`Koja je glavna sorta vinskog područja ${a.n.hr} (${land(a.land).hr})?`, `What is the main grape of ${a.n.en} (${land(a.land).en})?`), same(a.grape), wrong.map(same), about(a), r);
+    return make(`pg:${a.key}`, l(`Koja je glavna sorta vinskog područja ${a.n.hr} (${land(a.land).hr})?`, `What is the main grape of ${a.n.en} (${land(a.land).en})?`), same(a.grape), wrong.map(same), about(a), r, spot(a));
   });
 
   // vrsta vina po kojoj je područje najpoznatije
   // (sela i vinogorja se o tome ne pitaju – to je već pitanje o njihovoj glavnoj sorti)
   const typeQ: Make[] = A.filter((a) => a.type && !a.star).map((a) => (r: Rnd) => {
     const wrong = Object.keys(TYPE).filter((t) => t !== a.type && t !== TYPE_NEAR[a.type]);
-    return make(`pt:${a.key}`, l(`Po kakvom je vinu najpoznatije vinsko područje ${a.n.hr} (${land(a.land).hr})?`, `What kind of wine is ${a.n.en} (${land(a.land).en}) best known for?`), TYPE[a.type][0], wrong.map((t) => TYPE[t][0]), about(a), r);
+    return make(`pt:${a.key}`, l(`Po kakvom je vinu najpoznatije vinsko područje ${a.n.hr} (${land(a.land).hr})?`, `What kind of wine is ${a.n.en} (${land(a.land).en}) best known for?`), TYPE[a.type][0], wrong.map((t) => TYPE[t][0]), about(a), r, spot(a));
   });
 
   // boja sorte (sorte iz Škole već imaju to pitanje)

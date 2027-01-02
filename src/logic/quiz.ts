@@ -1,14 +1,18 @@
 // Dnevni kviz Škole vina: 5 pitanja dnevno (isti za cijeli dan), iz lekcija o kušanju te iz država i sorti.
 import type { L } from '../data/form';
 import { COUNTRIES, GRAPES } from '../data/svijet';
+import type { Option, Spot } from './karta';
 import { buildBank } from './quizBank';
 
-export type QuizQ = { id: string; q: L; options: L[]; answer: number; why: L };
+/** `spot` = vinsko područje o kojem je pitanje (za kartu ispod odgovora). */
+export type QuizQ = { id: string; q: L; options: Option[]; answer: number; why: L; spot?: Spot };
 
 const l = (hr: string, en: string): L => ({ hr, en });
+/** Odgovor koji je mjesto; `at` = gdje je na karti (naziv iz `data/mjesta.ts`, ako nije isti kao odgovor). */
+const at = (hr: string, en = hr, key = en): Option => ({ hr, en, at: '@' + key });
 
 // ——— ručno pisana pitanja iz lekcija o kušanju (točan odgovor je uvijek prvi; redoslijed se miješa) ———
-const TASTING: [L, L[], L][] = [
+const TASTING: [L, Option[], L, Spot?][] = [
   [l('Za što se drži čaša pri kušanju?', 'How do you hold the glass when tasting?'), [l('Za stalak', 'By the stem'), l('Za tijelo čaše', 'By the bowl'), l('Za rub', 'By the rim'), l('Svejedno je', 'It does not matter')], l('Za stalak: tako ne zagrijavaš vino rukom i ne mrljaš staklo kroz koje gledaš boju.', 'By the stem: you do not warm the wine with your hand or smudge the glass you look through.')],
   [l('Koliko vina se toči u čašu za kušanje?', 'How much wine goes into a tasting glass?'), [l('Oko trećine čaše', 'About a third of the glass'), l('Do vrha', 'To the brim'), l('Pola čaše', 'Half the glass'), l('Samo par kapi', 'Just a few drops')], l('Trećina ostavlja mjesta za vrtnju i za mirise koji se skupljaju iznad vina.', 'A third leaves room for swirling and for the aromas that gather above the wine.')],
   [l('Što ističe prehladno posluženo vino?', 'What does serving wine too cold emphasise?'), [l('Tvrdoću – kiselost i tanine', 'Hardness – acidity and tannin'), l('Alkohol', 'Alcohol'), l('Slatkoću', 'Sweetness'), l('Mirise', 'Aromas')], l('Hladnoća prigušuje mirise i ističe tvrdoću; toplina ističe mekoću (alkohol, slatkoću).', 'Cold mutes aromas and stresses hardness; warmth stresses softness (alcohol, sweetness).')],
@@ -41,11 +45,11 @@ const TASTING: [L, L[], L][] = [
   [l('Što je ledeno vino?', 'What is ice wine?'), [l('Vino od grožđa ubranog smrznutog na trsu', 'Wine from grapes picked frozen on the vine'), l('Vino koje se pije s ledom', 'Wine served over ice'), l('Vino odležano u hladnom podrumu', 'Wine aged in a cold cellar'), l('Pjenušac ohlađen ispod nule', 'Sparkling wine chilled below zero')], l('Voda u bobicama ostaje u ledu, pa se iscijedi samo gust, sladak i kiseo sok.', 'The water in the berries stays frozen, so only thick, sweet and tangy juice is pressed out.')],
   [l('Koja plemenita plijesan daje slatka vina poput Sauternesa i Tokaja?', 'Which noble rot gives sweet wines like Sauternes and Tokaji?'), [l('Botrytis cinerea', 'Botrytis cinerea'), l('Penicillium', 'Penicillium'), l('Brettanomyces', 'Brettanomyces'), l('Peronospora', 'Downy mildew (Peronospora)')], l('Plemenita plijesan isuši bobice i koncentrira šećer i kiseline.', 'Noble rot dries the berries and concentrates sugar and acidity.')],
   [l('Što je prošek?', 'What is prošek?'), [l('Dalmatinsko desertno vino od prosušenog grožđa', 'A Dalmatian dessert wine from dried grapes'), l('Talijanski pjenušac', 'An Italian sparkling wine'), l('Vino od nedozrelog grožđa', 'Wine from unripe grapes'), l('Rakija od komine', 'Pomace brandy')], l('Grožđe se nakon berbe suši, pa vino ostaje slatko i gusto – prošek nema veze s Proseccom.', 'The grapes are dried after harvest, so the wine stays sweet and rich – prošek has nothing to do with Prosecco.')],
-  [l('Koji je strmi položaj na Pelješcu poznat po Plavcu malom?', 'Which steep slope on Pelješac is famous for Plavac mali?'), [l('Dingač', 'Dingač'), l('Kutjevo', 'Kutjevo'), l('Motovun', 'Motovun'), l('Plešivica', 'Plešivica')], l('Dingač (i susjedni Postup) gledaju na jug prema moru; Kutjevo je u Slavoniji, Motovun u Istri, Plešivica kraj Zagreba.', 'Dingač (and neighbouring Postup) face south towards the sea; Kutjevo is in Slavonia, Motovun in Istria, Plešivica near Zagreb.')],
+  [l('Koji je strmi položaj na Pelješcu poznat po Plavcu malom?', 'Which steep slope on Pelješac is famous for Plavac mali?'), [at('Dingač'), at('Kutjevo'), at('Motovun'), at('Plešivica', 'Plešivica', 'Plešivica-Okić')], l('Dingač (i susjedni Postup) gledaju na jug prema moru; Kutjevo je u Slavoniji, Motovun u Istri, Plešivica kraj Zagreba.', 'Dingač (and neighbouring Postup) face south towards the sea; Kutjevo is in Slavonia, Motovun in Istria, Plešivica near Zagreb.')],
   [l('Koja je najraširenija bijela sorta kontinentalne Hrvatske?', 'Which is the most widely planted white grape of inland Croatia?'), [l('Graševina', 'Graševina'), l('Pošip', 'Pošip'), l('Malvazija istarska', 'Malvazija istarska'), l('Žlahtina', 'Žlahtina')], l('Graševina vlada Slavonijom i Podunavljem; Pošip je s Korčule, Malvazija iz Istre, Žlahtina s Krka.', 'Graševina rules Slavonia and the Danube region; Pošip is from Korčula, Malvazija from Istria, Žlahtina from Krk.')],
-  [l('S kojeg je otoka sorta Žlahtina?', 'Which island is the Žlahtina grape from?'), [l('Krk', 'Krk'), l('Korčula', 'Korčula'), l('Hvar', 'Hvar'), l('Brač', 'Brač')], l('Žlahtina je bijela sorta s Krka, najpoznatija oko Vrbnika.', 'Žlahtina is a white grape from Krk, best known around Vrbnik.')],
-  [l('Pošip je bijela sorta prije svega s otoka…', 'Pošip is a white grape mainly from the island of…'), [l('Korčule', 'Korčula'), l('Krka', 'Krk'), l('Paga', 'Pag'), l('Visa', 'Vis')], l('Pošip potječe s Korčule (Čara, Smokvica) i daje puna, zrela bijela vina.', 'Pošip comes from Korčula (Čara, Smokvica) and gives full, ripe whites.')],
-  [l('Crna sorta Babić poznata je po kamenitim terasama oko…', 'The red Babić grape is famous for the stony terraces around…'), [l('Primoštena', 'Primošten'), l('Iloka', 'Ilok'), l('Poreča', 'Poreč'), l('Samobora', 'Samobor')], l('Babić raste u sitnim vinogradima omeđenima suhozidima oko Primoštena i Šibenika.', 'Babić grows in tiny dry-stone-walled vineyards around Primošten and Šibenik.')],
+  [l('S kojeg je otoka sorta Žlahtina?', 'Which island is the Žlahtina grape from?'), [at('Krk'), at('Korčula'), at('Hvar'), at('Brač')], l('Žlahtina je bijela sorta s Krka, najpoznatija oko Vrbnika.', 'Žlahtina is a white grape from Krk, best known around Vrbnik.')],
+  [l('Pošip je bijela sorta prije svega s otoka…', 'Pošip is a white grape mainly from the island of…'), [at('Korčule', 'Korčula'), at('Krka', 'Krk'), at('Paga', 'Pag'), at('Visa', 'Vis')], l('Pošip potječe s Korčule (Čara, Smokvica) i daje puna, zrela bijela vina.', 'Pošip comes from Korčula (Čara, Smokvica) and gives full, ripe whites.')],
+  [l('Crna sorta Babić poznata je po kamenitim terasama oko…', 'The red Babić grape is famous for the stony terraces around…'), [at('Primoštena', 'Primošten'), at('Iloka', 'Ilok'), at('Poreča', 'Poreč'), at('Samobora', 'Samobor')], l('Babić raste u sitnim vinogradima omeđenima suhozidima oko Primoštena i Šibenika.', 'Babić grows in tiny dry-stone-walled vineyards around Primošten and Šibenik.')],
   [l('Što je dekantiranje?', 'What is decanting?'), [l('Prelijevanje vina u drugu posudu, zbog taloga i zraka', 'Pouring wine into another vessel, for sediment and air'), l('Filtriranje kroz papir', 'Filtering through paper'), l('Hlađenje vina u ledu', 'Chilling wine in ice'), l('Razrjeđivanje vina vodom', 'Diluting wine with water')], l('Talog ostaje u boci, a mlado vino uz zrak brže „otvori” mirise.', 'The sediment stays in the bottle, and young wine opens up faster with air.')],
   [l('Kako se čuvaju boce s prirodnim čepom?', 'How should bottles with natural cork be stored?'), [l('Položene, na tamnom i hladnom mjestu', 'Lying down, somewhere dark and cool'), l('Uspravno, uz prozor', 'Upright, by a window'), l('Na toplom, da brže sazriju', 'Somewhere warm, so they mature faster'), l('Godinama u hladnjaku', 'For years in the fridge')], l('Položena boca drži čep vlažnim; svjetlo i promjene temperature štete vinu.', 'A bottle lying down keeps the cork moist; light and temperature swings harm the wine.')],
   [l('Koja je dobra temperatura podruma za čuvanje vina?', 'What is a good cellar temperature for storing wine?'), [l('Oko 12–14 °C', 'About 12–14 °C'), l('Oko 20–22 °C', 'About 20–22 °C'), l('Oko 0–2 °C', 'About 0–2 °C'), l('Nije važna', 'It does not matter')], l('Stalnih 12–14 °C i oko 70 % vlage – vino polako i ravnomjerno sazrijeva.', 'A steady 12–14 °C and about 70 % humidity let wine mature slowly and evenly.')],
@@ -72,7 +76,7 @@ const TASTING: [L, L[], L][] = [
   [l('Zašto široka, plitka čaša (coupe) nije najbolja za pjenušac?', 'Why is a wide, shallow coupe not ideal for sparkling wine?'), [l('Mjehurići i mirisi brzo nestanu', 'The bubbles and aromas fade quickly'), l('Previše hladi vino', 'It chills the wine too much'), l('Pjenušac se u njoj zamuti', 'The wine turns cloudy in it'), l('U nju stane premalo', 'It holds too little')], l('Velika površina pušta plin i mirise; čaša koja se sužava prema vrhu ih čuva.', 'The large surface lets gas and aromas escape; a glass that narrows at the top keeps them.')],
   [l('Što je degoržiranje?', 'What is disgorging?'), [l('Izbacivanje taloga kvasaca iz grla boce pjenušca', 'Removing the yeast sediment from the neck of a sparkling wine bottle'), l('Dodavanje šećera prije berbe', 'Adding sugar before harvest'), l('Filtriranje mošta', 'Filtering the must'), l('Zimska rezidba loze', 'Winter pruning')], l('Grlo se zamrzne, čep skine, a tlak izbaci talog; zatim se boca nadopuni i začepi.', 'The neck is frozen, the cap removed and the pressure pushes out the sediment; then the bottle is topped up and corked.')],
   [l('Što je „blanc de blancs”?', 'What is “blanc de blancs”?'), [l('Bijelo vino (pjenušac) samo od bijelog grožđa', 'White (sparkling) wine from white grapes only'), l('Bijelo vino od crnog grožđa', 'White wine from red grapes'), l('Mješavina bijelog i crnog vina', 'A blend of white and red wine'), l('Vino bez sumpora', 'Wine without sulphur')], l('U Champagni najčešće 100 % Chardonnay; „blanc de noirs” je bijeli pjenušac od crnog grožđa.', 'In Champagne usually 100 % Chardonnay; “blanc de noirs” is a white sparkling wine from red grapes.')],
-  [l('Koje su tri glavne sorte Champagne?', 'Which are the three main grapes of Champagne?'), [l('Chardonnay, Pinot Noir i Pinot Meunier', 'Chardonnay, Pinot Noir and Pinot Meunier'), l('Glera, Pinot Grigio i Chardonnay', 'Glera, Pinot Grigio and Chardonnay'), l('Riesling, Silvanac i Muškat', 'Riesling, Sylvaner and Muscat'), l('Macabeo, Xarel·lo i Parellada', 'Macabeo, Xarel·lo and Parellada')], l('Macabeo, Xarel·lo i Parellada su sorte Cave, a Glera je sorta Prosecca.', 'Macabeo, Xarel·lo and Parellada are Cava grapes; Glera is the Prosecco grape.')],
+  [l('Koje su tri glavne sorte Champagne?', 'Which are the three main grapes of Champagne?'), [l('Chardonnay, Pinot Noir i Pinot Meunier', 'Chardonnay, Pinot Noir and Pinot Meunier'), l('Glera, Pinot Grigio i Chardonnay', 'Glera, Pinot Grigio and Chardonnay'), l('Riesling, Silvanac i Muškat', 'Riesling, Sylvaner and Muscat'), l('Macabeo, Xarel·lo i Parellada', 'Macabeo, Xarel·lo and Parellada')], l('Macabeo, Xarel·lo i Parellada su sorte Cave, a Glera je sorta Prosecca.', 'Macabeo, Xarel·lo and Parellada are Cava grapes; Glera is the Prosecco grape.'), { key: 'Champagne', name: l('Champagne', 'Champagne'), land: 'FR' }],
   [l('Što je „narančasto” (orange) vino?', 'What is an “orange” wine?'), [l('Bijelo vino dugo macerirano s kožicama', 'White wine macerated for a long time on its skins'), l('Vino s dodatkom naranče', 'Wine flavoured with orange'), l('Mješavina roze i bijelog', 'A blend of rosé and white'), l('Vino od narančastog grožđa', 'Wine from orange grapes')], l('Kožice daju jantarnu boju i tanine; tradicija Gruzije, Brda i Collija, a i Istre.', 'The skins give an amber colour and tannin; a tradition in Georgia, Brda/Collio and Istria too.')],
   [l('Što vinu daje više alkohola?', 'What gives a wine more alcohol?'), [l('Zrelije grožđe s više šećera', 'Riper grapes with more sugar'), l('Dulje odležavanje u bačvi', 'Longer barrel ageing'), l('Hladnija klima', 'A cooler climate'), l('Ranija berba', 'An earlier harvest')], l('Kvasci pretvaraju šećer u alkohol – toplina i kasnija berba daju više šećera.', 'Yeast turns sugar into alcohol – warmth and a later harvest give more sugar.')],
   [l('Što se kod kušanja procjenjuje prvo?', 'What is assessed first when tasting?'), [l('Izgled – boja i bistrina', 'Appearance – colour and clarity'), l('Okus', 'Taste'), l('Miris', 'Smell'), l('Završnica', 'Finish')], l('Redoslijed je uvijek isti: oko, nos, usta, pa zaključak.', 'The order is always the same: eye, nose, mouth, then conclusion.')],
@@ -98,11 +102,15 @@ function shuffle<T>(arr: T[], r: () => number): T[] {
   return a;
 }
 /** Točan odgovor + do 3 pogrešna, izmiješano. */
-function make(id: string, q: L, correct: L, wrong: L[], why: L, r: () => number): QuizQ {
+function make(id: string, q: L, correct: Option, wrong: Option[], why: L, r: () => number, spot?: Spot): QuizQ {
   const opts = shuffle([correct, ...shuffle(wrong, r).slice(0, 3)], r);
-  return { id, q, options: opts, answer: opts.indexOf(correct), why };
+  return { id, q, options: opts, answer: opts.indexOf(correct), why, spot };
 }
 const name = (s: string): L => ({ hr: s, en: s });
+type Land = (typeof COUNTRIES)[number];
+/** Država kao odgovor i područje iz Škole, s oznakama za kartu. */
+const country = (c: Land): Option => ({ ...c.name, at: c.id.toUpperCase() });
+const region = (c: Land, n: string): Spot => ({ key: n, name: name(n), land: c.id.toUpperCase() });
 
 const white = l('Bijela sorta', 'White grape');
 const red = l('Crna sorta', 'Red (black) grape');
@@ -116,7 +124,7 @@ let POOLS: Make[][] | null = null;
 function pools(): Make[][] {
   if (POOLS) return POOLS;
   const k1: Make[] = COUNTRIES.flatMap((c) =>
-    c.regions.map((reg) => (r: () => number) => make(`r:${c.id}:${reg.n}`, l(`U kojoj je državi vinsko područje ${reg.n}?`, `In which country is the ${reg.n} wine region?`), c.name, COUNTRIES.filter((x) => x.id !== c.id).map((x) => x.name), reg.p, r)),
+    c.regions.map((reg) => (r: () => number) => make(`r:${c.id}:${reg.n}`, l(`U kojoj je državi vinsko područje ${reg.n}?`, `In which country is the ${reg.n} wine region?`), country(c), COUNTRIES.filter((x) => x.id !== c.id).map(country), reg.p, r, region(c, reg.n))),
   );
   const k2: Make[] = COUNTRIES.flatMap((c) =>
     c.regions
@@ -124,14 +132,14 @@ function pools(): Make[][] {
       .map((reg) => (r: () => number) => {
         const g = GRAPES.find((x) => x.id === reg.g)!;
         const others = GRAPES.filter((x) => x.id !== g.id && x.colour === g.colour).map((x) => name(x.name));
-        return make(`g:${c.id}:${reg.n}`, l(`Koja je glavna sorta područja ${reg.n} (${c.name.hr})?`, `What is the main grape of ${reg.n} (${c.name.en})?`), name(g.name), others, reg.p, r);
+        return make(`g:${c.id}:${reg.n}`, l(`Koja je glavna sorta područja ${reg.n} (${c.name.hr})?`, `What is the main grape of ${reg.n} (${c.name.en})?`), name(g.name), others, reg.p, r, region(c, reg.n));
       }),
   );
   const k3: Make[] = GRAPES.map((g) => (r: () => number) => make(`c:${g.id}`, l(`Koja je ovo sorta: ${g.clue.hr}`, `Which grape is this: ${g.clue.en}`), name(g.name), GRAPES.filter((x) => x.id !== g.id).map((x) => name(x.name)), g.style, r));
   const k4: Make[] = GRAPES.filter((x) => x.also?.length).flatMap((g) =>
     g.also!.map((a) => (r: () => number) => make(`a:${g.id}:${a.n}`, l(`„${a.n}” (${a.w.hr}) drugo je ime za koju sortu?`, `“${a.n}” (${a.w.en}) is another name for which grape?`), name(g.name), GRAPES.filter((x) => x.id !== g.id && x.colour === g.colour).map((x) => name(x.name)), l(`${g.name} – ${g.where.hr}`, `${g.name} – ${g.where.en}`), r)),
   );
-  const k5: Make[] = COUNTRIES.map((c) => (r: () => number) => make(`s:${c.id}`, l(`Koja je ovo država: ${c.styles.hr}`, `Which country is this: ${c.styles.en}`), c.name, COUNTRIES.filter((x) => x.id !== c.id).map((x) => x.name), c.intro, r));
+  const k5: Make[] = COUNTRIES.map((c) => (r: () => number) => make(`s:${c.id}`, l(`Koja je ovo država: ${c.styles.hr}`, `Which country is this: ${c.styles.en}`), country(c), COUNTRIES.filter((x) => x.id !== c.id).map(country), c.intro, r));
   const k6: Make[] = GRAPES.map((g) => () => ({ id: `b:${g.id}`, q: l(`${g.name} je…`, `${g.name} is a…`), options: [white, red], answer: g.colour === 'b' ? 0 : 1, why: g.style }));
   POOLS = [[], k1, k2, k3, k4, k5, k6];
   return POOLS;
@@ -238,7 +246,7 @@ function cycle(): Make[] {
   if (CYCLE) return CYCLE;
   const P = pools();
   const B = buildBank(make);
-  const tasting: Make[] = TASTING.map((t, idx) => (r: () => number) => make('t:' + idx, t[0], t[1][0], t[1].slice(1), t[2], r));
+  const tasting: Make[] = TASTING.map((t, idx) => (r: () => number) => make('t:' + idx, t[0], t[1][0], t[1].slice(1), t[2], r, t[3]));
   const fams: Make[][] = [tasting, P[1], P[2], P[3], P[4], P[5], P[6], B.country, B.area, B.grape, B.type, B.colour, B.origin, B.syn];
   const keyed: { m: Make; key: number; f: number }[] = [];
   fams.forEach((fam, f) => {
@@ -281,7 +289,7 @@ export function dailyQuiz(day: string): QuizQ[] {
       // kušanje: dva na dan, stalnim redom (sa 70 pitanja pet tjedana bez ponavljanja)
       const idx = TASTING_ORDER[(n * 2 + slot++) % TASTING.length];
       const t = TASTING[idx];
-      out.push(make('t:' + idx, t[0], t[1][0], t[1].slice(1), t[2], r));
+      out.push(make('t:' + idx, t[0], t[1][0], t[1].slice(1), t[2], r, t[3]));
       continue;
     }
     const ord = orders[k];
