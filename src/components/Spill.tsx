@@ -7,6 +7,9 @@ import { head, mix, pen } from '../theme';
 import { useLiquidClock } from './liquid';
 import { penMark } from './pero';
 import { useLit } from './ui';
+import { MalaIkona } from '../primjer/MalaIkona';
+import { useStanje } from '../primjer/stanje';
+import type { MalaId } from '../primjer/mala';
 
 // Naziv stavke s bocom i čašom – četiri dodira u krug:
 //  0 → 1: boca se nagne i toči (mlaz teče dok je opis otvoren), čaša se puni; opis se otvori
@@ -32,6 +35,7 @@ type Props = { label: string; stage: PourStage; ink: string; wine: string; size?
 
 export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = true, align = 'center', penned }: Props) {
   const id = 'pt' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const mala = useStanje().mala;
   const pour = useLit(stage === 1, 600); // boca nagnuta
   const full = useLit(stage === 1 || stage === 2, 1400); // vino u čaši
   const tip = useLit(stage === 3, 700); // čaša prevrnuta
@@ -54,6 +58,7 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
         <>
         {/* ikona je dio istog gumba: dodir na bocu/čašu radi isto što i dodir na naziv (veće područje za prst) */}
         <View style={{ position: 'absolute', left: '100%', top: -6, bottom: -6, marginLeft: 3, paddingHorizontal: 6, justifyContent: 'center', cursor: 'pointer' } as object}>
+          {mala !== 'sada' && penned ? <MalaIkona id={mala as MalaId} stage={stage} ink={ink} vino={wine} /> : (
           <Svg width={30} height={31} viewBox="-3 -10.5 30 34" style={{ overflow: 'visible' }}>
             <Defs>
               <ClipPath id={id}>
@@ -78,6 +83,7 @@ export function PourTitle({ label, stage, ink, wine, size = 21, onPress, icon = 
               <Rect x={15} y={-8} width={4} height={2.4} rx={0.6} fill="#F0C27B" />
             </G>
           </Svg>
+          )}
         </View>
         </>
         ) : null}

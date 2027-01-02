@@ -35,7 +35,8 @@ import { LineField } from './LineField';
 import { penMark, usePen } from './pero';
 import { GlassPicker, makePosChannel, Pager, PhotoThumb, ScanIcon } from './parts';
 import { Smoke, SmokeCtx, SmokeField, SMOKE_INK } from './Smoke';
-import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
+import { NaVrh } from '../primjer/NaVrh';
+import { Btn, Chip, DripPolicyProvider, FxLayer, inkShade, LiquidView, H, Hint, Row, T, Tone, useFills, useFontsTick, useGold, useLevelFit, useLines, usePalAt, wordFitSize, breakable } from './ui';
 
 // kotačići: berba od ove godine (najranije 2026.) do 2000., alkohol 11–15 % u koracima od 0,5 % (kao na etiketi),
 // cijena do 60–100 €; na dnu svakog je „Unesi sam” za upis tipkovnicom
@@ -237,6 +238,7 @@ export function ReviewEditor(props: Props) {
 
 function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit, backButton, mode, width, keepPhoto, stage: stageIn }: Props) {
   const kk = useK();
+  const gold = useGold();
   const { t, lang } = useT();
   const [cat, setCat] = useState(0);
   // visina sadržaja polja Bilješke (polje raste s tekstom)
@@ -775,6 +777,7 @@ function Editor({ wine, draft, onChange, onSave, onChangeWine, onDelete, onExit,
             onAddCustom={addCustom}
           />
         ))}
+        {its.length ? <NaVrh key={`navrh${draft.level}`} on={filled(its[its.length - 1].key)} colour={colour} gold={gold} /> : null}
         {c === 3 ? (
           <Tone d={1}>
           <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>

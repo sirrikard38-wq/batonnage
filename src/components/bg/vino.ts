@@ -655,7 +655,7 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   // za mjerenje u probnoj gradnji: gdje su čaše i kakvo je vino (čita se samo na upit; javlja se scena koja je
   // zadnja crtala – ispod otvorene stranice može biti još jedna)
   let stageBox: { S: number; fx: number; fy: number } | null = null;
-  const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, words: wordK, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
+  const probe = () => ({ rimY: sh.rimY, rw: sh.rw, kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, words: wordK, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
     draw(g, _w, _h, t, _tilt, dt) {
