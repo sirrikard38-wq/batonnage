@@ -1,4 +1,5 @@
-// Vinska akademija i Dnevni kviz u Podrumu kao par oblika (prijedlog „Akademija i kviz”: parovi 1, 4, 5, 7 i 10).
+// Vinska akademija i Dnevni kviz u Podrumu: akademija je simbol sa sekundama učenja (AcademyMark.tsx), a kviz gumb u jednom od
+// pet oblika (prijedlog „Akademija i kviz”: donji oblici parova 1, 4, 5, 7 i 10).
 // Svaki oblik: w × h (px, crta se 1 : 1), d = obris, deco = ukrasi, tc = središte teksta, fit = najveća širina
 // 1. i 2. retka teksta (razmak od obrisa i ukrasa barem 3 px), len = duljina obrisa (za odsjaj kviza koji čeka).
 import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react';
@@ -10,9 +11,11 @@ import { openPage } from '../logic/nav';
 import { useK } from '../textScale';
 import type { ShapeId } from '../logic/podrumShape';
 import { body, C, head, MAX_W, mix, readable } from '../theme';
+import { AcademyMark } from './AcademyMark';
 import { FAST, onFrames } from './frameClock';
 import { LiquidPause } from './liquid';
 import { boxed, useFontsTick, useFills, useGold, usePal, usePlain, tint } from './ui';
+import { usePress } from './usePress';
 
 type Deco = { d: string; k: 'l' | 's' | 'ff' };
 type Shape = { w: number; h: number; d: string; deco: Deco[]; tc: [number, number]; fit: [number, number]; len: number };
@@ -22,15 +25,6 @@ type Pt = [number, number];
 const F = (n: number) => String(Math.round(n * 100) / 100);
 const P = (p: Pt) => F(p[0]) + ' ' + F(p[1]);
 const poly = (pts: Pt[]) => 'M' + pts.map(P).join('L') + 'Z';
-const arcPts = (cx: number, cy: number, r: number, a0: number, a1: number, n: number): Pt[] => {
-  const o: Pt[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-    o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-  }
-  return o;
-};
-const circle = (cx: number, cy: number, r: number) => `M${F(cx - r)} ${F(cy)}a${F(r)} ${F(r)} 0 1 0 ${F(2 * r)} 0a${F(r)} ${F(r)} 0 1 0 ${F(-2 * r)} 0Z`;
 // superelipsa |x/a|^n + |y/b|^n = 1
 const superPt = (cx: number, cy: number, a: number, b: number, n: number, t: number): Pt => {
   const c = Math.cos(t), s = Math.sin(t);
@@ -38,14 +32,7 @@ const superPt = (cx: number, cy: number, a: number, b: number, n: number, t: num
 };
 const superIn = (cx: number, cy: number, a: number, b: number, n: number, p: Pt) => Math.pow(Math.abs((p[0] - cx) / a), n) + Math.pow(Math.abs((p[1] - cy) / b), n);
 
-// 1 · etiketa (udubljeni kutovi, unutarnji okvir) i ogrlica s grla boce
-function label(): Shape {
-  const w = 224, h = 60, a = 1.5, b = w - 1.5, c = 1.5, e = h - 1.5, r = 9;
-  const d = `M${a + r} ${c}H${b - r}A${r} ${r} 0 0 0 ${b} ${c + r}V${e - r}A${r} ${r} 0 0 0 ${b - r} ${e}H${a + r}A${r} ${r} 0 0 0 ${a} ${e - r}V${c + r}A${r} ${r} 0 0 0 ${a + r} ${c}Z`;
-  const i = 5, R = r + i, k = Math.sqrt(R * R - i * i);
-  const inner = `M${F(a + k)} ${c + i}H${F(b - k)}A${R} ${R} 0 0 0 ${b - i} ${F(c + k)}V${F(e - k)}A${R} ${R} 0 0 0 ${F(b - k)} ${e - i}H${F(a + k)}A${R} ${R} 0 0 0 ${a + i} ${F(e - k)}V${F(c + k)}A${R} ${R} 0 0 0 ${F(a + k)} ${c + i}Z`;
-  return { w, h, d, deco: [{ d: inner, k: 'l' }], tc: [w / 2, 30.75], fit: [192, 193], len: 540.56 };
-}
+// 1 · ogrlica s grla boce
 function collar(): Shape {
   const w = 224, R1 = 750, t = 48, R2 = R1 + t, cx = w / 2;
   const th = Math.asin(110.5 / R2), cy = 1.5 - R1 * Math.cos(th);
@@ -57,24 +44,7 @@ function collar(): Shape {
   return { w, h, d, deco: [{ d: ends, k: 'l' }], tc: [cx, 33.3], fit: [161, 130], len: 526.09 };
 }
 
-// 4 · hrastova klada s godovima i hrastov list
-function oakLog(): Shape {
-  const w = 232, h = 60, cy = 30;
-  const bark = (x: number, k: number) => 2.8 + 0.45 * Math.sin(x / 9 + k) + 0.25 * Math.sin(x / 4.3 + 1 + k);
-  const top: Pt[] = [], bot: Pt[] = [];
-  for (let x = 13; x <= 214; x += 3) {
-    top.push([x, bark(x, 0)]);
-    bot.push([x, h - bark(x, 2)]);
-  }
-  const endR = arcPts(214, cy, 1, -90, 90, 20).map(([x, y]): Pt => [214 + (x - 214) * 15, cy + (y - cy) * (cy - bark(214, 0))]);
-  const face = arcPts(13, cy, 1, 90, 270, 24).map(([x, y]): Pt => [13 + (x - 13) * 10, cy + (y - cy) * 27.4]);
-  const d = poly([...top, ...endR, ...bot.reverse(), ...face]);
-  const ring = (rx: number, ry: number) => `M13 ${F(cy - ry)}A${rx} ${ry} 0 0 1 13 ${F(cy + ry)}A${rx} ${ry} 0 0 1 13 ${F(cy - ry)}Z`;
-  const rings = 'M13 2.6A10 27.4 0 0 1 13 57.4' + ring(6.8, 19) + ring(4.2, 11.5) + ring(1.8, 4.8) + 'M14 26L19.5 12';
-  let dash = '';
-  for (const [x, l, y] of [[34, 7, 7], [58, 9, 6.5], [86, 6, 7.2], [112, 8, 6.4], [140, 6, 7], [166, 9, 6.6], [192, 7, 7.2], [44, 8, 53.2], [72, 6, 53.8], [98, 9, 53], [126, 7, 53.6], [154, 8, 53.1], [180, 6, 53.7], [204, 7, 53.2]]) dash += `M${x} ${y}h${l}`;
-  return { w, h, d, deco: [{ d: rings, k: 'l' }, { d: dash, k: 'l' }], tc: [122, 31.5], fit: [190, 190], len: 533.89 };
-}
+// 4 · hrastov list
 function oakLeaf(): Shape {
   const w = 232, h = 64, cy = 32, x0 = 16, x1 = 228;
   const env = (x: number) => 30 * Math.pow(Math.max(0, Math.sin((Math.PI * (x - x0)) / (x1 - x0))), 0.32);
@@ -89,40 +59,19 @@ function oakLeaf(): Shape {
   return { w, h, d: poly([...top, ...bot]), deco: [{ d: 'M17 32.5C11 33.5 6 35.5 2.5 39', k: 's' }, { d: veins, k: 'l' }], tc: [116, 33.25], fit: [134, 113], len: 516.61 };
 }
 
-// 5 · svitak diplome (namotani krajevi) i vrpca s urezanim krajevima
-function scroll(): Shape {
-  const d = 'M2 8.5A6.5 6.5 0 0 1 13.98 5H218.02A6.5 6.5 0 0 1 230 8.5V49.5A6.5 6.5 0 0 1 218.02 53H13.98A6.5 6.5 0 0 1 2 49.5Z';
-  const curls = circle(8.5, 8.5, 2.4) + circle(8.5, 49.5, 2.4) + circle(223.5, 8.5, 2.4) + circle(223.5, 49.5, 2.4)
-    + 'M8.5 6.1C5.4 6.1 4.6 10.4 7.4 11.6M8.5 51.9C5.4 51.9 4.6 47.6 7.4 46.4M223.5 6.1C226.6 6.1 227.4 10.4 224.6 11.6M223.5 51.9C226.6 51.9 227.4 47.6 224.6 46.4';
-  return { w: 232, h: 58, d, deco: [{ d: 'M15 8.5V49.5M217 8.5V49.5', k: 'l' }, { d: curls, k: 'l' }], tc: [116, 29.5], fit: [194, 194], len: 557.02 };
-}
+// 5 · vrpca s urezanim krajevima
 function ribbon(): Shape {
   const d = 'M30 5Q116 -1 202 5V14H230L220 35L230 56H202V51.5Q116 45.5 30 51.5V56H2L12 35L2 14H30Z';
   return { w: 232, h: 58, d, deco: [{ d: 'M202 51.5L207 56H202ZM30 51.5L25 56H30Z', k: 'ff' }, { d: 'M202 14V51.5L207 56M30 14V51.5L25 56', k: 'l' }], tc: [116, 27.1], fit: [151, 164], len: 576.32 };
 }
 
-// 7 · vosak koji curi niz grlo i boca zapečaćena voskom
-function wax(): Shape {
-  const w = 228, h = 64, y = 49;
-  const drips = [[206, 10, 13], [173, 8, 8], [137, 9, 12], [92, 8, 6.5], [50, 10, 13.5], [18, 9, 9.5]]; // x, širina, duljina
-  let d = `M2 12Q2 2 12 2H216Q226 2 226 12V${y}`;
-  for (const [x, wd, len] of drips) {
-    const r = wd / 2, nk = r * 0.78;
-    d += `H${F(x + r + 3)}Q${F(x + nk)} ${y} ${F(x + nk)} ${y + 3}L${F(x + r)} ${F(y + len - r)}A${F(r)} ${F(r)} 0 0 1 ${F(x - r)} ${F(y + len - r)}L${F(x - nk)} ${y + 3}Q${F(x - nk)} ${y} ${F(x - r - 3)} ${y}`;
-  }
-  d += 'H2Z';
-  return { w, h, d, deco: [{ d: 'M204.6 53.5V57M48.6 53.5V58.5M136 53.5V56.5M7 9.5Q7.4 6.4 10.6 6', k: 'l' }], tc: [114, 26.75], fit: [200, 216], len: 637.47 };
-}
+// 7 · boca zapečaćena voskom
 function bottle(): Shape {
   const d = 'M5 2H182C192 2 195 16 204 16H218V14H226V36H223.4L223.4 39.5A1.6 1.6 0 0 1 220.2 39.5L220.2 36H218V34H215.6L215.6 37.6A1.5 1.5 0 0 1 212.6 37.6L212.6 34H209.4L209.4 35.8A1.3 1.3 0 0 1 206.8 35.8L206.8 34H204C195 34 192 48 182 48H5Q2 48 2 45V5Q2 2 5 2Z';
   return { w: 228, h: 50, d, deco: [{ d: 'M44 2V48', k: 'l' }, { d: 'M176 2V48', k: 'l' }, { d: 'M218 16V34', k: 'l' }, { d: 'M196.5 8.5Q199.5 13 198 18.5Q196.6 24 199.2 28.5Q201 33 198 40', k: 'l' }, { d: 'M206 19.5H215', k: 'l' }], tc: [110, 26.5], fit: [124, 124], len: 550.48 };
 }
 
-// 10 · natpisna ploča s „ušima” i medalja na vrpci s lovorom
-function tablet(): Shape {
-  const d = 'M18 1.5H214V17L230 7V51L214 41V56.5H18V41L2 51V7L18 17Z';
-  return { w: 232, h: 58, d, deco: [{ d: 'M18 6H214M18 52H214', k: 'l' }, { d: circle(9, 29, 2.2) + circle(223, 29, 2.2), k: 'l' }], tc: [116, 30.5], fit: [188, 188], len: 617.47 };
-}
+// 10 · medalja na vrpci s lovorom
 function medal(): Shape {
   const w = 232, h = 62, cx = 116, cy = 31, a = 72, b = 29.5, n = 2.4;
   // vrpca iza medalje: dva kraka s urezanim krajevima; obris je unija medalje i krakova
@@ -162,23 +111,17 @@ function medal(): Shape {
   return { w, h, d: poly(pts), deco: [{ d: laurel, k: 'l' }], tc: [cx, 32.5], fit: [109, 105], len: 867.5 };
 }
 
-/** Parovi: a = Vinska akademija (gore), q = Dnevni kviz (dolje); oba oblika iste širine. */
-export const PAIRS: Record<ShapeId, { a: Shape; q: Shape }> = {
-  label: { a: label(), q: collar() },
-  oak: { a: oakLog(), q: oakLeaf() },
-  scroll: { a: scroll(), q: ribbon() },
-  wax: { a: wax(), q: bottle() },
-  tablet: { a: tablet(), q: medal() }
-};
-const GAP = 10;
-/** Stalna visina mjesta za par (najviši par): promjena oblika ne pomiče ništa ispod. */
-const PAIR_H = Math.max(...Object.values(PAIRS).map((p) => p.a.h + p.q.h));
-const PAIR_W = Math.max(...Object.values(PAIRS).map((p) => Math.max(p.a.w, p.q.w)));
+/** Oblik gumba za Dnevni kviz. */
+const QUIZ: Record<ShapeId, Shape> = { label: collar(), oak: oakLeaf(), scroll: ribbon(), wax: bottle(), tablet: medal() };
+const GAP = 18;
+/** Stalna visina mjesta za kviz (najviši oblik): promjena oblika ne pomiče ništa ispod. */
+const QUIZ_H = Math.max(...Object.values(QUIZ).map((q) => q.h));
+const QUIZ_W = Math.max(...Object.values(QUIZ).map((q) => q.w));
 /** Oblici rastu sa slovima (postavka „Veličina slova”), ali nikad preko širine stranice (20 px razmaka sa svake strane). */
 function useShapeK(): { k: number; K: number } {
   const K = useK();
   const avail = Math.min(useWindowDimensions().width, MAX_W) - 40;
-  return { k: Math.max(1, Math.min(K, avail / PAIR_W)), K };
+  return { k: Math.max(1, Math.min(K, avail / QUIZ_W)), K };
 }
 
 // ukrasi: tanke crte (l), jače crte (s), ispune (ff)
@@ -228,16 +171,17 @@ function useSparkle(on: boolean): number {
   return still ? -1 : t;
 }
 
-type Props = { shape: ShapeId; schoolTitle: string; studyLine: string; quizTitle: string; quizLine: string; quizWaiting: boolean };
+type Props = { shape: ShapeId; schoolTitle: string; quizTitle: string; quizLine: string; quizWaiting: boolean };
 
-/** Par oblika: Vinska akademija (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini, iste širine. */
-export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, quizWaiting }: Props) {
-  const p = PAIRS[shape];
+/** Simbol Vinske akademije (otvara /skola) iznad Dnevnog kviza (otvara /kviz), po sredini. */
+export function StudyPair({ shape, schoolTitle, quizTitle, quizLine, quizWaiting }: Props) {
   const { k } = useShapeK();
   return (
-    <View style={{ alignSelf: 'center', height: PAIR_H * k + GAP, justifyContent: 'center', alignItems: 'center', gap: GAP }}>
-      <ShapeButton at="akademija" sh={p.a} title={schoolTitle} line={studyLine} onPress={() => openPage('/skola')} />
-      <ShapeButton at="kviz" sh={p.q} title={quizTitle} line={quizLine} lineMuted={!quizWaiting} waiting={quizWaiting} onPress={() => openPage('/kviz')} />
+    <View style={{ alignSelf: 'center', alignItems: 'center', gap: GAP }}>
+      <AcademyMark title={schoolTitle} />
+      <View style={{ height: QUIZ_H * k, justifyContent: 'center' }}>
+        <QuizButton sh={QUIZ[shape]} title={quizTitle} line={quizLine} waiting={quizWaiting} />
+      </View>
     </View>
   );
 }
@@ -246,22 +190,14 @@ export function StudyPair({ shape, schoolTitle, studyLine, quizTitle, quizLine, 
 const GLOW = [{ sw: 9, op: 0.18 }, { sw: 6, op: 0.3 }, { sw: 3.5, op: 0.5 }];
 const PAD = 6;
 
-function ShapeButton({ at, sh, title, line, lineMuted, waiting = false, onPress }: { at: string; sh: Shape; title: string; line: string; lineMuted?: boolean; waiting?: boolean; onPress: () => void }) {
+function QuizButton({ sh, title, line, waiting }: { sh: Shape; title: string; line: string; waiting: boolean }) {
   const gold = useGold();
   const pal = usePal();
   const plain = usePlain();
   const fills = useFills();
   const fonts = useFontsTick();
   const { k, K } = useShapeK();
-  // pritisak se vidi i pri kratkom dodiru (barem 140 ms)
-  const [pressed, setPressed] = useState(false);
-  const [downAt, setDownAt] = useState(0);
-  useEffect(() => {
-    if (pressed || !downAt) return;
-    const id = setTimeout(() => setDownAt(0), Math.max(0, 140 - (Date.now() - downAt)));
-    return () => clearTimeout(id);
-  }, [pressed, downAt]);
-  const down = pressed || downAt > 0;
+  const { down, ...press } = usePress();
   const t = useSparkle(waiting);
   // disanje 3,2 s (0 → 0,42 → 0); uz smanjeno kretanje stalan blagi sjaj
   const glow = !waiting ? 0 : t < 0 ? 0.3 : 0.21 * (1 - Math.cos((2 * Math.PI * t) / 3200));
@@ -276,15 +212,11 @@ function ShapeButton({ at, sh, title, line, lineMuted, waiting = false, onPress 
   const fill = fills.full ? (down ? mix(pal.fill, gold, 0.12) : pal.fill) : plain ? (down ? gold + '1A' : 'rgba(20,10,16,0.004)') : down ? C.panel2 : C.panel;
   return (
     <Pressable
-      onPress={onPress}
-      onPressIn={() => {
-        setPressed(true);
-        setDownAt(Date.now());
-      }}
-      onPressOut={() => setPressed(false)}
+      {...press}
+      onPress={() => openPage('/kviz')}
       accessibilityRole="button"
       accessibilityLabel={title}
-      {...mark(at, boxed(plain))}
+      {...mark('kviz', boxed(plain))}
       style={{ width: sh.w * k, height: sh.h * k, transform: [{ scale: down ? 0.965 : 1 }], ...TRANSITION }}
     >
       {glow > 0 ? (
@@ -304,22 +236,19 @@ function ShapeButton({ at, sh, title, line, lineMuted, waiting = false, onPress 
       </Svg>
       <View pointerEvents="none" style={{ position: 'absolute', left: (sh.tc[0] - half) * k, width: 2 * half * k, top: sh.tc[1] * k - ((LH1 + LH2) * K + MT2 * k) / 2, alignItems: 'center' }}>
         <Text style={[head, { fontSize: f1, lineHeight: LH1, color: pal.text }, NOWRAP]}>{title}</Text>
-        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2 * k, color: fills.full && !lineMuted ? readable(gold, pal.fill) : tint(pal, lineMuted ? C.muted : C.gold) }, NOWRAP]}>{line}</Text>
+        <Text style={[body(700), { fontSize: f2, lineHeight: LH2, marginTop: MT2 * k, color: fills.full && waiting ? readable(gold, pal.fill) : tint(pal, waiting ? C.gold : C.muted) }, NOWRAP]}>{line}</Text>
       </View>
     </Pressable>
   );
 }
 const TRANSITION = (Platform.OS === 'web' ? { transitionProperty: 'transform', transitionDuration: '0.14s', transitionTimingFunction: 'ease' } : {}) as object;
 
-/** Mala sličica para (oba obrisa jedan ispod drugoga) za izbor u postavkama. */
+/** Mala sličica oblika (samo obris) za izbor u postavkama. */
 export function ShapeThumb({ shape, width, color }: { shape: ShapeId; width: number; color: string }) {
-  const p = PAIRS[shape];
-  const W = Math.max(p.a.w, p.q.w), H = p.a.h + 8 + p.q.h;
-  const height = Math.round((width * (H + 4)) / (W + 4));
+  const { w, h, d } = QUIZ[shape];
   return (
-    <Svg width={width} height={height} viewBox={`-2 -2 ${W + 4} ${H + 4}`}>
-      <Path d={p.a.d} transform={`translate(${(W - p.a.w) / 2} 0)`} fill="none" stroke={color} strokeWidth={(1.3 * (W + 4)) / width} strokeLinejoin="round" />
-      <Path d={p.q.d} transform={`translate(${(W - p.q.w) / 2} ${p.a.h + 8})`} fill="none" stroke={color} strokeWidth={(1.3 * (W + 4)) / width} strokeLinejoin="round" />
+    <Svg width={width} height={Math.round((width * (h + 4)) / (QUIZ_W + 4))} viewBox={`${(w - QUIZ_W) / 2 - 2} -2 ${QUIZ_W + 4} ${h + 4}`}>
+      <Path d={d} fill="none" stroke={color} strokeWidth={(1.3 * (QUIZ_W + 4)) / width} strokeLinejoin="round" />
     </Svg>
   );
 }

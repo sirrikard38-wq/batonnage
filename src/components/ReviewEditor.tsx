@@ -13,6 +13,7 @@ import { useTabHides, useTabResets, useTabVisits } from '../logic/tabAway';
 import { Draft, NEW_WINE, Wine, WineInfo } from '../logic/types';
 import { allWines, draftInfo, useApp, validateDraft } from '../store';
 import { deletePhoto, labelOf, scanLabel, usePhoto } from '../store/photos';
+import { AcademyMini } from './AcademyMark';
 import { erase, fadeIn, PenCross } from './PenCross';
 import { body, C, paletteFor, pen } from '../theme';
 import { SutonStage } from './SutonStage';
@@ -173,8 +174,8 @@ const ItemBlock = React.memo(function ItemBlock({ item, d, lang, type, chosen, g
               {stageOpen(stage) ? (
                 <View style={{ maxWidth: 330, backgroundColor: fills.solid(C.panel2), borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <T size={14} color={C.text2} center>{tr(item.def, lang)}</T>
-                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" accessibilityLabel={`${t('schoolTitle')}: ${tr(item.label, lang)}`} style={{ alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 }}>
-                    <T size={12} w={700} color={pi.text} style={{ textDecorationLine: 'underline' }}>{t('schoolMore')}</T>
+                  <Pressable onPress={() => openPage({ pathname: '/skola', params: lessonForItem(item.key) })} accessibilityRole="button" accessibilityLabel={`${t('schoolTitle')}: ${tr(item.label, lang)}`} style={({ pressed }) => ({ alignSelf: 'center', minHeight: 44, minWidth: 56, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: -4, opacity: pressed ? 0.6 : 1 })}>
+                    <AcademyMini />
                   </Pressable>
                 </View>
               ) : null}

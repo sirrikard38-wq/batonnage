@@ -7,7 +7,7 @@ dopuni nakon svake veće cjeline.
 ## 1. Otvorene odluke (čekaju vlasnika)
 
 **ZAHTJEVI VLASNIKA 1. 1. 2027.** (četiri poruke; redom kojim se rade):
-1. **NAPRAVLJENO** „Više u akademiji” → „Više”.
+1. **NAPRAVLJENO** „Više u akademiji” → „Više” → od 2. 1. mali simbol akademije bez riječi (točka 6b).
 2. **NAPRAVLJENO** Pozadina s čašom: sve četiri riječi kategorija pale se zajedno i jednako, razmjerno tome kako naslov kategorije nestaje s vrha.
 3. **NAPRAVLJENO 2. 1.** Pjenušavo: svaki mjehurić živi 2,5–8,4 s pa pukne, 20 % ih je manje, sivkasti su (75–100 %), vide se ispred svega i u
    tekućini; odabrani element izgleda kao tekućina koja se naginje s mobitelom (najviše 15 % kod 90°). Nagib vrijedi i bez Pjenušavog.
@@ -16,9 +16,12 @@ dopuni nakon svake veće cjeline.
    prikazom pisanja idu na stranicu s primjerima (točka 6).
 5. **NAPRAVLJENO 2. 1.** Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sve odgovore; jako udaljene države =
    četiri manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
-6. **PRIMJERI SLOŽENI 2. 1., ČEKA IZBOR; ništa od ovoga nije u aplikaciji** (opis u `1.29`):
-   (a) povratak na vrh analize (strelica, boca, ideje), male ikone podkategorija i slova: https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E;
-   (b) simbol akademije sa sekundama učenja i znakovi umjesto sitnih natpisa: https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m.
+6. Primjeri složeni 2. 1. (opis u `1.29`):
+   (a) **ČEKA IZBOR, nije u aplikaciji:** povratak na vrh analize (strelica, boca, ideje), male ikone podkategorija i slova:
+   https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E;
+   (b) **SIMBOL ODABRAN I NAPRAVLJEN 2. 1.:** broj 1 „Čaša s kapom” („casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada
+   se naginje mobitel”). Druga kartica iste stranice, znakovi umjesto sitnih natpisa, **čeka izbor**:
+   https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m.
 7. **NAPRAVLJENO** Promjena razine (Početnik / Amater / Profesionalac): grozdovi u kutovima se u 2 s od dodira pretvore jedan u drugi, bez
    bljeska.
 
@@ -137,7 +140,8 @@ Podrum – ono što je tvoje: analize, učenje, postavke). Manje riječi, više 
 Oblici gumba Akademija + Kviz (artefakt „Akademija i kviz – 10 parova”, 20. 12.): vlasnik je izabrao parove 1 (Etiketa
 i ogrlica), 4 (Klada i hrastov list), 5 (Svitak i vrpca), 7 (Vosak i boca) i 10 (Ploča i medalja) – svih pet u
 postavkama Podruma, uz gumb koji svakim dodirom stavi drugi oblik; zadano je nasumičan par pri svakom ulasku u
-aplikaciju (napravljeno, `5b5447e`).
+aplikaciju (napravljeno, `5b5447e`). **Od 2. 1. 2027. oblika Akademije više nema** (umjesto gumba je simbol, a vlasnik: „i podstavke korigiraj da
+ne mozes birat iugled akademije vise”); u postavkama se pod „Kviz” bira samo oblik kviza, istih pet.
 
 ### 1.26 Izbori za otvorenu analizu — RIJEŠENO (grozd 22. 12., ocjena 31. 12.)
 - **Umjesto trake ispunjenosti:** vlasnik je odabrao Grozd (realističniji) – u aplikaciji, `ef07e5c`.
@@ -177,7 +181,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   10 Regata bačvi. Moji dodaci: Analiziraj, Premjesti, Preimenuj i „Vrati”, te način na koji vino stigne na mjesto. Izvor: grana
   `primjer-planirano`, mapa `primjeri/planirano` (sastavlja se s `node slozi.mjs`). Grane se nikad ne spajaju u `main`.
 
-### 1.29 Dvije stranice s primjerima od 2. 1. 2027. — ČEKA IZBOR
+### 1.29 Dvije stranice s primjerima od 2. 1. 2027. — simbol akademije ODABRAN, ostalo ČEKA IZBOR
 Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`srca`, oznake `<kartica>_<broj>`). Grane se ne spajaju u `main`.
 - **„Na vrh analize – primjeri”** (https://claude.ai/artifact/HEyTJ8qdztUesNBtGUhk8E; grana `primjer-navrh`, `src/primjer/`). Vlasnik: strelica „kao
   grane” koja se na dnu zadnje kategorije pojavi zdesna za 5 s, dodir vodi na vrh; „umjesto boce da izgleda kao boca ikona … minimalno 6 puta
@@ -190,11 +194,11 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   stranica putuje pored njih, dodir koji zaustavi putovanje ne radi ništa drugo.
 - **„Simbol akademije – primjeri”** (https://claude.ai/artifact/BtWH9CNuBePK7n5XgqQH5m; grana `primjer-simbol`, `src/primjer/`). Vlasnik: „neka ima
   recimo broj koliko si sekundi proveo uceci … i za svaku decimalu se promijeni jer se mora prosiriti … i neka takav simbol bude u
-  podkategoriji mozda bez broja sitno”. 1 Čaša s kapom, 2 Knjige i boca, 3 Olovka s čepom, 4 Grozd s kapom, 5 Kreda na bačvi, 6 Voštani pečat,
+  podkategoriji mozda bez broja sitno”. **Odabrana je 1 i u aplikaciji je od 2. 1.** 1 Čaša s kapom, 2 Knjige i boca, 3 Olovka s čepom, 4 Grozd s kapom, 5 Kreda na bačvi, 6 Voštani pečat,
   7 Tastevin, 8 Vijenac od loze, 9 Svitak s mrljom, 10 Hram s bocama; klizač za 1–6 znamenki, prikaz u Podrumu i uz opis podkategorije.
-  Druga kartica su znakovi umjesto sitnih natpisa („npr x pa znas da je to makni ili otkazi”): 17 mjesta, prekidač Riječi / Znakovi. Riječi su
+  Druga kartica (**čeka izbor**) su znakovi umjesto sitnih natpisa („npr x pa znas da je to makni ili otkazi”): 17 mjesta, prekidač Riječi / Znakovi. Riječi su
   namjerno ostale na „Spremi analizu”, na svemu što briše i gdje bi u istom prozoru stajala dva križića. Moji dodaci: broj dobroji kad se vrati
-  iz akademije; iza broja nema jedinice. Ako se znakovi prihvate, `accessibilityLabel` mora ostati riječ (u primjeru nije).
+  iz akademije (u aplikaciji **ne** broji, novi broj već stoji; **pitanje za vlasnika** želi li to); iza broja nema jedinice. Ako se znakovi prihvate, `accessibilityLabel` mora ostati riječ (u primjeru nije).
 
 ### 1.3 Sitnije, još bez odgovora
 - **Ikona na početnom zaslonu iPhonea** ne može biti animirana (ponovna instalacija ne pomaže); u aplikaciji miješa u uvodu.
@@ -336,6 +340,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 2. 1. 2027. | **Odgovor prijašnje vrste vina više se ne broji** (e7b58c8). Kad se nakon odgovora vrsta promijeni (npr. iz crnog u bijelo), skriveni odgovor je i dalje bojio vino, brojio se („6 od 6”) i spremao. `answersOf` u `data/form.ts`; kad se vrsta vrati, vrate se i odgovori. Provjera `vrsta-vina.js` |
 | 2. 1. 2027. | **Kartice: adresa, ekran i svjetlo u traci uvijek pokazuju istu karticu** (7ecea2d). Nakon dva brza „natrag” na ekranu je ostala Traži, a adresa je bila Analiza; nakon dva brza dodira svjetlo je ostalo na krivoj kartici; na sporijem mobitelu drugi se dodir znao izgubiti. Dodir usred prijelaza sad pričeka (`queued`), a ekrani se vrate na mjesto tek kad je kartica stvarno promijenjena. Isto vrijedi i za prst: drugi brzi povlak, koji počne dok prvi još klizi, više se ne gubi, a ostane li prst na zaslonu, ekran ga prati od mjesta na kojem je bio kad je klizanje završilo (`gliding`/`onLate` u `swipe.ts`). Provjera `kartice.js` |
 | 2. 1. 2027. | **„Smanji kretanje” na mobitelu: opet se vide čaša i boja vina** (c547c50). Uz tu postavku pozadina otvorenog vina crtala se jednom, prije nego što se znalo gdje je vrh stranice. Sad se iscrta kad se promijeni ono što prati (`moved` u `bg/common.ts`), inače miruje; isto i loza na Analizi, koja je prolazila iza započetih analiza. Provjera `mirno.js` |
+| 2. 1. 2027. | **Simbol Vinske akademije „Čaša s kapom”** (vlasnik: „casa sa kapicom je odlicna neka se isto ljulja kao i ostale tekucine kada se naginje mobitel”, „i podstavke korigiraj da ne mozes birat iugled akademije vise”). U Podrumu stoji umjesto gumba s natpisom, s brojem sekundi učenja; čaša se širi sa svakom znamenkom (1–6). Uz opis podkategorije u analizi isti simbol, malen i bez broja, umjesto „Više”. Vino u oba prati nagib kao u ostalim čašama. U postavkama je ostao samo oblik kviza („Kviz”). Vrijeme učenja sad se zbroji čim se krene natrag, pa broj nikad ne skoči pred očima. Moje: kapa je poklopac, pa vino ostaje vodoravno i kad se mobitel okrene preko ruba čaše. Provjera `simbol.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -423,7 +428,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   - Gdje elementi stoje točno uz rub koji reže (niz ili popis koji se lista), taj je okvir sa svake strane za `ROOM` (2 px, `EdgeScroll`)
     veći od svojeg mjesta, a gumbi ostaju gdje su bili: `EdgeScroll`, `LessonTabs`, popis sorti u `WineSearch`. **Zamućeni rub mora
     pokriti i to** (`EdgeBlur out`); prva objava to nije imala pa je lijevo od zamućenja virila oštra traka od 2 px.
-  - Bez vala, namjerno: okviri koji nisu za odabir (`lines.box`), popisi vina, crtani gumbi Akademije i Kviza. Uz „manje kretanja” ga nema.
+  - Bez vala, namjerno: okviri koji nisu za odabir (`lines.box`), popisi vina, crtani gumb Kviza i simbol akademije. Uz „manje kretanja” ga nema.
 - **Animacije elemenata (`el.animate`) idu samo kroz `play(el, …)` iz `components/play.ts`.** Chromium inače elementu koji je već bio
   animiran zna vratiti zapamćeni stil iz vremena kad je zaslon bio ispod otvorene stranice (`inert`): oznake više nema, a dodiri ne
   prolaze dok se stil ne promijeni. Uvjet je da je u međuvremenu počistio memoriju, pa je kvar nasumičan (zato ga nijedna provjera prije
@@ -546,6 +551,16 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   postavlja ga `RootLayout`) 10 s ili se zaslon isprazni → poruka. `store/clean.ts` (`merge` u `persist`) pri
   pokretanju čisti neispravne spremljene zapise (npr. `null` u započetim analizama ruši aplikaciju pri svakom
   otvaranju). Svako novo polje u spremljenom stanju dodati i u `cleanSaved`.
+
+### Simbol akademije (`components/AcademyMark.tsx`, `components/bg/simbol.ts`, samo web)
+- `AcademyMark` je veliki simbol u Podrumu (`data-savjet="akademija"`), `AcademyMini` mali uz opis podkategorije (`data-simbol="mali"`, svi mali
+  dijele jedno vino). Crta se na platnu, samo dok se vino giba i dok je simbol na zaslonu; u mirovanju ne troši ništa.
+- Vino računa ista fizika kao u ostalim čašama (`stepWine` iz `bg/wine.ts`), ali bez granice na rubu (`w.crit.a = Infinity`): kapa je poklopac,
+  pa je površina vodoravna u svakom položaju mobitela, i naopako. Uz „smanji kretanje” vino stoji ravno.
+- Oblik čaše ovisi o broju znamenki (`curves(n)`), i između cijelih brojeva, pa se pri promjeni pred očima (npr. vraćena sigurnosna kopija)
+  glatko širi. Kad se Podrum ne vidi ili se tek vraća, broj i širina postave se odmah.
+- `useStudyClock` (`logic/study.ts`) zbroji vrijeme čim se zaslon ispod krene otkrivati (strelica ili povlačenje s ruba, `subPeek`), a ne tek kad
+  se akademija zatvori; odustane li se od povlačenja, broji dalje.
 
 ### „Planirano analizirati” (`components/Planned.tsx`, `Glide.tsx`, `WineRow.tsx`)
 
@@ -675,6 +690,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Odbija li prave boce (obavezno nakon izmjene `check()` u `photoWorker.ts` ili `isWineLabel`):** `node scripts/provjere/boce.js <port> <mapa> <mapa gradnje> [svaka n-ta = 5] [pomak]` – izgrađena nit na stvarnim fotografijama (`boce.json`: 270 vina iz ruke, 69 uz čaše, 200 drugih; prvi put se preuzmu u `<mapa>`); pada ako odbije ijednu bocu. Svaka peta ~1 min (dvije usporedno ~2 min); vlastitu fotografiju dodati u `<mapa>` pod imenom nekog koda iz popisa.
 - **Pitanje „Koje je ovo vino?” (nakon izmjene `ScanPopup.tsx`, `store/scan.ts`, `catalogMatch.ts`, `labelRead.ts`):** `node scripts/provjere/koje-vino.js <port> <mapa> 1 [š v]` (stane li na zaslon, sve veličine slova, oba jezika), `… 2` (pojavljuje li se i gasi glatko), `… 3 <foto> [analiza analizaNe trazi traziNe uAnalizi odlazak]` (cijeli tijek; fotografija mora biti s etiketom za koju aplikacija nije sigurna)
 - **Popisi vina (nakon izmjene `WineLayer.tsx`, `trazi.tsx`, `MyReviews.tsx`):** `node scripts/provjere/slojevi.js <port> [mapa]` – dodiri na fotografiju, redak i Javno/Privatno, isti val nakon sortiranja (~35 s).
+- **Simbol akademije (nakon izmjene `AcademyMark.tsx`, `bg/simbol.ts`, `bg/wine.ts`, `logic/study.ts`, `StudyShapes.tsx`):** `node scripts/provjere/simbol.js <port> <1|2|3> [širina] [slova %] [visina] [puna] [mapa=…]` na STRESS gradnji (1 = 1–6 znamenki, mjesto u Podrumu i postavke; 2 = vino u nagibu, mirovanje i kad se ne vidi; 3 = mali simbol i povratak iz akademije; ~35–45 s, mogu istodobno).
 - **Skok iz analize u akademiju (nakon izmjene `data/form.ts`, `data/skola.ts`, `skola.tsx`):** `node scripts/provjere/skola-skok.js <port> <mapa> <crno|pjenusavo…> [kategorije 0–3] [slova %] [širina]` – za svaku stavku naslov mora biti na vrhu (~50 s za dvije kategorije).
 - **Savjeti i vodič (nakon izmjene `Savjeti.tsx`, `Vodic.tsx`, `Svjetlo.tsx`, `gdje.ts`, `data/savjeti.ts`, i kad se premjesti ili makne nešto što nosi `mark(…)`):** `node scripts/provjere/savjeti.js <port> <mapa> <1|2|3> [š] [v] [slova] [jezik] [zasloni]` (1 = prvi dolazak na svaki zaslon, 2 = stvarnih 20–40 s i prekidač, 3 = svaki savjet posebno) i `node scripts/provjere/vodic.js <port> <mapa> <1–5> [š] [v] [slova] [jezik]` (1 = cijeli prstom, 2 = samo „Dalje”, 3 = dio po dio uz postojeće analize, 4 = „Završi”, Escape i zabranjeni potezi, 5 = smanjeni pokret); svaki tijek ~60 s. Prolazak u WebKitu: `webkit.py` s koracima kao u `vodic.js`. Obje mjere i dira li svijetli obrub gumb ili slovo koje obgrli (`obrub.js`).
 **Iskakanje (obavezno nakon svake izmjene kartica, prijelaza stranica, `EdgeScroll` i svega što se pojavljuje na dolasku):** `NODE_PATH=$(npm root -g) node scripts/provjere/iskakanje.js <port> [mapa za snimke] [tijek 1–3]` na STRESS gradnji – tri tijeka (mogu istodobno, svaki ~30 s): kartice u oba smjera, Akademija i kviz s povratkom, stranica vina s povratkom. Snima zaslon sličicu po sličicu od trenutka dolaska (žive pozadine skrivene) i javlja svaki komad koji se promijeni gotovo sav u jednoj sličici. (22. 12.: na staroj gradnji pada na rubu predložaka i na povratku iz Akademije i sa stranice vina.)

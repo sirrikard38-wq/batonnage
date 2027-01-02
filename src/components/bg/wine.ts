@@ -13,7 +13,8 @@ export type Pt = [number, number];
 /** Svaka čaša ima isti oblik kao njezin crtež u data/glasses.ts (`glassShape`). */
 export type GlassKind = 'bordeaux' | 'burgundy' | 'bijelo' | 'flute' | 'coupe' | 'desert' | 'iso' | 'tulipan' | 'bez_stalka' | 'dekanter' | 'kristal' | 'desertna';
 
-function bez(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number, out: Pt[]) {
+/** Dodaj u `out` n točaka kubne krivulje (bez početne). */
+export function bez(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number, out: Pt[]) {
   for (let i = 1; i <= n; i++) {
     const t = i / n;
     const u = 1 - t;

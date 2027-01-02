@@ -20,7 +20,6 @@ import { SHAPE_IDS, ShapeId } from '../../logic/podrumShape';
 import { TextSizeSlider } from '../../components/TextSizeSlider';
 import { WeekPoints } from '../../components/WeekPoints';
 import { today } from '../../logic/quiz';
-import { studyText } from '../../logic/study';
 import { WINE_TYPES } from '../../data/form';
 import { mark } from '../../data/savjeti';
 import { useT, reviewsLabel } from '../../i18n';
@@ -84,14 +83,12 @@ function CellarTab() {
   const setHints = useApp((s) => s.setHints);
   const setOutline = useApp((s) => s.setOutline);
   const quiz = useApp((s) => s.quiz);
-  // oblik Akademije i kviza: odabrani par ili (Nasumično) nasumični par ovog ulaska u aplikaciju
+  // oblik gumba za kviz: odabrani ili (Nasumično) nasumični oblik ovog ulaska u aplikaciju
   const shapePref = useApp((s) => s.podrumShape);
   const shape = useApp((s) => (s.podrumShape === 'blind' ? s.blindShape : s.podrumShape));
   const setShapePref = useApp((s) => s.setPodrumShape);
   const blindTasting = useApp((s) => s.blindTasting);
   const quizLeft = quiz.lastDone !== today();
-  // (samo cijele minute: sat akademije dodaje sekunde svakih 5 s, a Podrum se zbog toga ne smije iscrtavati iznova)
-  const studiedMin = useApp((s) => Math.floor((s.studySeconds || 0) / 60));
   const scroller = useRef<ScrollViewInstance>(null);
   // čep na dnu postavki: zatvori ih i vrati stranicu na vrh (gdje je vadičep)
   // (zatvaranjem postavki poništava se i „Sigurno? Dodirni ponovno za brisanje.” – inače bi jedan dodir pri
@@ -184,15 +181,15 @@ function CellarTab() {
             <Chip small label={t('outlineBlack')} accessibilityLabel={`${t('outline')}: ${t('outlineBlack')}`} on={outline === 'black'} onPress={() => setOutline('black')} />
           </Row>
         </View>
-        {/* oblik Akademije i kviza: pet parova ili Nasumično (nasumičan par; svaki dodir daje drugi) */}
+        {/* oblik gumba za kviz: pet oblika ili Nasumično (svaki dodir daje drugi); akademija je uvijek isti simbol */}
         <View style={{ alignItems: 'center', gap: 8 }}>
-          <H size={20}>{t('studyShape')}</H>
+          <H size={20}>{t('quizShape')}</H>
           {[SHAPE_IDS.slice(0, 3), SHAPE_IDS.slice(3)].map((row, i) => (
             <Row key={i} gap={8} center>
-              {row.map((id) => <ShapeChoice key={id} id={id} on={shapePref === id} label={`${t('studyShape')}: ${t(`shape_${id}`)}`} onPress={() => setShapePref(id)} />)}
+              {row.map((id) => <ShapeChoice key={id} id={id} on={shapePref === id} label={`${t('quizShape')}: ${t(`shape_${id}`)}`} onPress={() => setShapePref(id)} />)}
             </Row>
           ))}
-          <Chip small label={t('blindTasting')} accessibilityLabel={`${t('studyShape')}: ${t('blindTasting')}`} on={shapePref === 'blind'} onPress={blindTasting} />
+          <Chip small label={t('blindTasting')} accessibilityLabel={`${t('quizShape')}: ${t('blindTasting')}`} on={shapePref === 'blind'} onPress={blindTasting} />
         </View>
         {/* veličina slova: crta s točkicama (0–20 %, korak 5 %), ispod odabrani postotak; ne poništava se pri novom pokretanju */}
         <View style={{ alignItems: 'center', gap: 4 }}>
@@ -242,12 +239,11 @@ function CellarTab() {
         </Svg>
         {settingsOpen ? <T size={11} w={700} color={C.gold} style={{ letterSpacing: 1.4 }}>{t('settingsClose').toUpperCase()}</T> : null}
       </Pressable>
-      {/* Vinska akademija i Dnevni kviz: par oblika iste širine, jedan ispod drugoga, po sredini (oblik se bira
-          u postavkama; mjesto je uvijek iste visine, pa promjena oblika ništa ne pomiče) */}
+      {/* simbol Vinske akademije sa sekundama učenja i ispod njega Dnevni kviz (oblik kviza se bira u postavkama; mjesto je
+          uvijek iste visine, pa promjena oblika ništa ne pomiče) */}
       <StudyPair
         shape={shape}
         schoolTitle={t('schoolTitle')}
-        studyLine={t('studyTime', { v: studyText(studiedMin * 60, lang) })}
         quizTitle={t('quizTitle')}
         quizLine={quizLeft ? t('quizOpen') : t('quizDoneShort', { n: quiz.score, s: quiz.streak })}
         quizWaiting={quizLeft}
@@ -291,7 +287,7 @@ function CellarTab() {
   );
 }
 
-/** Sličica para u postavkama: odabrani je ispunjen bojom teme (kao odabrani gumb), ostali samo s obrubom. */
+/** Sličica oblika kviza u postavkama: odabrani je ispunjen bojom teme (kao odabrani gumb), ostali samo s obrubom. */
 function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; label: string; onPress: () => void }) {
   const gold = useGold();
   const pal = usePal();
@@ -306,7 +302,7 @@ function ShapeChoice({ id, on, label, onPress }: { id: ShapeId; on: boolean; lab
       {...({ 'aria-pressed': on } as object)}
       style={({ pressed }) => ({
         width: 84,
-        height: 58,
+        height: 44,
         borderRadius: 14,
         borderWidth: 1,
         borderColor: on ? gold : lines.chip,

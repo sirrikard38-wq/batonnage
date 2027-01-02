@@ -352,12 +352,12 @@ type AppState = {
   renamePlanGroup: (id: string, name: string) => void;
   /** Potkategorije više nema, a njezina vina ostaju spremljena. */
   deletePlanGroup: (id: string) => void;
-  /** Oblik Akademije i kviza u Podrumu: jedan od parova ili „Nasumično” (zadano). */
+  /** Oblik gumba za kviz u Podrumu: jedan od pet oblika ili „Nasumično” (zadano). */
   podrumShape: PodrumShape;
   setPodrumShape: (s: ShapeId) => void;
-  /** Par za „Nasumično”: nasumičan pri svakom ulasku u aplikaciju (ne sprema se). */
+  /** Oblik za „Nasumično”: nasumičan pri svakom ulasku u aplikaciju (ne sprema se). */
   blindShape: ShapeId;
-  /** Dodir na „Nasumično”: odmah drugi par (različit od onoga koji se vidi). */
+  /** Dodir na „Nasumično”: odmah drugi oblik (različit od onoga koji se vidi). */
   blindTasting: () => void;
   setSearch: (patch: Partial<SearchState>) => void;
   /** Isprazni tražilicu: polja, predloške i kriterije. */

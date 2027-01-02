@@ -107,6 +107,7 @@ const analyse = async ({ frames, t0, B, STEP, SHARE, AREA }) => {
   };
   // dodir na natpis u donjoj traci
   const tab = (t) => async (p) => { const q = await p.evaluate((t) => { const el = [...document.querySelectorAll('div,span')].filter((d) => d.childElementCount === 0 && d.textContent === t).map((d) => d.getBoundingClientRect()).find((r) => r.width && r.top > innerHeight * 0.8); return el ? { x: el.left + el.width / 2, y: el.top + el.height / 2 } : null; }, t); await p.touchscreen.tap(q.x, q.y); };
+  const markTap = (m) => async (p) => { await p.locator(`[data-savjet="${m}"]`).first().click({ timeout: 4000 }); };
   const label = (l) => async (p) => { await p.locator(`[aria-label="${l}"]`).first().click({ timeout: 4000 }); };
   const textTap = (re) => async (p) => { await p.evaluate((re) => { const r = new RegExp(re); let el = [...document.querySelectorAll('div,span')].find((d) => d.childElementCount === 0 && r.test(d.textContent) && d.getBoundingClientRect().width > 0 && getComputedStyle(d).visibility !== 'hidden' && d.getBoundingClientRect().left >= 0 && d.getBoundingClientRect().left < innerWidth); while (el && el.getAttribute('role') !== 'button') el = el.parentElement; el.click(); }, re.source); };
   const seed = async (p) => { await p.evaluate(() => { const { useApp, DEMO_REVIEWS } = window.__bat; useApp.setState({ myReviews: DEMO_REVIEWS.slice(0, 8).map((r, i) => ({ ...r, id: 'isk' + i, public: i % 2 === 0, updatedAt: Date.now() - i * 86400000 * 9 })) }); }); await p.waitForTimeout(700); };
@@ -114,7 +115,7 @@ const analyse = async ({ frames, t0, B, STEP, SHARE, AREA }) => {
   const only = process.argv[4]; // (jedan tijek: 1, 2 ili 3)
   const flows = [
     () => run(seed, [['Analiza → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Podrum', tab('PODRUM'), 'Moj podrum'], ['Podrum → Traži', tab('TRAŽI'), 'Traži vina'], ['Traži → Analiza', tab('ANALIZA'), '[data-savjet="nova-casa"]']]),
-    () => run(async (p) => { await seed(p); await tab('PODRUM')(p); await p.waitForTimeout(1500); }, [['Podrum → Akademija', textTap(/Vinska akademija/), 'Kako kušati'], ['Akademija → natrag', label('Natrag'), 'Moj podrum'], ['Podrum → Dnevni kviz', textTap(/Dnevni kviz/), '^Pitanje']]),
+    () => run(async (p) => { await seed(p); await tab('PODRUM')(p); await p.waitForTimeout(1500); }, [['Podrum → Akademija', markTap('akademija'), 'Kako kušati'], ['Akademija → natrag', label('Natrag'), 'Moj podrum'], ['Podrum → Dnevni kviz', textTap(/Dnevni kviz/), '^Pitanje']]),
     () => run(async (p) => { await seed(p); await tab('TRAŽI')(p); await p.waitForTimeout(1500); }, [['Traži → stranica vina', textTap(/^(Plavac mali|Graševina|Pošip|Malvazija)/), 'Početnik'], ['stranica vina → natrag', label('Natrag'), 'Traži vina'], ['Traži → Podrum (2)', tab('PODRUM'), 'Moj podrum']]),
   ];
   await Promise.all((only ? [flows[+only - 1]] : flows).map((f) => f().catch((e) => { bad.push('tijek je stao: ' + e.message.split('\n')[0]); console.log('GREŠKA  tijek je stao:', e.message.split('\n')[0]); })));

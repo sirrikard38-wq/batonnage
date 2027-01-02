@@ -120,7 +120,7 @@ const bare = async ({ data, two }) => {
         const vis = (d) => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.left < innerWidth && !d.closest('[inert]') && getComputedStyle(d).visibility !== 'hidden'; };
         const t = [...document.querySelectorAll('[role=tab]')].find((d) => d.textContent.trim() === what && d.getBoundingClientRect().top > innerHeight * 0.8);
         if (t) { const r = t.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
-        let el = [...document.querySelectorAll('[role=button],[role=tab],a')].find((d) => d.getAttribute('aria-label') === what && vis(d));
+        let el = [...document.querySelectorAll('[role=button],[role=tab],a')].find((d) => (d.getAttribute('aria-label') === what || d.dataset.savjet === what) && vis(d));
         if (!el) { const r = new RegExp('^(' + what + ')'); el = [...document.querySelectorAll('div,span')].find((d) => d.childElementCount === 0 && r.test(d.textContent.trim()) && vis(d)); while (el && el.getAttribute('role') !== 'button') el = el.parentElement; }
         if (el) el.click();
         return el ? 1 : null;
@@ -134,7 +134,7 @@ const bare = async ({ data, two }) => {
   const flows = [
     async ({ sweep, audit, tap }) => { await sweep('Analiza', 2); await tap('Nova analiza', 2600); await sweep('Nova analiza: Vidno', 2); for (const c of ['Mirisno', 'Okusno', 'Zaključno']) { await tap(c, 1400); await audit('Nova analiza: ' + c); } },
     async ({ sweep, tap }) => { await tap('TRAŽI', 1800); await sweep('Traži', 2); await tap('Plavac mali|Graševina|Pošip|Malvazija', 2600); await sweep('Stranica vina', 4); },
-    async ({ sweep, tap }) => { await tap('PODRUM', 1800); await sweep('Podrum'); await tap('Vinska akademija', 2200); await sweep('Akademija', 2); await tap('Natrag', 1500); await tap('Postavke', 1500); await sweep('Postavke', 3); },
+    async ({ sweep, tap }) => { await tap('PODRUM', 1800); await sweep('Podrum'); await tap('akademija', 2200); await sweep('Akademija', 2); await tap('Natrag', 1500); await tap('Postavke', 1500); await sweep('Postavke', 3); },
   ];
   await Promise.all((ONLY ? [flows[ONLY - 1]] : flows).map((f) => run(f).catch((e) => bad.set('tijek je stao: ' + e.message.split('\n')[0], { who: 'greška' }))));
   await b.close();

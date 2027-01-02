@@ -220,7 +220,7 @@ async function two(b) {
   await p.waitForTimeout(1300);
   await touch(`return [...document.querySelectorAll('[data-ring] [data-savjet="naziv"]')].find((x) => !x.closest('[inert]'))`);
   await p.waitForTimeout(1100);
-  const more = await touch(`return [...document.querySelectorAll('button,[role=button]')].find((x) => /^Vinska akademija: /.test(x.getAttribute('aria-label') || '') && !x.closest('[inert]'))`);
+  const more = await touch(`return [...document.querySelectorAll('[data-simbol="mali"]')].find((x) => !x.closest('[inert]'))?.parentElement`);
   await p.waitForTimeout(2200);
   const inSchool = await p.evaluate(() => location.pathname);
   await p.evaluate(() => history.back());
