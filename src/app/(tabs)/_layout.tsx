@@ -30,6 +30,10 @@ type BarProps = {
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
+/** Je li povlak dovoljno dug ili dovoljno brz da promijeni karticu. */
+const swiped = (dx: number, vx: number, width: number) =>
+  Math.abs(dx) > width * 0.33 || (Math.abs(vx) > 0.35 && Math.sign(vx) === Math.sign(dx) && Math.abs(dx) > 24);
+
 // kapljica u traci: širina i CSS animacije (rastezanje na putu, „spljošti” se kad stigne; krug na dolasku)
 const DROP_W = 28;
 const DROP_H = 12;
@@ -171,8 +175,10 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   const busy = useRef<null | (() => void)>(null);
   /** Svjetlo koje samo doklizi za karticom promijenjenom drugim putem – ekrani su tada već na mjestu. */
   const light = useRef<null | (() => void)>(null);
-  /** Kartica dodirnuta dok je prijelaz još trajao: na nju se ide čim završi (dodir se nikad ne izgubi). */
+  /** Kartica dodirnuta (ili povučena) dok je prijelaz još trajao: na nju se ide čim završi – dodir i povlak se nikad ne izgube. */
   const queued = useRef<number | null>(null);
+  /** Kamo ide prijelaz koji upravo traje. */
+  const goal = useRef(state.index);
   const idx = useRef(state.index);
   useEffect(() => {
     idx.current = state.index;
@@ -250,6 +256,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     busy.current?.();
     light.current?.();
     light.current = null;
+    goal.current = to;
     const end = to === from ? 0 : to > from ? -width : width;
     const left = Math.abs(end - dx);
     const ms = Math.max(150, Math.min(360, left / Math.max(1.4, Math.abs(vx))));
@@ -299,8 +306,17 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   useDrag({
     // (iPhone: oba ruba je preuzela aplikacija, pa povlačenje s ruba lista kartice kao i svako drugo – sustavova
     // gesta „naprijed” s desnog ruba tako nikad ne krene; gdje rub nije naš, ostaje pregledniku)
-    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && !light.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || x0 < EDGE) && !edgeOurs(x0)),
+    canStart: (x0, width) => !reviewing && !stackedScreen() && scenes().length === n && !(isIOS() && (x0 > width - EDGE || x0 < EDGE) && !edgeOurs(x0)),
     edge: edgeOurs,
+    gliding: () => !!busy.current || !!light.current,
+    onLate: (dx, vx, width) => {
+      if (!swiped(dx, vx, width)) return;
+      const from = busy.current ? (queued.current ?? goal.current) : idx.current;
+      const to = dx < 0 ? from + 1 : from - 1;
+      if (to < 0 || to >= n) return;
+      if (busy.current) queued.current = to;
+      else finish(from, to, 0, width, vx);
+    },
     onMove: (dx, width) => {
       const from = state.index;
       const to = dx < 0 ? from + 1 : from - 1;
@@ -319,9 +335,8 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     onEnd: (dx, vx, width) => {
       const from = state.index;
       const to = dx < 0 ? from + 1 : from - 1;
-      const fast = Math.abs(vx) > 0.35 && Math.sign(vx) === Math.sign(dx) && Math.abs(dx) > 24;
       if (to < 0 || to >= n) return finish(from, from, Math.sign(dx) * Math.min(70, Math.abs(dx) * 0.3), width);
-      finish(from, Math.abs(dx) > width * 0.33 || fast ? to : from, dx, width, vx);
+      finish(from, swiped(dx, vx, width) ? to : from, dx, width, vx);
     },
   });
 

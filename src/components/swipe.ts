@@ -156,6 +156,12 @@ export type Drag = {
   onMove: (dx: number, width: number) => void;
   /** prst je pušten; vx = brzina u px/ms (pozitivno = udesno) */
   onEnd: (dx: number, vx: number, width: number) => void;
+  /**
+   * Prethodni prijelaz još traje. Povlak koji tada počne ne pomiče ekran, ali se ne gubi: pusti li ga prst prije kraja, javi
+   * se kroz `onLate`, a inače ekran prati prst od mjesta na kojem je bio kad je prijelaz završio (bez skoka).
+   */
+  gliding?: () => boolean;
+  onLate?: (dx: number, vx: number, width: number) => void;
 };
 
 /**
@@ -169,13 +175,13 @@ export function useDrag(drag: Drag) {
   });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    let s: { x: number; y: number; lock: 0 | 1 | -1; lx: number; lt: number; vx: number } | null = null;
+    let s: { x: number; y: number; lock: 0 | 1 | -1; lx: number; lt: number; vx: number; late: boolean } | null = null;
     const down = (e: TouchEvent) => {
       s = null;
       if (e.touches.length !== 1) return;
       const p = e.touches[0];
       if (touchClaimed(e) || (ownsGesture(e.target) && !fn.current.edge?.(p.clientX)) || !fn.current.canStart(p.clientX, window.innerWidth)) return;
-      s = { x: p.clientX, y: p.clientY, lock: 0, lx: p.clientX, lt: performance.now(), vx: 0 };
+      s = { x: p.clientX, y: p.clientY, lock: 0, lx: p.clientX, lt: performance.now(), vx: 0, late: !!fn.current.gliding?.() };
     };
     const move = (e: TouchEvent) => {
       if (!s) return;
@@ -195,6 +201,16 @@ export function useDrag(drag: Drag) {
       if (dt > 0) s.vx = 0.7 * ((p.clientX - s.lx) / dt) + 0.3 * s.vx;
       s.lx = p.clientX;
       s.lt = now;
+      if (s.late) {
+        if (fn.current.gliding?.()) return;
+        // prijelaz je upravo završio: odavde ekran prati prst (ako ga nova kartica smije pratiti)
+        if (!fn.current.canStart(s.x, window.innerWidth)) s = null;
+        else {
+          s.late = false;
+          s.x = p.clientX;
+        }
+        return;
+      }
       fn.current.onMove(dx, window.innerWidth);
     };
     const up = (e: TouchEvent) => {
@@ -204,12 +220,13 @@ export function useDrag(drag: Drag) {
       const p = e.changedTouches[0];
       // ako je prst stao prije puštanja, brzina se ne računa
       const vx = performance.now() - st.lt > 90 ? 0 : st.vx;
+      if (st.late) return fn.current.onLate?.(p.clientX - st.x, vx, window.innerWidth);
       fn.current.onEnd(p.clientX - st.x, vx, window.innerWidth);
     };
     const cancel = () => {
       const st = s;
       s = null;
-      if (st && st.lock === 1) fn.current.onEnd(0, 0, window.innerWidth);
+      if (st && st.lock === 1 && !st.late) fn.current.onEnd(0, 0, window.innerWidth);
     };
     window.addEventListener('touchstart', down, { passive: true });
     window.addEventListener('touchmove', move, { passive: false });
