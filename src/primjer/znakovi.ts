@@ -24,12 +24,12 @@ export const Z = {
 
 /** Koji natpis postaje koji znak. Ono što briše zauvijek i glavni gumb „Spremi analizu” ostaju riječi. */
 export const ZNAK: Partial<Record<Key, string>> = {
-  cancel: Z.kriz, no: Z.kriz, guideEnd: Z.kriz, noneOfThese: Z.kriz, settingsClose: Z.kriz,
+  cancel: Z.kriz, no: Z.kriz, closeList: Z.kriz, guideEnd: Z.kriz, noneOfThese: Z.kriz, settingsClose: Z.kriz,
   save: Z.kvacica, add: Z.kvacica, ok: Z.kvacica, yes: Z.kvacica, quizFinish: Z.kvacica, tiltOk: Z.kvacica,
   ownAnswer: Z.plus, moreAnswers: Z.vise,
-  filters: Z.lijevak, clearFilters: Z.lijevak,
+  filters: Z.lijevak, clearFilters: Z.lijevak, addCriterion: Z.plus + Z.lijevak,
   public: Z.oko, private: Z.lokot,
-  undo: Z.natrag, edit: Z.olovka,
+  undo: Z.natrag, edit: Z.olovka, ownEntry: Z.olovka,
   newReviewOfWine: Z.casap, addWine: Z.casap,
   showMore: `${Z.dolje} {n}`, saveTemplate: Z.oznakap,
   schoolNext: Z.desno, schoolTip: Z.zarulja, guideShow: Z.kreni

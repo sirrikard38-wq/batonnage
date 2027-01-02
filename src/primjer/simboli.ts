@@ -795,7 +795,13 @@ function vijenac(u: Ulaz) {
     ispuni(g, mix(b.vino, '#FFFFFF', 0.06));
     potez(g, b.zlato, 1);
   }
+  // iza broja nema podloge (vide se bačve podruma), pa ga odvaja meka tamna sjena kao i ostala slova u aplikaciji
+  g.save();
+  g.shadowColor = a(b.tlo, 0.95);
+  g.shadowBlur = 7 * g.getTransform().a;
   broj(u, cy - 1, VP, 29, NASLOV, b.slova);
+  broj(u, cy - 1, VP, 29, NASLOV, b.slova);
+  g.restore();
 }
 function vijenacMali(g: G, b: Boje) {
   for (const s of [1, -1]) {
@@ -960,10 +966,10 @@ function hramMali(g: G, b: Boje) {
 }
 
 export const SIMBOLI: Simbol[] = [
-  { id: 'casa', ime: 'Čaša s kapom', opis: 'Za svaku znamenku šira čaša: flauta, degustacijska, bordoška, burgundska, široka.', sirina: (n) => 2 * Math.max(izmedju(RUB, n) + 14, izmedju(TRBUH, n) + 3), crtaj: casa, mali: casaMala },
+  { id: 'casa', ime: 'Čaša s kapom', opis: 'Za svaku znamenku šira čaša, od flaute do široke.', sirina: (n) => 2 * Math.max(izmedju(RUB, n) + 14, izmedju(TRBUH, n) + 3), crtaj: casa, mali: casaMala },
   { id: 'knjige', ime: 'Knjige i boca', opis: 'Za svaku znamenku nova knjiga na polici; boca ih drži.', sirina: (n) => KP * n + 23 + 20, crtaj: knjige, mali: knjigeMale },
   { id: 'olovka', ime: 'Olovka s čepom', opis: 'Čep umjesto gumice. Olovka je duža za svaku znamenku i piše viticu.', sirina: (n) => (n * OP + 69) * 0.99 + 6, crtaj: olovkaVelika, mali: olovkaMala },
-  { id: 'grozd', ime: 'Grozd s kapom', opis: 'Svaka znamenka u svojoj bobici. Jedna znamenka je jedna bobica, pa grozd raste.', sirina: (n) => Math.max(izmedju([48, 48, 53, 58, 62, 64], n) + 4, 2 * izmedju(BR, n) * (0.86 * (n - 1) + 1) + 6), crtaj: grozd, mali: grozdMali },
+  { id: 'grozd', ime: 'Grozd s kapom', opis: 'Svaka znamenka u svojoj bobici, pa grozd raste s njima.', sirina: (n) => Math.max(izmedju([48, 48, 53, 58, 62, 64], n) + 4, 2 * izmedju(BR, n) * (0.86 * (n - 1) + 1) + 6), crtaj: grozd, mali: grozdMali },
   { id: 'bacva', ime: 'Kreda na bačvi', opis: 'Podrumari bačve označavaju kredom. Svaka znamenka ima svoju dužicu.', sirina: (n) => 2 * Math.max(40 + clamp(n - 1) * 3, (n * BP) / 2 + 23) + 4, crtaj: bacva, mali: bacvaMala },
   { id: 'pecat', ime: 'Voštani pečat', opis: 'Broj je utisnut u vosak koji se za svaku znamenku razlije šire.', sirina: (n) => n * PP + 52 + 8, crtaj: pecat, mali: pecatMali },
   { id: 'tastevin', ime: 'Tastevin', opis: 'Sommelierska zdjelica na lancu, znak struke. Za svaku znamenku šira.', sirina: (n) => n * TP + 58 + 6, crtaj: tastevin, mali: tastevinMali },

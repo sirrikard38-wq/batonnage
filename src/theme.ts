@@ -18,7 +18,7 @@ export const C = {
   danger: '#E07A7A'
 };
 
-const WEB_BODY = 'Manrope, system-ui, -apple-system, Segoe UI, sans-serif';
+const WEB_BODY = "'Batonnage Znakovi', " + 'Manrope, system-ui, -apple-system, Segoe UI, sans-serif';
 const WEB_HEAD = "'DM Serif Display', Georgia, serif";
 // (prvi ima samo slovo đ – u Playballu je na tom mjestu islandsko ð; vidi `components/pero.ts`)
 const WEB_PEN = "'Batonnage Pero', 'Playball', 'DM Serif Display', Georgia, serif";
