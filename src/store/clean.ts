@@ -86,7 +86,7 @@ function quiz(x: unknown): QuizState | undefined {
   return {
     ...(x as unknown as QuizState),
     day: str(x.day),
-    answers: Array.isArray(x.answers) ? (x.answers as number[]) : [],
+    answers: Array.isArray(x.answers) ? x.answers.map((a) => (typeof a === 'number' ? a : null)) : [],
     score: num(x.score),
     streak: num(x.streak),
     lastDone: typeof x.lastDone === 'string' ? x.lastDone : null,

@@ -60,7 +60,8 @@ function smooth(log, name, quick) {
   const ctx = await b.newContext({ viewport: { width: +W, height: +H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, reducedMotion: FLOW === '5' ? 'reduce' : 'no-preference' });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => ok(false, 'greška u stranici: ' + e.message.slice(0, 200)));
-  p.on('console', (m) => m.type() === 'error' && ok(false, 'konzola: ' + m.text().slice(0, 200)));
+  // (fotografije boca s interneta ovdje znaju ne stići, pa preglednik javi „CORS” – to nije greška aplikacije)
+  p.on('console', (m) => m.type() === 'error' && !/openfoodfacts|Failed to load|ERR_|net::/.test(m.text()) && ok(false, 'konzola: ' + m.text().slice(0, 200)));
   await p.addInitScript(require('./obrub'));
   await p.addInitScript(() => { window.__savjeti = { only: 'nema' }; const g = () => Promise.resolve('granted'); window.DeviceOrientationEvent.requestPermission = g; window.DeviceMotionEvent.requestPermission = g; });
   await p.goto(`http://localhost:${PORT}/batonnage/`); await wait(6500);

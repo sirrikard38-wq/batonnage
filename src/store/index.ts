@@ -10,14 +10,14 @@ import { Draft, GROUP_MAX, NEW_WINE, PlanGroup, Planned, Review, SearchState, Te
 import { deleteAllPhotos, deletePhoto } from './photos';
 import { useScan } from './scan';
 import { cleanSaved } from './clean';
-import { yesterday } from '../logic/quiz';
+import { answeredCount, dayBefore } from '../logic/quiz';
 import { CurrencyCode, setCurrency } from '../logic/money';
 import { fieldsToNewWine, WineFields } from '../logic/wineFilter';
 import type { AccentId } from '../theme';
 import { cleanTextScale, DEFAULT_TEXT_SCALE, TextScale } from '../logic/textScale';
 import { PodrumShape, randomShape, ShapeId } from '../logic/podrumShape';
 
-export type QuizState = { day: string; answers: number[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
+export type QuizState = { day: string; /** redom po pitanjima; null = preskočeno, još bez odgovora */ answers: (number | null)[]; score: number; streak: number; lastDone: string | null; best: number; /** točni odgovori po danu (za tjedne bodove) */ daily?: Record<string, number> };
 
 /**
  * „Moje analize” u Podrumu: upaljena sortiranja (redom paljenja: prvo je glavno), odabrane vrijednosti filtera po
@@ -657,7 +657,7 @@ export const useApp = create<AppState>()(
       answerQuiz: (day, i, choice, correct, total) => {
         let q = get().quiz;
         if (q.day !== day) q = { ...q, day, answers: [], score: 0 };
-        if (q.answers[i] !== undefined) return;
+        if (q.answers[i] != null) return;
         const answers = [...q.answers];
         answers[i] = choice;
         const score = q.score + (correct ? 1 : 0);
@@ -669,10 +669,10 @@ export const useApp = create<AppState>()(
           if (keys.length > 70) for (const k of keys.slice(0, keys.length - 70)) delete daily[k];
         }
         let { streak, lastDone, best } = q;
-        // svih 5 odgovoreno: niz dana raste ako je i jučer riješen
-        if (answers.filter((x) => x !== undefined).length === total && lastDone !== day) {
+        // svih 5 odgovoreno: niz dana raste ako je riješen i dan prije
+        if (answeredCount(answers) === total && lastDone !== day) {
           // (lastDone > day: zapis iz vremena kad se dan kviza mijenjao u ponoć – niz se zbog toga ne prekida)
-          if (!(lastDone && lastDone > day)) streak = lastDone === yesterday() ? streak + 1 : 1;
+          if (!(lastDone && lastDone > day)) streak = lastDone === dayBefore(day) ? streak + 1 : 1;
           lastDone = day;
           best = Math.max(best, streak);
         }

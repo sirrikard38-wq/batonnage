@@ -14,8 +14,8 @@ dopuni nakon svake veće cjeline.
 4. **NAPRAVLJENO 2. 1.** Nova analiza: nazivi podkategorija i gornja polja u fontu bliskom riječima u pozadini, na 80 % veličine; pri svakom
    ulasku ispišu se kao nalivperom za ~1,8 s (ne i kad se samo odlista odozdo na vrh). **Font (Playball) je moj izbor;** ostali kandidati s
    prikazom pisanja idu na stranicu s primjerima (točka 6).
-5. Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sva četiri odgovora; jako udaljene države = četiri
-   manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
+5. **NAPRAVLJENO 2. 1.** Dnevni kviz: ispod odgovora karta kad pitanje ima veze s mjestom (kadar obuhvati sve odgovore; jako udaljene države =
+   četiri manje karte), objašnjenje u samom odgovoru, iduće pitanje povlačenjem lijevo-desno, bez gumba.
 6. **Prvo primjeri, ništa u aplikaciju dok ne odabere:** (a) strelica od grančica ili velika boca za povratak na vrh analize, ikone boce i
    strelice, male ikone podkategorija; (b) simbol akademije sa sekundama učenja umjesto natpisa „Vinska akademija” i mala inačica uz
    podkategoriju; koje još sitne natpise zamijeniti znakom.
@@ -313,6 +313,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 2. 1. 2027. | **Analiza: grozdovi se pri promjeni razine pretvaraju jedan u drugi, 2 s od dodira** (vlasnik: „jako nasilno zamijene jedan i drugi kao da blicnu daj to napravi kao da se transformiraju”). `bunchMorph.ts`: svaka bobica otputuje na najbliže mjesto u novom grozdu i usput promijeni veličinu i oblik, nove ispupaju iz najbliže stare, višak se u nju vrati; peteljka i list idu s njima. Isto i kad vrsta vina promijeni broj podkategorija. Crta se izravno u SVG, bez Reacta; u mirovanju je grozd isti kao prije. Provjera `grozdovi.js` |
 | 2. 1. 2027. | **Mjehurići i tekućina u odabranim elementima** (vlasnik: „svi neovisno o velicini dobiju jedan broj 2.5s do 8.4s i toliko sekundi zive dok ne eksplodiraju … smanji im broj za 20% … ispred svega skroz … od 75% te boje kao sive … do 100%” i „nagib nas 90* mobitelom maksimalno 15%”). `pjena.tsx`: svaki mjehurić dobije svoj vijek, izroni do površine i na njoj se ljulja dok ne pukne; u elementu ih je u prosjeku 1,55 (prije 1,93), stoje iza natpisa u DOM-u i iznad njega na zaslonu, a oni koji izađu (petina) lete u sloju `[data-mjehurici]` ispred cijele stranice. Mali su staklasto sive kuglice, veliki (na dodir) tanka opna. `liquid.ts` `liquidLean()`: razina ispune prati nagib mobitela; na strani s koje vino otječe spusti se do 15 % visine, a ispod se vidi tamno staklo; nikad ne izađe iz elementa. Isto i na punim gumbima, poljima za pretraživanje, razinama i traci lekcija. Provjera `scripts/provjere/mjehurici.js`. |
 | 2. 1. 2027. | **Nova analiza: nazivi i podaci pisani su perom i pri ulasku se ispišu** (vlasnik: „neka nazivi pisu slicije kao tema u pozadini kod i gornji tekst za unos budu nekim kul fora fontom i neka budu na 80% velicine i neka se napisu … kao da se nalifperom nacrta … u ne zanm 1.8s”). Font `pen` (`theme.ts`, Playball) na nazivima podkategorija, podacima o vinu i natpisu polja za upis; mjereno, mala slova i širina riječi su 80 % prijašnjih (velika slova ostaju otprilike jednako visoka, takav je font). `pero.ts` ispisuje stvarno slovo po potezima iz `data/pero.ts`, crta ispod ide s perom; sve na zaslonu gotovo je unutar 1,8 s od ulaska. Piše se pri otvaranju i pri povratku na karticu, svaki naziv niže kad se prvi put pokaže; pri listanju odozdo prema gore, nakon Akademije i nakon upisa ne. Isto i kad se mijenja spremljena analiza (isti zaslon). Provjera `nalivpero.js` |
+| 2. 1. 2027. | **Dnevni kviz: karta ispod odgovora, objašnjenje u odgovoru, iduće pitanje povlačenjem** (vlasnik: „neka ispod mogucih odgovora ako je neko podrucje u pitanju … bude karta tih lokacija … kada se odgovori zadvijetli i ono sto se popupa inace sada se samo desi sa odgovorima i ide s ena iduce pitanje slajdanjem lijevo desno … ako su reciko drzave jakonudaljenje mogu biti 4 njihova obrisa”). Kartu ima oko tri četvrtine pitanja: pokrajine iste države → ta država (a ako su stisnute, samo taj dio), države u blizini → zajednička karta, daleke → četiri manje karte na kojima je svaka država cijela, a susjedne se samo naziru. Kad se odgovori, točno mjesto zasvijetli, pokaže se i samo vinsko područje, a objašnjenje naraste unutar točnog odgovora. Gumba „Sljedeće pitanje” više nema. Moji dodaci: karta i uz pitanja o sorti ili vrsti vina nekog područja, točkice na vrhu vode na pitanje, savjet „Povuci prstom ulijevo…” nakon prvog odgovora, kviz započet prije podneva ostaje isti do kraja i ne prekida niz. Provjere `karta-podaci.js` i `kviz-karta.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -365,6 +366,13 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
   podne. Pitanja: 70 ručno pisanih, pitanja iz Škole (`data/svijet.ts`) i pitanja iz baze činjenica
   `src/data/kvizBaza.ts` složena u `src/logic/quizBank.ts` (država i šire područje vinskog područja, glavna
   sorta, vrsta vina, boja i podrijetlo sorte, druga imena). Novo pitanje = novi red u bazi.
+- **Karta u kvizu:** pitanje nosi mjesta (`at` uz odgovor = oznaka oblika ili `@Mjesto`, `spot` = vinsko područje o kojem se pita). Oblici su u
+  `data/karta.ts` (granice zapisane kao zajedničke crte, da se susjedne države dodiruju bez praznine; Natural Earth, javno dobro), točke područja u
+  `data/mjesta.ts`. Novo područje u `kvizBaza.ts` traži i točku u `mjesta.ts`; novi oblik: `scripts/karta/oblici.py` pa `lukovi.py` (upute u njima).
+  `logic/karta.ts` `planMap()` bez Reacta složi cijelu kartu: okvir, obrise (putanje u desetinkama piksela) i mjesta naziva. Nazivi: za svaki se ocijene
+  svi položaji na karti (mreža od 3 px), pa se uzme raspored koji je najbolji za sve; ako neki naziv ipak ne stoji uz svoje mjesto, uzme se bliži okvir,
+  a za države četiri manje karte. `components/Karta.tsx` to samo nacrta i upali. `app/kviz.tsx`: pet pitanja (i rezultat) su stranice `Pager`a; karta dobije
+  visinu 215–280 px tako da na mobitelu od 844 px sve stane i nakon odgovora, a na manjem se zaslon mekano podigne.
 - **Nizovi koji se listaju vodoravno:** `components/EdgeScroll.tsx` (`EdgeScroll`, `EdgeBlur`, `edgeLevel`) – zamućeni rub
   tamo gdje ima još sadržaja; jačina prati odmak od ruba (0 → 1 kroz 64 px). Svaki novi takav niz treba ići kroz `EdgeScroll`.
 - **Ocjena vina (`components/RateWindow.tsx`, crtež i kretanje `components/bg/cep.ts`, samo web):** prozor za spremanje analize pri svakom
@@ -599,7 +607,7 @@ node scripts/provjere/pages-server.js
 Skripte za provjeru su u `scripts/provjere/` (Playwright, `http://localhost:8766/batonnage/`); svaka ispiše
 rezultat i `errors []`. Glavne: `back2`, `tap2`, `tab1y`, `nav5` (`nav5.js <port> <1|2>`, dvije polovice usporedno), `nav6` (natrag i kartice), `brzo` (dvostruki i
 istodobni dodiri), `dopustenje` (oponašano iPhoneovo pitanje za pokret), `boja` (postavke, Boja teme, Pristup
-pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `kviz-novi`, `minuta` (pražnjenje filtera),
+pokretu), `skola-lag` i `skola-rano` (prijelazi u Školi), `godine2`, `minuta` (pražnjenje filtera),
 `desni-rub`, `trazilica2`, `halo-audit`, `chaos`, `rub-zamucenje` i `rub-dodir` (zamućeni rubovi nizova), `izbivanje` (povratak kartice na početno stanje). Baza kviza: `node scripts/provjere/kviz-baza.js` (dodaj `sve`
 za ispis svih pitanja).
 
@@ -617,6 +625,7 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Vrtnja vina (nakon izmjene pozadine „vino”, `tilt.ts` ili vrha `SutonStage`):** `node scripts/provjere/vrtnja.js <port> <1|2>` (1 = bez pokreta: dodir ništa, razmaci 11–25 s; 2 = s pokretom; ~65 s svaka, mogu usporedno).
 - **Pozadinska čaša prema gornjoj (nakon izmjene `bg/vino.ts`, `logic/stage.ts`, `SutonStage`):** `node scripts/provjere/otkriva.js <port> [š] [v]` (~45 s) – za svih 10 čaša, dolje pa natrag gore: otkriveni dio pozadinske = dio gornje koji je otišao preko vrha (±2 %), a na samoj slici stalak se vidi tek kad je otkriven.
 - **Upis naziva i ostalih polja (nakon izmjene `LineField`, `useGlideBlocks`, vrha `ReviewEditor` ili `BatonScroll`):** `node scripts/provjere/upis.js <port> [š] [v] [slova %] [stil 0–4]` (~45 s; pokrenuti na 390 × 844 i na 320 568 35) – crta raste jednako za svako slovo, ništa se ne giba gore-dolje dok se tipka, a nakon potvrde svaki dio klizi samo u jednom smjeru i bez skoka.
+- **Kviz (nakon izmjene `kviz.tsx`, `Karta.tsx`, `logic/karta.ts`, `data/karta.ts`, `data/mjesta.ts`, `data/kvizBaza.ts`, `quiz` u spremištu):** `node scripts/provjere/karta-podaci.js` (bez aplikacije, sva pitanja na osam širina i veličina slova, ~10 s) i `node scripts/provjere/kviz-karta.js <port> <1|2|3> [širina] [slova %] [visina] [puna] [crni] [dan=GGGG-MM-DD] [mapa=…]` (1 = svih pet pitanja kadar po kadar, 2 = preskakanje i povratak, 3 = promjena u podne; ~35 s po dijelu, mogu usporedno).
 - **Ispis nalivperom (nakon izmjene `pero.ts`, `data/pero.ts`, fonta `pen` ili natpisa s `penMark`):** `node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa]` (~35–60 s, mogu usporedno)
   – 1 = ulazak i listanje, 2 = kad se piše iznova a kad ne, „smanji pokrete” i bez fonta, 3 = 320–430 px i slova 0–35 %. Izgled i u WebKitu (`webkit.py`).
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se vino u pozadinskoj čaši tek otkriva; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).

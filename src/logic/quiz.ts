@@ -155,17 +155,18 @@ export function today(d = new Date()): string {
   const q = new Date(d.getTime() - QUIZ_HOUR * 3600 * 1000);
   return `${q.getFullYear()}-${String(q.getMonth() + 1).padStart(2, '0')}-${String(q.getDate()).padStart(2, '0')}`;
 }
-export function yesterday(d = new Date()): string {
-  const y = new Date(d);
-  y.setDate(y.getDate() - 1);
-  return today(y);
-}
 
 /** Redni broj dana („2026-12-16” → dani od 1. 1. 1970.). */
 function dayNumber(day: string): number {
   const [y, m, d] = day.split('-').map(Number);
   return Math.floor(Date.UTC(y || 1970, (m || 1) - 1, d || 1) / 86400000);
 }
+/** Dan kviza prije zadanog (kviz otvoren prije podneva i dovršen poslije njega i dalje nastavlja niz dana). */
+export const dayBefore = (day: string) => new Date((dayNumber(day) - 1) * 86400000).toISOString().slice(0, 10);
+
+/** Odgovor na pitanje; preskočeno je prazno mjesto, a nakon spremanja null. */
+export type Answer = number | null | undefined;
+export const answeredCount = (answers: readonly Answer[]) => answers.filter((x) => x != null).length;
 // pitanja o kušanju idu redom kroz stalno izmiješan popis (dva na dan): isto pitanje vrati se tek kad
 // prođu sva ostala – sa 70 pitanja to je pet tjedana bez ponavljanja
 const TASTING_ORDER = shuffle(

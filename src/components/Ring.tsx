@@ -398,10 +398,18 @@ function makeRing(start: number, loop: boolean) {
   return {
     /** Nakon svakog slaganja. Prvo slaganje ili nova širina: sve odmah na svoje mjesto. */
     env: (e: Env) => {
-      const w = env?.width;
+      const was = env;
       env = e;
       measure();
-      if (w === e.width) return;
+      if (was?.width === e.width) {
+        // nova stranica na kraju niza (kviz: rezultat, čim je sve odgovoreno) čeka sa strane, kao i ostale
+        if (was.n !== e.n) {
+          const to = run ? run.to : p;
+          put(to);
+          alive(pageIn(Math.round(to)), !run);
+        }
+        return;
+      }
       const page = pageIn(halt());
       shown.length = 0;
       rest(page);

@@ -2,7 +2,7 @@
 // pojave li se i nestanu glatko i prolazi li dodir kroz njih do aplikacije.
 // Pokretanje (STRESS gradnja): NODE_PATH=$(npm root -g) node scripts/provjere/savjeti.js <port> <mapa> <tijek> [š] [v] [slova] [jezik] [zasloni]
 //   1 prvi dolazak na svaki zaslon · 2 stvarnih 20–40 s bez dodira, isključivanje i ponovno uključivanje · 3 svaki savjet
-//   (zasloni zarezom: analiza,nova,trazi,vino,podrum,skola)      (svaki ~30–60 s)
+//   (zasloni zarezom: analiza,nova,trazi,vino,podrum,skola,kviz)      (svaki ~30–60 s)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const [, , PORT = 8783, OUT = '/tmp/savjeti', FLOW = '1', W = 390, H = 844, K = 10, LANG = 'hr', ONLY = ''] = process.argv;
@@ -17,6 +17,7 @@ const PLACES = {
   vino: ['v-vrh', 'v-nova'],
   podrum: ['p-postavke', 'p-akademija', 'p-kviz', 'p-bodovi', 'p-sort', 'p-nagib'],
   skola: ['s-lekcije'],
+  kviz: ['k-iduce'],
 };
 /** U stranici: što se od savjeta sada vidi (i zapis svake sličice). */
 const tools = () => {
@@ -50,7 +51,7 @@ const place = (q, name) => {
 };
 // zašto se savjet nije pojavio: gdje je njegov dio, što leži preko njega i ima li preko zaslona prozora ili tipkovnice
 const ZASTO = (id) => {
-  const at = { 'p-postavke': 'postavke', 'p-akademija': 'akademija', 'p-kviz': 'kviz', 'p-bodovi': 'bodovi', 'p-sort': 'sort' }[id] || id.slice(2);
+  const at = { 'p-postavke': 'postavke', 'p-akademija': 'akademija', 'p-kviz': 'kviz', 'p-bodovi': 'bodovi', 'p-sort': 'sort', 'k-iduce': 'tocan' }[id] || id.slice(2);
   const all = [...document.querySelectorAll(`[data-savjet="${at}"]`)];
   const short = (e) => (e ? `${e.tagName.toLowerCase()} „${(e.getAttribute('aria-label') || e.innerText || '').replace(/\s+/g, ' ').slice(0, 24)}” ${(e.getAttribute('style') || '').slice(0, 60)}` : 'ništa');
   const where = all.map((e) => { const r = e.getBoundingClientRect(); const hit = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((x) => !x.closest('[data-zastor]')); return `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}${e.closest('[inert]') ? ' inert' : ''}${hit && (e.contains(hit) || hit.contains(e)) ? '' : `, na vrhu: ${short(hit)}`}`; });
@@ -65,7 +66,8 @@ const ZASTO = (id) => {
     const ctx = await b.newContext({ viewport: { width: +W, height: +H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => ok(false, 'greška u stranici: ' + e.message.slice(0, 200)));
-    p.on('console', (m) => m.type() === 'error' && ok(false, 'konzola: ' + m.text().slice(0, 200)));
+    // (fotografije boca s interneta ovdje znaju ne stići, pa preglednik javi „CORS” – to nije greška aplikacije)
+    p.on('console', (m) => m.type() === 'error' && !/openfoodfacts|Failed to load|ERR_|net::/.test(m.text()) && ok(false, 'konzola: ' + m.text().slice(0, 200)));
     await p.addInitScript(require('./obrub'));
     await p.addInitScript(`window.__savjeti = ${JSON.stringify(hook)}; for (const n of ['DeviceOrientationEvent', 'DeviceMotionEvent']) window[n].requestPermission = () => Promise.resolve('granted');`);
     await p.goto(`http://localhost:${PORT}/batonnage/`); await p.evaluate(tools);
@@ -75,6 +77,8 @@ const ZASTO = (id) => {
     const press = (at) => p.evaluate((at) => { const e = [...document.querySelectorAll(`[data-savjet="${at}"]`)].find((x) => { const r = x.getBoundingClientRect(); return r.width > 4 && r.left >= 0 && r.left < innerWidth && !x.closest('[inert]'); }); e.click(); }, at);
     return { p, tip, until, tab, press, on: (q) => !!q && q.o > 0.99, off: (q) => !q, set: (x) => p.evaluate((x) => { window.__savjeti = x; }, x) };
   };
+  // (u kvizu se savjet javlja tek kad je na pitanje odgovoreno)
+  const answer = async (p) => { const at = await p.evaluate(() => { const ring = [...document.querySelectorAll('[data-ring]')].filter((x) => !x.closest('[inert]') && x.checkVisibility({ visibilityProperty: true })).pop(); const c = [...ring.children].find((x) => !x.hasAttribute('inert')); const r = c.querySelectorAll('button')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + 24]; }); await p.touchscreen.tap(...at); };
   const setup = (p, extra) => p.evaluate(([k, lang, extra]) => { const { useApp, DEMO_REVIEWS } = window.__bat; useApp.setState({ textScale: k, lang }); if (extra) { useApp.getState().startNewReview(null, 'Graševina'); useApp.getState().setDraft({ values: { bistroca: ['bistro'] } }); useApp.getState().setReviewOpen(false); useApp.setState({ hintsSeen: ['analiza', 'nova', 'trazi', 'podrum', 'skola', 'vino', 'kviz'], myReviews: DEMO_REVIEWS.slice(0, 6) }); for (let i = 0; i < 3; i++) window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 45, gamma: 2 })); } }, [+K, LANG, extra]);
 
   if (FLOW === '1') {
@@ -89,6 +93,7 @@ const ZASTO = (id) => {
     ok(await p.evaluate(() => window.__bat.useApp.getState().reviewOpen), 'isti dodir je otvorio novu analizu');
     await first('Nova analiza', 'nova'); await tab('trazi', 300); await first('Traži', 'trazi'); await tab('podrum', 300); await first('Podrum', 'podrum');
     await press('akademija'); await first('Akademija', 'skola'); await p.evaluate(() => history.back()); await wait(1200);
+    await press('kviz'); const early = await until(4000, (q) => on(q) && q.text !== was); ok(!early, 'kviz: prije odgovora nema savjeta' + (early ? ': ' + early.q.text : '')); await answer(p); await first('Kviz', 'kviz'); await p.evaluate(() => history.back()); await wait(1200);
     // drugi dolazak: bez savjeta
     await tab('trazi', 300); const again = await until(4500, on); ok(!again, 'pri drugom dolasku na Traži nema savjeta' + (again ? ': ' + again.q.text : ''));
     // sam se ugasi nakon čitanja; nakon ponovnog otvaranja aplikacije ne počinje ispočetka
@@ -121,6 +126,7 @@ const ZASTO = (id) => {
       analiza: () => tab('index'), nova: async () => { await tab('index'); await press('nova-casa'); await wait(1600); },
       trazi: async () => { await p.evaluate(() => window.__bat.useApp.getState().setReviewOpen(false)); await tab('trazi'); }, vino: async () => { await tab('trazi'); await press('vino'); await wait(1800); },
       podrum: () => tab('podrum'), skola: async () => { await tab('podrum'); await press('akademija'); await wait(1800); },
+      kviz: async () => { await tab('podrum'); await press('kviz'); await wait(1800); await answer(p); await wait(900); },
     };
     const quiet = () => p.evaluate(() => { window.__savjeti = { only: 'nema' }; window.dispatchEvent(new Event('wheel')); });
     for (const [name, ids] of Object.entries(PLACES)) {
@@ -139,7 +145,7 @@ const ZASTO = (id) => {
         if (!w && (+W < 360 || +H < 640)) console.log('preskočen', `${id.padEnd(12)} na ovako malom zaslonu nema mjesta`); else if (!w) ok(false, `${id.padEnd(12)} savjet se ne pojavi – ${await p.evaluate(ZASTO, id)}`); else { place(await a.tip(), id); await p.screenshot({ path: `${OUT}/3-${id}.png` }); }
         await quiet(); await wait(380);
       }
-      if (name === 'vino' || name === 'skola') { await p.evaluate(() => history.back()); await wait(1000); }
+      if (name === 'vino' || name === 'skola' || name === 'kviz') { await p.evaluate(() => history.back()); await wait(1000); }
     }
     smooth(await p.evaluate(() => window.__log), 'svi savjeti');
   }

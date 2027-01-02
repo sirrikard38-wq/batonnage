@@ -64,7 +64,10 @@ export const TIPS: Tip[] = [
   { id: 'p-sort', place: 'podrum', at: 'sort', text: l('Poredaj analize kako želiš, i po više stvari odjednom.', 'Sort your analyses the way you like, even by several things at once.') },
   { id: 'p-nagib', place: 'podrum', at: 'pozadina', how: 'nagni', text: l('Nagni mobitel i podrum se pomakne.', 'Tilt your phone and the cellar moves.') },
 
-  { id: 's-lekcije', place: 'skola', at: 'lekcije', first: true, how: 'povuci', text: l('Povuci prstom lijevo ili desno za sljedeću lekciju.', 'Swipe left or right for the next lesson.') }
+  { id: 's-lekcije', place: 'skola', at: 'lekcije', first: true, how: 'povuci', text: l('Povuci prstom lijevo ili desno za sljedeću lekciju.', 'Swipe left or right for the next lesson.') },
+
+  // (označen je točan odgovor tek kad je odgovoreno, pa se i savjet javi tek tada)
+  { id: 'k-iduce', place: 'kviz', at: 'tocan', first: true, how: 'povuci', text: l('Povuci prstom ulijevo za sljedeće pitanje.', 'Swipe left for the next question.') }
 ];
 
 /** Dijelovi vodiča – svaki se može proći i zasebno; redom čine cijelu aplikaciju. */

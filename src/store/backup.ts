@@ -1,6 +1,7 @@
 // Sigurnosna kopija (vlasnik, 24. 12.): cijeli podrum u jednoj datoteci – vina, analize, započete analize, fotografije,
 // predlošci, kviz i postavke. Vraćanje ništa ne briše: doda se ono čega na mobitelu nema, a kad isto postoji na oba
 // mjesta, ostaje novije. Postavke iz kopije vrijede samo na mobitelu na kojem još nema ničega (npr. novom).
+import { answeredCount } from '../logic/quiz';
 import { Draft, NEW_WINE, Review, Template, uid, Wine } from '../logic/types';
 import { cleanSaved } from './clean';
 import { draftInfo, draftKey, draftStarted, QuizState, sameName, useApp, withPlanned } from './index';
@@ -72,7 +73,7 @@ const templateText = (x: Template) => JSON.stringify([x.active, x.vals, x.modes]
 
 function quizOf(a: QuizState, b?: QuizState): QuizState {
   if (!b) return a;
-  const today = b.day > a.day || (b.day === a.day && b.answers.length > a.answers.length) ? b : a;
+  const today = b.day > a.day || (b.day === a.day && answeredCount(b.answers) > answeredCount(a.answers)) ? b : a;
   const row = (b.lastDone || '') > (a.lastDone || '') || (b.lastDone === a.lastDone && b.streak > a.streak) ? b : a;
   const daily = { ...(b.daily || {}) };
   Object.entries(a.daily || {}).forEach(([day, n]) => (daily[day] = Math.max(n, daily[day] || 0)));
