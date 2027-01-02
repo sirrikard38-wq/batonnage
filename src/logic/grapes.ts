@@ -2,8 +2,11 @@
 // okrugle, a cijeli grozd ide malo u stranu. Slaže ih kratka simulacija gomilanja – bobice su
 // gusto jedna uz drugu, ali s malim razmakom, da se svaka jasno izbroji. Za isti broj i isto sjeme grozd je uvijek isti.
 
-export type Berry = { x: number; y: number; r: number; /** nepravilan obris */ d: string };
-export type Cluster = { w: number; h: number; berries: Berry[]; stem: string; /** mjesto lista na peteljci */ leaf: { x: number; y: number } };
+export type Pt = [number, number];
+/** `p` je osam točaka nepravilnog obrisa, mjereno od sredine bobice. */
+export type Berry = { x: number; y: number; r: number; p: Pt[] };
+/** `stem` je peteljka: početak, točka koja je savija i kraj uz prvu bobicu. */
+export type Cluster = { w: number; h: number; berries: Berry[]; stem: [Pt, Pt, Pt]; /** mjesto lista na peteljci */ leaf: { x: number; y: number } };
 
 /** Prostor iznad bobica (peteljka i list). */
 const TOP = 15;
@@ -22,17 +25,21 @@ function random(seed: number) {
 }
 const f = (v: number) => v.toFixed(2);
 
-/** Zatvoreni nepravilni obris: osam točaka na malo iskrivljenom krugu, spojenih glatko. */
-function blob(x: number, y: number, r: number, rnd: () => number): string {
+/** Nepravilan obris: osam točaka na malo iskrivljenom krugu. */
+function blob(r: number, rnd: () => number): Pt[] {
   const long = 1.03 + rnd() * 0.07;
   const tilt = rnd() * Math.PI;
-  const p = Array.from({ length: 8 }, (_, i) => {
+  return Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2;
     const k = r * (0.975 + rnd() * 0.05);
     const u = Math.cos(a) * k * long;
     const v = (Math.sin(a) * k) / long;
-    return [x + u * Math.cos(tilt) - v * Math.sin(tilt), y + u * Math.sin(tilt) + v * Math.cos(tilt)];
+    return [u * Math.cos(tilt) - v * Math.sin(tilt), u * Math.sin(tilt) + v * Math.cos(tilt)];
   });
+}
+/** Zatvorena crta bobice: obris oko (x, y), točke spojene glatko. */
+export function outline({ x, y, p: q }: { x: number; y: number; p: Pt[] }): string {
+  const p = q.map(([a, b]) => [x + a, y + b]);
   const at = (i: number) => p[(i + 8) % 8];
   let d = `M${f(p[0][0])} ${f(p[0][1])}`;
   for (let i = 0; i < 8; i++) {
@@ -109,8 +116,8 @@ function attempt(n: number, seed: number, side: number): Cluster & { score: numb
     score,
     w,
     h,
-    berries: b.map((q) => ({ ...q, d: blob(q.x, q.y, q.r, rnd) })),
-    stem: `M${f(top - side * 4)} 1.5Q${f(top - side * 0.5)} 6 ${f(first.x + (top - first.x) * 0.5)} ${f(first.y - first.r)}`,
+    berries: b.map((q) => ({ ...q, p: blob(q.r, rnd) })),
+    stem: [[top - side * 4, 1.5], [top - side * 0.5, 6], [first.x + (top - first.x) * 0.5, first.y - first.r]],
     leaf: { x: top - side * 1.4, y: 7 },
   };
 }
@@ -126,6 +133,8 @@ const BEST = [
   [6, 36, 4, 16, 31, 7, 7, 7, 22, 26, 12]
 ];
 const make = (n: number, seed: number, side: number): Cluster => attempt(n, seed + (BEST[seed - 1]?.[n - 1] ?? 0) * 50, side);
+
+export const stemPath = ([a, b, c]: [Pt, Pt, Pt]): string => `M${f(a[0])} ${f(a[1])}Q${f(b[0])} ${f(b[1])} ${f(c[0])} ${f(c[1])}`;
 
 const made = new Map<string, Cluster>();
 /** Grozd od `n` bobica; `seed` 1–4 je kategorija, a `side` je strana na koju ide (−1 lijevo, 1 desno). */

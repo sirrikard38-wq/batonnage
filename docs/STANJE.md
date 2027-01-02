@@ -18,6 +18,8 @@ dopuni nakon svake veće cjeline.
 6. **Prvo primjeri, ništa u aplikaciju dok ne odabere:** (a) strelica od grančica ili velika boca za povratak na vrh analize, ikone boce i
    strelice, male ikone podkategorija; (b) simbol akademije sa sekundama učenja umjesto natpisa „Vinska akademija” i mala inačica uz
    podkategoriju; koje još sitne natpise zamijeniti znakom.
+7. **NAPRAVLJENO** Promjena razine (Početnik / Amater / Profesionalac): grozdovi u kutovima se u 2 s od dodira pretvore jedan u drugi, bez
+   bljeska.
 
 **ODGOVORI VLASNIKA 31. 12. 2026.** na popis od 30. 12. (brojevi su iz tog popisa; „broj 5 i 8 mi zapamti, ostalo sad napravi”):
 1. **NAPRAVLJENO 31. 12.** Podloga riječi u novoj analizi: nijedan od 10 primjera. Odabrano ostaje kako je (tekućina u boji vina), samo **bijela slova**; neodabrano
@@ -307,6 +309,7 @@ nepravilno i zabavno, a logično. **U aplikaciju ide tek ono što odabere** (src
 | 31. 12. | **„Planirano analizirati” u Podrumu** (vlasnik: „neka podkategorije koje bi korisnik mogao napraviti i nazvati kako zeli”, „neka izgledaju vise kao sto izgledaju vina koja mozes odabrati u "trazi"”): na stranici vina gumb „Planirano analizirati” (prozor: potkategorije, nova potkategorija, Spremi / Makni), u Podrumu iznad „Moj podrum” odjeljak s vinima u istim redcima kao u Traži i tankim svodom nad potkategorijom. Moji dodaci: „Sve”, preimenovanje i brisanje potkategorije olovkom (vina ostaju), križić uz vino, otvorena je zadnja u koju se spremalo, zatvori se nakon minute izvan kartice, dva savjeta i dva koraka vodiča; ulazi u sigurnosnu kopiju. Kako radi: odjeljak 3. Provjera `planirano.js` |
 | 1. 1. 2027. | **Hrvatska vina: 1.623 umjesto 31** (vlasnik: „da! puno vise!”), 359 vinarija, iz Vinistre, popisa Vina Croatia (HGK), X-Wines i sedam knjižica (`scripts/hr`): naziv, vinarija, sorta, vrsta i podrijetlo. 45 ih je iz Open Food Facts, od toga 40 s fotografijom; njihovi su nazivi ispravljeni prema etiketi (npr. „Dingač skaramuča” je bijela Aria). Na stranici vina piše izvor. „Više u akademiji” je sada „Više” |
 | 1. 1. 2027. | **Pozadinska čaša: sve četiri kategorije svijetle jednako** (vlasnik: „neka se sve 4 kategorije upale zajedno ne ove nize jace a gornje slabije”), u analizi i na stranici vina. Koliko je naslova kategorije (`data-naslov`) otišlo preko vrha zaslona, toliko su riječi upaljene; kad nestane, na punoj su svjetlini (0,43). Pri brzom zamahu kasne ~0,5 s, da se ne stvore naglo. `stage.ts` (`setTitle`), `SutonStage.tsx`, `bg/vino.ts` (`WORDS`). Provjera `rijeci-pozadine.js` |
+| 2. 1. 2027. | **Analiza: grozdovi se pri promjeni razine pretvaraju jedan u drugi, 2 s od dodira** (vlasnik: „jako nasilno zamijene jedan i drugi kao da blicnu daj to napravi kao da se transformiraju”). `bunchMorph.ts`: svaka bobica otputuje na najbliže mjesto u novom grozdu i usput promijeni veličinu i oblik, nove ispupaju iz najbliže stare, višak se u nju vrati; peteljka i list idu s njima. Isto i kad vrsta vina promijeni broj podkategorija. Crta se izravno u SVG, bez Reacta; u mirovanju je grozd isti kao prije. Provjera `grozdovi.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
