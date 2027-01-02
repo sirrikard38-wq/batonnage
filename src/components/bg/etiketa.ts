@@ -429,10 +429,11 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
     leaves = leaves.filter((l) => l.v !== v);
     bunches = bunches.filter((b) => b.v !== v);
   };
+  const roomMoved = (free: number | null) => (free === null) !== (top === null) || Math.abs((free ?? 0) - (top ?? 0)) > 6;
   const settle = (dt: number) => {
     const free = room.current ? room.current.top : null;
     // (kad se promijeni prazno mjesto, pomaknule su se i čaše: gdje su sada, mjeri se odmah, ne tek pri idućem čitanju)
-    const moved = (free === null) !== (top === null) || Math.abs((free ?? 0) - (top ?? 0)) > 6;
+    const moved = roomMoved(free);
     const now = solids(moved);
     if (now !== busy || moved) {
       busy = now;
@@ -534,6 +535,10 @@ export function etiketa(w: number, h: number, dpr: number, colour: { current: RG
   return {
     // (uvijek u istom ritmu: preskakanje sličica kad je loza mirna vidjelo se kao trzanje)
     restart: begin,
+    moved() {
+      texts();
+      return solids() !== busy || roomMoved(room.current ? room.current.top : null);
+    },
     draw(g, _w, _h, t, tilt, dt) {
       now = t;
       settle(dt);

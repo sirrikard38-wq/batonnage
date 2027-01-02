@@ -9,6 +9,8 @@ export type Scene = {
   /** Kreni ispočetka (npr. loza ponovno raste pri povratku na popis). */
   restart?: () => void;
   draw: (g: CanvasRenderingContext2D, w: number, h: number, t: number, tilt: number, dt: number) => void;
+  /** Uz „smanji kretanje” scena se sama ne miče, ali prati prst: je li se od zadnjeg pitanja promijenilo ono što crta. */
+  moved?: () => boolean;
   /** Miče li se scena upravo jače (npr. vjetar od listanja): ako ne, dovoljno je crtati upola rjeđe. */
   busy?: () => boolean;
   /** Ono što se crta preko zatamnjenja (npr. bijela čaša na vrhu otvorenog vina, koja mora ostati svijetla). */

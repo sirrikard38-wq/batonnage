@@ -105,7 +105,7 @@ const MILK: RGB = [236, 231, 224];
  * `stage` je vrh stranice (ako ga ima), `oy` gdje je pozadina na zaslonu (px od vrha prozora), `dim` koliko je
  * pozadina zatamnjena (čaša se crta preko zatamnjenja, pa ga – kad nije bijela – oponaša sama).
  */
-export function vinoScene(w: number, h: number, look: { current: WineLook }, stage?: { current: Stage | undefined }, oy = 0, dim = 0): Scene {
+export function vinoScene(w: number, h: number, look: { current: WineLook }, stage?: { current: Stage | undefined }, oy = 0, dim = 0, calm = false): Scene {
   void dim;
   const sh = glassShape(glassKindOf(look.current));
   const bowl = pathOf(sh);
@@ -216,6 +216,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   let catKnown = false;
   let measureIn = 0;
   let time = 0;
+  // uz „smanji kretanje” (`calm`): što je zadnje nacrtano i koliko pitanja ima do idućeg mjerenja vrha
+  let was: unknown[] = [];
+  let askIn = 0;
   // bijeli sjaj oko posude: slika se složi jednom za svako mjerilo (zamućenje je skupo, crtanje gotove slike nije)
   let aura: HTMLCanvasElement | null = null;
   let auraS = 0;
@@ -658,6 +661,19 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
   const probe = () => ({ kind: sh.kind, cat: catShown, want: look.current, surfY, stage: stageBox, back: { S: S0, fx: fx0, fy: fy0, top: fy0 + S0 * TOP, bottom: fy0 + S0 * BOT, stem: fy0 + (S0 * sh.bowlY) / 2, alpha: gone }, light: { back: lightK, k: lightK, backK: gone }, words: wordK, depth, clarity, thick, foam, fizz, bubbles: bubbles.length, bubbleR: bubbles.length ? bubbles.reduce((a, b) => a + b.r, 0) / bubbles.length : 0, specks: specksN(), see, shine, milk, ea: wine.ea, spin: wine.spin, turn, stir, refl, swx: wine.sw.x, swz: wine.sw.z, level });
 
   return {
+    moved() {
+      const sg = stage?.current;
+      // (kao i inače: vrh se iznova izmjeri svakih pola sekunde)
+      if (sg && --askIn < 0) {
+        askIn = 15;
+        sg.measure(false);
+      }
+      const s = sg?.get();
+      const now = [look.current, s?.known, s?.cat, s?.drag, s?.top, s?.height, s?.scroll, s?.title?.[0], s?.title?.[1], s?.labels, s?.canvas, s?.canvas?.width, s?.canvas?.height];
+      const same = now.length === was.length && now.every((v, i) => v === was[i]);
+      was = now;
+      return !same;
+    },
     draw(g, _w, _h, t, _tilt, dt) {
       if (process.env.EXPO_PUBLIC_STRESS === '1') (window as unknown as Record<string, unknown>).__vino = probe;
       time = t;
@@ -745,9 +761,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
       if (st && lK > 0.002) dusk(g, 0, h, BACK_DUSK * lK, BACK_DUSK_REACH);
       // pokret: nagib i ubrzanje mobitela; bez njih povremena sama vrtnja (gusto vino se zavrti malo teže)
       const acc = readAccel();
-      let ax = acc.x;
-      let az = acc.z;
-      if (tiltWorks()) {
+      let ax = calm ? 0 : acc.x;
+      let az = calm ? 0 : acc.z;
+      if (calm || tiltWorks()) {
         // (odbrojavanje ne teče: kad se pokret isključi, do prve vrtnje opet prođe cijela stanka)
         if (nextSwirl < 11) nextSwirl = pause();
       } else if ((nextSwirl -= dt) <= 0) {
@@ -765,9 +781,9 @@ export function vinoScene(w: number, h: number, look: { current: WineLook }, sta
         az += amp * env * Math.sin(om * swirlT);
         if (swirlT > 2.4) swirlT = -1;
       }
-      const roll = (readFullRoll() * Math.PI) / 180;
-      const raw = (readFullRollRaw() * Math.PI) / 180;
-      const rate = (readRollRate() * Math.PI) / 180;
+      const roll = calm ? 0 : (readFullRoll() * Math.PI) / 180;
+      const raw = calm ? 0 : (readFullRollRaw() * Math.PI) / 180;
+      const rate = calm ? 0 : (readRollRate() * Math.PI) / 180;
       const sub = Math.max(1, Math.ceil(dt / 0.017));
       // tanko vino se živahnije talasa, gusto teže i mirnije
       const wave = lerp(1.7, 0.5, thick);

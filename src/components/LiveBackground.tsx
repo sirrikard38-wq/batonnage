@@ -4,7 +4,8 @@
 //  · Podrum – dugačak podrum s bačvama kroz koji se putuje naginjanjem lijevo-desno (bg/podrum.ts);
 //  · otvoreno vino (stranica vina, analiza) – čaša baš tog vina kako ga opisuje analiza (bg/vino.ts).
 // Slova na pozadini dobiju tamni mekani obrub, pa se dobro čitaju, a pozadina ostaje jasna.
-// Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji pokrete” slika miruje.
+// Kad kartica nije odabrana ili je preglednik u pozadini, crtanje stane; uz „smanji kretanje” slika miruje i
+// iscrta se samo kad se promijeni ono što prati (vino: listanje, kategorija, izgled vina; loza: ono iza čega ne smije proći).
 import { useIsFocused } from 'expo-router';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -241,7 +242,7 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0), roomRef, (fresh) => (probe ? probe.solids(fresh) : [])) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind]) : podrum(w, h);
+      scene = kind === 'etiketa' ? etiketa(w, h, dpr, col, () => (probe ? probe.read() : []), () => (probe ? probe.scroll() : 0), roomRef, (fresh) => (probe ? probe.solids(fresh) : [])) : kind === 'case' ? traziScene(w, h, dpr, dim !== undefined) : kind === 'vino' ? vinoScene(w, h, lookRef, stageRef, rect.top, dim ?? DIM[kind], still) : podrum(w, h);
       // odmah prva sličica: pozadina je spremna i prije nego što se kartica prvi put pokaže
       // (korak 0 = priprema: scena se pokaže, a ništa se ne pokreće – npr. čaša nacrtana crtom čeka dolazak)
       if (still) paint(6000, 0, 6);
@@ -254,7 +255,13 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
     const ro = new ResizeObserver(size);
     ro.observe(el);
     size();
-    if (handleRef) handleRef.current = { restart: () => scene?.restart?.() };
+    if (handleRef)
+      handleRef.current = {
+        restart: () => {
+          scene?.restart?.();
+          if (still) paint(6000, 0, 6);
+        },
+      };
     const stop = () => {
       if (handleRef) handleRef.current = null;
       ro.disconnect();
@@ -262,7 +269,18 @@ export function LiveBackground({ kind, colour = [139, 35, 67], top = 0, dim, loo
       cv.remove();
       if (halo) el.parentElement?.removeAttribute('data-halo');
     };
-    if (still) return stop;
+    if (still) {
+      const off = onFrames(FAST, () => {
+        if (!scene?.moved || !live.current || document.hidden || !scene.moved()) return;
+        // (vino, korak 0: sve je odmah na svojem mjestu, bez prijelaza; loza: koja više ne stane nestane, pa nova odmah naraste)
+        if (kind === 'vino') paint(6000, 0, 0);
+        else for (let i = 0; i < 2; i++) paint(6000, 0, 6);
+      });
+      return () => {
+        off();
+        stop();
+      };
+    }
     // crta se u zajedničkom ritmu s ostalim živim dijelovima (~30 puta u sekundi, uvijek isti razmak);
     // zatamnjena pozadina otvorene stranice upola rjeđe – tamo je glavno čitanje i skrolanje
     // „zavirivanje ispod” (povratak sa stranice iznad): crta i pozadina zaslona koji još nije odabran – ako se vidi

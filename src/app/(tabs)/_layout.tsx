@@ -167,7 +167,12 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     if (Platform.OS === 'web') litEls.current.forEach((el, i) => el && (el.style.opacity = litOf(v, i)));
     else pos.setValue(v);
   };
+  /** Prijelaz među karticama koji vodi ova traka (ekrani su na pomaku). */
   const busy = useRef<null | (() => void)>(null);
+  /** Svjetlo koje samo doklizi za karticom promijenjenom drugim putem – ekrani su tada već na mjestu. */
+  const light = useRef<null | (() => void)>(null);
+  /** Kartica dodirnuta dok je prijelaz još trajao: na nju se ide čim završi (dodir se nikad ne izgubi). */
+  const queued = useRef<number | null>(null);
   const idx = useRef(state.index);
   useEffect(() => {
     idx.current = state.index;
@@ -228,18 +233,23 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
 
   useEffect(() => {
     // kartica se promijenila nekim drugim putem (poveznica, natrag): svjetlo doklizi, ekrani se smire
+    // (i kad dva „natrag” dođu brzo jedan za drugim: svjetlo skrene prema novoj kartici, a ekran je uvijek onaj iz adrese)
     if (busy.current) return;
     settle(state.index);
+    light.current?.();
+    light.current = null;
     const from = posNow.current;
     if (Math.abs(from - state.index) < 0.01) return;
     dropTo(state.index);
-    busy.current = tween(280, (k) => setPos(from + (state.index - from) * k), () => (busy.current = null));
+    light.current = tween(280, (k) => setPos(from + (state.index - from) * k), () => (light.current = null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.index]);
 
   /** Dovrši prijelaz: od pomaka dx (u px) do kartice `to` (ili natrag na `from`). */
   const finish = (from: number, to: number, dx: number, width: number, vx = 0) => {
     busy.current?.();
+    light.current?.();
+    light.current = null;
     const end = to === from ? 0 : to > from ? -width : width;
     const left = Math.abs(end - dx);
     const ms = Math.max(150, Math.min(360, left / Math.max(1.4, Math.abs(vx))));
@@ -255,27 +265,29 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       },
       () => {
         setPos(to);
-        if (to === from) {
+        /** Ekrani se vrate na mjesto; ako je u međuvremenu dodirnuta druga kartica, sad se ide na nju. */
+        const arrive = () => {
           busy.current = null;
-          settle(from);
-          return;
-        }
+          settle(idx.current);
+          const next = queued.current;
+          queued.current = null;
+          if (next !== null && next !== idx.current) finish(idx.current, next, 0, window.innerWidth);
+        };
+        if (to === from) return arrive();
         // skok preko kartice (npr. Analiza → Podrum) ide kroz karticu između, da povijest preglednika bude
         // uvijek ista kao kod listanja: natrag s Podruma je Traži, s Traži je Analiza
         const keys = state.routes.map((r) => r.key);
         const go = (k: number) => {
           navigateToTab(keys[k]);
-          if (k < to) {
-            requestAnimationFrame(() => requestAnimationFrame(() => go(k + 1)));
-            return;
-          }
-          // tek kad React prebaci karticu, ekrani se vrate na mjesto
-          requestAnimationFrame(() =>
+          // tek kad React prebaci karticu (na sporijem mobitelu to traje i više sličica) ide se dalje, odnosno ekrani se
+          // vrate na mjesto – inače bi se na tren opet vidjela stara kartica
+          const wait = (tries: number) =>
             requestAnimationFrame(() => {
-              busy.current = null;
-              settle(idx.current);
-            }),
-          );
+              if (tries < 1 || (idx.current !== k && tries < 90)) return wait(tries + 1);
+              if (k < to) go(k + 1);
+              else arrive();
+            });
+          wait(0);
         };
         go(to > from + 1 ? from + 1 : to);
       },
@@ -287,7 +299,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   useDrag({
     // (iPhone: oba ruba je preuzela aplikacija, pa povlačenje s ruba lista kartice kao i svako drugo – sustavova
     // gesta „naprijed” s desnog ruba tako nikad ne krene; gdje rub nije naš, ostaje pregledniku)
-    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || x0 < EDGE) && !edgeOurs(x0)),
+    canStart: (x0, width) => !reviewing && !stackedScreen() && !busy.current && !light.current && scenes().length === n && !(isIOS() && (x0 > width - EDGE || x0 < EDGE) && !edgeOurs(x0)),
     edge: edgeOurs,
     onMove: (dx, width) => {
       const from = state.index;
@@ -373,6 +385,11 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
               if (!claimNav(300)) return;
               const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
               if (e.defaultPrevented) return;
+              // (prijelaz još traje: na ovu karticu čim završi)
+              if (busy.current && scenes().length === n) {
+                queued.current = i;
+                return;
+              }
               // ponovni dodir kartice Analiza dok je analiza otvorena: na popis vina (nacrt ostaje za „Nastavi”)
               if (on) {
                 // (ako je analiza dodala korak u povijest, vrati se tim korakom, da ne ostane prazan „natrag”)
@@ -382,7 +399,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
                 }
                 return;
               }
-              if (Platform.OS === 'web' && !busy.current && scenes().length === n) finish(state.index, i, 0, window.innerWidth);
+              if (Platform.OS === 'web' && scenes().length === n) finish(state.index, i, 0, window.innerWidth);
               else if (i > state.index + 1) {
                 navigateToTab(state.routes[state.index + 1].key);
                 requestAnimationFrame(() => requestAnimationFrame(() => navigateToTab(r.key)));
