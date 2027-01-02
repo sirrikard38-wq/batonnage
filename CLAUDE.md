@@ -55,6 +55,8 @@
   After changes to `Ring`, `swipe.ts` or `edgeBack.ts` run `scripts/provjere/krug.js` (1–5; also `webkit`): real
   touches in quick succession. Moving pages from a script does not show what a finger landing mid-glide does.
   After changes to `(tabs)/_layout.tsx`, `nav.ts` or `swipe.ts` run `scripts/provjere/kartice.js` (1–2).
+- Pen fonts and the small bottle in the analysis are random on purpose (owner, 2 Jan 2027). After changing `pera.ts`, `data/pero.ts`, the font
+  link or label sizes run `scripts/provjere/pera.js` (1–3); after `Bocica.tsx` or `bg/bocica.ts` run `scripts/provjere/bocica.js` (1–3).
 - Everything that deletes or removes uses the pen cross and goes through `erase` (`components/PenCross.tsx`): what goes away
   fades and collapses, never vanishes at once. After changing it, run `scripts/provjere/krizic.js` (1–3).
 - Tips and the guide point at real elements (`mark('…')` → `data-savjet`). After moving, renaming or removing a marked

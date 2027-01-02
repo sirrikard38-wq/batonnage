@@ -10,6 +10,7 @@ import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIconLinks } from '../components/AppIcon';
 import { CrashGuard } from '../components/CrashGuard';
+import { fetchPen } from '../components/pera';
 import { Savjeti } from '../components/Savjeti';
 import { ScanPopup } from '../components/ScanPopup';
 import { Splash } from '../components/Splash';
@@ -237,11 +238,11 @@ function useWebFonts() {
     const l = document.createElement('link');
     l.id = 'bt-fonts';
     l.rel = 'stylesheet';
-    // uz osnovna dva fonta i fontovi Andersenovih stilova u analizi (preuzmu se tek kad se stvarno koriste)
+    // uz osnovna dva fonta i fontovi Andersenovih stilova i pera u analizi (preuzmu se tek kad se stvarno koriste)
     l.href =
-      'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&family=Abril+Fatface&family=Playfair+Display:wght@900&family=Old+Standard+TT:wght@700&family=Bodoni+Moda:opsz,wght@6..96,900&family=Pinyon+Script&family=Petit+Formal+Script&family=Great+Vibes&family=Italianno&family=Parisienne&family=Playball&display=swap';
-    // (font pera čeka spreman, sa slovima s kvačicama: analiza se ispisuje odmah pri ulasku)
-    l.onload = () => void document.fonts?.load("16px 'Playball'", 'Ač').catch(() => undefined);
+      'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Abril+Fatface&family=Playfair+Display:ital,wght@0,900;1,400&family=Old+Standard+TT:wght@700&family=Bodoni+Moda:opsz,wght@6..96,900&family=Pinyon+Script&family=Petit+Formal+Script&family=Great+Vibes&family=Italianno&family=Parisienne&family=Playball&family=Berkshire+Swash&family=Norican&family=Courgette&family=Damion&family=Style+Script&family=Dancing+Script&display=swap';
+    // (font pera za prvu analizu čeka spreman: ona se ispisuje odmah pri ulasku)
+    l.onload = fetchPen;
     document.head.appendChild(l);
   }, []);
 }

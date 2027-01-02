@@ -1,12 +1,13 @@
 // Ispis naziva i podataka u analizi nalivperom (`src/components/pero.ts`):
-//   node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa za slike]
+//   node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa za slike|-] [font, npr. stil (vidi `src/components/pera.ts`); inače nasumičan]
 //  1  ulazak: prije pera se ništa ne vidi, trag raste ravnomjerno i na kraju je cijelo slovo, sve na zaslonu gotovo unutar 1,8 s;
 //     niz stranicu se svaki naziv napiše jednom, a pri listanju odozdo prema gore više ne; druga kategorija isto
 //  2  iznova se piše nakon povratka na karticu i ponovnog otvaranja, a ne nakon Akademije, upisa podatka ni promjene razine gore;
 //     „smanji pokrete” = sve odmah stoji; font koji ne stigne = natpisi se svejedno pojave
 //  3  320, 390 i 430 px uz slova 0, 10 i 35 %: ništa izvan zaslona, retci se ne preklapaju, naziv ne ide na ikonu
 const { chromium } = require('playwright');
-const [port = '8783', part = '1', map] = process.argv.slice(2);
+const [port = '8783', part = '1', to = '-', font = ''] = process.argv.slice(2);
+const map = to === '-' ? '' : to;
 let bad = 0;
 const say = (ok, what, more = '') => {
   if (!ok) bad++;
@@ -19,6 +20,9 @@ async function open(b, { w = 390, h = 844, text = 10, calm = false, block = null
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   if (block) await p.route(block, (r) => r.abort());
+  await p.addInitScript((f) => {
+    if (f) window.__pera = f;
+  }, font);
   await p.addInitScript(() => {
     sessionStorage.setItem('bt-skip-intro', '1');
     window.__savjeti = { only: 'nema' };
@@ -294,7 +298,7 @@ async function three(b) {
           n++;
           const right = Math.max(...q.map((x) => x.right)) - x0;
           const left = Math.min(...q.map((x) => x.left)) - x0;
-          const icon = e.closest('[data-savjet="naziv"]')?.querySelector('svg')?.getBoundingClientRect();
+          const icon = e.closest('[data-savjet="naziv"]')?.querySelector('[data-bocica]')?.getBoundingClientRect();
           if (left < 4 || right > w - 4) out.push(`„${e.textContent}” izvan zaslona`);
           if (icon && (icon.left - x0 < right + 2 || icon.right - x0 > w)) out.push(`„${e.textContent}” i ikona (${Math.round(right)} / ${Math.round(icon.left - x0)}–${Math.round(icon.right - x0)})`);
         }

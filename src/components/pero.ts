@@ -80,10 +80,14 @@ function strokes(family: string, ch: string): Stroke[] | null {
 }
 
 const bare = (name: string) => name.trim().replace(/^["']|["']$/g, '');
-/** Font kojim se piše: prvi naveden za koji ima poteza (ako ga nema, prvi naveden). */
-function penOf(css: string): string {
-  const all = css.split(',').map(bare);
-  return all.find((f) => PERO[f]) ?? all[0];
+/** Font kojim se piše, prvi naveden za koji ima poteza (ako ga nema, prvi naveden): obitelj, rez i ime pod kojim su mu potezi. */
+type Pen = { family: string; italic: boolean; strokes: string };
+function penOf(cs: CSSStyleDeclaration): Pen {
+  const italic = cs.fontStyle === 'italic';
+  const key = (f: string) => (italic ? `${f} Italic` : f);
+  const all = cs.fontFamily.split(',').map(bare);
+  const family = all.find((f) => PERO[key(f)]) ?? all[0];
+  return { family, italic, strokes: key(family) };
 }
 
 let meter: CanvasRenderingContext2D | null = null;
@@ -144,7 +148,7 @@ function letters(g: CanvasRenderingContext2D, el: HTMLElement): { list: Letter[]
     const cs = getComputedStyle(n.parentElement!);
     const size = parseFloat(cs.fontSize);
     const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const family = penOf(cs.fontFamily);
+    const family = penOf(cs).strokes;
     for (let p = n.parentElement; p && !line; p = p === el ? null : p.parentElement) line = getComputedStyle(p).textDecorationLine.includes('underline');
     g.font = font;
     const m = g.measureText('x');
@@ -355,16 +359,16 @@ function tick(now: number) {
 /** Fontovi natpisa (slova s kvačicama su u zasebnoj datoteci). Dok popis fontova ne stigne, preglednik ne nađe ništa. */
 function fontsOf(el: HTMLElement): Promise<unknown> {
   const text = el.textContent || 'a';
-  const fonts = new Map<string, string>();
+  const fonts = new Map<string, Pen>();
   for (const e of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
     if (![...e.childNodes].some((n) => n.nodeType === 3)) continue;
     const cs = getComputedStyle(e);
-    fonts.set(`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, penOf(cs.fontFamily));
+    fonts.set(`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, penOf(cs));
   }
-  const known = (family: string) => [...document.fonts].some((f) => bare(f.family) === family);
-  const ask = (font: string, family: string): Promise<unknown> =>
-    document.fonts.load(font, text).then((got) => (known(family) ? got : new Promise((ok) => setTimeout(ok, 100)).then(() => ask(font, family))));
-  return Promise.all([...fonts].map(([font, family]) => ask(font, family)));
+  const known = (pen: Pen) => [...document.fonts].some((f) => bare(f.family) === pen.family && (f.style === 'italic') === pen.italic);
+  const ask = (font: string, pen: Pen): Promise<unknown> =>
+    document.fonts.load(font, text).then((got) => (known(pen) ? got : new Promise((ok) => setTimeout(ok, 100)).then(() => ask(font, pen))));
+  return Promise.all([...fonts].map(([font, pen]) => ask(font, pen)));
 }
 
 /** Ispis označenih natpisa unutar `root`. */

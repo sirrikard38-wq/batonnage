@@ -12,6 +12,7 @@ import base64
 import io
 import math
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -23,14 +24,23 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 from skimage.morphology import skeletonize
 
-# obitelj fonta (kako se zove u CSS-u) → datoteka
+# obitelj fonta (kako se zove u CSS-u; kosi rez s „Italic” na kraju) → datoteka. Redom: deset fontova za nazive i podatke u analizi
+# (`src/components/pera.ts`), pa pisani fontovi naziva vina (Andersenovi stilovi; Parisienne je u oba popisa).
 FONTS = {
     'Playball': 'Playball-Regular.ttf',
+    'Berkshire Swash': 'BerkshireSwash-Regular.ttf',
+    'Norican': 'Norican-Regular.ttf',
+    'DM Serif Display Italic': 'DMSerifDisplay-Italic.ttf',
+    'Playfair Display Italic': 'PlayfairDisplay-Italic[wght].ttf',
+    'Courgette': 'Courgette-Regular.ttf',
+    'Damion': 'Damion-Regular.ttf',
+    'Style Script': 'StyleScript-Regular.ttf',
+    'Dancing Script': 'DancingScript[wght].ttf',
+    'Parisienne': 'Parisienne-Regular.ttf',
     'Pinyon Script': 'PinyonScript-Regular.ttf',
     'Petit Formal Script': 'PetitFormalScript-Regular.ttf',
     'Great Vibes': 'GreatVibes-Regular.ttf',
     'Italianno': 'Italianno-Regular.ttf',
-    'Parisienne': 'Parisienne-Regular.ttf',
 }
 # slova bez kvačica: č, ć, š, ž, é… su isto slovo i znak iznad njega (on se dopiše na kraju)
 CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzđĐßøØłŁæÆœŒı' + '0123456789%€&()/,.-–:;!?\'’"„”+°·'
@@ -357,20 +367,21 @@ def own_dj(file):
     return base64.b64encode(buf.getvalue()).decode(), [(0.37, y, 0.03), (0.6, y, 0.03)]
 
 
+def read(path):
+    """Svi znakovi jednog fonta."""
+    font = ImageFont.truetype(str(path), PX)
+    cmap = TTFont(path).getBestCmap()
+    got = {ch: glyph(font, ch) for ch in CHARS if ord(ch) in cmap}
+    return {ch: g for ch, g in got.items() if g}
+
+
 def main():
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     lines = []
     dj, bar = own_dj(src / FONTS['Playball'])
-    for name, file in FONTS.items():
-        font = ImageFont.truetype(str(src / file), PX)
-        cmap = TTFont(src / file).getBestCmap()
-        got = {}
-        for ch in CHARS:
-            if ord(ch) not in cmap:
-                continue
-            g = glyph(font, ch)
-            if g:
-                got[ch] = g
+    with ProcessPoolExecutor() as pool:
+        all_ = list(pool.map(read, [src / f for f in FONTS.values()]))
+    for name, got in zip(FONTS, all_):
         if name == 'Playball':
             d = got['d']
             got['đ'] = (d[0] + [bar], *d[1:])

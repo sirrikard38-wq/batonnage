@@ -13,7 +13,7 @@ dopuni nakon svake veće cjeline.
 3. **NAPRAVLJENO** „Vrati” i odbrojavanje u fontu i boji naziva („i ovi brojevi kod vrati i sama ta narancasta rijec Vrati uzas pa kako je to
    imalo uklapa u aplikaciju ja sam samo usporrdio animaciju pojavljivanja brojeva kao trkaca igrica”). Pouka: usporedba vrijedi samo za ono
    što je imenovao, a ne za cijeli izgled uzora.
-4. **RADI SE** Nova analiza: pri svakom ulasku nasumična slova naziva (10 fontova s primjera) i nasumična animacija male ikone („ovako male
+4. **NAPRAVLJENO** Nova analiza: pri svakom ulasku nasumična slova naziva (10 fontova s primjera) i nasumična animacija male ikone („ovako male
    ikone i slova su odlicna neka svaki puta ima nasucimcna slova i nasumicnu animaciju za malu ikonu”).
 5. **RADI SE** Strelica za povratak na vrh: „moza biti sitna nonsalantna … da imalo utjece na duljinu te stranice i dalje je dno kod zadnje pod
    katrgorije zadnjeg elementa a strelica je uz zadnju podkategoriju zdesna i sitna i ne dolazi iza ekrana vec se samopojavi smooth
@@ -357,6 +357,7 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
 | 2. 1. 2027. | **Broj u simbolu akademije pri svakom se povratku odbroji do novog zbroja** (vlasnik: „da neka svaki puta pise broj osvjezen”), i kad se učilo u kvizu ili iz analize. Provjera `simbol.js` 4 |
 | 2. 1. 2027. | **Nova analiza: kad se stranica nakon odgovora sama pomakne, pokret je miran** (vlasnik: „jako naglo to napravi i nasilno daj smiri tu animaciju … mora biti malo otmjenija”): 1,2–1,8 s umjesto 0,28 s, najbrže ~430 umjesto ~5.000 px/s, polako krene i polako stane. Isto i u vodiču kroz analizu. Provjera `pomak.js` |
 | 2. 1. 2027. | **„Vrati” i odbrojavanje izgledaju kao nazivi vina oko njih** (vlasnik: „ovi brojevi kod vrati i sama ta narancasta rijec Vrati uzas … ja sam samo usporrdio animaciju pojavljivanja brojeva kao trkaca igrica”): isti font (DM Serif Display), ista boja i veličina, podebljano tankim obrisom. Ostalo je samo kako se broj pojavi (napuhne se, na vrhu se promijeni i vrati), 8 s i cijeli brojevi. Provjere `gasenje.js`, `lokvice.js` |
+| 2. 1. 2027. | **Nova analiza: svaki put druga slova i druga animacija male ikone** (vlasnik o stranici s primjerima: „ovako male ikone i slova su odlicna neka svaki puta ima nasucimcna slova i nasumicnu animaciju za malu ikonu”). Deset fontova i deset animacija s te stranice. Font se bira pri otvaranju i pri povratku na karticu, animacija pri svakom dodiru na naziv; nikad isto dvaput zaredom. Moje: čep je smeđ, čep se vrati u bocu kad se opis zatvori, točka između dva podatka je u osnovnom fontu. Iste ikone na stranici vina i u akademiji ostale su kakve su bile. Provjere `pera.js`, `bocica.js` |
 
 ## 3. Kako stvari rade (za nastavak rada)
 
@@ -381,8 +382,15 @@ Obje su prava aplikacija s trakom na dnu; srca se spremaju u bazu stranice (`src
   slova nacrtana istim fontom na istom mjestu; na kraju se pretopi u sam natpis (`melt`, po sličicama – prijelaz u CSS-u je u Safariju
   kasnio na retcima od dva dijela). Do tada CSS skriva natpis od prve sličice. „Smanji pokrete” = bez ispisa; font koji ne stigne za 1,5 s = natpis se
   samo pojavi. Položaj slova čitati iz zadnjeg okvira (`getClientRects`), ne iz zajedničkog: Safari prvom slovu novog retka doda i kraj prethodnog.
-  Novi naziv ili font: `scripts/pero/potezi.py` (izvuče središnje crte iz fontova i zapiše `data/pero.ts`; ~75 s). Playballovo „đ” je
+  Koji je font na redu, odlučuje `components/pera.ts` (`usePenFont` u `ReviewEditor`, natpisi ga čitaju iz `PenCtx`): `PENS` je popis s
+  veličinom `k` (da natpisi budu jednako veliki kao u Playballu) i pomakom `down`; sljedeći se preuzme 2,5 s nakon što je trenutni napisan, a dok
+  ne stigne, uzme se neki koji već jest. Kosi fontovi (DM Serif, Playfair) traže pravi kosi rez u poveznici u `_layout.tsx`.
+  STRESS: `window.__pera = '<id>'` zadaje font.
+  Novi naziv ili font: `scripts/pero/potezi.py` (izvuče središnje crte iz fontova i zapiše `data/pero.ts`; ~80 s). Playballovo „đ” je
   islandsko „ð”, pa je `Batonnage Pero` naš font od jednog znaka („d” s crticom, samo za U+111); „Đ” je u redu.
+- **Mala boca i čaša uz naziv (`components/Bocica.tsx`, crtež `bg/bocica.ts`):** platno koje se crta samo dok se nešto miče; dok čep leti,
+  privremeno je veće (`WIDE`). `POP` je trenutak kad čep izleti. `bottlesIn(stranica)` daje sve boce na stranici i `pop()` za pucanje u prolazu.
+  STRESS: `window.__bocica = '<način>'`.
 - **Navigacija:** `logic/navGuard.ts` (pod povijesti, „naprijed” se poništava), `components/edgeBack.ts`
   (aplikacija preuzima dodire 30 px uz lijevi i desni rub na iOS-u), `claimNav()` u `logic/nav.ts` (jedan korak
   navigacije odjednom).
@@ -691,7 +699,9 @@ WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 xvf
 - **Pozadinska čaša prema gornjoj (nakon izmjene `bg/vino.ts`, `logic/stage.ts`, `SutonStage`):** `node scripts/provjere/otkriva.js <port> [š] [v]` (~45 s) – za svih 10 čaša, dolje pa natrag gore: otkriveni dio pozadinske = dio gornje koji je otišao preko vrha (±2 %), a na samoj slici stalak se vidi tek kad je otkriven.
 - **Upis naziva i ostalih polja (nakon izmjene `LineField`, `useGlideBlocks`, vrha `ReviewEditor` ili `BatonScroll`):** `node scripts/provjere/upis.js <port> [š] [v] [slova %] [stil 0–4]` (~45 s; pokrenuti na 390 × 844 i na 320 568 35) – crta raste jednako za svako slovo, ništa se ne giba gore-dolje dok se tipka, a nakon potvrde svaki dio klizi samo u jednom smjeru i bez skoka.
 - **Kviz (nakon izmjene `kviz.tsx`, `Karta.tsx`, `logic/karta.ts`, `data/karta.ts`, `data/mjesta.ts`, `data/kvizBaza.ts`, `quiz` u spremištu):** `node scripts/provjere/karta-podaci.js` (bez aplikacije, sva pitanja na osam širina i veličina slova, ~10 s) i `node scripts/provjere/kviz-karta.js <port> <1|2|3> [širina] [slova %] [visina] [puna] [crni] [dan=GGGG-MM-DD] [mapa=…]` (1 = svih pet pitanja kadar po kadar, 2 = preskakanje i povratak, 3 = promjena u podne; ~35 s po dijelu, mogu usporedno).
-- **Ispis nalivperom (nakon izmjene `pero.ts`, `data/pero.ts`, fonta `pen` ili natpisa s `penMark`):** `node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa]` (~35–60 s, mogu usporedno)
+- **Fontovi pera (nakon izmjene `pera.ts`, `data/pero.ts`, poveznice na fontove ili veličina natpisa):** `node scripts/provjere/pera.js <port> 1 [font,font] [ispis]` (svaki natpis na pet širina, oba jezika i sve veličine slova: ne dodiruje li drugi redak, odgovor, ikonu ni rub; ~17 s po fontu), `… 2` i `… 3` (nasumičnost, spremnost, povratak, bez Googleovih fontova; ~40 s).
+- **Mala boca (nakon izmjene `Bocica.tsx` ili `bg/bocica.ts`):** `node scripts/provjere/bocica.js <port> <1|2|3>` (1 i 2 = po pet načina od dodira do mira, 3 = nasumičnost, brzi dodiri, skrivena kartica, „smanji pokrete”; ~55 s, mogu usporedno).
+- **Ispis nalivperom (nakon izmjene `pero.ts`, `data/pero.ts` ili natpisa s `penMark`):** `node scripts/provjere/nalivpero.js <port> <1|2|3> [mapa|-] [font]` (~35–60 s, mogu usporedno)
   – 1 = ulazak i listanje, 2 = kad se piše iznova a kad ne, „smanji pokrete” i bez fonta, 3 = 320–430 px i slova 0–35 %. Izgled i u WebKitu (`webkit.py`).
 - **Titranje boje vina (nakon izmjene `bg/wine.ts` ili `bg/vino.ts`):** `node scripts/provjere/titranje.js <port>` (~45 s) – trese mobitel dok stranica stoji na granici na kojoj se vino u pozadinskoj čaši tek otkriva; svjetlina vina smije se promijeniti najviše 4/255. Uzrok titranja (23. 12.): `drawWine` je nakon zapljuska vraćao `globalAlpha` na 1 umjesto na vidljivost čaše – prozirnosti u `drawWine`/`drawWall` zato se uvijek množe zatečenom (`ga`).
 - **Mjehurići i nagib tekućine (nakon izmjene `pjena.tsx`, `liquid.ts` ili ispune u `ui.tsx`):** `node scripts/provjere/mjehurici.js <port>` (~55 s) – vijek, broj, boja,

@@ -5,6 +5,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { accentColour, accentPalette, AccentId, body, C, head, mix, Palette, paletteFor, readable } from '../theme';
 import { blob, liquidLean, useLiquidClock } from './liquid';
 import { CROSS, PenCross, whole, wipe } from './PenCross';
+import { isAhead } from './pera';
 import { burst, Foam } from './pjena';
 import { useRub } from './rub';
 import { Smoke, SMOKE_INK, useSmoke } from './Smoke';
@@ -90,16 +91,16 @@ export function Hint({ children, size = 12, color = C.muted, center = true, styl
 // mjerilo širine teksta za FitLine (zapamćeno po fontu, veličini, debljini i tekstu)
 let lineMeter: CanvasRenderingContext2D | null | undefined;
 const lineWidths = new Map<string, number>();
-function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, family?: string): number {
+function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, family?: string, italic?: boolean): number {
   if (Platform.OS !== 'web' || typeof document === 'undefined' || !text) return 0;
   // (kad se učita font, mjeri se iznova: zamjenski font ima drugačiju širinu)
   const fam = family || String(body(w).fontFamily);
-  const key = `${fontsTick}|${w}|${size}|${fam}|${text}`;
+  const key = `${fontsTick}|${italic ? 'i' : ''}${w}|${size}|${fam}|${text}`;
   const hit = lineWidths.get(key);
   if (hit !== undefined) return hit * getK();
   if (lineMeter === undefined) lineMeter = document.createElement('canvas').getContext('2d');
   if (!lineMeter) return 0;
-  lineMeter.font = `${w} ${size}px ${fam}`;
+  lineMeter.font = `${italic ? 'italic ' : ''}${w} ${size}px ${fam}`;
   const width = lineMeter.measureText(text).width;
   if (lineWidths.size > 800) lineWidths.clear();
   lineWidths.set(key, width);
@@ -110,9 +111,9 @@ function lineWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTi
  * Širina teksta u fontu aplikacije (px), s razmakom među slovima (`spacing`, kao letterSpacing). Na webu se mjeri
  * (`fontsTick` iz `useFontsTick`: kad se učita font, mjeri se iznova), drugdje je procjena.
  */
-export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, spacing = 0, family?: string): number {
+export function textWidth(text: string, size: number, w: 400 | 500 | 600 | 700, fontsTick: number, spacing = 0, family?: string, italic?: boolean): number {
   if (!text) return 0;
-  const m = lineWidth(text, size, w, fontsTick, family);
+  const m = lineWidth(text, size, w, fontsTick, family, italic);
   return (m || text.length * size * 0.62) + spacing * text.length;
 }
 
@@ -132,10 +133,10 @@ export function wordFitSize(text: string, size: number, avail: number, fontsTick
   if (!avail || !text) return size;
   let longest = 0;
   // (riječ se smije prelomiti i iza crtice, npr. „Vinogradarsko-vinarska”)
-  for (const word of breakable(text).replace(/[-–]/g, '$&\u200B').split(/[\s\u200B]+/)) longest = Math.max(longest, lineWidth(word, size, opts.w ?? 400, fontsTick, opts.family));
+  for (const word of breakable(text).replace(/[-–]/g, '$&\u200B').split(/[\s\u200B]+/)) longest = Math.max(longest, lineWidth(word, size, opts.w ?? 400, fontsTick, opts.family, opts.italic));
   return shrinkTo(longest, size, avail, opts);
 }
-type FitOpts = { min?: number; w?: 400 | 500 | 600 | 700; family?: string };
+type FitOpts = { min?: number; w?: 400 | 500 | 600 | 700; family?: string; italic?: boolean };
 function shrinkTo(natural: number, size: number, avail: number, opts: FitOpts): number {
   // (mala rezerva: zaokruživanje širine slova u pregledniku)
   const room = avail - 2;
@@ -144,7 +145,7 @@ function shrinkTo(natural: number, size: number, avail: number, opts: FitOpts): 
 /** Kao wordFitSize, ali za cijeli tekst u jednom retku (što ni najmanjim slovima ne stane, skrati se s „…”). */
 export function lineFitSize(text: string, size: number, avail: number, fontsTick: number, opts: FitOpts = {}): number {
   if (!avail || !text) return size;
-  return shrinkTo(lineWidth(text, size, opts.w ?? 400, fontsTick, opts.family), size, avail, opts);
+  return shrinkTo(lineWidth(text, size, opts.w ?? 400, fontsTick, opts.family, opts.italic), size, avail, opts);
 }
 
 /**
@@ -517,7 +518,10 @@ function watchFonts(f: () => void) {
       fontsTick++;
       fontSubs.forEach((g) => g());
     };
-    document.fonts.addEventListener?.('loadingdone', bump);
+    document.fonts.addEventListener?.('loadingdone', (e) => {
+      const got = (e as FontFaceSetLoadEvent).fontfaces;
+      if (!got?.length || !got.every(isAhead)) bump();
+    });
     void document.fonts.ready.then(bump);
     // promjena veličine slova mijenja i širine natpisa: sve što mjeri tekst mjeri iznova
     onScaleChange(bump);

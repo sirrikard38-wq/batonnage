@@ -1,7 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useK } from '../textScale';
-import { body, pen } from '../theme';
+import { body } from '../theme';
+import { PenCtx } from './pera';
 import { penMark } from './pero';
 import { Text, TextInput } from './Txt';
 import { textWidth, useFontsTick } from './ui';
@@ -13,7 +14,7 @@ import { textWidth, useFontsTick } from './ui';
 //  · crta je zaseban ukras ispod teksta: kreće od širine `from` i za svako se slovo produlji za širinu najšireg znaka.
 
 const SIZE = 18;
-/** Font pera ima niža mala slova: ovolika su 80 % onih od 18 px. */
+/** Fontovi pera imaju niža mala slova: ovolika su 80 % onih od 18 px. */
 const PEN_SIZE = 19.5;
 const LINE = 24;
 const PAD = 9;
@@ -45,6 +46,7 @@ type Props = {
 export function LineField({ value, onChange, onSubmit, label, max, from, color, muted, line, maxLength = 60, autoFocus, penned }: Props) {
   const kk = useK();
   const fonts = useFontsTick();
+  const pen = useContext(PenCtx);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   // otvoreno polje je spremno za upis; sljedeći podatak otvori se u istom polju, pa se piše dalje bez novog dodira
   // (tipkovnica ostane otvorena, a stranica zbog toga ne skoči)
@@ -66,10 +68,10 @@ export function LineField({ value, onChange, onSubmit, label, max, from, color, 
     const h = el.scrollHeight;
     el.style.height = had;
     setNeed(h);
-  }, [value, max, kk, fonts]);
-  const size = penned ? PEN_SIZE : SIZE;
-  const font = penned ? pen : body(600);
-  const letter = Math.max(...WIDE.map((c) => textWidth(c, size, penned ? 400 : 600, fonts, 0, String(font.fontFamily))));
+  }, [value, max, kk, fonts, pen]);
+  const size = penned ? PEN_SIZE * pen.k : SIZE;
+  const font = penned ? pen.row : body(600);
+  const letter = Math.max(...WIDE.map((c) => textWidth(c, size, penned ? 400 : 600, fonts, 0, String(font.fontFamily), penned && pen.italic)));
   const width = Math.min(max, Math.max(from, 2 * PAD + Array.from(value).length * letter));
   return (
     <View style={{ width: max, height: two + 1, justifyContent: 'flex-end', paddingBottom: 1 }}>
